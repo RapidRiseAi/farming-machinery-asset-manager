@@ -12,6 +12,8 @@ import { mustAll } from "@/lib/supabase/must";
 import { TRAILER_TYPES, TRIP_STATUS_TONE, tripDistance } from "@/lib/trips";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
+import { ActionMenu } from "@/components/ui/action-menu";
+import { menuItemClass } from "@/components/ui/menu-item";
 import { Card } from "@/components/ui/card";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -155,12 +157,14 @@ export default async function TripsPage({ searchParams }: { searchParams: Promis
       <PageHeader
         title={t("trips.title", locale)}
         lead={t("trips.lead", locale)}
-        actions={
-          <div className="flex flex-wrap gap-2">
-            {newTrip}
-            <Link href="/trips/hours" className={buttonVariants({ variant: "secondary" })}>{t("trips.hoursLink", locale)}</Link>
-            {canPlan ? <Link href="/trips/report" className={buttonVariants({ variant: "secondary" })}>{t("trips.reportLink", locale)}</Link> : null}
-          </div>
+        // One action on the page; the two reports sit in "More" on the title row (3 Dec 2026:
+        // three buttons over two lines made the reports look like the thing to do first).
+        actions={newTrip}
+        menu={
+          <ActionMenu title={t("trips.title", locale)} label={t("nav.more", locale)} closeLabel={t("ui.close", locale)} trigger={t("nav.more", locale)}>
+            <Link href="/trips/hours" className={menuItemClass()}>{t("trips.hoursLink", locale)}</Link>
+            {canPlan ? <Link href="/trips/report" className={menuItemClass()}>{t("trips.reportLink", locale)}</Link> : null}
+          </ActionMenu>
         }
       />
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
