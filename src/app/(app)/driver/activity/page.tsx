@@ -1,14 +1,16 @@
 import Link from "next/link";
-import { Fragment } from "react";
 import { redirect } from "next/navigation";
 import { currentFarmId, requireFarmRole, requireProfile } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { t } from "@/lib/i18n";
+import { t, type Lang } from "@/lib/i18n";
 import { COMPANY } from "@/lib/legal";
 import { stopVisits, type DrivingEvent } from "@/lib/driving";
+import { isStaleDrive } from "@/lib/drive";
+import { num } from "@/lib/format";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { DialogForm } from "@/components/ui/dialog-form";
 import { Disclosure } from "@/components/ui/disclosure";
+import { ChevronRightIcon } from "@/components/ui/icons";
 import { RouteRecorder } from "@/components/map/route-recorder";
 import { recorderLabels } from "@/components/map/recorder-labels";
 import { mapsAvailable } from "@/lib/features";
@@ -16,6 +18,17 @@ import { saveManualActivity } from "./actions";
 import { ManualDriveForm } from "@/components/manual-drive-form";
 import { drivingDistance, type ManualDriveContext } from "@/lib/manual-driving";
 import { isUuid } from "@/lib/ids";
+
+/**
+ * Drives (3 Dec 2026, rebuilt from the founder's "the driver or route page feels cluttered"):
+ *   - Driving now: each running drive with what the person does next (record the route, arrive,
+ *     leave, end), and a plain "still driving?" when nothing has been heard for three hours: a
+ *     drive left open ran for three days on 30 November.
+ *   - Past drives: one tappable row each, with the distance the route recorded and how long it
+ *     took. Everything else (the map, the cost, stops and the full history) is on the drive's own
+ *     page, /driver/activity/[id].
+ * Times are South African; the note that said so lives behind the title's ⓘ.
+ */
 
 type Person = { id: string; name: string };
 type Session = {
@@ -30,17 +43,23 @@ type Session = {
   start_km: number | null;
   end_km: number | null;
 };
+type Route = { session_id: string; points: number; km: number | string; first_at: string | null; last_at: string | null };
+
+const dateTime = (value: string, locale: Lang) =>
+  new Intl.DateTimeFormat(locale.startsWith("af") ? "af-ZA" : "en-ZA", {
+    dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Johannesburg",
+  }).format(new Date(value));
+
+function minutesText(minutes: number, locale: Lang): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return h > 0 ? t("drive.hm", locale).replace("{h}", String(h)).replace("{m}", String(m)) : t("drive.m", locale).replace("{m}", String(m));
+}
+
 export default async function ActivityPage({
   searchParams,
 }: {
-  searchParams: Promise<{
-    farm?: string;
-    machine?: string;
-    driver?: string;
-    page?: string;
-    error?: string;
-    saved?: string;
-  }>;
+  searchParams: Promise<{ farm?: string; machine?: string; driver?: string; page?: string; error?: string; saved?: string }>;
 }) {
   const raw = await searchParams;
   // Filters only when they are ids: a stale or hand-edited `?driver=` or `?machine=` shows
@@ -53,34 +72,18 @@ export default async function ActivityPage({
   const profile = await requireProfile();
   const farm = sp.farm || (await currentFarmId(profile));
   if (!farm) redirect("/home");
-  const { role } = await requireFarmRole(
-    farm,
-    ["owner", "manager", "mechanic", "operator"],
-    undefined,
-    profile,
-  );
+  const { role } = await requireFarmRole(farm, ["owner", "manager", "mechanic", "operator"], undefined, profile);
   const manage = role === "owner" || role === "manager";
   const locale = profile.lang;
   const mapOn = await mapsAvailable(farm, profile);
   const db = await createClient();
-  const page = Math.max(
-    0,
-    Math.min(10000, Number.parseInt(sp.page ?? "0", 10) || 0),
-  );
-  let history = db
-    .from("driving_sessions")
-    .select("id,machine_id,driver_id,started_at,ended_at,destination,planned_stops,plan_version,start_km,end_km")
-    .eq("farm_id", farm)
-    .not("ended_at", "is", null)
-    .order("started_at", { ascending: false })
-    .range(page * 30, page * 30 + 29);
+  const page = Math.max(0, Math.min(10000, Number.parseInt(sp.page ?? "0", 10) || 0));
+  const columns = "id,machine_id,driver_id,started_at,ended_at,destination,planned_stops,plan_version,start_km,end_km";
+  let history = db.from("driving_sessions").select(columns).eq("farm_id", farm).not("ended_at", "is", null)
+    .order("started_at", { ascending: false }).range(page * 30, page * 30 + 29);
   if (sp.driver) history = history.eq("driver_id", sp.driver);
   if (sp.machine) history = history.eq("machine_id", sp.machine);
-  let activeQuery = db
-    .from("driving_sessions")
-    .select("id,machine_id,driver_id,started_at,ended_at,destination,planned_stops,plan_version,start_km,end_km")
-    .eq("farm_id", farm)
-    .is("ended_at", null)
+  let activeQuery = db.from("driving_sessions").select(columns).eq("farm_id", farm).is("ended_at", null)
     .order("started_at", { ascending: false });
   if (sp.driver) activeQuery = activeQuery.eq("driver_id", sp.driver);
   if (sp.machine) activeQuery = activeQuery.eq("machine_id", sp.machine);
@@ -89,234 +92,186 @@ export default async function ActivityPage({
     db.rpc("driving_people", { p_farm: farm }),
     activeQuery,
     history,
-    manage
-      ? db
-          .from("driver_connections")
-          .select("id,name,kind,active")
-          .eq("farm_id", farm)
-      : Promise.resolve({ data: [], error: null }),
+    manage ? db.from("driver_connections").select("id,name,kind,active").eq("farm_id", farm) : Promise.resolve({ data: [], error: null }),
   ]);
-  if ([vehicles, people, active, closed, connections].some((r) => r.error))
-    throw new Error("Driver activity unavailable");
+  if ([vehicles, people, active, closed, connections].some((r) => r.error)) throw new Error("Driver activity unavailable");
   const machines = (vehicles.data ?? []) as Person[];
   const drivers = (people.data ?? []) as Person[];
-  const sessions = [
-    ...(active.data ?? []),
-    ...(closed.data ?? []),
-  ] as Session[];
-  const eventResult = sessions.length
-    ? await db.rpc("driving_session_details", {
-        p_sessions: sessions.map((s) => s.id),
-      })
-    : { data: [], error: null };
+  const running = (active.data ?? []) as Session[];
+  const past = (closed.data ?? []) as Session[];
+  const sessions = [...running, ...past];
+  const ids = sessions.map((s) => s.id);
+
+  const [eventResult, linked, routes] = await Promise.all([
+    ids.length ? db.rpc("driving_session_details", { p_sessions: ids }) : Promise.resolve({ data: [], error: null }),
+    // A drive started by a trip links back to it (20261111090000). Only trips this person may
+    // see come back, so a driver sees links to their own trips and nobody else's.
+    ids.length ? db.from("trips").select("id, number, driving_session_id").in("driving_session_id", ids) : Promise.resolve({ data: [], error: null }),
+    // The distance each route recorded, summed in the database by the map's rules (20261203090000).
+    ids.length ? db.rpc("driving_session_routes", { p_sessions: ids }) : Promise.resolve({ data: [], error: null }),
+  ]);
   if (eventResult.error) throw new Error("Driver history unavailable");
-  // A drive started by a trip links back to it (20261111090000). Only trips this person may
-  // see come back, so a driver sees links to their own trips and nobody else's.
-  const linked = sessions.length
-    ? await db
-        .from("trips")
-        .select("id, number, driving_session_id")
-        .in("driving_session_id", sessions.map((s) => s.id))
-    : { data: [], error: null };
   if (linked.error) throw new Error("Driver trips unavailable");
-  const tripOf = new Map(
-    ((linked.data ?? []) as { id: string; number: number; driving_session_id: string }[]).map((r) => [r.driving_session_id, r]),
-  );
-  const details = (eventResult.data ?? []) as {
-    session_id: string;
-    stop_events: DrivingEvent[];
-    recent_events: DrivingEvent[];
-    last_location: DrivingEvent | null;
-  }[];
-  const date = (value: string) =>
-    new Intl.DateTimeFormat(locale.startsWith("af") ? "af-ZA" : "en-ZA", {
-      dateStyle: "medium",
-      timeStyle: "short",
-      timeZone: "Africa/Johannesburg",
-    }).format(new Date(value));
-  const name = (list: Person[], id: string) =>
-    list.find((p) => p.id === id)?.name ?? id;
-  const form = (kind: ManualDriveContext["kind"], session?: Session) => (
+  if (routes.error) throw new Error("Driver routes unavailable");
+  const tripOf = new Map(((linked.data ?? []) as { id: string; number: number; driving_session_id: string }[]).map((r) => [r.driving_session_id, r]));
+  const routeOf = new Map(((routes.data ?? []) as Route[]).map((r) => [r.session_id, r]));
+  const details = (eventResult.data ?? []) as { session_id: string; stop_events: DrivingEvent[]; recent_events: DrivingEvent[]; last_location: DrivingEvent | null }[];
+  const name = (list: Person[], id: string) => list.find((p) => p.id === id)?.name ?? "";
+
+  const form = (kind: ManualDriveContext["kind"], session?: Session, variant: "primary" | "secondary" = kind === "start" ? "primary" : "secondary") => (
     <DialogForm
       key={`${kind}-${session?.id ?? "new"}`}
       trigger={t(`driving.${kind}`, locale)}
       title={t(`driving.${kind}`, locale)}
       closeLabel={t("ui.close", locale)}
+      triggerVariant={variant}
     >
-      <ManualDriveForm key={`${profile.id}:${farm}:${session?.id??"new"}:${kind}`}
-        context={{farm,kind,session:session?.id??null}} user={profile.id} locale={locale}
+      <ManualDriveForm key={`${profile.id}:${farm}:${session?.id ?? "new"}:${kind}`}
+        context={{ farm, kind, session: session?.id ?? null }} user={profile.id} locale={locale}
         manage={manage} vehicles={machines} drivers={drivers} mapOn={mapOn} save={saveManualActivity}
-        initial={{machine:session?.machine_id??sp.machine??"",driver:session?.driver_id??sp.driver??profile.id,
-          destination:session?.destination??"",stops:session?.planned_stops.join("\n")??"",planVersion:String(session?.plan_version??0)}}/>
-
+        initial={{ machine: session?.machine_id ?? sp.machine ?? "", driver: session?.driver_id ?? sp.driver ?? profile.id,
+          destination: session?.destination ?? "", stops: session?.planned_stops.join("\n") ?? "", planVersion: String(session?.plan_version ?? 0) }} />
     </DialogForm>
   );
+
+  /** Distance for a row: the recorded route when there is one, else the typed odometer readings. */
+  const kmOf = (s: Session): string | null => {
+    const r = routeOf.get(s.id);
+    const recorded = r ? Number(r.km) : 0;
+    if (recorded > 0) return `${num(Math.round(recorded * 10) / 10)} km`;
+    const typed = drivingDistance(s.start_km, s.end_km);
+    return typed != null ? `${typed}` : null;
+  };
+  const durationOf = (s: Session): string | null => {
+    const r = routeOf.get(s.id);
+    const from = r?.first_at ?? s.started_at;
+    const to = r?.last_at ?? s.ended_at;
+    if (!to) return null;
+    const minutes = Math.round((Date.parse(to) - Date.parse(from)) / 60_000);
+    return minutes >= 0 ? minutesText(minutes, locale) : null;
+  };
+
   return (
     <PageContainer>
       <PageHeader
         title={t("driving.title", locale)}
-        lead={t("driving.lead", locale)}
+        lead={<>{t("driving.lead", locale)} {t("driving.timezone", locale)}</>}
         actions={form("start")}
       />
-      <p className="text-sm text-ink-muted">{t("driving.timezone", locale)}</p>
-      {sp.driver && (
-        <p className="font-semibold">
-          {t("driving.driver", locale)}: {name(drivers, sp.driver)}
-        </p>
-      )}
-      {sp.error && (
-        <p role="alert" className="rounded-xl border border-status-overdue p-4">
-          {t("driving.error", locale)}
-        </p>
-      )}
-      {sp.saved && <p role="status">{t("driving.saved", locale)}</p>}
-      <h2 className="text-xl font-semibold">{t("driving.active", locale)}</h2>
-      {!active.data?.length && (
-        <p className="text-ink-muted">{t("driving.noActive", locale)}</p>
-      )}
-      {sessions.map((s, index) => {
-        const detail = details.find((d) => d.session_id === s.id);
-        const timeline = detail?.recent_events ?? [];
-        const stopEvents = detail?.stop_events ?? [];
-        const last = stopEvents
-          .filter((e) => e.kind === "arrive" || e.kind === "depart")
-          .at(-1);
-        const visits = stopVisits(stopEvents);
-        const position = detail?.last_location;
-        return (
-          <Fragment key={s.id}>
-            {s.ended_at && index === (active.data?.length ?? 0) && (
-              <h2 className="mt-4 text-xl font-semibold">
-                {t("driving.past", locale)}
-              </h2>
-            )}
-            <section className="flex flex-col gap-3 rounded-xl border border-sand-200 bg-surface p-4">
-              {mapOn && !s.ended_at && s.driver_id === profile.id ? (
-                <RouteRecorder
-                  sessionId={s.id}
-                  ownerId={profile.id}
-                  labels={recorderLabels(locale)}
-                />
+      {sp.driver ? <p className="font-semibold">{t("driving.driver", locale)}: {name(drivers, sp.driver)}</p> : null}
+      {sp.error ? <p role="alert" className="rounded-xl border border-status-overdue p-4">{t("driving.error", locale)}</p> : null}
+      {sp.saved ? <p role="status" className="text-sm text-ink-muted">{t("driving.saved", locale)}</p> : null}
+
+      <section aria-labelledby="driving-now" className="flex flex-col gap-3">
+        <h2 id="driving-now" className="text-lg font-semibold text-ink">{t("driving.active", locale)}</h2>
+        {running.length === 0 ? <p className="text-sm text-ink-muted">{t("driving.noActive", locale)}</p> : null}
+        {running.map((s) => {
+          const detail = details.find((d) => d.session_id === s.id);
+          const stopEvents = detail?.stop_events ?? [];
+          const last = stopEvents.filter((e) => e.kind === "arrive" || e.kind === "depart").at(-1);
+          const heard = [routeOf.get(s.id)?.last_at, ...(detail?.recent_events ?? []).map((e) => e.occurred_at), detail?.last_location?.occurred_at]
+            .filter((v): v is string => !!v).sort().at(-1) ?? null;
+          const stale = isStaleDrive(heard, s.started_at);
+          const visits = stopVisits(stopEvents);
+          const km = kmOf(s);
+          return (
+            <article key={s.id} className="flex flex-col gap-3 rounded-xl border border-edge-soft bg-surface p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="truncate font-semibold text-ink">{name(machines, s.machine_id)}</h3>
+                  <p className="text-sm text-ink-muted">
+                    {name(drivers, s.driver_id)} · {dateTime(s.started_at, locale)}
+                  </p>
+                  <p className="mt-1 text-sm text-ink">
+                    {t(last?.kind === "arrive" ? "driving.atLocation" : "driving.onJourney", locale)}
+                    {last?.kind === "arrive" && visits.at(-1)?.location ? `: ${visits.at(-1)?.location}` : ""}
+                    {km ? ` · ${km}` : ""}
+                  </p>
+                </div>
+                <Link href={`/driver/activity/${s.id}`} className="focus-ring -m-2 inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-medium text-ink-muted hover:text-ink">
+                  {t("drive.open", locale)} <ChevronRightIcon aria-hidden />
+                </Link>
+              </div>
+              {stale ? (
+                <div role="alert" className="rounded-lg border border-callout-warn-edge bg-callout-warn-bg p-3 text-sm text-callout-warn-ink">
+                  <p className="font-semibold">{t("drive.stale", locale).replace("{time}", dateTime(heard ?? s.started_at, locale))}</p>
+                  <p>{t("drive.staleHint", locale)}</p>
+                </div>
               ) : null}
-              <h3 className="text-lg font-semibold">
-                {name(drivers, s.driver_id)} · {name(machines, s.machine_id)}
-              </h3>
+              {mapOn && s.driver_id === profile.id ? (
+                <RouteRecorder sessionId={s.id} ownerId={profile.id} labels={recorderLabels(locale)} />
+              ) : null}
+              <div className="flex flex-wrap gap-2">
+                {form(last?.kind === "arrive" ? "depart" : "arrive", s)}
+                {form("end", s, stale ? "primary" : "secondary")}
+              </div>
               {tripOf.get(s.id) ? (
-                <Link href={`/trips/${tripOf.get(s.id)?.id}`} className="text-sm font-medium underline">
+                <Link href={`/trips/${tripOf.get(s.id)?.id}`} className="text-sm font-medium underline underline-offset-2">
                   {t("routes.openTrip", locale).replace("{n}", String(tripOf.get(s.id)?.number ?? ""))}
                 </Link>
               ) : null}
-              <p>
-                {date(s.started_at)}{" "}
-                {s.ended_at
-                  ? ` → ${date(s.ended_at)}`
-                  : ` · ${t(last?.kind === "arrive" ? "driving.atLocation" : "driving.onJourney", locale)}`}
-              </p>
-              <div className="flex flex-col gap-2 text-sm">
-                <p>{t("manualDrive.destination",locale)}: {s.destination||t("manualDrive.notRecorded",locale)}</p>
-                {s.planned_stops.length?<ol className="list-decimal pl-5" aria-label={t("manualDrive.stops",locale)}>{s.planned_stops.map((stop,i)=><li key={i}>{stop}</li>)}</ol>:null}
-                <p>{t("manualDrive.startKm",locale)}: {s.start_km??t("manualDrive.notRecorded",locale)} · {t("manualDrive.endKm",locale)}: {s.end_km??t("manualDrive.notRecorded",locale)}</p>
-                <p>{t("manualDrive.distance",locale)}: {drivingDistance(s.start_km,s.end_km)??t("manualDrive.notRecorded",locale)}</p>
-              </div>
-              {position && (
-                <p>
-                  {t("driving.location", locale)}:{" "}
-                  {position.location ?? `${position.lat}, ${position.lng}`} ·{" "}
-                  {date(position.occurred_at)}
-                </p>
-              )}
-              {!s.ended_at && (
-                <div className="flex flex-wrap gap-2">
-                  {form(last?.kind === "arrive" ? "depart" : "arrive", s)}
-                  {form("end", s)}
-                </div>
-              )}
-              {visits.map((v, i) => (
-                <p key={i} className="rounded-lg bg-sand-50 p-3">
-                  {v.location} · {date(v.arrived)} →{" "}
-                  {v.departed
-                    ? date(v.departed)
-                    : t("driving.stillHere", locale)}{" "}
-                  · {v.minutes} {t("driving.minutes", locale)}
-                </p>
-              ))}
-              <Disclosure summary={t("driving.history", locale)}>
-                <ol className="flex flex-col gap-3">
-                  {timeline.map((e) => (
-                    <li key={e.id} className="border-l-2 border-sand-200 pl-3">
-                      <p className="font-medium">
-                        {t(`driving.${e.kind}`, locale)} · {date(e.occurred_at)}
-                        {e.location ? ` · ${e.location}` : ""}
-                      </p>
-                      <p className="text-sm text-ink-muted">
-                        {t(`driving.source.${e.source}`, locale)}
-                        {e.recorded_by
-                          ? ` · ${name(drivers, e.recorded_by)}`
-                          : ""}{" "}
-                        · {t("driving.recorded", locale)} {date(e.recorded_at)}
-                      </p>
-                      {e.notes && <p>{e.notes}</p>}
-                      {e.odometer_km!=null?<p>{t("manualDrive.km",locale)}: {e.odometer_km}</p>:null}
-                      {e.destination?<p>{t("manualDrive.destination",locale)}: {e.destination}</p>:null}
-                      {e.planned_stops?.length?<ol className="list-decimal pl-5">{e.planned_stops.map((stop,i)=><li key={i}>{stop}</li>)}</ol>:null}
-                      {e.lat != null && e.lng != null && (
-                        <a
-                          className="underline"
-                          target="_blank"
-                          rel="noreferrer"
-                          href={`https://www.openstreetmap.org/?mlat=${e.lat}&mlon=${e.lng}#map=16/${e.lat}/${e.lng}`}
-                        >
-                          {t("driving.map", locale)}
-                        </a>
-                      )}
-                    </li>
-                  ))}
-                </ol>
-              </Disclosure>
-            </section>
-          </Fragment>
-        );
-      })}
+            </article>
+          );
+        })}
+      </section>
+
+      {past.length > 0 ? (
+        <section aria-labelledby="driving-past" className="flex flex-col gap-2">
+          <h2 id="driving-past" className="text-lg font-semibold text-ink">{t("driving.past", locale)}</h2>
+          <ul className="flex flex-col divide-y divide-edge-soft overflow-hidden rounded-xl border border-edge-soft bg-surface">
+            {past.map((s) => {
+              const km = kmOf(s);
+              const took = durationOf(s);
+              const trip = tripOf.get(s.id);
+              return (
+                <li key={s.id}>
+                  <Link href={`/driver/activity/${s.id}`} className="focus-ring flex min-h-[64px] items-center gap-3 px-4 py-3 hover:bg-surface-sunken">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium text-ink">{name(machines, s.machine_id)}</span>
+                      <span className="block truncate text-sm text-ink-muted">
+                        {name(drivers, s.driver_id)} · {dateTime(s.started_at, locale)}
+                        {trip ? ` · ${t("drive.tripNo", locale).replace("{n}", String(trip.number))}` : ""}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-right">
+                      <span className="block font-semibold tabular-nums text-ink">{km ?? "-"}</span>
+                      {took ? <span className="block text-xs text-ink-muted">{took}</span> : null}
+                    </span>
+                    <ChevronRightIcon className="shrink-0 text-ink-muted" aria-hidden />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
+
       <nav className="flex gap-4">
-        {page > 0 && (
-          <Link
-            className="underline"
-            href={`?${new URLSearchParams({ farm, page: String(page - 1), ...(sp.driver ? { driver: sp.driver } : {}), ...(sp.machine ? { machine: sp.machine } : {}) })}`}
-          >
+        {page > 0 ? (
+          <Link className="underline" href={`?${new URLSearchParams({ farm, page: String(page - 1), ...(sp.driver ? { driver: sp.driver } : {}), ...(sp.machine ? { machine: sp.machine } : {}) })}`}>
             {t("driving.previous", locale)}
           </Link>
-        )}
-        {closed.data?.length === 30 && (
-          <Link
-            className="underline"
-            href={`?${new URLSearchParams({ farm, page: String(page + 1), ...(sp.driver ? { driver: sp.driver } : {}), ...(sp.machine ? { machine: sp.machine } : {}) })}`}
-          >
+        ) : null}
+        {past.length === 30 ? (
+          <Link className="underline" href={`?${new URLSearchParams({ farm, page: String(page + 1), ...(sp.driver ? { driver: sp.driver } : {}), ...(sp.machine ? { machine: sp.machine } : {}) })}`}>
             {t("driving.older", locale)}
           </Link>
-        )}
+        ) : null}
       </nav>
-      {manage && (
-        <section className="rounded-xl border border-sand-200 p-4">
-          <h2 className="text-xl font-semibold">
-            {t("driving.integrations", locale)}
-          </h2>
-          <p className="mt-2 text-ink-muted">
-            {t("driving.integrationHint", locale)}
-          </p>
-          {connections.data?.map((c) => (
-            <p className="mt-3" key={c.id}>
-              {c.name} ·{" "}
-              {t(c.active ? "driving.enabled" : "driving.awaiting", locale)}
+
+      {manage ? (
+        <Disclosure summary={t("driving.integrations", locale)}>
+          <p className="text-sm text-ink-muted">{t("driving.integrationHint", locale)}</p>
+          {(connections.data as { id: string; name: string; active: boolean }[] | null)?.map((c) => (
+            <p className="mt-2 text-sm" key={c.id}>
+              {c.name} · {t(c.active ? "driving.enabled" : "driving.awaiting", locale)}
             </p>
           ))}
-          <a
-            className="mt-3 inline-block underline"
-            href={`mailto:${COMPANY.email}?subject=${encodeURIComponent("Fleetwise tracking integration quote")}`}
-          >
+          <a className="mt-3 inline-block text-sm underline" href={`mailto:${COMPANY.email}?subject=${encodeURIComponent("Fleetwise tracking integration quote")}`}>
             {t("driving.requestQuote", locale)}
           </a>
-        </section>
-      )}
+        </Disclosure>
+      ) : null}
     </PageContainer>
   );
 }
