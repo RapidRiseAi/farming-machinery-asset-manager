@@ -91,6 +91,9 @@ export function routeKm(line: [number, number][]): number {
 
 export type IncomingPoint = { lat: number; lng: number; at: string; speed?: number | null; accuracy?: number | null };
 
+/** Positions less certain than this, in metres, are not kept (cleanPoints). */
+export const MAX_FIX_ACCURACY_M = 100;
+
 /**
  * What a phone may send. Only real coordinates, no time from the future, and nothing older
  * than a day: a phone with a wrong clock must not rewrite where a vehicle was. A tracker that
@@ -111,6 +114,10 @@ export function cleanPoints(
     const { lat, lng } = p ?? {};
     if (typeof lat !== "number" || typeof lng !== "number") continue;
     if (Math.abs(lat) > 90 || Math.abs(lng) > 180 || !Number.isFinite(at) || at > newest || at < oldest) continue;
+    // A fix rougher than MAX_FIX_ACCURACY_M is a phone guessing from cell towers (one arrived at
+    // 50 km on 11 Nov 2026), not where the vehicle was: it would draw a line across the
+    // province. A point with no accuracy reported (some trackers) is kept.
+    if (typeof p?.accuracy === "number" && p.accuracy > MAX_FIX_ACCURACY_M) continue;
     out.push({
       lat,
       lng,

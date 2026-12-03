@@ -38,6 +38,8 @@ function readEnv(name) {
  * Written against the object the migration exists to create.
  */
 const PROBES = {
+  // Recorded distance per drive for the drive list (security invoker).
+  "20261203090000": "select to_regprocedure('public.driving_session_routes(uuid[])') is not null",
   // The Android app's update policy: the row and the two service-only functions.
   "20261128100000": "select to_regclass('app.native_app_releases') is not null and to_regprocedure('public.native_app_release(text)') is not null and to_regprocedure('public.native_app_release_set(uuid,text,text,text,text)') is not null",
   // A6: a vehicle moves only between sites of the same customer.
