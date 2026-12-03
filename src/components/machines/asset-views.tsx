@@ -45,7 +45,7 @@ export function AssetViews({
             className={cn(
               "focus-ring inline-flex min-h-[48px] items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-sm font-medium transition-colors sm:min-h-[40px]",
               on
-                ? "border-brand-600 bg-brand-600 text-white shadow-xs"
+                ? "border-ink bg-ink text-surface shadow-xs"
                 : "border-sand-200 bg-surface text-sand-700 hover:border-sand-300 hover:bg-sand-50",
             )}
           >

@@ -485,7 +485,10 @@ export function DashboardGrid({
         {order.length === 0 && !drag ? (
           <p className="rounded-2xl border border-dashed border-sand-300 px-6 py-12 text-center text-sand-600">{t("dash.emptyBoard", locale)}</p>
         ) : (
-          <div ref={gridRef} className="relative grid grid-cols-2 gap-4 [grid-auto-rows:72px] lg:grid-cols-12">
+          <div ref={gridRef} className="relative grid grid-cols-2 gap-3 lg:grid-cols-12 lg:gap-4 lg:[grid-auto-rows:72px]">
+            {/* Phone (3 Dec 2026): every widget is as tall as what it holds. It was a fixed number
+                of 72px rows, so an empty chart took 424px to say "nothing yet" and the board ran
+                to five screens on a near-empty business. The 72px grid is the laptop's. */}
             {/* The cells a widget can land on, shown while arranging (laptop). */}
             {editing && desktop
               ? Array.from({ length: (Math.max(bottom, 6) + 3) * GRID_COLS }, (_, i) => (
@@ -508,12 +511,11 @@ export function DashboardGrid({
               const cardStyle = item.settings.style ?? "plain";
               const style = {
                 "--x": item.x + 1, "--y": item.y + 1, "--w": item.w, "--h": item.h,
-                "--hm": small ? 2 : Math.min(item.h, def?.shape === "attention" ? 8 : 5),
                 ...swatchStyle(chosen ?? HUES[look.hue]),
               } as CSSProperties;
               const placement = cn(
                 small && !phoneFull.has(item.id) ? "col-span-1" : "col-span-2",
-                "[grid-row:span_var(--hm)] lg:[grid-column:var(--x)/span_var(--w)] lg:[grid-row:var(--y)/span_var(--h)]",
+                "lg:[grid-column:var(--x)/span_var(--w)] lg:[grid-row:var(--y)/span_var(--h)]",
               );
               // Where a lifted widget will land: the others have already made room around it.
               // The SAME <section> stays in the page, restyled: a touch keeps sending its moves
@@ -546,6 +548,7 @@ export function DashboardGrid({
                   )}
                 >
                   <FrameHeader
+                    tile={small}
                     look={look}
                     accent={!!chosen}
                     name={name}
@@ -584,14 +587,14 @@ export function DashboardGrid({
                       </span>
                     ) : null}
                   />
-                  <div className={cn("min-h-0 flex-1", editing && "pointer-events-none")}>
+                  <div data-widget-body className={cn("min-h-0 flex-1", (def?.shape === "series" || def?.shape === "breakdown") && "max-lg:h-44", editing && "pointer-events-none")}>
                     {frame?.locked ? (
                       <p className="flex h-full items-center gap-2 text-sm text-sand-600">
                         <LockIcon className="shrink-0 text-base" />
                         {frame.locked}
                       </p>
                     ) : contents[item.id] ?? (
-                      <div className="h-full animate-pulse rounded-xl bg-surface-sunken" aria-label={t("dash.loading", locale)} />
+                      <div className="h-full min-h-16 animate-pulse rounded-xl bg-surface-sunken" aria-label={t("dash.loading", locale)} />
                     )}
                   </div>
                   {editing && desktop ? (
@@ -681,19 +684,19 @@ export function DashboardGrid({
 
 /** A widget's header: its group's icon on a tint, the title (a link to its page), controls. */
 function FrameHeader({
-  look, name, href, seeAll, handle, controls, accent = false,
-}: { look: { icon: ReactNode; tone: BadgeTone }; name: string; href?: string; seeAll: string; handle?: ReactNode; controls?: ReactNode; accent?: boolean }) {
+  look, name, href, seeAll, handle, controls, accent = false, tile = false,
+}: { look: { icon: ReactNode; tone: BadgeTone }; name: string; href?: string; seeAll: string; handle?: ReactNode; controls?: ReactNode; accent?: boolean; tile?: boolean }) {
   return (
     <header className="mb-3 flex min-h-8 items-center gap-2.5">
       {handle}
       {/* A chosen card colour paints the icon too (the card carries the colour as --c). */}
-      <span aria-hidden="true" className={cn("flex size-8 shrink-0 items-center justify-center rounded-xl text-base", accent ? "viz-c viz-icon" : TONES[look.tone])}>
+      <span aria-hidden="true" className={cn("flex size-8 shrink-0 items-center justify-center rounded-xl text-base", tile && "max-lg:hidden", accent ? "viz-c viz-icon" : TONES[look.tone])}>
         {look.icon}
       </span>
-      <h2 className="line-clamp-2 min-w-0 flex-1 text-sm font-semibold text-sand-800">
+      <h2 className={cn("min-w-0 flex-1 text-sm font-semibold text-sand-800", tile ? "line-clamp-3" : "line-clamp-2")}>
         {href ? (
           <Link href={href} title={seeAll} className="focus-ring group -mx-1 inline-flex max-w-full items-center gap-0.5 rounded-md px-1 hover:text-brand-ink">
-            <span className="line-clamp-2">{name}</span>
+            <span className={tile ? "line-clamp-3" : "line-clamp-2"}>{name}</span>
             <ChevronRightIcon className="shrink-0 text-base text-sand-500 transition group-hover:translate-x-0.5 group-hover:text-brand-ink" />
           </Link>
         ) : name}
@@ -791,7 +794,7 @@ function Tray({
             onClick={() => setCat(c)}
             className={cn(
               "focus-ring inline-flex min-h-9 shrink-0 items-center rounded-full border px-3 text-sm font-medium transition",
-              cat === c ? "border-brand-600 bg-brand-600 text-white" : "border-sand-200 bg-surface text-sand-700 hover:bg-surface-hover",
+              cat === c ? "border-ink bg-ink text-surface" : "border-sand-200 bg-surface text-sand-700 hover:bg-surface-hover",
             )}
           >
             {c === "all" ? t("dash.cat.all", locale) : t(`dash.cat.${c}`, locale)}
@@ -871,7 +874,7 @@ function WidgetSettingsForm({
   };
   const chip = (on: boolean) => cn(
     "flex min-h-10 cursor-pointer items-center gap-2 rounded-full border px-3.5 text-sm font-medium transition has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-600",
-    on ? "border-brand-600 bg-brand-600 text-white" : "border-sand-300 bg-surface text-sand-800 hover:bg-surface-hover",
+    on ? "border-ink bg-ink text-surface" : "border-sand-300 bg-surface text-sand-800 hover:bg-surface-hover",
   );
   const CARD_KEYS = ["accent", "style"];
   const look = CATEGORY_LOOK[def.category];
@@ -1048,7 +1051,7 @@ function ColourPicker({
                 aria-pressed={isAuto}
                 className={cn(
                   "focus-ring inline-flex h-9 items-center gap-2 rounded-full border px-3 text-sm font-semibold",
-                  isAuto ? "border-brand-600 bg-brand-600 text-white" : "border-sand-300 text-sand-800 hover:bg-surface-hover",
+                  isAuto ? "border-ink bg-ink text-surface" : "border-sand-300 text-sand-800 hover:bg-surface-hover",
                 )}
               >
                 {auto.swatch ? dot(auto.swatch, "size-4") : null}

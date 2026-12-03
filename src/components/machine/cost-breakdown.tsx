@@ -54,7 +54,7 @@ export function CostBreakdown({
                 onClick={() => setKey(p.key)}
                 className={cn(
                   "focus-ring inline-flex min-h-10 items-center rounded-full border px-4 text-sm font-semibold transition",
-                  p.key === key ? "border-brand-600 bg-brand-600 text-white" : "border-sand-300 bg-surface text-sand-800 hover:bg-surface-hover",
+                  p.key === key ? "border-ink bg-ink text-surface" : "border-sand-300 bg-surface text-sand-800 hover:bg-surface-hover",
                 )}
               >
                 {t(`machine.dash.period.${p.key}`, locale)}

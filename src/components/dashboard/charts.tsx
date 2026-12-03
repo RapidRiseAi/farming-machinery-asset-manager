@@ -74,7 +74,7 @@ function DataTable({ caption, rows, format, locale }: { caption: string; rows: {
 }
 
 function Empty({ locale }: { locale: Lang }) {
-  return <p className="flex h-full items-center justify-center px-2 text-center text-sm text-sand-600">{t("dash.empty.chart", locale)}</p>;
+  return <p data-dash-empty className="flex h-full items-center justify-center px-2 text-center text-sm text-sand-600">{t("dash.empty.chart", locale)}</p>;
 }
 
 /** A hover tip above a mark. Shown on hover and on keyboard focus within. */
@@ -389,7 +389,7 @@ function RowLink({ href, children }: { href?: string; children: ReactNode }) {
 // == Lists =======================================================================
 
 export function ListWidget({ data, locale }: { data: ListData; locale: Lang }) {
-  if (data.rows.length === 0) return <p className="flex h-full items-center justify-center text-sm text-sand-600">{data.empty}</p>;
+  if (data.rows.length === 0) return <p data-dash-empty className="flex h-full items-center justify-center text-sm text-sand-600">{data.empty}</p>;
   return (
     <div className="flex h-full min-h-0 flex-col">
       <ul className="-mx-1.5 flex min-h-0 flex-1 flex-col divide-y divide-sand-100 overflow-y-auto">

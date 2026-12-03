@@ -529,6 +529,14 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
   .pt-safe {
     padding-top: var(--safe-top);
   }
+  /* A dashboard widget with nothing to show is one line on a phone, not a chart-sized box
+     saying so (3 Dec 2026). Charts keep their height when they have data. WebView without
+     :has() (before 105) keeps the box, which is only roomier. */
+  @media (max-width: 1023.98px) {
+    [data-widget-body]:has([data-dash-empty]) {
+      height: auto;
+    }
+  }
   /* A sticky header stops BELOW the status bar (see --safe-top), not under the clock. */
   .top-safe {
     top: var(--safe-top);

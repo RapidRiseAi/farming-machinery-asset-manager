@@ -43,7 +43,9 @@ export function Badge({ tone = "neutral", wrap = false, className, children, ...
       className={cn(
         "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
         wrap ? "min-w-0 break-words" : NO_WRAP,
-        TONES[tone],
+        // "ok" on a neutral ground (3 Dec 2026): the normal state is quiet and the green dot
+        // still says it, so the chips that call for attention are the only coloured ones.
+        tone === "ok" ? TONES.neutral : TONES[tone],
         className,
       )}
       {...props}

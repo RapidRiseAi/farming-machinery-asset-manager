@@ -104,7 +104,7 @@ export function MachineTimeline({
                 className={cn(
                   "focus-ring inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition",
                   active
-                    ? "border-brand-600 bg-brand-600 text-white"
+                    ? "border-ink bg-ink text-surface"
                     : "border-sand-200 bg-surface text-sand-700 hover:bg-surface-hover",
                 )}
               >
