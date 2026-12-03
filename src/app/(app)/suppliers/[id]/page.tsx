@@ -194,6 +194,7 @@ export default async function SupplierAccountPage({
         back={{ href: "/suppliers", label: t("supplierStatement.back", locale) }}
         badge={supplier.active ? null : <Badge tone="neutral">{t("supplier.inactive", locale)}</Badge>}
         meta={terms}
+        leadAs="text"
         lead={contact || t("supplierStatement.noContact", locale)}
         infoKey="supplierStatement"
         locale={locale}

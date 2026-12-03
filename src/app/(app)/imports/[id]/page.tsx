@@ -129,6 +129,7 @@ export default async function ImportReviewPage({ params, searchParams }: {
     <PageContainer size="narrow">
       <PageHeader
         title={batch.file_name ?? t(`imports.source.${batch.source}`, locale)}
+        leadAs="text"
         lead={open ? t("imports.reviewLead", locale) : undefined}
         locale={locale}
         back={{ href: "/imports", label: t("imports.title", locale) }}

@@ -676,6 +676,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
       <PageHeader
         title={t("machines.title", locale)}
         meta={headerMeta}
+        leadAs="text"
         lead={hasFullFleetGrant ? t("permissions.fullFleetActive", locale) : undefined}
         infoKey="machines"
         locale={locale}

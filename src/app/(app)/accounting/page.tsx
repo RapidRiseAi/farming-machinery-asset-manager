@@ -137,6 +137,7 @@ export default async function AccountingPage({
     <PageContainer>
       <PageHeader
         title={t("accounting.title", locale)}
+        leadAs="text"
         lead={
           subjectName
             ? t("accounting.leadFor", locale).replace("{name}", subjectName)

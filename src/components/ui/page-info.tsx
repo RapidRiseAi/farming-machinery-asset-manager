@@ -35,7 +35,10 @@ export function PageInfo({
   tourLabel,
   headingId = "page-info-title",
   triggerClassName,
+  iconOnly = false,
 }: {
+  /** Just the ⓘ (beside a page title); `buttonLabel` becomes its spoken name. */
+  iconOnly?: boolean;
   content: PageInfoContent;
   buttonLabel: string;
   closeLabel: string;
@@ -55,17 +58,22 @@ export function PageInfo({
           forbids icon-only controls. It stays compact by WHERE it sits instead: in
           `PageHeader` it lives on the line under the title, so it never takes width from
           the h1 on a 360px phone. The 48px hit area stays. */}
+      {/* 3 Dec 2026: beside a page title it is the ⓘ alone (founder: info icons, not text, to
+          save space). Its name is still spoken, and the tap area is still the full 44px. */}
       <button
         type="button"
         aria-haspopup="dialog"
+        aria-label={iconOnly ? buttonLabel : undefined}
         onClick={() => setOpen(true)}
         className={cn(
-          "focus-ring inline-flex min-h-[48px] shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-ink-muted hover:bg-sand-100 hover:text-ink sm:min-h-[40px]",
+          iconOnly
+            ? "focus-ring -m-2.5 inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full text-ink-muted hover:text-ink"
+            : "focus-ring inline-flex min-h-[48px] shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-ink-muted hover:bg-sand-100 hover:text-ink sm:min-h-[40px]",
           triggerClassName,
         )}
       >
         <InfoIcon className="text-lg" />
-        {buttonLabel}
+        {iconOnly ? null : buttonLabel}
       </button>
 
       <Overlay open={open} onClose={() => setOpen(false)} align="responsive" labelledBy={headingId}>

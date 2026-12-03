@@ -14,11 +14,14 @@ export function PageInfoButton({
   infoKey,
   locale,
   className,
+  iconOnly = false,
 }: {
   infoKey: string;
   locale: Lang;
   /** Placement only (margins). Prefer `PageHeader`'s `infoKey`, which places it for you. */
   className?: string;
+  /** Just the ⓘ beside a title (PageHeader); the words become its spoken label. */
+  iconOnly?: boolean;
 }) {
   const note = t(`pageInfo.${infoKey}Note`, locale);
   return (
@@ -36,6 +39,7 @@ export function PageInfoButton({
       tourLabel={t("tour.restart", locale)}
       headingId={`info-${infoKey}`}
       triggerClassName={className}
+      iconOnly={iconOnly}
     />
   );
 }

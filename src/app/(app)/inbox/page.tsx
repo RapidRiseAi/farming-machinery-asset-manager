@@ -177,6 +177,7 @@ export default async function InboxPage({
         infoKey="inbox"
         locale={locale}
         meta={split}
+        leadAs="text"
         lead={
           actionItems.length === 0
             ? t("inbox.subtitle", locale)

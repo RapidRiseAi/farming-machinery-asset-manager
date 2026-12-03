@@ -73,6 +73,7 @@ export default async function CloseAccountPage({
       </div>
       <PageHeader
         title={t("closure.title", locale)}
+        leadAs="text"
         lead={t("closure.lead", locale).replace("{business}", () => farm?.name ?? "")}
       />
       <Flash tone="error" message={errorMessage(sp.error, locale)} />

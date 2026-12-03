@@ -126,6 +126,7 @@ export default async function NotificationsPage({
     <PageContainer size="narrow">
       <PageHeader
         title={t("notifications.title", locale)}
+        leadAs="text"
         lead={prefsSummary(prefs, farmSettings, locale)}
         meta={
           unreadCount > 0

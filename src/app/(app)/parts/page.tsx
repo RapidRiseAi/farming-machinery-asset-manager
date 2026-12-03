@@ -186,6 +186,7 @@ export default async function PartsPage({ searchParams }: { searchParams: Promis
         title={t("parts.title", locale)}
         infoKey="parts"
         locale={locale}
+        leadAs="text"
         lead={
           <>
             {t("parts.subtitle", locale)}

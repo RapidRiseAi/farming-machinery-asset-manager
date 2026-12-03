@@ -4,6 +4,7 @@ import type { Lang } from "@/lib/i18n";
 import { cn } from "./cn";
 import { ChevronLeftIcon } from "./icons";
 import { PageInfoButton } from "./page-info-button";
+import { InfoTip } from "./info-tip";
 import { Card } from "./card";
 import { Disclosure } from "./disclosure";
 import { Table } from "./table";
@@ -164,8 +165,17 @@ type InfoProps =
 export type PageHeaderProps = InfoProps & {
   /** The page's name. Always the page's one h1. */
   title: ReactNode;
-  /** One sentence under the title: what this screen is, or what to do here. */
+  /**
+   * One sentence about the screen. Behind an ⓘ beside the title by default (3 Dec 2026: a phone
+   * screen opens on what the person came to do, the explanation is one tap away). Pages with an
+   * `infoKey` already have their own fuller explanation there, so their lead is not repeated.
+   */
   lead?: ReactNode;
+  /**
+   * "text" keeps the lead visible under the title. Only for a lead that carries live facts the
+   * person acts on: a count of decisions and their value, a shortage, whose books, a contact.
+   */
+  leadAs?: "info" | "text";
   /** A short fact on the line under the title: a date, a count, a farm name. */
   meta?: ReactNode;
   /** A status badge for the thing this page is about (a StatusBadge, a Badge). */
@@ -223,6 +233,7 @@ export type PageHeaderProps = InfoProps & {
 export function PageHeader({
   title,
   lead,
+  leadAs = "info",
   meta,
   badge,
   actions,
@@ -233,13 +244,16 @@ export function PageHeader({
   infoKey,
   locale,
 }: PageHeaderProps) {
-  // Negative margins keep the 48px hit area while the line itself stays text height, and
-  // line the icon up with the title's left edge.
+  // One ⓘ beside the title (3 Dec 2026): the page's own explanation when it has one, else its
+  // lead. Icon-only with a spoken label and the full tap area; it used to be an "ⓘ What is this?"
+  // line plus a paragraph under every title, the first thing on every phone screen.
   const info =
     infoKey && locale ? (
-      <PageInfoButton infoKey={infoKey} locale={locale} className="-mx-2 -my-3 sm:-my-2" />
+      <PageInfoButton infoKey={infoKey} locale={locale} iconOnly />
+    ) : lead && leadAs === "info" ? (
+      <InfoTip>{lead}</InfoTip>
     ) : null;
-  const metaRow = badge || meta || info;
+  const metaRow = badge || meta;
 
   return (
     <header className={cn("flex min-w-0 flex-col gap-3", className)}>
@@ -247,28 +261,26 @@ export function PageHeader({
 
       <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          {menu ? (
-            <div className="flex min-w-0 items-start justify-between gap-3">
-              <h1 id={titleId} className="min-w-0 break-words text-2xl font-bold tracking-tight text-brand-ink">
+          <div className="flex min-w-0 items-start justify-between gap-3">
+            {/* Neutral ink: the brand green is kept for the one action that matters on the
+                screen and for where you are, so it still means something (3 Dec 2026). */}
+            <div className="flex min-w-0 items-start gap-1.5">
+              <h1 id={titleId} className="min-w-0 break-words text-2xl font-bold tracking-tight text-ink">
                 {title}
               </h1>
-              <div className="shrink-0">{menu}</div>
+              {info ? <span className="mt-0.5 shrink-0 sm:mt-1">{info}</span> : null}
             </div>
-          ) : (
-            <h1 id={titleId} className="min-w-0 break-words text-2xl font-bold tracking-tight text-brand-ink">
-              {title}
-            </h1>
-          )}
+            {menu ? <div className="shrink-0">{menu}</div> : null}
+          </div>
 
           {metaRow ? (
             <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-muted">
               {badge}
               {meta ? <span className="min-w-0 break-words">{meta}</span> : null}
-              {info}
             </div>
           ) : null}
 
-          {lead ? <p className="mt-1 max-w-prose text-sm text-ink-muted">{lead}</p> : null}
+          {lead && leadAs === "text" ? <p className="mt-1 max-w-prose text-sm text-ink-muted">{lead}</p> : null}
         </div>
 
         {actions ? (
