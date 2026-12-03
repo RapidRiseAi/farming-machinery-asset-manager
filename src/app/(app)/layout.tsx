@@ -48,6 +48,7 @@ import { SupportBanner } from "@/components/support-banner";
 import { SiteSwitcher, SiteSwitcherChip } from "@/components/ui/site-switcher";
 import { LanguageSwitcher } from "@/components/ui/language-switcher";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { TextSizeControl } from "@/components/preferences/text-size-control";
 import { SyncStatus } from "@/components/offline/sync-status";
 import { Tour } from "@/components/tour";
 import { tourFor } from "@/lib/tour";
@@ -563,6 +564,12 @@ export default async function AppLayout({
   const signOutLabel = t("nav.signOut", locale);
   const languageLabel = t("nav.language", locale);
   const themeLabel = t("nav.appearance", locale);
+  const textSizeLabels = {
+    small: t("account.textSmall", locale),
+    normal: t("account.textNormal", locale),
+    large: t("account.textLarge", locale),
+    larger: t("account.textLarger", locale),
+  };
   const themeLabels = {
     system: t("nav.themeSystem", locale),
     light: t("nav.themeLight", locale),
@@ -651,6 +658,11 @@ export default async function AppLayout({
         <span className="text-sm font-medium text-sand-800">{themeLabel}</span>
         <ThemeToggle label={themeLabel} labels={themeLabels} />
       </div>
+      {/* Text size one tap from anywhere (3 Dec 2026), not only on /account. */}
+      <div className="flex items-center justify-between gap-3 px-1 py-1">
+        <span className="text-sm font-medium text-sand-800">{t("account.textSize", locale)}</span>
+        <TextSizeControl compact label={t("account.textSize", locale)} labels={textSizeLabels} />
+      </div>
       <AssistantSafeSignOutForm action={signOut} locale={locale}>
         <SubmitButton look="menuItem">
           <SignOutIcon className="text-xl text-sand-500" />
@@ -691,6 +703,11 @@ export default async function AppLayout({
       <div className="flex items-center justify-between gap-3 px-3 py-1">
         <span className="text-base font-medium text-sand-800">{themeLabel}</span>
         <ThemeToggle label={themeLabel} labels={themeLabels} />
+      </div>
+      {/* Text size one tap from anywhere (3 Dec 2026), not only on /account. */}
+      <div className="flex items-center justify-between gap-3 px-1 py-1">
+        <span className="text-sm font-medium text-sand-800">{t("account.textSize", locale)}</span>
+        <TextSizeControl compact label={t("account.textSize", locale)} labels={textSizeLabels} />
       </div>
       <AssistantSafeSignOutForm action={signOut} locale={locale}>
         <SubmitButton

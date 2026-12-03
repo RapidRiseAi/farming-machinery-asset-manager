@@ -460,6 +460,7 @@ export default async function AccountPage({
             <TextSizeControl
               label={t("account.textSize", locale)}
               labels={{
+                small: t("account.textSmall", locale),
                 normal: t("account.textNormal", locale),
                 large: t("account.textLarge", locale),
                 larger: t("account.textLarger", locale),

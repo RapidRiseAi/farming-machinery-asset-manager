@@ -332,6 +332,10 @@ body {
 /* Text size on this device, chosen on /account and stamped on <html> before paint.
    Scaling the ROOT font size grows every rem in the type scale together, so headings,
    body and spacing keep their proportions. Touch floors are px and stay floors. */
+/* Smaller (3 Dec 2026): more on a small phone's screen, for someone who reads it easily. */
+html[data-text="small"] {
+  font-size: 87.5%;
+}
 html[data-text="large"] {
   font-size: 112.5%;
 }
@@ -342,7 +346,7 @@ html[data-text="larger"] {
    14px secondary text is not the size of a phone's on a 27-inch screen. A person's own
    choice above still wins. */
 @media (min-width: 1536px) {
-  html:not([data-text="large"]):not([data-text="larger"]) {
+  html:not([data-text="small"]):not([data-text="large"]):not([data-text="larger"]) {
     font-size: 106.25%;
   }
 }

@@ -5,7 +5,7 @@ import { cn } from "@/components/ui/cn";
 import { TEXT_SIZE_KEY, TEXT_SIZES, type TextSize } from "./text-size";
 
 /**
- * Standard, Large or Largest text on THIS device.
+ * Smaller, Standard, Large or Largest text on THIS device (Smaller added 3 Dec 2026).
  *
  * For reading a phone in the sun or without reading glasses. It sets `data-text` on
  * <html>, which globals.css maps to a larger root font size, so every rem-based size
@@ -19,10 +19,13 @@ export function TextSizeControl({
   label,
   labels,
   className,
+  compact = false,
 }: {
   label: string;
   labels: Record<TextSize, string>;
   className?: string;
+  /** Just the sample letters, each named for a screen reader: for the account menu. */
+  compact?: boolean;
 }) {
   const [size, setSize] = useState<TextSize>("normal");
   const [ready, setReady] = useState(false);
@@ -34,7 +37,7 @@ export function TextSizeControl({
     } catch {
       // Storage blocked: the standard size, which is what the page already shows.
     }
-    if (stored === "large" || stored === "larger") setSize(stored);
+    if (stored === "small" || stored === "large" || stored === "larger") setSize(stored);
     setReady(true);
   }, []);
 
@@ -64,17 +67,19 @@ export function TextSizeControl({
             key={s}
             type="button"
             aria-pressed={pressed}
+            aria-label={compact ? labels[s] : undefined}
             onClick={() => apply(s)}
             className={cn(
-              "focus-ring inline-flex min-h-[48px] items-center gap-2 rounded-md px-3 font-medium transition-colors sm:min-h-[40px]",
+              "focus-ring inline-flex min-h-[48px] items-center justify-center gap-2 rounded-md font-medium transition-colors sm:min-h-[40px]",
+              compact ? "min-w-[44px] px-2" : "px-3",
               pressed ? "bg-surface text-ink shadow-xs" : "text-ink-muted hover:text-ink",
             )}
           >
             {/* A sample "A" at each step, so the choice shows its own size. */}
-            <span aria-hidden className={cn("font-semibold", i === 0 ? "text-sm" : i === 1 ? "text-base" : "text-lg")}>
+            <span aria-hidden className={cn("font-semibold", ["text-xs", "text-sm", "text-base", "text-lg"][i] ?? "text-lg")}>
               A
             </span>
-            <span className="text-sm">{labels[s]}</span>
+            {compact ? null : <span className="text-sm">{labels[s]}</span>}
           </button>
         );
       })}

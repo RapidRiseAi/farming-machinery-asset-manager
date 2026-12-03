@@ -3,6 +3,8 @@ import Link from "next/link";
 import { num } from "@/lib/format";
 import { t, type Lang } from "@/lib/i18n";
 import { routeSegments, segmentsKm } from "@/lib/map-data";
+import { thinSegments } from "@/lib/drive";
+import { readAll } from "@/lib/supabase/read-all";
 import { kmCheck, offRouteSegments, type LngLat } from "@/lib/routing/geometry";
 import { googleMapsLink, wazeLink, type Stop } from "@/lib/routing/links";
 import { SETTING_NUMBERS } from "@/lib/settings";
@@ -75,16 +77,18 @@ export async function TripRouteCard({
       .select("waypoints, geometry, distance_m, duration_s, provider")
       .eq("trip_id", trip.id)
       .maybeSingle(),
+    // Every position, page by page: the API stops at 1 000 rows without saying so, which cut a
+    // two-hour route to its first twenty minutes (3 Dec 2026). The trip's own drive when it has
+    // one; else the vehicle over the trip's time (a tracker's points carry no drive).
     trip.started_at
-      ? supabase
-          .from("asset_positions")
-          .select("lat, lng, recorded_at")
-          .eq("machine_id", trip.machine_id)
-          .gte("recorded_at", trip.started_at)
-          .lte("recorded_at", until)
-          .order("recorded_at")
-          .limit(5000)
-      : Promise.resolve({ data: [], error: null }),
+      ? readAll<{ id: string; lat: number; lng: number; recorded_at: string }>(() => {
+          const q = supabase.from("asset_positions").select("id, lat, lng, recorded_at");
+          return (trip.driving_session_id
+            ? q.eq("session_id", trip.driving_session_id)
+            : q.eq("machine_id", trip.machine_id).gte("recorded_at", trip.started_at as string).lte("recorded_at", until)
+          ).order("recorded_at");
+        })
+      : Promise.resolve({ data: [], error: null, truncated: false }),
     supabase.from("farms").select("settings").eq("id", trip.farm_id).maybeSingle(),
   ]);
   const route = must(routeRes, "trip:route") as SavedRoute | null;
@@ -114,7 +118,8 @@ export async function TripRouteCard({
 
   const lines: MapLine[] = [
     ...(route ? [{ id: "planned", kind: "planned" as const, coords: route.geometry }] : []),
-    ...driven.map((coords, i) => ({ id: `driven-${i}`, kind: "driven" as const, coords })),
+    // Thinned for drawing only; the distance above is measured on every position.
+    ...thinSegments(driven).map((coords, i) => ({ id: `driven-${i}`, kind: "driven" as const, coords })),
   ];
   const markers: MapMarker[] = stops.map((s, i) => ({
     id: `stop-${i}`,

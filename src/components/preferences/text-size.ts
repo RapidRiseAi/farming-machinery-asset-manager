@@ -4,7 +4,7 @@
  * Component can import it.
  */
 export const TEXT_SIZE_KEY = "fleetwise:text-size";
-export const TEXT_SIZES = ["normal", "large", "larger"] as const;
+export const TEXT_SIZES = ["small", "normal", "large", "larger"] as const;
 export type TextSize = (typeof TEXT_SIZES)[number];
 
 /**
@@ -12,4 +12,4 @@ export type TextSize = (typeof TEXT_SIZES)[number];
  * scale the root font size, and the whole rem-based type scale with it, without a jump
  * after hydration. Wrapped so blocked storage falls through to the standard size.
  */
-export const TEXT_SIZE_BOOTSTRAP = `try{var s=localStorage.getItem('${TEXT_SIZE_KEY}');if(s==='large'||s==='larger')document.documentElement.setAttribute('data-text',s)}catch(e){}`;
+export const TEXT_SIZE_BOOTSTRAP = `try{var s=localStorage.getItem('${TEXT_SIZE_KEY}');if(s==='small'||s==='large'||s==='larger')document.documentElement.setAttribute('data-text',s)}catch(e){}`;
