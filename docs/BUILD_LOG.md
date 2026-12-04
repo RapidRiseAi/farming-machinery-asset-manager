@@ -6292,3 +6292,54 @@ signal and battery; the app should detect a new version and block until it is up
   (`7902eef`, main 16:11 UTC). The live probe now opens the sheet on /faults and checks
   the ring is inside the row and its top edge is uncovered: it FAILED on the build before
   the fix and passed after (28 of 28). Test farm created and removed again.
+
+## 3 and 4 December 2026: drives keep their route, the phone UI decluttered, a Supabase API outage
+
+The founder: location tracking did not work as intended (record the route driven, save it, see the
+cost afterwards); the phone UI felt cluttered with too much green and tips on every card; info
+icons instead; font size options; the driver and route pages and the dashboard felt overwhelming;
+research other products' complaints and fix it without breaking anything.
+
+- **Tracking, measured on production.** The founder's farm had 5 035 positions from one drive on
+  30 November (about 10 m accuracy, ~260 km in 2 h 15 min). The drive stayed open until 3 December
+  (never ended), there was nowhere to see a drive's route (the drive list printed only typed
+  odometer readings; the route was drawn on a trip's page alone, and the drive had no trip), the
+  trip route card read `.limit(5000)` which the API caps at 1 000 rows (the first ~20 minutes), and
+  an 11 November fix at 50 km accuracy had been kept.
+- **Built:** `src/lib/drive.ts` (summary by the map's gap rules, moving time, speeds, thinning for
+  drawing, the cost of a drive: fuel from the vehicle's own fill-ups at recent prices plus upkeep per
+  km over a year, a forgotten-drive test), tests including the three-day hole;
+  `/driver/activity/[id]` (map, distance, time, moving, speeds, odometer, cost for cost viewers,
+  stops and history, end drive with the last-moved time prefilled for a forgotten drive); the drive
+  list rebuilt (running drives with next actions and "Still driving?" after 3 hours of silence; one
+  tappable row per past drive with recorded km and duration; trackers folded away); migration
+  `20261203090000` `driving_session_routes` (distance per drive in SQL by the same rules, security
+  invoker; `supabase/tests/drive_routes.sql`); trip route card reads every position by its drive
+  (`readAll`), thinned only for drawing; `cleanPoints` drops fixes rougher than 100 m.
+- **Research** (Capterra, G2, app store reviews of Fleetio, Samsara, Motive; NN/g, Tableau and
+  design-system guidance): mobile must equal desktop, state must be obvious, 3 to 5 numbers on a
+  phone dashboard with problems first, help behind a tap-to-open info icon (never vital task
+  information), the brand colour as a rare accent, 44 to 48 px targets.
+- **UI changes:** `InfoTip` (toggletip); `PageHeader` puts the page's explanation (`infoKey`) or its
+  lead behind one icon beside the title, `leadAs="text"` keeps live-fact leads visible (8 pages);
+  titles in ink; selected pills and toggles in ink across seven components; an ok status chip is
+  neutral with its green dot; text size gains Smaller (87.5%) and sits in the account menu and the
+  More sheet; the phone dashboard sizes widgets by content (an empty chart was 424 px; empty ones
+  are one line via `data-dash-empty` and `:has()`), number tiles drop the decorative icon so titles
+  read whole; trips has one action with the reports in More.
+- **Gates:** typecheck, 1 314 unit tests, i18n parity and keys, errors, dashes, design lint,
+  security inventory, ESLint on all 31 changed files (via `lintText`: `next lint` exited 4 with no
+  output on the list), the new SQL suite on PGlite.
+- **Outage, 3 to 4 December.** Sentry: "whatsapp worker failed" 3 Dec 20:33 UTC, "Timed out
+  acquiring connection from connection pool" in the nightly job, PGRST003 on `/home` and `/login`;
+  UptimeRobot: health 503. Measured 4 Dec ~20:00 UTC: every pg_net call to `/api/cron/whatsapp`
+  answered 503 (359 in the six hours `net._http_response` keeps); Supabase REST timed out on any
+  table while Auth answered and a direct Postgres connection answered at once (13 of 60
+  connections, no waiting locks, 56 MB database). PostgREST held only its `LISTEN "pgrst"`
+  connection (since 15 Oct) and opened no pool connection in 30 s of sampling. Ending that
+  connection made it reconnect at once but answer PGRST002 (cannot load the schema cache); NOTIFY
+  reload config and reload schema did not help. Diagnosis: PostgREST's pool wedged. Needs a project
+  restart from the dashboard (no management token on this machine). Emailed the founder with the
+  steps and the launch list (Resend, delivered).
+- **Not done:** the release of this round waits for the API; the vehicle list, forms and the rest
+  of the pages are the next design round; ui_check and the live probe run after the release.
