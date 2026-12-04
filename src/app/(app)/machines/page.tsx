@@ -444,7 +444,8 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
     const s = svcByMachine.get(m.id);
     if (!s) {
       const look =
-        "inline-flex items-center gap-1 rounded-full border border-dashed border-sand-300 px-2.5 py-1 text-xs font-medium text-brand-ink";
+        // Neutral ink (3 Dec 2026): an invitation on every unplanned vehicle, not the page's main action.
+        "inline-flex items-center gap-1 rounded-full border border-dashed border-sand-300 px-2.5 py-1 text-xs font-medium text-ink-muted";
       return linked ? (
         <Link
           href={withTab(detailHref(m.id), "servicing")}
@@ -481,7 +482,8 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
           {m.current_reading_date
             ? t("machines.readWhen", locale).replace("{when}", relativeDate(m.current_reading_date, locale))
             : t("machines.neverRead", locale)}
-          {isStale(m) ? <Badge tone="warning">{t("machines.stale", locale)}</Badge> : null}
+          {/* "Never read" already says it; Stale is for a reading that has grown old. */}
+          {isStale(m) && m.current_reading_date ? <Badge tone="warning">{t("machines.stale", locale)}</Badge> : null}
         </span>
       </span>
     );
