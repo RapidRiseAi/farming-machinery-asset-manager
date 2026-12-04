@@ -327,6 +327,8 @@ echo "==> running retention schedule tests (dry run while off, warnings, holds, 
 pg "$DB" < "$ROOT/supabase/tests/retention_schedules.sql"
 echo "==> running drive route tests (distance per drive by the map's rules, under each person's row rules)"
 pg "$DB" < "$ROOT/supabase/tests/drive_routes.sql"
+echo "==> running API watchdog tests (when it restarts the project, and that only the scheduler runs it)"
+pg "$DB" < "$ROOT/supabase/tests/api_watchdog.sql"
 echo "==> running app version tests (the service key only, Rapid Rise sets it, versions and link checked)"
 pg "$DB" < "$ROOT/supabase/tests/native_app_releases.sql"
 echo "==> running final isolation tests (catalogue: row security, anon, read policies, pinned search paths; people against the new tables; switched-off sessions; scenarios 37 and 38)"

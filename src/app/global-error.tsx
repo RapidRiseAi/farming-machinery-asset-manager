@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { reportClientError } from "@/lib/client-report";
+import { isOutageDigest } from "@/lib/outage";
 
 /**
  * The last boundary: an error in the ROOT layout itself.
@@ -25,9 +26,13 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  // The database not answering (4 Dec 2026: the signed-in layout's profile read failed with
+  // PGRST003 for hours): said as an outage, in both languages, with no code to send us. Already
+  // reported on the server, so not again from here.
+  const down = isOutageDigest(error.digest);
   useEffect(() => {
-    reportClientError(error, "root-layout");
-  }, [error]);
+    if (!down) reportClientError(error, "root-layout");
+  }, [error, down]);
 
   return (
     <html lang="en">
@@ -58,13 +63,31 @@ export default function GlobalError({
           >
             FLEETWISE
           </p>
-          <h1 style={{ margin: ".5rem 0 0", fontSize: "1.35rem", lineHeight: 1.3 }}>
-            The app did not start
-          </h1>
-          <p style={{ margin: ".75rem 0 0", color: "#6b6356", fontSize: ".95rem", lineHeight: 1.6 }}>
-            Something went wrong on our side, not yours, and nothing you entered has been lost.
-            Try again, if it keeps happening, the farm office can send us the code below.
-          </p>
+          {down ? (
+            <>
+              <h1 style={{ margin: ".5rem 0 0", fontSize: "1.35rem", lineHeight: 1.3 }}>
+                FLEETWISE is down for a moment
+              </h1>
+              <p style={{ margin: ".75rem 0 0", color: "#6b6356", fontSize: ".95rem", lineHeight: 1.6 }}>
+                Something on our side is not answering. Your data is safe, and the system restarts
+                itself; this usually takes a few minutes. Try again shortly.
+              </p>
+              <p lang="af" style={{ margin: ".75rem 0 0", color: "#6b6356", fontSize: ".95rem", lineHeight: 1.6 }}>
+                FLEETWISE is tydelik onbeskikbaar. Iets aan ons kant antwoord nie. Jou data is veilig,
+                en die stelsel herbegin homself; dit duur gewoonlik &apos;n paar minute. Probeer binnekort weer.
+              </p>
+            </>
+          ) : (
+            <>
+              <h1 style={{ margin: ".5rem 0 0", fontSize: "1.35rem", lineHeight: 1.3 }}>
+                The app did not start
+              </h1>
+              <p style={{ margin: ".75rem 0 0", color: "#6b6356", fontSize: ".95rem", lineHeight: 1.6 }}>
+                Something went wrong on our side, not yours, and nothing you entered has been lost.
+                Try again, if it keeps happening, the farm office can send us the code below.
+              </p>
+            </>
+          )}
           <div style={{ marginTop: "1.25rem", display: "flex", gap: ".6rem", flexWrap: "wrap" }}>
             <button
               type="button"
@@ -102,7 +125,7 @@ export default function GlobalError({
               Go to my home screen
             </a>
           </div>
-          {error.digest ? (
+          {error.digest && !down ? (
             <p
               style={{
                 margin: "1.25rem 0 0",

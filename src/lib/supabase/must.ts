@@ -1,4 +1,5 @@
 import { captureError } from "@/lib/observability";
+import { OUTAGE_DIGEST } from "@/lib/outage";
 
 /**
  * A read that failed is a failure, not an empty table.
@@ -14,12 +15,27 @@ import { captureError } from "@/lib/observability";
  * (`readAll`'s `truncated`) is reported but still used: the largest farms get a report,
  * and we hear that it was cut short.
  */
+/**
+ * Whether a failed read means the database is not answering at all, rather than a refusal or a
+ * bad query: PostgREST could not connect (PGRST000, PGRST001), could not load its schema cache
+ * (PGRST002), or waited too long for a connection (PGRST003), or the request never got an answer.
+ * 3 and 4 December 2026 were PGRST003 and PGRST002 for hours.
+ */
+export function isOutage(cause: { message?: string; code?: string } | null | undefined): boolean {
+  if (!cause) return false;
+  if (cause.code && /^PGRST00[0-3]$/.test(cause.code)) return true;
+  return !cause.code && /fetch failed|failed to fetch|timed? ?out|ECONNRESET|ECONNREFUSED|ETIMEDOUT|AbortError|aborted/i.test(cause.message ?? "");
+}
+
 export class ReadFailed extends Error {
   readonly code: string | null;
+  /** Set for an outage, so the error screens say "we are down for a moment" (Next keeps a set digest). */
+  readonly digest?: string;
   constructor(where: string, cause: { message?: string; code?: string }) {
     super(`${where}: read failed (${cause.code ?? "no code"})`);
     this.name = "ReadFailed";
     this.code = cause.code ?? null;
+    if (isOutage(cause)) this.digest = `${OUTAGE_DIGEST}:${cause.code || "no-answer"}`;
   }
 }
 

@@ -6661,7 +6661,9 @@
     "connectionBody": "Ons het nie van die bediener teruggehoor nie. Wat jy gestoor het, het dalk deurgegaan en dalk nie, so kyk na die bladsy voordat jy dit weer invoer.",
     "checkPage": "Kyk na die bladsy",
     "updatedTitle": "FLEETWISE is opgedateer terwyl hierdie skerm oop was",
-    "updatedBody": "Wat jy pas gestuur het, het dus nie deurgegaan nie, en niks is gestoor nie. Laai die skerm weer en voer dit dan weer in."
+    "updatedBody": "Wat jy pas gestuur het, het dus nie deurgegaan nie, en niks is gestoor nie. Laai die skerm weer en voer dit dan weer in.",
+    "downTitle": "FLEETWISE is tydelik onbeskikbaar",
+    "downBody": "Iets aan ons kant antwoord nie. Jou data is veilig, en die stelsel herbegin homself; dit duur gewoonlik 'n paar minute. Probeer binnekort weer."
   },
   "appUpdate": {
     "title": "'n Nuwe weergawe van die FLEETWISE-toep is gereed",

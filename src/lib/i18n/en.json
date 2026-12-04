@@ -6661,7 +6661,9 @@
     "connectionBody": "We did not hear back from the server. What you were saving may or may not have gone through, so check the page before you enter it again.",
     "checkPage": "Check the page",
     "updatedTitle": "FLEETWISE was updated while this screen was open",
-    "updatedBody": "So what you just sent did not go through, and nothing was saved. Reload the screen, then enter it again."
+    "updatedBody": "So what you just sent did not go through, and nothing was saved. Reload the screen, then enter it again.",
+    "downTitle": "FLEETWISE is down for a moment",
+    "downBody": "Something on our side is not answering. Your data is safe, and the system restarts itself; this usually takes a few minutes. Try again shortly."
   },
   "appUpdate": {
     "title": "A new version of the FLEETWISE app is ready",

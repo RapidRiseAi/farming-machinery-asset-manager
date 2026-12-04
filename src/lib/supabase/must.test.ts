@@ -77,3 +77,20 @@ test("no head-only count is passed to must() or soft()", () => {
   }
   assert.deepEqual(found, [], "check the read with must(read, where), then use read.count");
 });
+
+test("an outage is marked for the error screens; a refusal or a bad query is not (4 Dec 2026)", async () => {
+  const { isOutage, ReadFailed } = await import("./must");
+  const { isOutageDigest } = await import("../outage");
+  for (const code of ["PGRST000", "PGRST001", "PGRST002", "PGRST003"]) {
+    assert.equal(isOutage({ code, message: "x" }), true, code);
+    assert.equal(isOutageDigest(new ReadFailed("auth:profile", { code, message: "x" }).digest), true, `${code} digest`);
+  }
+  assert.equal(isOutage({ message: "TypeError: fetch failed" }), true, "no answer at all");
+  assert.equal(isOutage({ message: "The operation was aborted due to timeout" }), true);
+  for (const cause of [{ code: "42501", message: "permission denied" }, { code: "PGRST116", message: "0 rows" }, { code: "23505", message: "duplicate" }, { message: "something else" }]) {
+    assert.equal(isOutage(cause), false, JSON.stringify(cause));
+    assert.equal(new ReadFailed("x", cause).digest, undefined);
+  }
+  assert.equal(isOutageDigest("12345"), false);
+  assert.equal(isOutageDigest(undefined), false);
+});

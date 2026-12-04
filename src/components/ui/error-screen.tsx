@@ -8,6 +8,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { WarningIcon } from "@/components/ui/icons";
 import { reportClientError } from "@/lib/client-report";
 import { isConnectionFailure } from "@/lib/single-flight";
+import { isOutageDigest } from "@/lib/outage";
 import { t, locales, defaultLocale, type Locale } from "@/lib/i18n";
 
 /**
@@ -48,6 +49,8 @@ export function ErrorScreen({
   // `as unknown`: the check is a type guard, and narrowing `error` would leave the rest of this
   // component believing no other error can reach it.
   const updated: boolean = unstable_isUnrecognizedActionError(error as unknown);
+  // The database is not answering (4 Dec 2026): say so plainly, and that the data is safe.
+  const down = isOutageDigest(error.digest);
 
   useEffect(() => {
     const lang = document.documentElement.lang.slice(0, 2);
@@ -58,8 +61,9 @@ export function ErrorScreen({
     setConnection(isConnectionFailure(error, navigator.onLine !== false));
     console.error(error);
     // Expected after every release, and the person is told what to do: not a fault to report.
-    if (!updated) reportClientError(error, area);
-  }, [error, area, updated]);
+    // Expected, or already reported on the server (an outage): not a fault to report again.
+    if (!updated && !down) reportClientError(error, area);
+  }, [error, area, updated, down]);
 
   if (updated) {
     return (
@@ -83,6 +87,22 @@ export function ErrorScreen({
       reset();
     });
   };
+
+  if (down) {
+    return (
+      <div data-error-boundary={area} data-error-kind="outage" role="alert" className="mx-auto flex w-full max-w-lg flex-col gap-4 px-4 py-6">
+        <Card>
+          <h1 className="text-lg font-bold text-sand-950">{t("appError.downTitle", locale)}</h1>
+          <p className="mt-1 text-sm text-sand-600">{t("appError.downBody", locale)}</p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button type="button" variant="primary" onClick={() => window.location.reload()}>
+              {t("offline.retry", locale)}
+            </Button>
+          </div>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     // `data-error-boundary` is for the gates (ui_check, spam_check), not for the person.

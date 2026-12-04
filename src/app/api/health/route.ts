@@ -80,6 +80,16 @@ export async function GET(request: Request) {
     problems.push(err instanceof Error ? err.message : "database unreachable");
   }
 
+  // The API watchdog (20261204090000): not armed without its token, and any restart it made in
+  // the last day, so a self-healed outage is still seen. Warnings, never a failed health check.
+  if (routes !== null) {
+    const { data: watchdog } = await createServiceClient().rpc("api_watchdog_status");
+    const w = watchdog as { armed?: boolean; restarts_24h?: number; would_have_restarted_24h?: number } | null;
+    if (w && !w.armed) warnings.push("watchdog_not_armed");
+    if (w && (w.restarts_24h ?? 0) > 0) warnings.push(`watchdog_restarted_24h:${w.restarts_24h}`);
+    if (w && (w.would_have_restarted_24h ?? 0) > 0) warnings.push("watchdog_would_have_restarted");
+  }
+
   const crons = Object.entries(EXPECTED).map(([route, maxHours]) => {
     const row = routes?.find((r) => r.route === route);
     const hours = row?.hours_since == null ? null : Number(row.hours_since);

@@ -38,6 +38,8 @@ function readEnv(name) {
  * Written against the object the migration exists to create.
  */
 const PROBES = {
+  // The API watchdog: its log, its decision and the health read.
+  "20261204090000": "select to_regclass('app.api_watchdog_events') is not null and to_regprocedure('app.api_watchdog_tick()') is not null and to_regprocedure('public.api_watchdog_status()') is not null",
   // Recorded distance per drive for the drive list (security invoker).
   "20261203090000": "select to_regprocedure('public.driving_session_routes(uuid[])') is not null",
   // The Android app's update policy: the row and the two service-only functions.
