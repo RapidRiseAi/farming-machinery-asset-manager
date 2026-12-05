@@ -6363,3 +6363,11 @@ research other products' complaints and fix it without breaking anything.
   km, 2 h 0 min); the drive page draws the route and fits it (with software WebGL; headless
   Chrome without it shows only the pins), 125.5 km, 2 h, 63 km/h, top 99; the phone dashboard
   went from 4 091 px to 2 201 px tall with every tile title whole.
+- **5 December, before the founder's phone test.** The watchdog token is in Vault and works: a
+  read of the project through the Management API from inside the database answered 200,
+  ACTIVE_HEALTHY; health no longer warns `watchdog_not_armed`. `RR_ADMIN_PASSWORD` is in no
+  `.env.local` on this machine. Release step 6 was NOT run: the upload lock would refuse four
+  server-side uploads that still use the person's session (expense receipt at create, add-vehicle
+  photo, checklist photos, finance document fallback), and `billing_change_plan` is still called by
+  Rapid Rise admin's plan change. RELEASE-NOTES step 6 now says so and what must change first.
+  Founder emailed the Paystack live switch-over guide (Resend, delivered).

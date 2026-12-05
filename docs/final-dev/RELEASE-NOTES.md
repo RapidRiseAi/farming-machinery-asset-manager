@@ -56,6 +56,15 @@ combined review (FOUNDER-DECISIONS-PENDING). The steps below are the plan, not a
    `update app.upload_settings set enforce_reserved_paths = true, updated_at = now();`
    Then drop the two superseded change functions A2 left for the old screens
    (`billing_change_quota`, `billing_change_plan`) in a follow-up migration.
+   **Superseded 5 Dec 2026, do NOT run step 6 as written.** Switching the lock on would refuse
+   four server-side uploads that still write with the person's own session into locked buckets:
+   the expense receipt chosen in the create form (`uploadReceipt`, partner-receipts), the
+   add-vehicle photo (`uploadMachinePhotoDataUrl`), checklist photos
+   (`uploadChecklistPhotoDataUrl`) and the finance document fallback (`uploadFinanceDocument`).
+   Move those to the service client after their own checks (or to the pipeline), with tests,
+   first. And `billing_change_plan` is still called by Rapid Rise admin's plan change
+   (`changeSubscriptionPlan`, admin/billing/actions.ts): it stays. `billing_change_quota` has no
+   caller left and may go, with `changeQuota` in service.ts and its entries in the lockdown suite.
 7. **Website:** publish the A5 branch only with the founder's approval, together with or after the app (the website now sends `equipment` to sign-up).
 
 ## 4. Flags and settings, as released
