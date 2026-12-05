@@ -191,7 +191,7 @@ export function Overlay({
       onKeyDown={handleKeyDown}
     >
       <div
-        className="absolute inset-0 bg-sand-950/40 backdrop-blur-[1px]"
+        className="absolute inset-0 bg-sand-950/35 backdrop-blur-[2px]"
         onClick={onClose}
         aria-hidden
       />
@@ -206,9 +206,9 @@ export function Overlay({
           "relative z-10 w-full bg-surface shadow-pop outline-none",
           align === "center" && "max-w-lg rounded-2xl animate-scale-in",
           align === "bottom" &&
-            "max-h-[85vh] overflow-y-auto rounded-t-2xl pb-safe animate-slide-up",
+            "max-h-[85vh] overflow-y-auto rounded-t-3xl pb-safe animate-slide-up",
           align === "responsive" &&
-            "max-h-[90vh] overflow-y-auto rounded-t-2xl pb-safe animate-slide-up sm:max-h-[85vh] sm:rounded-2xl sm:pb-0 sm:animate-scale-in",
+            "max-h-[90vh] overflow-y-auto rounded-t-3xl pb-safe animate-slide-up sm:max-h-[85vh] sm:rounded-2xl sm:pb-0 sm:animate-scale-in",
           // Exactly one desktop width utility reaches the class list, so there is
           // nothing for Tailwind's emission order to arbitrate.
           align === "responsive" && (wide ? "sm:max-w-2xl" : "sm:max-w-lg"),
@@ -235,7 +235,7 @@ function DialogHeader({
 }) {
   return (
     <div className="flex items-center justify-between gap-3 border-b border-sand-100 px-5 py-3.5">
-      <h2 id={titleId} className="text-base font-semibold text-sand-900">
+      <h2 id={titleId} className="text-lg font-semibold tracking-tight text-ink">
         {title}
       </h2>
       <button

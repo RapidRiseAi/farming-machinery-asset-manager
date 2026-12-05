@@ -73,8 +73,31 @@ function DataTable({ caption, rows, format, locale }: { caption: string; rows: {
   );
 }
 
+/**
+ * An empty chart or list (5 Dec 2026): a faint ghost of what will fill it, with the message
+ * on top, so a large empty box on a laptop reads as "waiting for data", not as broken. On a
+ * phone the ghost is hidden and the widget becomes a one-line row (globals.css).
+ */
+export function DashEmpty({ text, ghost = "chart" }: { text: string; ghost?: "chart" | "list" }) {
+  return (
+    <div data-dash-empty className="relative flex h-full min-h-16 items-center justify-center">
+      <div aria-hidden="true" className="absolute inset-x-0 inset-y-2 flex flex-col justify-between max-lg:hidden">
+        {ghost === "chart"
+          ? [0, 1, 2, 3].map((i) => <span key={i} className="h-px bg-sand-200/70" />)
+          : [64, 48, 56].map((w, i) => (
+              <span key={i} className="flex items-center gap-3">
+                <span className="size-7 shrink-0 rounded-lg bg-sand-100" />
+                <span className="h-2.5 rounded-full bg-sand-100" style={{ width: `${w}%` }} />
+              </span>
+            ))}
+      </div>
+      <p className="relative rounded-full bg-surface px-3 py-1 text-center text-sm text-ink-muted">{text}</p>
+    </div>
+  );
+}
+
 function Empty({ locale }: { locale: Lang }) {
-  return <p data-dash-empty className="flex h-full items-center justify-center px-2 text-center text-sm text-sand-600">{t("dash.empty.chart", locale)}</p>;
+  return <DashEmpty text={t("dash.empty.chart", locale)} />;
 }
 
 /** A hover tip above a mark. Shown on hover and on keyboard focus within. */
@@ -112,7 +135,7 @@ export function KpiTile({
     <div className="flex h-full min-h-0 items-center gap-3">
       <div className="min-w-0 flex-1">
       <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-        <p className={cn("truncate font-bold tabular-nums tracking-tight text-sand-950", large ? "text-4xl xl:text-5xl" : "text-3xl xl:text-4xl")}>
+        <p className={cn("truncate font-semibold tabular-nums tracking-tight text-ink", large ? "text-4xl xl:text-5xl" : "text-3xl xl:text-4xl")}>
           {formatValue(data.value, data.format, locale)}
         </p>
         {data.delta && deltaText ? (
@@ -389,7 +412,7 @@ function RowLink({ href, children }: { href?: string; children: ReactNode }) {
 // == Lists =======================================================================
 
 export function ListWidget({ data, locale }: { data: ListData; locale: Lang }) {
-  if (data.rows.length === 0) return <p data-dash-empty className="flex h-full items-center justify-center text-sm text-sand-600">{data.empty}</p>;
+  if (data.rows.length === 0) return <DashEmpty text={data.empty} ghost="list" />;
   return (
     <div className="flex h-full min-h-0 flex-col">
       <ul className="-mx-1.5 flex min-h-0 flex-1 flex-col divide-y divide-sand-100 overflow-y-auto">

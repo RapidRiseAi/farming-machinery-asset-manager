@@ -31,7 +31,7 @@ export default async function NotFound() {
       </span>
 
       <div className="flex flex-col gap-3">
-        <h1 className="text-2xl font-bold tracking-tight text-ink">
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">
           {t("notFound.title", locale)}
         </h1>
         {/* Says plainly that this is not the reader's fault. A 404 in a work tool

@@ -903,7 +903,7 @@ export default async function MachineDetailPage({
           primaryPhotoUrl ? (
             <Photo src={primaryPhotoUrl} alt={machine.name} size="detail" priority className="h-20 w-20 sm:h-24 sm:w-24" />
           ) : (
-            <span className="flex h-20 w-20 items-center justify-center text-4xl text-white/90 sm:h-24 sm:w-24">
+            <span className="flex h-20 w-20 items-center justify-center text-4xl text-ink-subtle sm:h-24 sm:w-24">
               <MachinesIcon />
             </span>
           )
@@ -918,15 +918,21 @@ export default async function MachineDetailPage({
         actions={
           <>
 
-            {/* The page's one gold button (the brand's call to action), on the green banner. */}
+            {/* The page's one primary action (5 Dec 2026: green on the white banner). */}
             {canJob ? (
-              <NewJobCard {...jobCreation} triggerVariant="accent" />
+              <NewJobCard {...jobCreation} triggerVariant="primary" />
             ) : null}
             {isOutOfService && canEdit ? (
               <form action={returnMachineToService}>
                 <input type="hidden" name="id" value={machine.id} />
                 <SubmitButton variant="secondary">{t("machine.returnToService", locale)}</SubmitButton>
               </form>
+            ) : null}
+            {/* Report before More (5 Dec 2026): the menu is the last thing in the row. */}
+            {canReportFault ? (
+              <Link href={`/faults?report=1&machine=${machine.id}`} className={buttonVariants({ variant: "secondary" })}>
+                {t("faults.report", locale)}
+              </Link>
             ) : null}
             {/* The machine's own actions, in one menu titled with the machine. "View all"
                 opened a one-item menu, while Edit machine was the last card on the fifth
@@ -1010,11 +1016,6 @@ export default async function MachineDetailPage({
                 {t("machine.machineFile", locale)}
               </DownloadLink>
             </ActionMenu>
-            {canReportFault ? (
-              <Link href={`/faults?report=1&machine=${machine.id}`} className={buttonVariants({ variant: "secondary" })}>
-                {t("faults.report", locale)}
-              </Link>
-            ) : null}
           </>
         }
       />
@@ -1076,15 +1077,26 @@ export default async function MachineDetailPage({
                 <Card id="meter-reading" className="scroll-mt-24">
                   <CardHeader><CardTitle>{t("machine.meterHistory", locale)}</CardTitle></CardHeader>
                   <MeterGraph readings={readings} unit={machine.meter_type} title={t("machine.meterHistory", locale)} locale={locale} />
+                  {/* A dialog, like every other capture form (5 Dec 2026): three fields sat open
+                      on the page at rest. Same offline-capable form and action. */}
                   {canAddReading ? (
-                    <OfflineForm action={addReading} type="log_reading" scope="app" locale={locale} className="mt-3 flex flex-wrap items-end gap-2">
+                    <div className="mt-3">
+                    <DialogForm
+                      trigger={t(machine.meter_type === "km" ? "machines.logKm" : "machines.logHours", locale)}
+                      triggerVariant="primary"
+                      title={t(machine.meter_type === "km" ? "machines.logKm" : "machines.logHours", locale)}
+                      description={machine.name}
+                      closeLabel={closeLabel}
+                      size="md"
+                    >
+                    <OfflineForm action={addReading} type="log_reading" scope="app" locale={locale}>
                       <RequestIdInput action="readings:add" />
                       <input type="hidden" name="machine_id" value={machine.id} />
                       <input type="hidden" name="farm_id" value={machine.farm_id} />
+                      <DialogFields columns={1}>
                       <Field
                         label={`${t("machine.newReading", locale)} (${meterUnit(machine.meter_type, locale)})`}
                         htmlFor="reading"
-                        className="w-full sm:w-64"
                         hint={machine.current_reading != null
                           ? t("machine.lastReadingHint", locale)
                             .replace("{reading}", readingText(machine.current_reading))
@@ -1106,10 +1118,13 @@ export default async function MachineDetailPage({
                           </Select>
                         </Field>
                       ) : null}
-                      <SubmitButton variant="primary">
-                        {t(machine.meter_type === "km" ? "machines.logKm" : "machines.logHours", locale)}
-                      </SubmitButton>
+                      </DialogFields>
+                      <DialogActions cancelLabel={cancelLabel}>
+                        <SubmitButton variant="primary">{t("machine.log", locale)}</SubmitButton>
+                      </DialogActions>
                     </OfflineForm>
+                    </DialogForm>
+                    </div>
                   ) : null}
                   {readings.length > 0 ? (
                     <ul className="mt-3 flex flex-col divide-y divide-sand-100 text-sm">

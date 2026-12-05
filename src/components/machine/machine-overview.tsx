@@ -7,7 +7,7 @@ import type { SeriesPoint } from "@/lib/dashboard/compute";
 import { HUES } from "@/lib/dashboard/palettes";
 import type { TimelineEvent } from "@/lib/machine-timeline";
 import { SeriesChart, Sparkline } from "@/components/dashboard/charts";
-import { TONES, StatusPill, type BadgeTone } from "@/components/ui/badge";
+import { StatusPill, type BadgeTone } from "@/components/ui/badge";
 import { cn } from "@/components/ui/cn";
 import { CalendarIcon, CashIcon, ChevronRightIcon, FaultsIcon, FuelIcon, TrendingIcon } from "@/components/ui/icons";
 import { MachineTimeline } from "@/components/machine-timeline";
@@ -23,27 +23,26 @@ import { CostBreakdown, type CostPeriod } from "./cost-breakdown";
 export function MachineHero({
   title, subtitle, photo, status, chips, note, actions,
 }: { title: string; subtitle: string; photo: ReactNode; status: ReactNode; chips: (string | null)[]; note?: string | null; actions: ReactNode }) {
+  // A white card since 5 Dec 2026 (premium overhaul): the photo and name lead, the state
+  // follows as quiet chips, the actions sit under a hairline. It was a dark green gradient
+  // with a gold button, the loudest block in the product.
   return (
-    <section className="overflow-hidden rounded-3xl bg-gradient-to-br from-brand-700 via-brand-800 to-brand-950 p-4 text-white shadow-soft sm:p-6">
-      <div className="flex min-w-0 flex-wrap items-center gap-4 sm:gap-6">
-        <div className="shrink-0 overflow-hidden rounded-2xl bg-white/10 ring-2 ring-white/20">{photo}</div>
-        <div className="flex min-w-0 flex-1 flex-col gap-3">
-          {/* The page's title lives here, as on the AutoVault vehicle page: the banner says what
-              the machine is, then how it is, then what to do. */}
-          <div className="min-w-0">
-            <h1 className="break-words text-2xl font-bold tracking-tight text-white sm:text-3xl">{title}</h1>
-            {subtitle ? <p className="mt-0.5 text-sm font-medium text-white/85 sm:text-base">{subtitle}</p> : null}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
+    <section className="rounded-3xl border border-sand-200 bg-surface p-4 shadow-card sm:p-6">
+      <div className="flex min-w-0 items-start gap-4 sm:gap-6">
+        <div className="shrink-0 overflow-hidden rounded-2xl bg-sand-100 ring-1 ring-sand-200">{photo}</div>
+        <div className="min-w-0 flex-1">
+          <h1 className="break-words text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{title}</h1>
+          {subtitle ? <p className="mt-1 text-sm text-ink-muted sm:text-base">{subtitle}</p> : null}
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             {status}
             {chips.filter(Boolean).map((c) => (
-              <span key={c} className="rounded-full bg-white/10 px-3 py-1 text-sm font-medium text-white ring-1 ring-white/25">{c}</span>
+              <span key={c} className="rounded-full bg-sand-100 px-2.5 py-1 text-xs font-medium text-ink-muted">{c}</span>
             ))}
           </div>
-          {note ? <p className="max-w-prose text-sm text-white/90">{note}</p> : null}
-          <div className="flex flex-wrap gap-2">{actions}</div>
         </div>
       </div>
+      {note ? <p className="mt-3 max-w-prose text-sm text-ink-muted">{note}</p> : null}
+      <div className="mt-4 flex flex-wrap gap-2 border-t border-sand-200 pt-4">{actions}</div>
     </section>
   );
 }
@@ -51,8 +50,9 @@ export function MachineHero({
 function TileHead({ icon, tone, label }: { icon: ReactNode; tone: BadgeTone; label: string }) {
   return (
     <div className="mb-3 flex items-center gap-2.5">
-      <span aria-hidden="true" className={cn("flex size-9 shrink-0 items-center justify-center rounded-xl text-lg", TONES[tone])}>{icon}</span>
-      <span className="text-sm font-semibold text-sand-700">{label}</span>
+      {/* Neutral icons (5 Dec 2026): four tiles in four tints competed; the label names it. */}
+      <span aria-hidden="true" data-tone={tone} className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sand-100 text-base text-ink-muted max-sm:hidden">{icon}</span>
+      <span className="min-w-0 text-sm font-medium text-ink-muted">{label}</span>
     </div>
   );
 }
@@ -67,7 +67,7 @@ function Tile({ href, children }: { href?: string; children: ReactNode }) {
 }
 
 const Big = ({ children, tone }: { children: ReactNode; tone?: string }) => (
-  <p className={cn("text-3xl font-bold tabular-nums tracking-tight", tone ?? "text-sand-950")}>{children}</p>
+  <p className={cn("text-2xl font-semibold tabular-nums tracking-tight sm:text-3xl", tone ?? "text-ink")}>{children}</p>
 );
 
 export type MachineDashboardProps = {
@@ -96,7 +96,7 @@ export function MachineDashboard(p: MachineDashboardProps) {
   return (
     <div className="grid grid-cols-1 gap-4">
       {/* The four things asked first: how far it has gone, when it is due, what it costs, what it burns. */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {p.meter ? (
           <Tile href={p.meter.href}>
             <TileHead icon={<TrendingIcon />} tone="brand" label={p.meter.label} />
@@ -154,8 +154,8 @@ export function MachineDashboard(p: MachineDashboardProps) {
           {p.quick.map((q, i) => {
             const body = (
               <>
-                <dt className="text-sm font-semibold text-sand-700">{q.label}</dt>
-                <dd className={cn("mt-0.5 text-2xl font-bold tabular-nums", q.tone ? QUICK_TONE[q.tone] : "text-sand-950")}>{q.value}</dd>
+                <dt className="text-xs font-medium text-ink-muted">{q.label}</dt>
+                <dd className={cn("mt-0.5 text-xl font-semibold tabular-nums", q.tone ? QUICK_TONE[q.tone] : "text-ink")}>{q.value}</dd>
               </>
             );
             const cls = cn("px-4 py-3", i > 0 && "sm:border-l sm:border-sand-100", i % 2 === 1 && "border-l border-sand-100", i > 1 && "border-t border-sand-100 sm:border-t-0");
@@ -201,8 +201,8 @@ function ChartCard({
   return (
     <section className="flex flex-col rounded-2xl border border-sand-200 bg-surface p-4 shadow-card">
       <header className="mb-3 flex items-center gap-2.5">
-        <span aria-hidden="true" className={cn("flex size-9 shrink-0 items-center justify-center rounded-xl text-lg", TONES[tone])}>{icon}</span>
-        <h2 className="min-w-0 flex-1 text-base font-bold text-sand-900">{title}</h2>
+        <span aria-hidden="true" data-tone={tone} className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sand-100 text-base text-ink-muted">{icon}</span>
+        <h2 className="min-w-0 flex-1 text-base font-semibold text-ink">{title}</h2>
         <Link href={href} className="focus-ring inline-flex shrink-0 items-center gap-0.5 rounded-md text-sm font-semibold text-brand-ink hover:underline">
           {more}
           <ChevronRightIcon className="text-base" />

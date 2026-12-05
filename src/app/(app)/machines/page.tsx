@@ -551,28 +551,28 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
     );
   };
 
-  /**
-   * The card's picture. A real photo leads at a size a driver recognises; with no photo
-   * a small type tile stands in, so an empty 132px box no longer truncates every name.
-   * `alt=""` is correct here and only here: the card names the machine in adjacent text.
-   */
-  const cardVisual = (m: MachineRow) => {
-    const url = photoUrlByMachine.get(m.id);
-    if (!url) {
-      return (
-        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-surface-sunken text-ink-subtle ring-1 ring-edge-soft">
-          <MachinesIcon className="text-2xl" />
-        </span>
-      );
-    }
+  /** The phone list's picture: the photo when there is one, else a quiet type tile. */
+  const listThumb = (m: MachineRow) => (
+    <Photo
+      src={photoUrlByMachine.get(m.id)}
+      alt=""
+      size="thumb"
+      className="h-14 w-14 shrink-0 rounded-xl ring-1 ring-sand-200"
+      placeholder={<MachinesIcon className="text-2xl text-ink-subtle" />}
+    />
+  );
+
+  /** The reading in one quiet phrase for the phone row: "1 800 hours, 3 days ago". */
+  const readingLine = (m: MachineRow) => {
+    if (m.meter_type === "none") return null;
     return (
-      <Photo
-        src={url}
-        alt=""
-        size="card"
-        className="h-24 w-24 shrink-0 rounded-xl ring-1 ring-edge-soft sm:h-[132px] sm:w-[132px]"
-        placeholder={<MachinesIcon className="text-4xl text-ink-subtle" />}
-      />
+      <span className="inline-flex min-w-0 items-center gap-1.5">
+        <span className="tabular-nums">
+          {m.current_reading != null ? meterReading(m.current_reading, m.meter_type, locale) : t("machines.noReading", locale)}
+          {m.current_reading_date ? `, ${relativeDate(m.current_reading_date, locale)}` : null}
+        </span>
+        {isStale(m) && m.current_reading_date ? <Badge tone="warning">{t("machines.stale", locale)}</Badge> : null}
+      </span>
     );
   };
 
@@ -626,8 +626,8 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
   );
 
   const headerActions = canEdit ? (
-    <div className="flex w-full items-center gap-2 sm:w-auto">
-      <Link href={view === "equipment" ? "/machines/new?profile=equipment" : "/machines/new"} className={buttonVariants({ variant: "primary", className: "flex-1 sm:flex-none" })}>
+    <div className="flex items-center gap-2">
+      <Link href={view === "equipment" ? "/machines/new?profile=equipment" : "/machines/new"} className={buttonVariants({ variant: "primary" })}>
         <PlusIcon className="text-lg" />
         {t("machines.add", locale)}
       </Link>
@@ -779,27 +779,28 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
         />
       ) : (
         <>
-          {/* Mobile: a driver recognises the green John Deere long before he reads
-              "JD 6120", so a real photo leads; the name gets two lines, not an ellipsis. */}
-          <ul className="flex flex-col gap-2.5 lg:hidden">
+          {/* Mobile (5 Dec 2026): one grouped list, a row per vehicle, the way the best phone
+              apps list things. Each vehicle was its own card with a big tile, two pills and a
+              full-width button (and, through a padding clash, a frame inside a frame). The
+              photo still leads, so a driver knows the green John Deere before reading "JD
+              6120"; the name, what it is, its status and reading follow; Log sits at the right. */}
+          <ul className="divide-y divide-sand-200 overflow-hidden rounded-2xl border border-sand-200 bg-surface shadow-card lg:hidden">
             {machines.map((m) => (
-              <li key={m.id}>
-                <Card className="p-0">
-                  <Link href={detailHref(m.id)} className="focus-ring flex gap-3 rounded-xl p-3">
-                    {cardVisual(m)}
-                    <div className="flex min-w-0 flex-1 flex-col">
-                      <p className="line-clamp-2 break-words text-base font-semibold leading-snug text-sand-900">{m.name}</p>
-                      <p className="mt-0.5 line-clamp-2 break-words text-sm text-sand-500">{subtitle(m, true)}</p>
-                      <div className="mt-2 text-sm">{readingCell(m)}</div>
-                      <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-2.5">
-                        <MachineStatus value={m.status} locale={locale} />
-                        {serviceCell(m, false)}
-                      </div>
+              <li key={m.id} className="flex items-center gap-3 pr-3">
+                <Link href={detailHref(m.id)} className="focus-ring flex min-w-0 flex-1 items-center gap-3 rounded-xl py-3 pl-3">
+                  {listThumb(m)}
+                  <div className="min-w-0 flex-1">
+                    <p className="line-clamp-2 break-words font-semibold leading-snug text-ink">{m.name}</p>
+                    <p className="mt-0.5 truncate text-sm text-ink-muted">{subtitle(m, true)}</p>
+                    <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
+                      <MachineStatus value={m.status} locale={locale} />
+                      {svcByMachine.get(m.id) ? <ServiceStatus value={svcByMachine.get(m.id)!} locale={locale} /> : null}
+                      {readingLine(m)}
                     </div>
-                  </Link>
-                  {/* Outside the card's link: a button inside an `<a>` is invalid HTML. */}
-                  {canLog(m) ? <div className="px-3 pb-3">{logReading(m, "card")}</div> : null}
-                </Card>
+                  </div>
+                </Link>
+                {/* Outside the row's link: a button inside an `<a>` is invalid HTML. */}
+                {canLog(m) ? <div className="shrink-0">{logReading(m, "row")}</div> : null}
               </li>
             ))}
           </ul>

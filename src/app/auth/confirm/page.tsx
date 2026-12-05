@@ -38,7 +38,7 @@ export default async function ConfirmSignInPage({
     <PublicShell locale={locale} languageSwitch={false}>
       <div className="pt-4 sm:pt-10">
         <div className="rounded-2xl border border-sand-200 bg-surface p-6 shadow-xs">
-          <h1 className="text-2xl font-bold tracking-tight text-ink">{app(t("authConfirm.title", locale))}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">{app(t("authConfirm.title", locale))}</h1>
           <p className="mt-2 text-sand-700">{t(token ? "authConfirm.body" : "authConfirm.broken", locale)}</p>
           {token ? (
             <form action={confirmSignIn} className="mt-6">

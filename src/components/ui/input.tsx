@@ -4,9 +4,10 @@ import { cn } from "./cn";
 // text-base (16px) avoids the iOS zoom-on-focus. 48px is the floor on a phone, the
 // same floor the buttons hold, stepping down to 44px once there is a mouse.
 export const controlBase =
-  "block w-full min-h-[48px] sm:min-h-[44px] rounded-lg border border-sand-300 bg-surface px-3 text-base text-sand-900 " +
-  "placeholder:text-sand-400 shadow-xs transition-colors " +
-  "focus:border-brand-500 focus-ring disabled:cursor-not-allowed disabled:bg-sand-100 disabled:opacity-70 " +
+  "block w-full min-h-[48px] sm:min-h-[44px] rounded-xl border border-sand-300 bg-surface px-3.5 text-base text-ink " +
+  "placeholder:text-sand-400 shadow-xs transition-[border-color,box-shadow] " +
+  // A soft green halo on focus (5 Dec 2026), as well as the ring for keyboard focus.
+  "focus:border-brand-500 focus:shadow-[0_0_0_4px_rgb(0_87_44/0.12)] focus-ring disabled:cursor-not-allowed disabled:bg-sand-100 disabled:opacity-70 " +
   "aria-[invalid=true]:border-status-overdue";
 
 export type InputProps = InputHTMLAttributes<HTMLInputElement> & {

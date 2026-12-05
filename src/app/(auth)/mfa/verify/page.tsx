@@ -36,7 +36,7 @@ export default async function MfaVerifyPage({ searchParams }: { searchParams: Pr
   return (
     <PublicShell locale={locale}>
       <div className="pt-4 sm:pt-10">
-        <h1 className="text-2xl font-bold tracking-tight text-ink">{t("mfa.verifyTitle", locale)}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">{t("mfa.verifyTitle", locale)}</h1>
         <p className="mt-1.5 text-sand-600">{t("mfa.verifyBody", locale)}</p>
       </div>
       <div className="mt-5 rounded-2xl border border-sand-200 bg-surface p-5 shadow-xs sm:p-6">

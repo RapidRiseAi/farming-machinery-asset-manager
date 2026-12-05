@@ -70,7 +70,7 @@ export function Table({
 export function Thead({ className, ...props }: HTMLAttributes<HTMLTableSectionElement>) {
   return (
     <thead
-      className={cn("border-b border-edge", className)}
+      className={cn("border-b border-sand-200", className)}
       {...props}
     />
   );

@@ -118,7 +118,7 @@ const twSrcPath = join(ROOT, "tailwind.config.ts");
 const files = existsSync(SRC) ? walk(SRC) : [];
 const rel = (p) => relative(ROOT, p).split(sep).join("/");
 /** The one spelling of an (app) page title. See rule 10. */
-const PAGE_TITLE = "text-2xl font-bold tracking-tight text-ink";
+const PAGE_TITLE = "text-2xl font-semibold tracking-tight text-ink";
 
 const violations = [];
 const add = (rule, file, line, detail) =>
@@ -404,12 +404,13 @@ const CONTRACT = [
   ["status-due on cream", "#8a5e05", BRAND.cream, 4.5],
   ["status-overdue on cream", "#b3201f", BRAND.cream, 4.5],
   ["status-ok on cream", BRAND.green, BRAND.cream, 4.5],
-  // The green sidebar (globals.css --nav*): every ink it carries, on its ground.
-  ["sidebar row text on the nav ground", "#c9e2d5", "#014524", 4.5],
-  ["sidebar heading on the nav ground", "#97c8ad", "#014524", 4.5],
-  ["sidebar selected text on the nav ground", BRAND.white, "#014524", 4.5],
-  ["sidebar gold notch on the nav ground", "#eeb423", "#014524", 3.0],
-  ["black on the gold nav badge", BRAND.black, BRAND.gold, 4.5],
+  // The light sidebar (globals.css --nav*, since 5 Dec 2026): every ink it carries, on its
+  // ground #f6f5f1; the selected row is a white key, its icon the brand green.
+  ["sidebar row text on the nav ground", "#504d46", "#f6f5f1", 4.5],
+  ["sidebar heading on the nav ground", "#6b685f", "#f6f5f1", 4.5],
+  ["sidebar selected text on its white key", BRAND.charcoal, BRAND.white, 4.5],
+  ["sidebar selected icon on its white key", BRAND.green, BRAND.white, 3.0],
+  ["page ground still tells apart from a white card edge", "#e5e2db", BRAND.white, 1.2],
 
   // == The dark theme ========================================================
   //
@@ -455,7 +456,7 @@ const CONTRACT = [
   ["dark: status-overdue as text on surface", dk("status-overdue"), dk("surface"), 4.5],
   ["dark: sidebar row text on the nav ground", dk("nav-muted"), dk("nav"), 4.5],
   ["dark: sidebar heading on the nav ground", dk("nav-heading"), dk("nav"), 4.5],
-  ["dark: sidebar gold notch on the nav ground", dk("nav-accent"), dk("nav"), 3.0],
+  ["dark: sidebar selected icon on the nav ground", dk("nav-accent"), dk("nav"), 3.0],
 ];
 const contrastFails = CONTRACT.filter(([, a, b, need]) => ratio(a, b) < need);
 

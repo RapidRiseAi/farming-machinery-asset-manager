@@ -28,7 +28,7 @@ export default async function TestAccountPage() {
   return (
     <PublicShell locale={locale}>
       <div className="pt-4 sm:pt-10">
-        <h1 className="text-2xl font-bold tracking-tight text-ink">{t("testAccount.title", locale)}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">{t("testAccount.title", locale)}</h1>
         <p className="mt-1.5 text-sand-600">{t("testAccount.body", locale)}</p>
       </div>
       <form action={signOut} className="mt-6 text-center">

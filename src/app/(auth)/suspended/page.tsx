@@ -87,7 +87,7 @@ export default async function SuspendedPage({
       </div>
 
       <div className="rounded-2xl border border-sand-300 bg-surface p-6">
-        <h1 className="text-2xl font-bold tracking-tight text-ink">{t("suspended.title", locale)}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">{t("suspended.title", locale)}</h1>
         <p className="mt-2 text-sand-700">{t(more ? "suspended.leadMany" : "suspended.lead", locale)}</p>
 
         {bill?.paying && bill.payCents > 0 ? (

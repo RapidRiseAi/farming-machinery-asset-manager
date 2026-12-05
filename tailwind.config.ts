@@ -245,6 +245,8 @@ const config: Config = {
         edge: {
           DEFAULT: "rgb(var(--edge) / <alpha-value>)",
           soft: "rgb(var(--edge-soft) / <alpha-value>)",
+          /** Buttons and chips: lighter than a control border, their words identify them. */
+          mid: "rgb(var(--edge-mid) / <alpha-value>)",
         },
         // == The gold accent, as tokens rather than fixed steps ============
         //    `gold-*` above is hardcoded hex and cannot follow the theme, while
@@ -313,6 +315,7 @@ const config: Config = {
         card: "var(--shadow-card)",
         soft: "var(--shadow-soft)",
         pop: "var(--shadow-pop)",
+        btn: "var(--shadow-btn)",
         // Gold focus/selected glow, the accent used as emphasis, not as text.
         gold: "0 0 0 3px rgb(234 165 12 / 0.28)",
       },

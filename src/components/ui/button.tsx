@@ -7,7 +7,7 @@ export type ButtonSize = "sm" | "md" | "lg";
 
 const VARIANTS: Record<ButtonVariant, string> = {
   primary:
-    "bg-brand-600 text-white shadow-xs hover:bg-brand-700 active:bg-brand-800 disabled:bg-brand-600/50",
+    "bg-brand-600 text-white shadow-btn hover:bg-brand-700 active:bg-brand-800 disabled:bg-brand-600/50 disabled:shadow-none",
   /**
    * The FLEETWISE Gold call to action.
    *
@@ -22,9 +22,11 @@ const VARIANTS: Record<ButtonVariant, string> = {
   accent:
     "bg-gold-500 text-accent-on-fill shadow-xs hover:bg-gold-400 active:bg-gold-600 active:text-white disabled:bg-gold-500/50",
   secondary:
-    "bg-surface text-sand-800 border border-sand-300 shadow-xs hover:bg-sand-50 active:bg-sand-100 disabled:opacity-50",
+    // A white key with a quiet edge (5 Dec 2026). It wore the 3:1 control border, which drew a
+    // heavy dark outline round every secondary action; its words identify it, not its edge.
+    "bg-surface text-ink border border-edge-mid shadow-xs hover:border-sand-300/70 hover:bg-surface-hover active:bg-sand-100 disabled:opacity-50",
   ghost:
-    "bg-transparent text-sand-700 hover:bg-sand-100 active:bg-sand-200 disabled:opacity-50",
+    "bg-transparent text-ink-muted hover:bg-sand-100 hover:text-ink active:bg-sand-200 disabled:opacity-50",
   /**
    * Destructive. The ink flips WITH the fill, white on the deep red in light
    * (6.68:1), black on the lighter red in dark (6.34:1). A fixed `text-white`
@@ -67,7 +69,7 @@ export function buttonVariants({
   className?: string;
 } = {}): string {
   return cn(
-    "inline-flex select-none items-center justify-center whitespace-nowrap rounded-lg font-medium",
+    "inline-flex select-none items-center justify-center whitespace-nowrap rounded-xl font-semibold",
     "transition-colors focus-ring disabled:cursor-not-allowed",
     VARIANTS[variant],
     SIZES[size],

@@ -6371,3 +6371,42 @@ research other products' complaints and fix it without breaking anything.
   photo, checklist photos, finance document fallback), and `billing_change_plan` is still called by
   Rapid Rise admin's plan change. RELEASE-NOTES step 6 now says so and what must change first.
   Founder emailed the Paystack live switch-over guide (Resend, delivered).
+
+## 5 December 2026: the premium overhaul
+
+The founder: the UI should feel much more premium and less cluttered, easy to use, judged
+against award-winning software rather than competitors, with better sizing, layout and
+spacing; a major overhaul is fine, but keep the previous version to go back to.
+
+- **Kept first:** tag `ui-classic-2026-12-05` and branch `ui-classic` at `052fd66` (the live
+  code, Vercel `1tfjym6iw`), pushed before any change. No migration in this round, so a
+  rollback (Vercel promote, or redeploying the tag) touches nothing in the database.
+- **Research:** Linear's 2026 refresh (not everything gets equal weight; navigation recedes;
+  softer borders), Mercury (state before controls), the Apple Design Awards and Apple's own
+  apps (grouped lists, restraint). Written up in `docs/DESIGN.md` section 9.
+- **Foundation:** page ground lifted toward white (246 245 241), hairline cards (radius 16,
+  whisper shadow), `edge-mid` for buttons and chips (inputs keep the 3:1 control border),
+  softer callout tints, a primary-button highlight (`shadow-btn`), semibold titles.
+- **Chrome:** the desktop sidebar is a light column (was solid green), the selected row a
+  white key with a green icon; translucent blurred phone header, desktop bar and tab bar; the
+  active tab a soft green pill (was a gold bar); Report a green disc (was a filled green slot);
+  a smaller phone logo; the online dot hidden while online.
+- **Screens:** dashboard (date above the greeting, one status line with a dot, a slim setup
+  card with a progress bar, neutral widget icons, empty widgets as one-line rows at the foot on
+  a phone and as faint chart or list ghosts on a laptop, Customise at the foot on a phone);
+  vehicle list on a phone as one grouped list (the old card had a frame inside a frame:
+  `cn` does not resolve `p-4` against `p-0`); the vehicle page banner as a white card (was a
+  dark green gradient with a gold button), figure tiles two across on a phone, timeline events
+  without boxes, the meter reading in a dialog (three fields were open at rest), the upload
+  hint behind an info icon and the file button styled; drive figures as a workout summary;
+  a live dot on running drives; segmented control for fleet and equipment; tabs as ink over
+  a thin green rule; empty states as calm cards; a `Stat` inside a `Card` drops its own box.
+- **Measured** on a throwaway farm (local production build against the live database): the
+  phone dashboard 2 221 px to 2 042 px with every non-empty widget first; the vehicle page
+  3 249 px to 2 724 px; the phone vehicle list's two vehicles from about 510 px to about 200 px.
+- **Gates:** typecheck; 1 316 unit tests (1 315 pass, 1 skipped); design lint 0 violations,
+  contrast contract 42/42 (the sidebar pairs now test the light sidebar); i18n parity and
+  keys; errors; dashes; security inventory; ESLint on all 41 changed files (via `lintText`);
+  `next build`; `ui:check` against the local build: every dialog screen opens, closes and
+  restores, 62 routes fit 360 px and 62 have no sideways scroll at 1024 px; the five changed
+  screens measured 360 px wide in Afrikaans.

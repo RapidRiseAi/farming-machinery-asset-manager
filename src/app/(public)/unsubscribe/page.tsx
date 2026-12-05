@@ -46,7 +46,7 @@ export default async function UnsubscribePage({
     if (isLocale(row?.language)) locale = row.language;
   }
 
-  const heading = "text-2xl font-bold tracking-tight text-ink";
+  const heading = "text-2xl font-semibold tracking-tight text-ink";
   const done = valid && sp.done === "1";
   // Shape and word as well as colour: a tick once it is done, a warning for a link that did
   // not check out, nothing while the person is still deciding.
