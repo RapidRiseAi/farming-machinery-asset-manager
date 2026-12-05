@@ -578,12 +578,13 @@ export default async function AppLayout({
 
   // The founder's logo (green F, gold W on black), the same file as the website's.
   const brandMark = <BrandMark priority />;
+  const phoneMark = <BrandMark priority size="sm" />;
 
   // On the green sidebar: white initials on a lighter green, not the cream chip.
   const navAvatar = (
     <span
       aria-hidden
-      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-xs font-semibold text-nav-ink"
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-tint text-xs font-semibold text-brand-ink"
     >
       {initials(profile.name)}
     </span>
@@ -752,11 +753,12 @@ export default async function AppLayout({
       {/* ---- Desktop sidebar (>=1024px) ---- */}
       {/* `pt-safe pb-safe`: an Android tablet wide enough for the sidebar draws under its
           status bar and gesture strip too (globals.css, --safe-top). 0px in a browser. */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-nav pb-safe pt-safe text-nav-muted shadow-soft [--ring:238_180_35] lg:flex">
+      {/* A quiet light column since 5 Dec 2026 (globals.css, --nav): the page leads. */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-sand-200 bg-nav pb-safe pt-safe text-nav-muted lg:flex">
         <div className="flex h-16 items-center px-3">
           <Link href={logoHref} className="focus-ring flex min-h-[48px] items-center gap-2.5 rounded-lg px-1">
             {brandMark}
-            <Wordmark name={appName} tone="nav" />
+            <Wordmark name={appName} />
           </Link>
         </div>
         {showSwitcher && (
@@ -782,7 +784,7 @@ export default async function AppLayout({
           label={t("nav.menu", locale)}
           className="px-3"
           fadeClassName="from-nav"
-          thumb="nav"
+          thumb="sand"
           rememberKey="nav-sidebar"
           revealActive
         >
@@ -805,13 +807,13 @@ export default async function AppLayout({
           behind the row that names you, which is where every other product keeps them,
           and the nav gets the height back.
         */}
-        <div className="border-t border-white/10 p-2">
+        <div className="border-t border-sand-200 p-2">
           <ActionMenu
             title={profile.name}
             label={`${accountLabel}: ${profile.name}`}
             closeLabel={t("ui.close", locale)}
             triggerLook="bare"
-            triggerClassName="focus-ring flex min-h-[48px] w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-white/10"
+            triggerClassName="focus-ring flex min-h-[48px] w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-ink/[0.05]"
             trigger={
               <>
                 {navAvatar}
@@ -844,13 +846,13 @@ export default async function AppLayout({
           budget above `bellLink`: nothing here can push the page past 360px.
           `top-safe`: in the Android app it sticks below the status bar, not under the clock.
         */}
-        <header className="top-safe sticky z-20 flex items-center gap-2 border-b border-sand-200 bg-surface/95 px-4 py-1 backdrop-blur lg:hidden">
+        <header className="top-safe sticky z-20 flex items-center gap-2 border-b border-sand-200/80 bg-surface/80 px-4 py-1 backdrop-blur-xl backdrop-saturate-150 lg:hidden">
           <Link
             href={logoHref}
             aria-label={appName}
             className={`focus-ring flex min-h-[48px] items-center gap-2 rounded-lg ${showSwitcher ? "shrink-0" : "min-w-0"}`}
           >
-            {brandMark}
+            {phoneMark}
             {showSwitcher ? null : (
               // The wordmark only where there is room for it; the mark is the home link.
               <Wordmark name={appName} className="hidden min-w-0 truncate min-[400px]:inline" />
@@ -877,7 +879,7 @@ export default async function AppLayout({
           Desktop slim top bar. The palette is mounted here ONCE for every width (its
           dialog is portalled, so the phone header's search button opens this instance).
         */}
-        <header className="top-safe sticky z-20 hidden items-center justify-between gap-3 border-b border-edge-soft bg-surface/95 px-6 py-2 backdrop-blur lg:flex">
+        <header className="top-safe sticky z-20 hidden items-center justify-between gap-3 border-b border-sand-200/80 bg-surface-raised/80 px-8 py-2 backdrop-blur-xl backdrop-saturate-150 lg:flex">
           <CommandPalette
             groups={paletteGroups}
             actions={paletteActions}
@@ -909,7 +911,7 @@ export default async function AppLayout({
         <main
           id="main"
           tabIndex={-1}
-          className="mx-auto w-full max-w-screen-2xl flex-1 px-4 pb-24 pt-5 focus:outline-none sm:px-6 lg:px-8 lg:pb-10"
+          className="mx-auto w-full max-w-screen-2xl flex-1 px-4 pb-28 pt-6 focus:outline-none sm:px-6 lg:px-10 lg:pb-12 lg:pt-8"
         >
           <Tour steps={tourFor(profile.role)} locale={locale} homePath={homeHref} userId={profile.id} />
         {children}
@@ -919,23 +921,27 @@ export default async function AppLayout({
       {/* ---- Mobile bottom tab bar ---- */}
       <nav
         aria-label={appName}
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-sand-200 bg-surface/95 pb-safe backdrop-blur lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-sand-200/80 bg-surface/85 pb-safe backdrop-blur-xl backdrop-saturate-150 lg:hidden"
       >
-        <div className="mx-auto flex h-16 max-w-lg items-stretch gap-1 px-2">
+        <div className="mx-auto flex h-16 max-w-lg items-stretch gap-0.5 px-1.5">
           {tabItems.map((item) => (
             <NavLink key={item.href} item={item} variant="tab" />
           ))}
           {/* The daily action, report a problem, was nowhere in the chrome. It is
-              now a permanent green target, not an item buried in "More".
-              `?report=1` asks /faults to open its report dialog on arrival. */}
+              now a permanent target, not an item buried in "More".
+              `?report=1` asks /faults to open its report dialog on arrival.
+              5 Dec 2026: a green disc the size of the other tabs pill, not a solid green
+              block filling a whole slot; still the one filled shape in the bar. */}
           {!isWorkshop ? (
             <Link
               href="/faults?report=1"
-              className="focus-ring flex min-w-[64px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl bg-brand-600 text-white"
+              className="focus-ring group flex min-h-[56px] min-w-[60px] flex-1 flex-col items-center justify-center gap-1 rounded-xl text-2xs font-semibold text-ink"
               aria-label={t("nav.reportProblemLong", locale)}
             >
-              <FaultsIcon className="text-xl" />
-              <span className="text-2xs font-semibold leading-none">{t("nav.reportProblem", locale)}</span>
+              <span className="flex h-8 w-14 items-center justify-center rounded-full bg-brand-600 text-white shadow-btn transition-colors group-hover:bg-brand-700 group-active:bg-brand-800">
+                <FaultsIcon className="text-lg" />
+              </span>
+              <span className="w-full truncate text-center leading-none tracking-tight">{t("nav.reportProblem", locale)}</span>
             </Link>
           ) : null}
           <MoreMenu

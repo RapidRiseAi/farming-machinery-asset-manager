@@ -63,7 +63,7 @@ export default async function VerifyPage({
           >
             {good ? <CheckIcon /> : <WarningIcon />}
           </span>
-          <h1 className="mt-4 text-2xl font-bold tracking-tight text-ink">{heading}</h1>
+          <h1 className="mt-4 text-2xl font-semibold tracking-tight text-ink">{heading}</h1>
           <p className="mt-2 text-sand-700">{body}</p>
 
           <Link

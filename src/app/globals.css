@@ -39,9 +39,11 @@
    * Every `text-sand-500` in the product therefore means "the readable secondary
    * colour in whatever theme is showing", in both, with no call-site change.
    */
-  --sand-50: 247 243 232; /* Warm Cream, page ground */
-  --sand-100: 239 234 220;
-  --sand-200: 230 226 215; /* Warm Grey, decorative edge */
+  /* Premium overhaul (5 Dec 2026): the ground is the brand cream drawn much closer to white, so
+     white cards separate by a hairline instead of a shadow, and the page reads calm and light. */
+  --sand-50: 246 245 241; /* page ground, the Warm Cream lifted toward white */
+  --sand-100: 239 237 232;
+  --sand-200: 229 226 219; /* hairline edge, the Warm Grey lifted */
   --sand-300: 143 139 127; /* control border   3.07:1 */
   --sand-400: 113 110 100; /* placeholder      4.60:1 */
   --sand-500: 80 77 70; /* secondary text   7.60:1 (was 6.21; read as faint at 14px, 5 Nov) */
@@ -60,21 +62,25 @@
 
   /* == Light: Warm Cream ground, white cards, charcoal text =========== */
   --surface: 255 255 255; /* white      , cards, panels                */
-  --surface-raised: 247 243 232; /* cream, page ground                 */
-  --surface-sunken: 239 234 220; /* deeper, wells, hovers, table heads */
+  --surface-raised: 246 245 241; /* page ground                       */
+  --surface-sunken: 241 239 234; /* wells, hovers, table heads          */
 
   --ink: 36 40 36; /* charcoal  , body text        13.49:1 */
   --ink-muted: 80 77 70; /* sand-500  , secondary text    7.60:1 */
   --ink-subtle: 113 110 100; /* sand-400  , placeholders      4.60:1 */
 
   --edge: 143 139 127; /* sand-300  , control borders   3.07:1 */
-  --edge-soft: 230 226 215; /* Warm Grey , decorative dividers      */
+  --edge-soft: 229 226 219; /* hairline   , decorative dividers      */
+  /* A quiet edge for buttons and chips. Their words identify them (WCAG 1.4.11 asks 3:1 of a
+     boundary only where the boundary is what identifies the control), so they can wear a
+     lighter edge than the control border that inputs keep. */
+  --edge-mid: 214 210 201;
 
   /* Table/list row hover. A hovered row should read as a distinct step from the
      card it sits on in BOTH themes: it sinks slightly on cream, and lifts
      slightly on charcoal, because a darker step on a dark ground is nearly
      invisible (measured 1.11:1 for every existing candidate). */
-  --row-hover: 239 234 220;
+  --row-hover: 244 242 238;
 
   --accent: 234 165 12; /* FleetWise Gold, fills only          */
   --accent-ink: 147 101 5; /* gold-600     , gold that carries text */
@@ -99,10 +105,14 @@
      is INVISIBLE on the dark theme's charcoal surface, --surface is 29 33 29
      and the shadow was rgb(36 40 36 / 0.05). Opacity and hue both have to
      change with the theme, which a static config value cannot do. */
-  --shadow-xs: 0 1px 2px 0 rgb(36 40 36 / 0.05);
-  --shadow-card: 0 1px 2px 0 rgb(36 40 36 / 0.05), 0 1px 3px 0 rgb(36 40 36 / 0.06);
-  --shadow-soft: 0 2px 8px -2px rgb(36 40 36 / 0.08), 0 6px 20px -6px rgb(36 40 36 / 0.1);
-  --shadow-pop: 0 10px 30px -8px rgb(36 40 36 / 0.2), 0 4px 10px -4px rgb(36 40 36 / 0.1);
+  /* Hairline-first elevation (5 Dec 2026): a card is separated by its edge; the shadow only
+     whispers. Menus and dialogs keep a real lift. */
+  --shadow-xs: 0 1px 2px 0 rgb(24 28 24 / 0.04);
+  --shadow-card: 0 1px 2px 0 rgb(24 28 24 / 0.03);
+  --shadow-soft: 0 1px 2px 0 rgb(24 28 24 / 0.04), 0 8px 24px -8px rgb(24 28 24 / 0.1);
+  --shadow-pop: 0 2px 6px -2px rgb(24 28 24 / 0.08), 0 20px 44px -12px rgb(24 28 24 / 0.22);
+  /* The primary button: a soft drop plus a top highlight, so the green reads as a solid key. */
+  --shadow-btn: 0 1px 2px 0 rgb(0 40 20 / 0.18), inset 0 1px 0 0 rgb(255 255 255 / 0.12);
 
   /* Focus ring, the brand green, 7.89:1 against the cream ground. */
   --ring: 0 87 44;
@@ -115,7 +125,7 @@
   --callout-danger-bg: 248 220 219; --callout-danger-edge: 208 109 108; --callout-danger-ink: 143 26 25;
   --callout-warn-bg: 251 231 180;   --callout-warn-edge: 201 144 31;    --callout-warn-ink: 111 76 4;
   --callout-ok-bg: 216 235 223;     --callout-ok-edge: 127 185 154;     --callout-ok-ink: 1 69 36;
-  --callout-info-bg: 232 227 212;   --callout-info-edge: 168 159 136;   --callout-info-ink: 57 56 50;
+  --callout-info-bg: 238 236 231;   --callout-info-edge: 196 191 180;   --callout-info-ink: 57 56 50;
 
   /* Traffic-light statuses (Scope §4.3) and the destructive solid.
      These flip too: the deep #00572C / #B3201F are perfect on cream and 1.86:1
@@ -134,19 +144,18 @@
   --tabbar-h: 4rem;
 
   /*
-   * == The sidebar: FleetWise Green as a large section ======================
-   * The palette gives green to "navigation, large sections", so the desktop
-   * sidebar is a green ground of its own rather than a white panel: brand-700,
-   * a shade of #00572C deep enough for small text (the exact green leaves the
-   * group headings at 4.66:1). Measured on it: white 11.18:1, nav-muted 8.16:1,
-   * nav-heading 5.95:1, nav-accent 5.96:1. Gold marks the selected row (the
-   * brand's "selected states"), always beside white text and a heavier weight.
+   * == The sidebar (premium overhaul, 5 Dec 2026) ============================
+   * A quiet light column, as the best-regarded work tools do (Linear, Stripe, Notion): the
+   * navigation recedes and the page leads. It was a solid FleetWise Green block, the largest
+   * area of green in the product, which the founder asked to reduce. Green now marks only the
+   * selected row's icon and the actions. On the ground 246 245 241: row text 7.4:1, group
+   * heading 4.8:1, the selected icon 7.6:1.
    */
-  --nav: 1 69 36; /* brand-700 #014524 */
-  --nav-ink: 255 255 255; /* the selected and hovered row */
-  --nav-muted: 201 226 213; /* brand-100, every other row        8.16:1 */
-  --nav-heading: 151 200 173; /* brand-200, group headings         5.95:1 */
-  --nav-accent: 238 180 35; /* gold-400, the selected row's notch 5.96:1 */
+  --nav: 246 245 241;
+  --nav-ink: 36 40 36;
+  --nav-muted: 80 77 70;
+  --nav-heading: 107 104 95;
+  --nav-accent: 0 87 44;
 }
 
 /*
@@ -229,13 +238,13 @@
     --danger-solid-ink: 0 0 0;
     --ring: 95 170 132; /* brand-300, the deep green is invisible here */
 
-    /* Deeper in the dark theme so the sidebar sits back from the content: brand-900,
-       white 16.10:1, nav-muted 11.74:1, nav-heading 8.57:1, nav-accent 8.58:1. */
-    --nav: 1 39 24;
-    --nav-ink: 255 255 255;
-    --nav-muted: 201 226 213;
-    --nav-heading: 151 200 173;
-    --nav-accent: 238 180 35;
+    /* The sidebar a step deeper than the page, so it sits back from the content. */
+    --nav: 17 20 17;
+    --nav-ink: 247 243 232;
+    --nav-muted: 184 182 175;
+    --nav-heading: 150 147 136;
+    --nav-accent: 95 170 132;
+    --edge-mid: 70 74 68;
   }
 }
 
@@ -307,13 +316,13 @@
 
   --ring: 95 170 132;
 
-  /* Deeper in the dark theme so the sidebar sits back from the content: brand-900,
-     white 16.10:1, nav-muted 11.74:1, nav-heading 8.57:1, nav-accent 8.58:1. */
-  --nav: 1 39 24;
-  --nav-ink: 255 255 255;
-  --nav-muted: 201 226 213;
-  --nav-heading: 151 200 173;
-  --nav-accent: 238 180 35;
+  /* The sidebar a step deeper than the page, so it sits back from the content. */
+  --nav: 17 20 17;
+  --nav-ink: 247 243 232;
+  --nav-muted: 184 182 175;
+  --nav-heading: 150 147 136;
+  --nav-accent: 95 170 132;
+  --edge-mid: 70 74 68;
 }
 
 ::selection {

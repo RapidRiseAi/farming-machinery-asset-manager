@@ -20,8 +20,8 @@ export function BrandMark({
 }: {
   className?: string;
   priority?: boolean;
-  /** `md` beside a wordmark (36px), `site` the website's header tile (40px), `lg` 80px. */
-  size?: "md" | "site" | "lg";
+  /** `sm` the phone header (30px), `md` beside a wordmark (36px), `site` the website's header tile (40px), `lg` 80px. */
+  size?: "sm" | "md" | "site" | "lg";
 }) {
   return (
     <Image
@@ -36,7 +36,7 @@ export function BrandMark({
       // full width, flattened (the sign-in panel, found in a screenshot).
       className={cn(
         "w-auto shrink-0",
-        size === "lg" ? "h-20 self-start" : size === "site" ? "h-10 self-center rounded-[5px]" : "h-9 self-center rounded-md",
+        size === "lg" ? "h-20 self-start" : size === "site" ? "h-10 self-center rounded-[5px]" : size === "sm" ? "h-[30px] self-center rounded-[7px]" : "h-9 self-center rounded-md",
         className,
       )}
     />

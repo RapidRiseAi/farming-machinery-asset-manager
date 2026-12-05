@@ -265,7 +265,7 @@ export function PageHeader({
             {/* Neutral ink: the brand green is kept for the one action that matters on the
                 screen and for where you are, so it still means something (3 Dec 2026). */}
             <div className="flex min-w-0 items-start gap-1.5">
-              <h1 id={titleId} className="min-w-0 break-words text-2xl font-bold tracking-tight text-ink">
+              <h1 id={titleId} className="min-w-0 break-words text-2xl font-semibold tracking-tight text-ink">
                 {title}
               </h1>
               {info ? <span className="mt-0.5 shrink-0 sm:mt-1">{info}</span> : null}

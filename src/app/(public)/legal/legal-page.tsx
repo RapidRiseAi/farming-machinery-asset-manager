@@ -60,7 +60,7 @@ export async function LegalPage({
       <div className="mt-10 space-y-10">
         {clauses.map((c) => (
           <section key={c.heading}>
-            <h2 className="text-2xl font-bold tracking-tight text-ink">{c.heading}</h2>
+            <h2 className="text-2xl font-semibold tracking-tight text-ink">{c.heading}</h2>
             {c.body.map((p, i) => (
               <p key={i} className="mt-3 text-base leading-relaxed text-sand-800">
                 {p}

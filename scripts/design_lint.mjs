@@ -118,7 +118,7 @@ const twSrcPath = join(ROOT, "tailwind.config.ts");
 const files = existsSync(SRC) ? walk(SRC) : [];
 const rel = (p) => relative(ROOT, p).split(sep).join("/");
 /** The one spelling of an (app) page title. See rule 10. */
-const PAGE_TITLE = "text-2xl font-bold tracking-tight text-ink";
+const PAGE_TITLE = "text-2xl font-semibold tracking-tight text-ink";
 
 const violations = [];
 const add = (rule, file, line, detail) =>

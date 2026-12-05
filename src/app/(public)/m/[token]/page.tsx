@@ -172,7 +172,7 @@ export default async function PublicMachinePage({
         </span>
         <div className="flex flex-col gap-2">
           <p className="text-sm font-semibold uppercase tracking-wider text-brand-ink">{APP_NAME}</p>
-          <h1 className="text-2xl font-bold tracking-tight text-ink">{t("qr.unavailableTitle", locale)}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">{t("qr.unavailableTitle", locale)}</h1>
           <p className="text-base text-ink-muted">{t("qr.unavailableBody", locale)}</p>
         </div>
         <form action={`/m/${encodeURIComponent(token)}`} method="get" className="w-full">
@@ -206,7 +206,7 @@ export default async function PublicMachinePage({
         </span>
         <div className="flex flex-col gap-2">
           <p className="text-sm font-semibold uppercase tracking-wider text-brand-ink">{APP_NAME}</p>
-          <h1 className="text-2xl font-bold tracking-tight text-ink">{t("qr.notFoundTitle", locale)}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">{t("qr.notFoundTitle", locale)}</h1>
           <p className="text-base text-ink-muted">{t("qr.notFoundBody", locale)}</p>
         </div>
         <Link

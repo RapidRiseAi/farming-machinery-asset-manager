@@ -6,12 +6,16 @@ export type CardProps = HTMLAttributes<HTMLDivElement> & {
   flush?: boolean;
 };
 
-/** A surface panel: white, warm border, soft shadow, friendly radius. */
+/**
+ * A surface panel: white, a hairline edge and a 16px radius. Premium overhaul (5 Dec 2026):
+ * the edge does the separating and the shadow only whispers (--shadow-card), so a screen of
+ * cards reads as one calm page rather than a stack of raised boxes.
+ */
 export function Card({ flush = false, className, children, ...props }: CardProps) {
   return (
     <div
       className={cn(
-        "rounded-xl border border-sand-200 bg-surface shadow-card",
+        "rounded-2xl border border-sand-200 bg-surface shadow-card",
         !flush && "p-4 sm:p-5",
         className,
       )}

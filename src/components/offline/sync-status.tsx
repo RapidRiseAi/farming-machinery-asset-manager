@@ -97,20 +97,10 @@ export function SyncStatus({ locale }: { locale: Lang }) {
     </span>
   );
 
-  if (mode === "online") {
-    return (
-      <>
-        {status}
-        <span
-          aria-hidden
-          title={label}
-          className="inline-flex h-12 w-4 shrink-0 items-center justify-center sm:h-9"
-        >
-          <span className="h-2.5 w-2.5 rounded-full bg-status-ok" />
-        </span>
-      </>
-    );
-  }
+  // Online shows nothing (5 Dec 2026). A permanent green dot in the header said "all is well"
+  // on every screen, which is noise: the bar speaks up only when something is not normal
+  // (offline, saving, waiting), and the status region still announces the return online.
+  if (mode === "online") return status;
 
   const tone: Record<Exclude<Mode, "online">, string> = {
     offline: "border-status-due/40 bg-callout-warn-bg text-status-due",

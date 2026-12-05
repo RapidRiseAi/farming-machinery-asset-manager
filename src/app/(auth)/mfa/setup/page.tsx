@@ -43,7 +43,7 @@ export default async function MfaSetupPage({ searchParams }: { searchParams: Pro
   return (
     <PublicShell locale={locale}>
       <div className="pt-4 sm:pt-10">
-        <h1 className="text-2xl font-bold tracking-tight text-ink">{t("mfa.setupTitle", locale)}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">{t("mfa.setupTitle", locale)}</h1>
         <p className="mt-1.5 text-sand-600">{t(required ? "mfa.setupRequired" : "mfa.setupBody", locale)}</p>
       </div>
       <div className="mt-5 rounded-2xl border border-sand-200 bg-surface p-5 shadow-xs sm:p-6">

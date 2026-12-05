@@ -45,17 +45,17 @@ function Badge({
   count: number;
   className?: string;
   cap?: number;
-  /** Gold on the green sidebar, where a green pill would disappear (black on gold 9.89:1). */
-  tone?: "green" | "gold";
+  /** `quiet`: a neutral count in the light sidebar, where a row of green pills would shout. */
+  tone?: "green" | "quiet";
 }) {
   if (!count || count <= 0) return null;
   return (
     <span
       className={cn(
-        "inline-flex min-w-[1.05rem] items-center justify-center rounded-full px-1 text-2xs font-bold leading-none",
-        tone === "gold"
-          ? "bg-gold-500 text-accent-on-fill"
-          : "bg-brand-600 text-white",
+        "inline-flex min-w-[1.05rem] items-center justify-center rounded-full text-2xs leading-none",
+        tone === "quiet"
+          ? "bg-ink/[0.07] px-1.5 py-0.5 font-semibold text-ink-muted"
+          : "bg-brand-600 px-1 font-bold text-white",
         className,
       )}
     >
@@ -64,9 +64,13 @@ function Badge({
   );
 }
 
-/** The gold bar over the active phone tab: the brand's selected-state colour, as a shape. */
-const TAB_MARK =
-  "before:absolute before:inset-x-3 before:top-0 before:h-[3px] before:rounded-b-full before:bg-gold-500";
+/**
+ * The active phone tab (5 Dec 2026): its icon sits in a soft green pill and its label turns to
+ * full ink. A shape plus weight plus aria-current, never colour alone. It was a thin gold bar
+ * on the bar's top edge, which was easy to miss and added a third colour to the bar.
+ */
+const TAB_PILL = "flex h-8 w-14 items-center justify-center rounded-full transition-colors duration-150";
+const TAB_PILL_ON = "bg-brand-tint text-brand-ink";
 
 function useIsActive(item: NavItemData) {
   const pathname = usePathname();
@@ -97,13 +101,13 @@ export function NavLink({
         className={cn(
           // `min-w-0`: a flex item's automatic minimum is its content, so without it a
           // long label refuses to truncate and widens the whole bar past the viewport.
-          "focus-ring relative flex min-h-[56px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 py-1 text-2xs font-medium",
-          active ? `text-brand-ink ${TAB_MARK}` : "text-ink-muted",
+          "focus-ring relative flex min-h-[56px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-0.5 text-2xs",
+          active ? "font-semibold text-ink" : "font-medium text-ink-muted",
         )}
       >
-        <span className="relative">
+        <span className={cn("relative", TAB_PILL, active && TAB_PILL_ON)}>
           <Icon name={item.icon} className="text-xl" />
-          {item.badge ? <Badge count={item.badge} cap={9} className="absolute -right-2.5 -top-1.5" /> : null}
+          {item.badge ? <Badge count={item.badge} cap={9} className="absolute right-1.5 -top-1 ring-2 ring-surface" /> : null}
         </span>
         <span className="w-full truncate text-center tracking-tight">{item.label}</span>
       </Link>
@@ -115,17 +119,17 @@ export function NavLink({
       href={item.href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "focus-ring relative flex min-h-[48px] items-center gap-3 rounded-lg px-3 sm:min-h-[44px] text-sm font-medium transition-colors",
-        // The selected row: white text on a lighter green and a gold notch at its left
-        // edge (the brand's colour for a selected state), with aria-current.
+        "focus-ring relative flex min-h-[48px] items-center gap-3 rounded-lg px-2.5 sm:min-h-[38px] text-sm transition-colors",
+        // The selected row (5 Dec 2026): a white key lifted off the light sidebar, full ink,
+        // semibold, and its icon in the brand green, with aria-current. The rest stay quiet.
         active
-          ? "bg-white/10 text-nav-ink before:absolute before:inset-y-2.5 before:left-0 before:w-1 before:rounded-r-full before:bg-nav-accent"
-          : "text-nav-muted hover:bg-white/[0.06] hover:text-nav-ink",
+          ? "bg-surface font-semibold text-nav-ink shadow-xs ring-1 ring-sand-200"
+          : "font-medium text-nav-muted hover:bg-ink/[0.045] hover:text-nav-ink",
       )}
     >
-      <Icon name={item.icon} className={cn("text-xl", active && "text-nav-accent")} />
+      <Icon name={item.icon} className={cn("text-lg", active ? "text-nav-accent" : "text-nav-heading")} />
       <span className="truncate">{item.label}</span>
-      {item.badge ? <Badge count={item.badge} tone="gold" className="ml-auto" /> : null}
+      {item.badge ? <Badge count={item.badge} tone="quiet" className="ml-auto" /> : null}
     </Link>
   );
 }
@@ -188,14 +192,14 @@ export function MoreMenu({
         aria-haspopup="dialog"
         aria-expanded={open}
         className={cn(
-          "focus-ring relative flex min-h-[56px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 py-1 text-2xs font-medium",
-          active || open ? `text-brand-ink ${TAB_MARK}` : "text-sand-500",
+          "focus-ring relative flex min-h-[56px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-0.5 text-2xs",
+          active || open ? "font-semibold text-ink" : "font-medium text-ink-muted",
         )}
       >
-        <span className="relative">
+        <span className={cn("relative", TAB_PILL, (active || open) && TAB_PILL_ON)}>
           <MoreIcon className="text-xl" />
           {hasNew ? (
-            <span className="absolute -right-1 -top-0.5 h-2.5 w-2.5 rounded-full bg-brand-600 ring-2 ring-surface">
+            <span className="absolute right-3 top-0.5 h-2.5 w-2.5 rounded-full bg-brand-600 ring-2 ring-surface">
               {newLabel ? <span className="sr-only">{newLabel}</span> : null}
             </span>
           ) : null}
