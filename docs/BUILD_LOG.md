@@ -6410,3 +6410,33 @@ spacing; a major overhaul is fine, but keep the previous version to go back to.
   `next build`; `ui:check` against the local build: every dialog screen opens, closes and
   restores, 62 routes fit 360 px and 62 have no sideways scroll at 1024 px; the five changed
   screens measured 360 px wide in Afrikaans.
+
+## 5 December 2026 (afternoon): app 1.2.0, the install page download, a logic sweep, pricing
+
+The founder found "Install app" offered inside the installed Android app, asked for the
+download in the web app instead of by email, offline that keeps and syncs correctly, no more
+logic errors of that kind, and the pricing and website checked against the new features.
+
+- **Install app inside the app:** `useStandalone` (menu, More sheet, search, tour) now counts
+  the Android app as installed. **The same class of fault, found by walking what a WebView does
+  differently:** downloads (`DownloadLink` saves a blob, which a WebView without a download
+  handler drops) and `window.print()` did nothing in the app. App **1.2.0** carries
+  `FilesPlugin` (open a fetched file in a viewer or the share sheet; print the page through
+  Android's print service), used through `src/lib/native/files.ts`; an older app is told to
+  update. Built by CI (Android debug build green), signed with the fixed test key (F3:F1:...:FB:C9),
+  uploaded over `internal-builds/fleetwise-android-test.apk` (the existing link serves it, sha256
+  `0b3259...`), policy latest 1.2.0, minimum 1.0.0. NOT run on a phone yet.
+- **/install** offers the Android download (the release row's link) on an Android phone, the
+  app's own state inside the app, the home-screen web version elsewhere; its texts and the help
+  guide no longer say there is no file. Checked live as an Android phone and a laptop.
+- **Offline:** the queue also sends when the app returns to the front (Capacitor app state) and
+  every minute while a capture waits (never for refused ones); `navigator.storage.persist()` is
+  asked the first time something is kept offline.
+- **Report with nothing to report on** now says why (add a vehicle, or ask to be assigned).
+- **Pricing:** production rows (`launch-2026-11-eq`) match docs/BILLING.md and the app. The
+  website was behind: support equipment spaces and price, the storage allowance (said 1 GB
+  minimum, is 2 GB plus 25 MB per equipment space and R49 blocks), driving logs, licence
+  reminders, team chat, trips, own fields, depreciation and the Android app were missing. Fixed
+  on fleetwise-website branch `claude/pricing-sync` (`66d5c83`, local, not pushed, all eight
+  browser checks and the content test pass); publishing waits for the founder.
+- Released: `main` = `2453afd` (Vercel `3b5hfet06`), CI green, no error log lines.
