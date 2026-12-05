@@ -239,14 +239,15 @@ export function MoreMenu({
                       // `ring-inset`: an outside ring is painted over by the sticky
                       // group heading above (z-10, solid), which cut off the top edge
                       // and corners of the first row's outline (founder, 28 Nov 2026).
+                      // 5 Dec 2026: the sidebar's look, a quiet fill and a green icon, not gold.
                       isActive
-                        ? "bg-accent-tint font-semibold text-ink ring-1 ring-inset ring-accent-rim"
+                        ? "bg-sand-100 font-semibold text-ink"
                         : "text-ink hover:bg-surface-sunken",
                     )}
                   >
                     <Icon
                       name={item.icon}
-                      className={cn("text-xl", isActive ? "text-accent-ink" : "text-ink-muted")}
+                      className={cn("text-xl", isActive ? "text-brand-ink" : "text-ink-muted")}
                     />
                     <span className="flex-1 truncate">{item.label}</span>
                     {item.badge ? <Badge count={item.badge} /> : null}

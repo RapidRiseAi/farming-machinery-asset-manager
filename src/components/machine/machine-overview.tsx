@@ -51,7 +51,7 @@ function TileHead({ icon, tone, label }: { icon: ReactNode; tone: BadgeTone; lab
   return (
     <div className="mb-3 flex items-center gap-2.5">
       {/* Neutral icons (5 Dec 2026): four tiles in four tints competed; the label names it. */}
-      <span aria-hidden="true" data-tone={tone} className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sand-100 text-base text-ink-muted">{icon}</span>
+      <span aria-hidden="true" data-tone={tone} className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sand-100 text-base text-ink-muted max-sm:hidden">{icon}</span>
       <span className="min-w-0 text-sm font-medium text-ink-muted">{label}</span>
     </div>
   );

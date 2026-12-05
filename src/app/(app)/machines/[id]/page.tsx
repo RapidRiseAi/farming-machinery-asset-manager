@@ -928,6 +928,12 @@ export default async function MachineDetailPage({
                 <SubmitButton variant="secondary">{t("machine.returnToService", locale)}</SubmitButton>
               </form>
             ) : null}
+            {/* Report before More (5 Dec 2026): the menu is the last thing in the row. */}
+            {canReportFault ? (
+              <Link href={`/faults?report=1&machine=${machine.id}`} className={buttonVariants({ variant: "secondary" })}>
+                {t("faults.report", locale)}
+              </Link>
+            ) : null}
             {/* The machine's own actions, in one menu titled with the machine. "View all"
                 opened a one-item menu, while Edit machine was the last card on the fifth
                 tab and a status change meant the 26-field edit form. */}
@@ -1010,11 +1016,6 @@ export default async function MachineDetailPage({
                 {t("machine.machineFile", locale)}
               </DownloadLink>
             </ActionMenu>
-            {canReportFault ? (
-              <Link href={`/faults?report=1&machine=${machine.id}`} className={buttonVariants({ variant: "secondary" })}>
-                {t("faults.report", locale)}
-              </Link>
-            ) : null}
           </>
         }
       />
