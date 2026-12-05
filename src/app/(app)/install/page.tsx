@@ -3,7 +3,10 @@ import { t } from "@/lib/i18n";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Disclosure } from "@/components/ui/disclosure";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
-import { InstallApp } from "@/components/install-app";
+import { InstallApp, type AndroidRelease } from "@/components/install-app";
+import { parseUpdatePolicy } from "@/lib/native/app-version";
+import { createServiceClient } from "@/lib/supabase/service";
+import { captureError } from "@/lib/observability";
 import { CheckIcon } from "@/components/ui/icons";
 
 /**
@@ -15,8 +18,9 @@ import { CheckIcon } from "@/components/ui/icons";
  * find it in a browser menu, the whole capability was invisible. Being told the app
  * works offline and then finding no way to install it reads as a broken promise.
  *
- * This page is deliberately honest that there is no file: it is a PWA, it installs
- * from here, and that is also why it is never out of date.
+ * Since 5 Dec 2026 it also offers the Android app's download, the same link the app's own
+ * update prompt uses (app.native_app_releases, set on /admin/app-version), so nobody needs
+ * it emailed. Before that it said there was no file to download, which the app made untrue.
  *
  * The install card and "Why bother" are what a person came for; what works offline and
  * why there is no file are reading for the curious, so they fold away rather than making
@@ -25,6 +29,19 @@ import { CheckIcon } from "@/components/ui/icons";
 export default async function InstallPage() {
   const profile = await requireProfile();
   const locale = profile.lang;
+
+  // The Android app's download: public by design (the same answer every phone gets). A failed
+  // read leaves the web install only, and is reported.
+  let android: AndroidRelease | null = null;
+  try {
+    const { data, error } = await createServiceClient().rpc("native_app_release", { p_platform: "android" });
+    if (error) captureError(error, { where: "install:android-release" });
+    const policy = parseUpdatePolicy(data);
+    // Only a download link: the Play Store address in the row means no build is shared yet.
+    if (policy && !policy.url.startsWith("https://play.google.com/")) android = { url: policy.url, version: policy.latest };
+  } catch (err) {
+    captureError(err, { where: "install:android-release" });
+  }
 
   const why = t("install.why", locale).split("\n").filter(Boolean);
   const offline = t("install.offline", locale).split("\n").filter(Boolean);
@@ -57,7 +74,7 @@ export default async function InstallPage() {
       />
 
       <Card>
-        <InstallApp locale={locale} />
+        <InstallApp locale={locale} android={android} />
       </Card>
 
       <Card>

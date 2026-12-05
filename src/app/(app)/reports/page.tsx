@@ -228,7 +228,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       ) : null}
       {/* GLOBALG.A.P. / SIZA audit pack (FR-13.4), fleet compliance summary PDF. */}
       <FleetCompliancePackLink locale={locale} look="menuItem" />
-      <PrintMenuItem label={t("reports.print", locale)} />
+      <PrintMenuItem label={t("reports.print", locale)} updateLabel={t("interaction.updateAppForPrint", locale)} dismissLabel={t("ui.dismiss", locale)} />
     </ActionMenu>
   );
   const actions = (

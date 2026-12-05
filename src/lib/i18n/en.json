@@ -3439,9 +3439,9 @@
     "dismissed": "No problem. The button stays here if you change your mind.",
     "alreadyInstalled": "FLEETWISE is installed on this device.",
     "whyTitle": "Why bother",
-    "why": "It opens from your home screen, without the browser in the way\nIt still opens in a shed or a far land where there is no signal\nWhat you capture offline is kept and sent the moment you have signal again\nIt takes no space worth worrying about. There is nothing to download",
-    "noFileTitle": "There is no file to download",
-    "noFile": "FLEETWISE installs straight from this page. There is no app store, no APK and nothing to copy onto the phone. That is also why it updates itself: you are never on an old version.",
+    "why": "It opens from your home screen, without the browser in the way\nIt still opens in a shed or a far land where there is no signal\nWhat you capture offline is kept and sent the moment you have signal again\nIt takes little space on the phone",
+    "noFileTitle": "How updates work",
+    "noFile": "The Android app tells you when a new version is out and takes you to its download. The web version on a home screen updates itself, so it is never out of date.",
     "iosTitle": "On an iPhone or iPad",
     "iosSteps": "Tap the Share button at the bottom of Safari\nScroll down and tap “Add to Home Screen”\nTap “Add”. FLEETWISE is now on your home screen",
     "otherTitle": "How to install it",
@@ -3449,7 +3449,15 @@
     "offlineTitle": "What works without signal",
     "offline": "Opening previously loaded pages\nReporting a problem on a {{asset}}\nWriting down hours or kilometres\nLogging a diesel draw on a {{asset}}\nFilling in a checklist on a {{asset}}\nAdding job-card entries on previously loaded forms",
     "offlineNote": "Supported captures are kept on this device and retried when you reconnect. Check the sync indicator and review anything still waiting. Photos on a checklist, a draw from the bowser with no {{asset}} named, and pages you have not opened all need a connection.",
-    "nav": "Install the app"
+    "nav": "Install the app",
+    "androidTitle": "The Android app",
+    "androidButton": "Download the Android app",
+    "androidVersion": "Version {version}",
+    "androidSteps": "Tap Download and wait for the file to arrive\nOpen the downloaded file. If Android asks, allow installs from your browser\nOpen FLEETWISE and sign in",
+    "androidOnPhone": "On an Android phone? Open this page on the phone to download the app.",
+    "inApp": "You are using the FLEETWISE app on this phone.",
+    "inAppHint": "When a new version is out, the app tells you and takes you to the download.",
+    "webInstead": "Or put the web version on the home screen"
   },
   "tour": {
     "stepOf": "Step {n} of {total}",
@@ -7003,7 +7011,9 @@
     "downloadBusy": "Too many downloads at once. Wait a minute and try again.",
     "downloadOffline": "You are offline. Downloading a file needs signal.",
     "actionFailed": "That did not go through. Check your signal and try again.",
-    "actionOffline": "You are offline. This needs signal, so try again when you have it."
+    "actionOffline": "You are offline. This needs signal, so try again when you have it.",
+    "updateAppForFiles": "This version of the app cannot open files. Close and reopen FLEETWISE to be offered the update.",
+    "updateAppForPrint": "This version of the app cannot print. Close and reopen FLEETWISE to be offered the update."
   },
   "support": {
     "pushTitle": "Support",
