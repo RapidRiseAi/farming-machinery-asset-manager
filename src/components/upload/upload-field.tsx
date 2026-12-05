@@ -5,6 +5,7 @@ import { t, type Lang } from "@/lib/i18n";
 import { errorMessage } from "@/lib/errors";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
+import { InfoTip } from "@/components/ui/info-tip";
 import type { UploadTarget, UploadOutcome } from "@/lib/upload/client";
 import { useDirectUpload, type DirectUploadState } from "./use-direct-upload";
 
@@ -107,22 +108,25 @@ export function UploadField({
           choose(event.target.files?.[0]);
           event.target.value = "";
         }}
-        className="block w-full text-sm text-sand-600 file:mr-3 file:min-h-[44px] file:rounded-lg file:border-0 file:bg-sand-100 file:px-3 file:py-2 file:text-sm file:font-medium file:text-sand-700"
+        // The browser's file button dressed as the kit's secondary button (5 Dec 2026).
+        className="block w-full text-sm text-ink-subtle file:mr-3 file:min-h-[44px] file:cursor-pointer file:rounded-xl file:border file:border-solid file:border-edge-mid file:bg-surface file:px-4 file:py-2 file:text-sm file:font-semibold file:text-ink file:shadow-xs hover:file:bg-surface-hover"
       />
       {accept !== "voice" ? (
-        <div className="flex items-start gap-2">
+        // The why behind an info icon (5 Dec 2026): two lines of small print under every
+        // upload. Outside the label, so opening the tip never ticks the box.
+        <div className="flex items-center gap-2">
           <input
             id={keepId}
             type="checkbox"
             checked={keepOriginal}
             disabled={upload.busy}
             onChange={(event) => setKeepOriginal(event.target.checked)}
-            className="mt-1 h-4 w-4 rounded border-sand-300"
+            className="h-4 w-4 rounded border-sand-300"
           />
-          <label htmlFor={keepId} className="text-sm text-sand-700">
+          <label htmlFor={keepId} className="text-sm text-ink-muted">
             {t("upload.keepOriginal", locale)}
-            <span className="block text-xs text-sand-500">{t("upload.keepOriginalHint", locale)}</span>
           </label>
+          <InfoTip>{t("upload.keepOriginalHint", locale)}</InfoTip>
         </div>
       ) : null}
       {state.file ? (

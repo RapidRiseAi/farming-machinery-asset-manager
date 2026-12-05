@@ -590,6 +590,15 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
     top: var(--safe-top);
   }
 
+  /* A Stat tile inside a Card is a figure on the card, not a box in a box (5 Dec 2026). */
+  [data-card] [data-stat] {
+    border-width: 0;
+    background: transparent;
+    box-shadow: none;
+    padding: 0;
+    border-radius: 0.5rem;
+  }
+
   /* Digits that line up in a column, money, meters, quantities. */
   .tnum {
     font-variant-numeric: tabular-nums;

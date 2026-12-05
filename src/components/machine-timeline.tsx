@@ -179,7 +179,9 @@ function TimelineRow({ event: e, locale }: { event: TimelineEvent; locale: Lang 
       </div>
     </>
   );
-  const card = "block rounded-lg border border-sand-200 px-3 py-2.5";
+  // No box per event (5 Dec 2026): the rail and markers already separate them; a border
+  // round each one put boxes inside the card.
+  const card = "-mx-1 block rounded-xl px-2.5 py-1.5";
 
   return (
     <li className="relative pl-10">

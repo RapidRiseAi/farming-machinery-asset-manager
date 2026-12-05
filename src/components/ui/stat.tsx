@@ -45,8 +45,8 @@ type StatValueKind = "number" | "text";
 
 const VALUE_SIZE: Record<StatValueKind, Record<StatSize, string>> = {
   number: {
-    lg: "text-2xl sm:text-3xl font-bold leading-none tracking-tight",
-    md: "text-xl sm:text-2xl font-bold leading-none tracking-tight",
+    lg: "text-2xl sm:text-3xl font-semibold leading-none tracking-tight",
+    md: "text-xl sm:text-2xl font-semibold leading-none tracking-tight",
   },
   // A phrase is read, not scanned: KPI size made "Nothing waiting" run off the tile.
   text: {
@@ -101,7 +101,7 @@ export function Stat({
   const inner = (
     <>
       <div className="flex items-center justify-between gap-2">
-        <span className="min-w-0 break-words text-sm font-semibold text-sand-700">
+        <span className="min-w-0 break-words text-sm font-medium text-ink-muted">
           {label}
         </span>
         {icon ? <span className="shrink-0 text-xl text-sand-400">{icon}</span> : null}
@@ -112,7 +112,7 @@ export function Stat({
       <div
         className={cn(
           "mt-1.5 min-w-0 [overflow-wrap:anywhere]",
-          ownSize ? "font-bold leading-none tracking-tight" : VALUE_SIZE[valueKind][size],
+          ownSize ? "font-semibold leading-none tracking-tight" : VALUE_SIZE[valueKind][size],
           valueKind === "number" && "tabular-nums",
           VALUE_TONE[tone],
           valueClassName,
@@ -124,19 +124,22 @@ export function Stat({
     </>
   );
 
-  const base = "block min-w-0 rounded-xl border border-sand-200 bg-surface p-4 shadow-card";
+  // `data-stat`: inside a Card the tile drops its own box (globals.css), so a card of
+  // figures is one surface, not boxes in a box (5 Dec 2026). On its own it is a card.
+  const base = "block min-w-0 rounded-2xl border border-sand-200 bg-surface p-4 shadow-card";
 
   if (href) {
     return (
       <Link
         href={href}
+        data-stat
         className={cn(base, "focus-ring transition-shadow hover:shadow-soft", className)}
       >
         {inner}
       </Link>
     );
   }
-  return <div className={cn(base, className)}>{inner}</div>;
+  return <div data-stat className={cn(base, className)}>{inner}</div>;
 }
 
 const GRID_COLUMNS: Record<2 | 3 | 4, string> = {

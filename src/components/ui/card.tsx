@@ -14,6 +14,7 @@ export type CardProps = HTMLAttributes<HTMLDivElement> & {
 export function Card({ flush = false, className, children, ...props }: CardProps) {
   return (
     <div
+      data-card
       className={cn(
         "rounded-2xl border border-sand-200 bg-surface shadow-card",
         !flush && "p-4 sm:p-5",
