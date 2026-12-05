@@ -92,7 +92,7 @@ export function ThemeToggle({
       <div
         role="group"
         aria-label={label}
-        className={cn("inline-flex max-w-full flex-wrap gap-1 rounded-lg border border-edge bg-surface-sunken p-1", className)}
+        className={cn("inline-flex max-w-full flex-wrap gap-1 rounded-xl bg-sand-100 p-1", className)}
       >
         {ORDER.map((c) => {
           const I = icons[c];
@@ -104,8 +104,8 @@ export function ThemeToggle({
               aria-pressed={pressed}
               onClick={() => apply(c)}
               className={cn(
-                "focus-ring inline-flex min-h-[48px] items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors sm:min-h-[40px]",
-                pressed ? "bg-surface text-ink shadow-xs" : "text-ink-muted hover:text-ink",
+                "focus-ring inline-flex min-h-[48px] items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors sm:min-h-[40px]",
+                pressed ? "bg-surface text-ink shadow-xs ring-1 ring-sand-200 dark:bg-sand-200" : "text-ink-muted hover:text-ink",
               )}
             >
               <I className="shrink-0 text-base" aria-hidden />
@@ -126,8 +126,9 @@ export function ThemeToggle({
       // a screen reader rather than something false.
       aria-live="polite"
       className={cn(
-        "focus-ring inline-flex min-h-[48px] items-center gap-2 rounded-lg border border-edge",
-        "bg-surface px-3 text-sm font-medium text-ink transition-colors hover:bg-surface-sunken",
+        // The kit's quiet key (5 Dec 2026): it wore the heavy 3:1 control border.
+        "focus-ring inline-flex min-h-[48px] items-center gap-2 rounded-xl border border-edge-mid shadow-xs",
+        "bg-surface px-3.5 text-sm font-semibold text-ink transition-colors hover:bg-surface-hover",
         "sm:min-h-[40px]",
         className,
       )}

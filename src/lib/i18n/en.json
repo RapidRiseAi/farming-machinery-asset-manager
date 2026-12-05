@@ -1774,7 +1774,9 @@
       "372": "Last 12 months"
     },
     "voiceNearLimit": "Less than 30 seconds left: the recording stops itself at ten minutes and keeps what you said.",
-    "voiceStoppedAtLimit": "The recording reached ten minutes and stopped. Everything you said is kept."
+    "voiceStoppedAtLimit": "The recording reached ten minutes and stopped. Everything you said is kept.",
+    "reportNeedsVehicle": "There is nothing to report a problem on yet. Add a {{asset}} first, then report problems on it from here.",
+    "reportNeedsAssignment": "You can report a problem on the {{assets}} you drive. Ask your manager to assign one to you."
   },
   "jobcards": {
     "title": "Job cards",
@@ -2414,7 +2416,7 @@
       "paymentsTitle": "Payments, grace and cancelling",
       "paymentsBody": "You pay by card through Paystack. If a renewal payment fails there are seven days of grace: records keep working, but nothing new that costs money starts. After that, renewals stop and only the owner can read and download for 90 days. Cancelling stops the next renewal; you keep access to the end of the paid period, and there is no automatic refund. Paying again brings the account back.",
       "devicesTitle": "Phones and working without signal",
-      "devicesBody": "FLEETWISE works in your phone's browser and can be added to the home screen. Selected readings, faults and job cards can be saved without signal and are sent when the connection returns; your access is checked again then, and anything refused is kept with the reason. Not every screen works offline. Photos are made smaller automatically unless you choose to keep the original.",
+      "devicesBody": "FLEETWISE has an Android app (download it from “Install app” in the menu) and also works in any phone's browser, where it can be added to the home screen. Selected readings, faults and job cards can be saved without signal and are sent when the connection returns; your access is checked again then, and anything refused is kept with the reason. Not every screen works offline. Photos are made smaller automatically unless you choose to keep the original.",
       "routesTitle": "Recording a route",
       "routesBody": "On a drive or a trip, Record my route uses your phone's location. In a phone's browser it records only while that screen stays open and in front: when the screen locks, the route stops until you come back, and the gap is shown as a gap, never filled in. iPhones work this way too. An Android app that keeps recording with the screen locked, with a notification while it records, is being prepared. Recording stops when you tap Stop or the drive ends.",
       "importsTitle": "Importing readings from a spreadsheet",
@@ -3350,7 +3352,7 @@
     "workWhat": "Jobs you have sent to an outside workshop, and where each one has got to.",
     "installTitle": "Install the app",
     "installWhat": "Put FLEETWISE on the phone itself, so it opens without the browser and keeps working where there is no signal.",
-    "installDoes": "Install it straight from this page. There is no file and no app store\nSee what still works when the signal drops\nUnderstand how what you capture offline gets sent later",
+    "installDoes": "Get the Android app, or put FLEETWISE on the home screen of any phone\nSee what still works when the signal drops\nUnderstand how what you capture offline gets sent later",
     "documentsTitle": "Quotes & invoices",
     "documentsWhat": "Every quote and bill your contractors have sent you, in one place.",
     "documentsDoes": "Say yes or no to a quote\nSee what you still owe and to whom\nDownload any document as a PDF\nRecord a payment you have made\nAttach a bill you were handed on paper",

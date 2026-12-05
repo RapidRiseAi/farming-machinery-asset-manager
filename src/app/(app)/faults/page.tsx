@@ -253,6 +253,14 @@ export default async function FaultsPage({
       />
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
       <Flash tone="success" message={savedMessage} />
+      {/* Report came from the tab bar but there is nothing this person may report on (5 Dec
+          2026): it used to land on this list with no form and no word why. */}
+      <Flash
+        tone="info"
+        message={sp.report === "1" && !canReport
+          ? t(machines.length === 0 && ["owner", "manager", "rr_admin"].includes(profile.role) ? "faults.reportNeedsVehicle" : "faults.reportNeedsAssignment", locale)
+          : undefined}
+      />
 
       {canTriage ? (
         <FilterBar

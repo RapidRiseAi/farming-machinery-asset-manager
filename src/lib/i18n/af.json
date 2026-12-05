@@ -1774,7 +1774,9 @@
       "372": "Afgelope 12 maande"
     },
     "voiceNearLimit": "Minder as 30 sekondes oor: die opname stop self by tien minute en hou wat jy gesê het.",
-    "voiceStoppedAtLimit": "Die opname het tien minute bereik en gestop. Alles wat jy gesê het, is gehou."
+    "voiceStoppedAtLimit": "Die opname het tien minute bereik en gestop. Alles wat jy gesê het, is gehou.",
+    "reportNeedsVehicle": "Daar is nog niks om ’n probleem op aan te meld nie. Voeg eers ’n {{asset}} by, en meld dan probleme daarop van hier af aan.",
+    "reportNeedsAssignment": "Jy kan ’n probleem aanmeld op die {{assets}} wat jy bestuur. Vra jou bestuurder om een aan jou toe te ken."
   },
   "jobcards": {
     "title": "Werkkaarte",
@@ -2414,7 +2416,7 @@
       "paymentsTitle": "Betalings, grasietyd en kansellering",
       "paymentsBody": "Jy betaal per kaart deur Paystack. As 'n hernuwingsbetaling misluk, is daar sewe dae grasietyd: rekords werk steeds, maar niks nuuts wat geld kos, begin nie. Daarna stop hernuwings en kan net die eienaar 90 dae lank lees en aflaai. Kansellering stop die volgende hernuwing; jy behou toegang tot die einde van die betaalde tydperk, en daar is geen outomatiese terugbetaling nie. As jy weer betaal, kom die rekening terug.",
       "devicesTitle": "Fone en werk sonder sein",
-      "devicesBody": "FLEETWISE werk in jou foon se blaaier en kan by die tuisskerm gevoeg word. Gekose lesings, foute en werkkaarte kan sonder sein gestoor word en word gestuur wanneer die verbinding terugkom; jou toegang word dan weer nagegaan, en enigiets wat geweier word, word met die rede gehou. Nie elke skerm werk sonder sein nie. Foto's word outomaties kleiner gemaak tensy jy kies om die oorspronklike te hou.",
+      "devicesBody": "FLEETWISE het ’n Android-toep (laai dit af by “Installeer program” in die kieslys) en werk ook in enige foon se blaaier, waar dit by die tuisskerm gevoeg kan word. Gekose lesings, foute en werkkaarte kan sonder sein gestoor word en word gestuur wanneer die verbinding terugkom; jou toegang word dan weer nagegaan, en enigiets wat geweier word, word met die rede gehou. Nie elke skerm werk sonder sein nie. Foto's word outomaties kleiner gemaak tensy jy kies om die oorspronklike te hou.",
       "routesTitle": "Om 'n roete op te neem",
       "routesBody": "Op 'n rit of 'n reis gebruik Teken my roete op jou foon se ligging. In 'n foon se blaaier neem dit net op terwyl daardie skerm oop en voor bly: wanneer die skerm sluit, stop die roete totdat jy terugkom, en die gaping word as 'n gaping gewys, nooit ingevul nie. iPhones werk ook so. 'n Android-toep wat met die skerm gesluit aanhou opneem, met 'n kennisgewing terwyl dit opneem, word voorberei. Opname stop wanneer jy op Stop tik of die rit eindig.",
       "importsTitle": "Lesings vanaf 'n sigblad invoer",
@@ -3350,7 +3352,7 @@
     "workWhat": "Take wat jy na 'n buite-werkswinkel gestuur het, en waar elkeen is.",
     "installTitle": "Installeer die program",
     "installWhat": "Sit FLEETWISE op die foon self, sodat dit sonder die blaaier oopmaak en aanhou werk waar daar geen sein is nie.",
-    "installDoes": "Installeer dit direk vanaf hierdie bladsy. Daar is geen lêer en geen programwinkel nie\nSien wat steeds werk wanneer die sein wegval\nVerstaan hoe wat jy sonder sein vasvang later gestuur word",
+    "installDoes": "Kry die Android-toep, of sit FLEETWISE op die tuisskerm van enige foon\nSien wat steeds werk wanneer die sein wegval\nVerstaan hoe wat jy sonder sein vasvang later gestuur word",
     "documentsTitle": "Kwotasies & fakture",
     "documentsWhat": "Elke kwotasie en rekening wat jou kontrakteurs gestuur het, op een plek.",
     "documentsDoes": "Sê ja of nee vir ’n kwotasie\nSien wat jy nog skuld en aan wie\nLaai enige dokument as ’n PDF af\nTeken ’n betaling aan wat jy gemaak het\nHeg ’n rekening aan wat jy op papier gekry het",
