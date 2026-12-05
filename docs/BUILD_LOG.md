@@ -6343,3 +6343,23 @@ research other products' complaints and fix it without breaking anything.
   steps and the launch list (Resend, delivered).
 - **Not done:** the release of this round waits for the API; the vehicle list, forms and the rest
   of the pages are the next design round; ui_check and the live probe run after the release.
+- **4 to 5 December, released.** The founder restarted the Supabase project; the REST API
+  answered again at once. CI first failed on `pnpm audit`: a new high advisory in `ws` below
+  8.23.0 (GHSA-37g9-w4hg-h9qr, through the speech SDK), overridden to 8.23.0 (`94e0116`). Then
+  the outage work (`052fd66`): failed reads that mean "no answer" (PGRST000 to 003, no response)
+  carry the digest `FW_OUTAGE:<code>`, so ErrorScreen and the global error page say "FLEETWISE is
+  down for a moment, your data is safe" in both languages; `/api/public/db-ping`; migration
+  `20261204090000` api watchdog (pg_cron every minute probes db-ping through pg_net; three
+  definite "down" answers in a row restart the project through the Management API with the
+  Vault secret `supabase_management_token`, at most every 20 minutes and 3 a day; the decision
+  tested in `supabase/tests/api_watchdog.sql`); health warns `watchdog_not_armed` and any restart.
+  Migrations 20261203090000 and 20261204090000 applied 20:48 UTC; `main` = `052fd66` 20:49 UTC
+  (Vercel `1tfjym6iw` Ready). The catch-up nightly and billing calls with the local CRON_SECRET
+  answered 401 (production's value differs); both ran on schedule at 03:00 and 03:20 UTC.
+- **Measured live, 5 December:** health ok (warnings: test Paystack key, watchdog not armed);
+  db-ping 200 in 17 to 250 ms on every probe overnight, no watchdog restart; no error or 5xx log
+  lines since the release. On a throwaway farm with synthetic drives (removed, 602 rows): the
+  drive list shows the running drive with "Still driving?" and the past drive as one row (125.5
+  km, 2 h 0 min); the drive page draws the route and fits it (with software WebGL; headless
+  Chrome without it shows only the pins), 125.5 km, 2 h, 63 km/h, top 99; the phone dashboard
+  went from 4 091 px to 2 201 px tall with every tile title whole.
