@@ -34,7 +34,10 @@ export function AssetViews({
     { key: "equipment", label: t("assets.viewEquipment", locale), count: equipmentCount },
   ];
   return (
-    <nav aria-label={t("assets.viewsLabel", locale)} className="flex flex-wrap gap-2">
+    // A segmented control (5 Dec 2026): two views of one list are one control, a sunken track
+    // with the chosen view as a white key, as on every phone's settings. It was two pills,
+    // the chosen one solid black, which read as the loudest thing on the page.
+    <nav aria-label={t("assets.viewsLabel", locale)} className="flex w-full rounded-xl bg-sand-100 p-1 sm:inline-flex sm:w-auto">
       {views.map((v) => {
         const on = v.key === current;
         return (
@@ -43,14 +46,14 @@ export function AssetViews({
             href={hrefFor(v.key)}
             aria-current={on ? "page" : undefined}
             className={cn(
-              "focus-ring inline-flex min-h-[48px] items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-sm font-medium transition-colors sm:min-h-[40px]",
+              "focus-ring inline-flex min-h-[44px] min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-4 text-sm transition-colors sm:min-h-[36px] sm:flex-none",
               on
-                ? "border-ink bg-ink text-surface shadow-xs"
-                : "border-sand-200 bg-surface text-sand-700 hover:border-sand-300 hover:bg-sand-50",
+                ? "bg-surface font-semibold text-ink shadow-xs ring-1 ring-sand-200 dark:bg-sand-200"
+                : "font-medium text-ink-muted hover:text-ink",
             )}
           >
-            {v.label}
-            <span className={cn("tabular-nums", on ? "text-white/75" : "text-sand-400")}>{v.count}</span>
+            <span className="truncate">{v.label}</span>
+            <span className={cn("tabular-nums", on ? "text-ink-muted" : "text-ink-subtle")}>{v.count}</span>
           </Link>
         );
       })}

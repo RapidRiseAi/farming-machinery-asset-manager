@@ -112,7 +112,7 @@ export function KpiTile({
     <div className="flex h-full min-h-0 items-center gap-3">
       <div className="min-w-0 flex-1">
       <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-        <p className={cn("truncate font-bold tabular-nums tracking-tight text-sand-950", large ? "text-4xl xl:text-5xl" : "text-3xl xl:text-4xl")}>
+        <p className={cn("truncate font-semibold tabular-nums tracking-tight text-ink", large ? "text-4xl xl:text-5xl" : "text-3xl xl:text-4xl")}>
           {formatValue(data.value, data.format, locale)}
         </p>
         {data.delta && deltaText ? (

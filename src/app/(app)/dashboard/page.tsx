@@ -11,6 +11,7 @@ import { ReportFaultDialog } from "@/components/report-fault-dialog";
 // Import from specific modules (not the barrel) so this Server Component stays
 // free of the kit's client chunk, see src/components/ui/README.md.
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
+import { cn } from "@/components/ui/cn";
 import { Flash } from "@/components/ui/flash";
 import { Card } from "@/components/ui/card";
 import { GetStarted } from "@/components/ui/empty-state";
@@ -246,7 +247,8 @@ export default async function DashboardPage({
           />
         </div>
       ) : null}
-      {farmId && active.length > 0 ? <CustomiseButton locale={locale} /> : null}
+      {/* Customising is rare, so on a phone it waits at the foot of the board (5 Dec 2026). */}
+      {farmId && active.length > 0 ? <div className="hidden lg:block"><CustomiseButton locale={locale} /></div> : null}
     </div>
   );
 
@@ -256,19 +258,18 @@ export default async function DashboardPage({
         title={t(greetKey, locale).replace("{name}", firstName)}
         infoKey="dashboard"
         locale={locale}
+        // State before controls (5 Dec 2026): the date above the greeting, then one status line
+        // with a dot that is amber when something needs you and green when nothing does.
+        eyebrow={<span className="capitalize">{weekdayDayMonth(now, locale)}{farmName ? <> · {farmName}</> : null}</span>}
         meta={
-          <>
-            <span className="capitalize">{weekdayDayMonth(now, locale)}</span>
-            {farmName ? <> · {farmName}</> : null}
-            {" · "}
-            <span className={attention.total > 0 ? "font-medium text-sand-800" : ""}>
-              {attention.total === 0
-                ? t("dashboard.nothingNeedsYouSub", locale)
-                : attention.total === 1
-                  ? t("dashboard.oneThingNeedsYou", locale)
-                  : t("dashboard.thingsNeedYou", locale).replace("{n}", String(attention.total))}
-            </span>
-          </>
+          <span className={cn("inline-flex items-center gap-2", attention.total > 0 ? "font-medium text-ink" : "")}>
+            <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", attention.total > 0 ? "bg-status-due" : "bg-status-ok")} />
+            {attention.total === 0
+              ? t("dashboard.nothingNeedsYouSub", locale)
+              : attention.total === 1
+                ? t("dashboard.oneThingNeedsYou", locale)
+                : t("dashboard.thingsNeedYou", locale).replace("{n}", String(attention.total))}
+          </span>
         }
         actions={headerActions}
       />
@@ -277,27 +278,37 @@ export default async function DashboardPage({
       <Flash tone="success" message={savedKey ? t(savedKey, locale) : undefined} />
 
       {setup ? (
-        <Card>
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        // One slim card: where you are (a bar), the next step and one button (5 Dec 2026).
+        <Card className="flex flex-col gap-3">
+          <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="font-semibold text-sand-900">
-                {t("dashboard.setupTitle", locale)}
-                <span className="font-normal text-sand-600">
-                  {" · "}
-                  {t("dashboard.setupProgress", locale).replace("{done}", String(setup.done)).replace("{total}", String(setup.total))}
-                </span>
-              </p>
-              <p className="mt-0.5 text-sm text-sand-700">
+              <p className="font-semibold text-ink">{t("dashboard.setupTitle", locale)}</p>
+              <p className="mt-0.5 text-sm text-ink-muted">
                 {t("dashboard.setupNext", locale).replace("{step}", t(`onboarding.${setup.next.key}Title`, locale))}
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Link href={setup.next.cta} className={buttonVariants({ variant: "secondary" })}>{t(setup.next.ctaKey, locale)}</Link>
-              <Link href="/onboarding" className={buttonVariants({ variant: "ghost" })}>{t("dashboard.setupAll", locale)}</Link>
-              <form action={dismissSetupCard}>
-                <SubmitButton variant="ghost">{t("dashboard.setupHide", locale)}</SubmitButton>
-              </form>
-            </div>
+            <form action={dismissSetupCard} className="-mr-2 -mt-2 shrink-0">
+              <SubmitButton variant="ghost" size="sm">{t("dashboard.setupHide", locale)}</SubmitButton>
+            </form>
+          </div>
+          <div className="flex items-center gap-3">
+            <span
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={setup.total}
+              aria-valuenow={setup.done}
+              aria-label={t("dashboard.setupTitle", locale)}
+              className="h-1.5 flex-1 overflow-hidden rounded-full bg-sand-100"
+            >
+              <span className="block h-full rounded-full bg-brand-600" style={{ width: `${Math.round((setup.done / setup.total) * 100)}%` }} />
+            </span>
+            <span className="shrink-0 text-xs font-medium tabular-nums text-ink-muted">
+              {t("dashboard.setupProgress", locale).replace("{done}", String(setup.done)).replace("{total}", String(setup.total))}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href={setup.next.cta} className={buttonVariants({ variant: "primary", size: "sm" })}>{t(setup.next.ctaKey, locale)}</Link>
+            <Link href="/onboarding" className={buttonVariants({ variant: "ghost", size: "sm" })}>{t("dashboard.setupAll", locale)}</Link>
           </div>
         </Card>
       ) : null}
@@ -329,6 +340,7 @@ export default async function DashboardPage({
           locale={locale}
         />
       )}
+      {farmId && active.length > 0 ? <div className="flex justify-center lg:hidden"><CustomiseButton locale={locale} quiet /></div> : null}
     </PageContainer>
   );
 }

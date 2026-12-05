@@ -49,9 +49,9 @@ export type SaveResult = { ok: true } | { ok: false };
 /** The page header's "Customise" button tells the grid to start editing. */
 const EDIT_EVENT = "fleetwise:dashboard-edit";
 
-export function CustomiseButton({ locale }: { locale: Lang }) {
+export function CustomiseButton({ locale, quiet = false }: { locale: Lang; quiet?: boolean }) {
   return (
-    <Button variant="secondary" onClick={() => window.dispatchEvent(new Event(EDIT_EVENT))}>
+    <Button variant={quiet ? "ghost" : "secondary"} onClick={() => window.dispatchEvent(new Event(EDIT_EVENT))}>
       <SettingsIcon className="text-lg" />
       {t("dash.customise", locale)}
     </Button>
@@ -485,7 +485,7 @@ export function DashboardGrid({
         {order.length === 0 && !drag ? (
           <p className="rounded-2xl border border-dashed border-sand-300 px-6 py-12 text-center text-sand-600">{t("dash.emptyBoard", locale)}</p>
         ) : (
-          <div ref={gridRef} className="relative grid grid-cols-2 gap-3 lg:grid-cols-12 lg:gap-4 lg:[grid-auto-rows:72px]">
+          <div ref={gridRef} data-board data-editing={editing || undefined} className="relative grid grid-cols-2 gap-3 lg:grid-cols-12 lg:gap-4 lg:[grid-auto-rows:72px]">
             {/* Phone (3 Dec 2026): every widget is as tall as what it holds. It was a fixed number
                 of 72px rows, so an empty chart took 424px to say "nothing yet" and the board ran
                 to five screens on a near-empty business. The 72px grid is the laptop's. */}
@@ -690,7 +690,9 @@ function FrameHeader({
     <header className="mb-3 flex min-h-8 items-center gap-2.5">
       {handle}
       {/* A chosen card colour paints the icon too (the card carries the colour as --c). */}
-      <span aria-hidden="true" className={cn("flex size-8 shrink-0 items-center justify-center rounded-xl text-base", tile && "max-lg:hidden", accent ? "viz-c viz-icon" : TONES[look.tone])}>
+      {/* Neutral unless the owner chose a card colour (5 Dec 2026): ten tinted icons in ten
+          colours made every widget shout at once. The title says what it is. */}
+      <span aria-hidden="true" data-frame-icon className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg text-base", tile && "max-lg:hidden", accent ? "viz-c viz-icon" : "bg-sand-100 text-ink-muted")}>
         {look.icon}
       </span>
       <h2 className={cn("min-w-0 flex-1 text-sm font-semibold text-sand-800", tile ? "line-clamp-3" : "line-clamp-2")}>
@@ -818,7 +820,7 @@ function Tray({
               )}
             >
               <div className="flex items-start gap-2.5">
-                <span aria-hidden="true" className={cn("flex size-8 shrink-0 items-center justify-center rounded-xl text-base", TONES[look.tone])}>{look.icon}</span>
+                <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sand-100 text-base text-ink-muted">{look.icon}</span>
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold text-sand-900">{t(`dash.w.${c.type}.title`, locale)}</p>
                   <p className="mt-0.5 line-clamp-2 text-sm text-sand-600">{t(`dash.w.${c.type}.desc`, locale)}</p>

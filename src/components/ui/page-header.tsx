@@ -165,6 +165,8 @@ type InfoProps =
 export type PageHeaderProps = InfoProps & {
   /** The page's name. Always the page's one h1. */
   title: ReactNode;
+  /** A small line above the title: a date, a kind, a parent (5 Dec 2026). Quiet, uppercase-free. */
+  eyebrow?: ReactNode;
   /**
    * One sentence about the screen. Behind an ⓘ beside the title by default (3 Dec 2026: a phone
    * screen opens on what the person came to do, the explanation is one tap away). Pages with an
@@ -232,6 +234,7 @@ export type PageHeaderProps = InfoProps & {
  */
 export function PageHeader({
   title,
+  eyebrow,
   lead,
   leadAs = "info",
   meta,
@@ -261,6 +264,7 @@ export function PageHeader({
 
       <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
+          {eyebrow ? <p className="text-sm font-medium text-ink-subtle">{eyebrow}</p> : null}
           <div className="flex min-w-0 items-start justify-between gap-3">
             {/* Neutral ink: the brand green is kept for the one action that matters on the
                 screen and for where you are, so it still means something (3 Dec 2026). */}

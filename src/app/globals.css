@@ -545,6 +545,39 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
     [data-widget-body]:has([data-dash-empty]) {
       height: auto;
     }
+    /* State before controls (5 Dec 2026): on a phone an empty widget drops to the foot of
+       the board as a quiet one-line row (its name, then "nothing yet" at the right), so the
+       widgets that have something to say come first. Not while arranging: there the order
+       on screen must be the saved order the move buttons act on. */
+    [data-board]:not([data-editing]) > [data-widget-id]:has([data-dash-empty]) {
+      order: 1;
+      flex-direction: row;
+      align-items: center;
+      gap: 0.75rem;
+      padding-top: 0.625rem;
+      padding-bottom: 0.625rem;
+      background: transparent;
+      box-shadow: none;
+    }
+    [data-board]:not([data-editing]) > [data-widget-id]:has([data-dash-empty]) > header {
+      margin-bottom: 0;
+      flex: 1 1 0%;
+      min-width: 0;
+    }
+    [data-board]:not([data-editing]) > [data-widget-id]:has([data-dash-empty]) [data-frame-icon] {
+      display: none;
+    }
+    [data-board]:not([data-editing]) > [data-widget-id]:has([data-dash-empty]) [data-widget-body] {
+      flex: 0 1 auto;
+      max-width: 45%;
+    }
+    [data-board]:not([data-editing]) > [data-widget-id]:has([data-dash-empty]) [data-dash-empty] {
+      justify-content: flex-end;
+      padding: 0;
+      text-align: right;
+      font-size: 0.75rem;
+      line-height: 1rem;
+    }
   }
   /* A sticky header stops BELOW the status bar (see --safe-top), not under the clock. */
   .top-safe {
