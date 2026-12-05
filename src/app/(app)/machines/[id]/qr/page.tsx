@@ -63,7 +63,7 @@ export default async function MachineQrPage({
       </div>
 
       <div className="flex flex-col items-center gap-2 print:hidden">
-        <PrintButton label={t("qr.print", locale)} />
+        <PrintButton label={t("qr.print", locale)} updateLabel={t("interaction.updateAppForPrint", locale)} dismissLabel={t("ui.dismiss", locale)} />
         {!site ? <p className="text-sm text-status-due">{t("qr.siteUrlMissing", locale)}</p> : null}
       </div>
 

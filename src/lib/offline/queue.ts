@@ -29,7 +29,26 @@ export function subscribe(cb: () => void): () => void {
   return () => listeners.delete(cb);
 }
 
+/**
+ * Ask the phone to keep this site's storage (5 Dec 2026), the first time a capture is kept
+ * offline on this page load. Without it a browser may clear IndexedDB under storage pressure,
+ * and with it the queue of unsent captures. Asked here and not on load: Firefox shows a
+ * prompt for it, which only makes sense once there is something worth keeping. Chrome and
+ * the Android WebView decide without asking. A refusal changes nothing else.
+ */
+let persistenceAsked = false;
+function keepStorage(): void {
+  if (persistenceAsked || typeof navigator === "undefined") return;
+  persistenceAsked = true;
+  try {
+    void navigator.storage?.persist?.().catch(() => undefined);
+  } catch {
+    /* no StorageManager: nothing to ask */
+  }
+}
+
 export async function enqueue(m: QueuedMutation): Promise<void> {
+  keepStorage();
   await idbPut(m);
   emit();
 }

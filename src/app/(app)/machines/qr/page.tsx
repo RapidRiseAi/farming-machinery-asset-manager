@@ -97,7 +97,7 @@ export default async function MachineQrSheetPage({ searchParams }: { searchParam
         lead={t("machines.qrSheetLead", locale)}
         meta={t("machines.qrSheetCount", locale).replace("{n}", num(stickers.length, 0))}
         back={{ href: backHref(sp.from, "/machines"), label: t("nav.machines", locale) }}
-        actions={stickers.length > 0 ? <PrintButton label={t("machines.qrSheetPrint", locale)} /> : undefined}
+        actions={stickers.length > 0 ? <PrintButton label={t("machines.qrSheetPrint", locale)} updateLabel={t("interaction.updateAppForPrint", locale)} dismissLabel={t("ui.dismiss", locale)} /> : undefined}
       />
 
       {filtered ? (

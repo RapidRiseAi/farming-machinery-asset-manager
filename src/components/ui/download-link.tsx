@@ -7,6 +7,7 @@ import { classifyDownload, DOWNLOAD_HEADER, filenameFromDisposition, filenameFro
 import type { DownloadLabels } from "@/lib/interaction-labels";
 import { showNotice } from "@/lib/notice";
 import { asError } from "@/lib/single-flight";
+import { openFileInApp } from "@/lib/native/files";
 
 /** Longer than any file route here takes, shorter than a person will wait. */
 const TIMEOUT_MS = 120_000;
@@ -103,7 +104,14 @@ export function DownloadLink({ href, labels, className, children, filename, wher
         return;
       }
       const blob = await res.blob();
-      save(blob, filenameFromDisposition(res.headers.get("content-disposition"), filename ?? filenameFromHref(href)));
+      const name = filenameFromDisposition(res.headers.get("content-disposition"), filename ?? filenameFromHref(href));
+      // In the Android app the WebView cannot save a file: the app opens it instead.
+      const how = await openFileInApp(blob, name);
+      if (how === "old-app") {
+        showNotice({ tone: "error", message: labels.updateApp, closeLabel: labels.dismiss });
+        return;
+      }
+      if (how === "browser") save(blob, name);
       cooldown = AFTER_SAVE_MS;
     } catch (error) {
       const offline = navigator.onLine === false;

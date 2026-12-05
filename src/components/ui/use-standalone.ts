@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { isNativeApp } from "@/lib/native/platform";
 
 /**
  * True when the app is running as an installed app (launched from the home screen),
@@ -14,7 +15,9 @@ export function useStandalone(): boolean {
     try {
       const mq = window.matchMedia("(display-mode: standalone)");
       const ios = (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
-      const update = () => setStandalone(mq.matches || ios);
+      // The Android app counts as installed too (founder, 5 Dec 2026): its WebView is not in
+      // display-mode standalone, so "Install app" was offered inside the installed app.
+      const update = () => setStandalone(mq.matches || ios || isNativeApp());
       update();
       mq.addEventListener?.("change", update);
       return () => mq.removeEventListener?.("change", update);

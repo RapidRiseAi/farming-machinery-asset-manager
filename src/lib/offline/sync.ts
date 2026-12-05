@@ -2,6 +2,7 @@
 // A module-level guard prevents overlapping flushes; auto-flush registration is
 // idempotent so both the app shell and the public QR page can arm it safely.
 
+import { onAppReturn } from "@/lib/app-return";
 import { dequeue, enqueue, listMutations, pendingCount } from "./queue";
 import type { QueuedMutation } from "./types";
 import { fetchWithTimeout } from "@/lib/fetch-timeout";
@@ -99,14 +100,35 @@ export async function flush(): Promise<{ applied: number; remaining: number }> {
   return { applied, remaining: await safeCount() };
 }
 
-/** Arm auto-flush on reconnect / tab-focus. Idempotent. */
+/** How often to try again while a capture is still waiting to send (5 Dec 2026). */
+const RETRY_MS = 60_000;
+
+/**
+ * Arm auto-flush. Idempotent. Sends on reconnect, when the app comes back to the front, and
+ * every minute while a capture is still waiting.
+ *
+ * The app coming back is `onAppReturn`: a tab's visibilitychange, and in the Android app
+ * Capacitor's app state as well, which a WebView does not always turn into visibilitychange.
+ * The minute retry covers a phone whose connection returned without an "online" event (a
+ * WebView switching networks often fires none). It only runs while some capture has no
+ * `sync_error`: one the server refused waits for a person, and re-sending it every minute
+ * would only be refused every minute.
+ */
 export function registerAutoFlush(): void {
   if (armed || typeof window === "undefined") return;
   armed = true;
   const trigger = () => { void flush().catch(() => { /* Storage stays authoritative; retry later. */ }); };
   window.addEventListener("online", trigger);
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && isOnline()) trigger();
+  onAppReturn(() => {
+    if (isOnline()) trigger();
   });
+  window.setInterval(() => {
+    if (flushing || !isOnline()) return;
+    void listMutations()
+      .then((items) => {
+        if (items.some((m) => !m.sync_error)) trigger();
+      })
+      .catch(() => undefined);
+  }, RETRY_MS);
   if (isOnline()) trigger();
 }

@@ -46,7 +46,7 @@ export function AssetViews({
             href={hrefFor(v.key)}
             aria-current={on ? "page" : undefined}
             className={cn(
-              "focus-ring inline-flex min-h-[44px] min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-4 text-sm transition-colors sm:min-h-[36px] sm:flex-none",
+              "focus-ring inline-flex min-h-[48px] min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm transition-colors sm:min-h-[36px] sm:flex-none sm:px-4",
               on
                 ? "bg-surface font-semibold text-ink shadow-xs ring-1 ring-sand-200 dark:bg-sand-200"
                 : "font-medium text-ink-muted hover:text-ink",

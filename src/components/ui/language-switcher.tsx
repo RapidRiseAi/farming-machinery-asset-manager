@@ -18,7 +18,7 @@ export function LanguageSwitcher({ current, label }: { current: Locale; label: s
     <form
       action={setLanguage}
       aria-label={label}
-      className="inline-flex items-center gap-0.5 rounded-lg border border-sand-200 bg-sand-50 p-0.5"
+      className="inline-flex items-center gap-0.5 rounded-xl bg-sand-100 p-1"
     >
       <input type="hidden" name="next" value={pathname} />
       {options.map((lng) => (
@@ -30,10 +30,10 @@ export function LanguageSwitcher({ current, label }: { current: Locale; label: s
           aria-pressed={current === lng}
           className={cn(
             // 48px on a phone (the More sheet footer), stepping down once there is a mouse.
-            "focus-ring inline-flex min-h-[48px] min-w-[48px] items-center justify-center rounded-md px-2.5 text-xs font-semibold uppercase transition-colors sm:min-h-[36px] sm:min-w-0",
+            "focus-ring inline-flex min-h-[48px] min-w-[52px] items-center justify-center rounded-lg px-3 text-xs font-semibold uppercase transition-colors sm:min-h-[32px] sm:min-w-0",
             current === lng
-              ? "bg-surface text-sand-900 shadow-xs"
-              : "text-sand-500 hover:text-sand-800",
+              ? "bg-surface text-ink shadow-xs ring-1 ring-sand-200 dark:bg-sand-200"
+              : "text-ink-muted hover:text-ink",
           )}
         >
           {lng}

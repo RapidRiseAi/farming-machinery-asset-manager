@@ -1774,7 +1774,9 @@
       "372": "Last 12 months"
     },
     "voiceNearLimit": "Less than 30 seconds left: the recording stops itself at ten minutes and keeps what you said.",
-    "voiceStoppedAtLimit": "The recording reached ten minutes and stopped. Everything you said is kept."
+    "voiceStoppedAtLimit": "The recording reached ten minutes and stopped. Everything you said is kept.",
+    "reportNeedsVehicle": "There is nothing to report a problem on yet. Add a {{asset}} first, then report problems on it from here.",
+    "reportNeedsAssignment": "You can report a problem on the {{assets}} you drive. Ask your manager to assign one to you."
   },
   "jobcards": {
     "title": "Job cards",
@@ -2414,7 +2416,7 @@
       "paymentsTitle": "Payments, grace and cancelling",
       "paymentsBody": "You pay by card through Paystack. If a renewal payment fails there are seven days of grace: records keep working, but nothing new that costs money starts. After that, renewals stop and only the owner can read and download for 90 days. Cancelling stops the next renewal; you keep access to the end of the paid period, and there is no automatic refund. Paying again brings the account back.",
       "devicesTitle": "Phones and working without signal",
-      "devicesBody": "FLEETWISE works in your phone's browser and can be added to the home screen. Selected readings, faults and job cards can be saved without signal and are sent when the connection returns; your access is checked again then, and anything refused is kept with the reason. Not every screen works offline. Photos are made smaller automatically unless you choose to keep the original.",
+      "devicesBody": "FLEETWISE has an Android app (download it from “Install app” in the menu) and also works in any phone's browser, where it can be added to the home screen. Selected readings, faults and job cards can be saved without signal and are sent when the connection returns; your access is checked again then, and anything refused is kept with the reason. Not every screen works offline. Photos are made smaller automatically unless you choose to keep the original.",
       "routesTitle": "Recording a route",
       "routesBody": "On a drive or a trip, Record my route uses your phone's location. In a phone's browser it records only while that screen stays open and in front: when the screen locks, the route stops until you come back, and the gap is shown as a gap, never filled in. iPhones work this way too. An Android app that keeps recording with the screen locked, with a notification while it records, is being prepared. Recording stops when you tap Stop or the drive ends.",
       "importsTitle": "Importing readings from a spreadsheet",
@@ -3350,7 +3352,7 @@
     "workWhat": "Jobs you have sent to an outside workshop, and where each one has got to.",
     "installTitle": "Install the app",
     "installWhat": "Put FLEETWISE on the phone itself, so it opens without the browser and keeps working where there is no signal.",
-    "installDoes": "Install it straight from this page. There is no file and no app store\nSee what still works when the signal drops\nUnderstand how what you capture offline gets sent later",
+    "installDoes": "Get the Android app, or put FLEETWISE on the home screen of any phone\nSee what still works when the signal drops\nUnderstand how what you capture offline gets sent later",
     "documentsTitle": "Quotes & invoices",
     "documentsWhat": "Every quote and bill your contractors have sent you, in one place.",
     "documentsDoes": "Say yes or no to a quote\nSee what you still owe and to whom\nDownload any document as a PDF\nRecord a payment you have made\nAttach a bill you were handed on paper",
@@ -3439,9 +3441,9 @@
     "dismissed": "No problem. The button stays here if you change your mind.",
     "alreadyInstalled": "FLEETWISE is installed on this device.",
     "whyTitle": "Why bother",
-    "why": "It opens from your home screen, without the browser in the way\nIt still opens in a shed or a far land where there is no signal\nWhat you capture offline is kept and sent the moment you have signal again\nIt takes no space worth worrying about. There is nothing to download",
-    "noFileTitle": "There is no file to download",
-    "noFile": "FLEETWISE installs straight from this page. There is no app store, no APK and nothing to copy onto the phone. That is also why it updates itself: you are never on an old version.",
+    "why": "It opens from your home screen, without the browser in the way\nIt still opens in a shed or a far land where there is no signal\nWhat you capture offline is kept and sent the moment you have signal again\nIt takes little space on the phone",
+    "noFileTitle": "How updates work",
+    "noFile": "The Android app tells you when a new version is out and takes you to its download. The web version on a home screen updates itself, so it is never out of date.",
     "iosTitle": "On an iPhone or iPad",
     "iosSteps": "Tap the Share button at the bottom of Safari\nScroll down and tap “Add to Home Screen”\nTap “Add”. FLEETWISE is now on your home screen",
     "otherTitle": "How to install it",
@@ -3449,7 +3451,15 @@
     "offlineTitle": "What works without signal",
     "offline": "Opening previously loaded pages\nReporting a problem on a {{asset}}\nWriting down hours or kilometres\nLogging a diesel draw on a {{asset}}\nFilling in a checklist on a {{asset}}\nAdding job-card entries on previously loaded forms",
     "offlineNote": "Supported captures are kept on this device and retried when you reconnect. Check the sync indicator and review anything still waiting. Photos on a checklist, a draw from the bowser with no {{asset}} named, and pages you have not opened all need a connection.",
-    "nav": "Install the app"
+    "nav": "Install the app",
+    "androidTitle": "The Android app",
+    "androidButton": "Download the Android app",
+    "androidVersion": "Version {version}",
+    "androidSteps": "Tap Download and wait for the file to arrive\nOpen the downloaded file. If Android asks, allow installs from your browser\nOpen FLEETWISE and sign in",
+    "androidOnPhone": "On an Android phone? Open this page on the phone to download the app.",
+    "inApp": "You are using the FLEETWISE app on this phone.",
+    "inAppHint": "When a new version is out, the app tells you and takes you to the download.",
+    "webInstead": "Or put the web version on the home screen"
   },
   "tour": {
     "stepOf": "Step {n} of {total}",
@@ -7003,7 +7013,9 @@
     "downloadBusy": "Too many downloads at once. Wait a minute and try again.",
     "downloadOffline": "You are offline. Downloading a file needs signal.",
     "actionFailed": "That did not go through. Check your signal and try again.",
-    "actionOffline": "You are offline. This needs signal, so try again when you have it."
+    "actionOffline": "You are offline. This needs signal, so try again when you have it.",
+    "updateAppForFiles": "This version of the app cannot open files. Close and reopen FLEETWISE to be offered the update.",
+    "updateAppForPrint": "This version of the app cannot print. Close and reopen FLEETWISE to be offered the update."
   },
   "support": {
     "pushTitle": "Support",

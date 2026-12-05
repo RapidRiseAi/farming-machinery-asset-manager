@@ -1774,7 +1774,9 @@
       "372": "Afgelope 12 maande"
     },
     "voiceNearLimit": "Minder as 30 sekondes oor: die opname stop self by tien minute en hou wat jy gesê het.",
-    "voiceStoppedAtLimit": "Die opname het tien minute bereik en gestop. Alles wat jy gesê het, is gehou."
+    "voiceStoppedAtLimit": "Die opname het tien minute bereik en gestop. Alles wat jy gesê het, is gehou.",
+    "reportNeedsVehicle": "Daar is nog niks om ’n probleem op aan te meld nie. Voeg eers ’n {{asset}} by, en meld dan probleme daarop van hier af aan.",
+    "reportNeedsAssignment": "Jy kan ’n probleem aanmeld op die {{assets}} wat jy bestuur. Vra jou bestuurder om een aan jou toe te ken."
   },
   "jobcards": {
     "title": "Werkkaarte",
@@ -2414,7 +2416,7 @@
       "paymentsTitle": "Betalings, grasietyd en kansellering",
       "paymentsBody": "Jy betaal per kaart deur Paystack. As 'n hernuwingsbetaling misluk, is daar sewe dae grasietyd: rekords werk steeds, maar niks nuuts wat geld kos, begin nie. Daarna stop hernuwings en kan net die eienaar 90 dae lank lees en aflaai. Kansellering stop die volgende hernuwing; jy behou toegang tot die einde van die betaalde tydperk, en daar is geen outomatiese terugbetaling nie. As jy weer betaal, kom die rekening terug.",
       "devicesTitle": "Fone en werk sonder sein",
-      "devicesBody": "FLEETWISE werk in jou foon se blaaier en kan by die tuisskerm gevoeg word. Gekose lesings, foute en werkkaarte kan sonder sein gestoor word en word gestuur wanneer die verbinding terugkom; jou toegang word dan weer nagegaan, en enigiets wat geweier word, word met die rede gehou. Nie elke skerm werk sonder sein nie. Foto's word outomaties kleiner gemaak tensy jy kies om die oorspronklike te hou.",
+      "devicesBody": "FLEETWISE het ’n Android-toep (laai dit af by “Installeer program” in die kieslys) en werk ook in enige foon se blaaier, waar dit by die tuisskerm gevoeg kan word. Gekose lesings, foute en werkkaarte kan sonder sein gestoor word en word gestuur wanneer die verbinding terugkom; jou toegang word dan weer nagegaan, en enigiets wat geweier word, word met die rede gehou. Nie elke skerm werk sonder sein nie. Foto's word outomaties kleiner gemaak tensy jy kies om die oorspronklike te hou.",
       "routesTitle": "Om 'n roete op te neem",
       "routesBody": "Op 'n rit of 'n reis gebruik Teken my roete op jou foon se ligging. In 'n foon se blaaier neem dit net op terwyl daardie skerm oop en voor bly: wanneer die skerm sluit, stop die roete totdat jy terugkom, en die gaping word as 'n gaping gewys, nooit ingevul nie. iPhones werk ook so. 'n Android-toep wat met die skerm gesluit aanhou opneem, met 'n kennisgewing terwyl dit opneem, word voorberei. Opname stop wanneer jy op Stop tik of die rit eindig.",
       "importsTitle": "Lesings vanaf 'n sigblad invoer",
@@ -3350,7 +3352,7 @@
     "workWhat": "Take wat jy na 'n buite-werkswinkel gestuur het, en waar elkeen is.",
     "installTitle": "Installeer die program",
     "installWhat": "Sit FLEETWISE op die foon self, sodat dit sonder die blaaier oopmaak en aanhou werk waar daar geen sein is nie.",
-    "installDoes": "Installeer dit direk vanaf hierdie bladsy. Daar is geen lêer en geen programwinkel nie\nSien wat steeds werk wanneer die sein wegval\nVerstaan hoe wat jy sonder sein vasvang later gestuur word",
+    "installDoes": "Kry die Android-toep, of sit FLEETWISE op die tuisskerm van enige foon\nSien wat steeds werk wanneer die sein wegval\nVerstaan hoe wat jy sonder sein vasvang later gestuur word",
     "documentsTitle": "Kwotasies & fakture",
     "documentsWhat": "Elke kwotasie en rekening wat jou kontrakteurs gestuur het, op een plek.",
     "documentsDoes": "Sê ja of nee vir ’n kwotasie\nSien wat jy nog skuld en aan wie\nLaai enige dokument as ’n PDF af\nTeken ’n betaling aan wat jy gemaak het\nHeg ’n rekening aan wat jy op papier gekry het",
@@ -3439,9 +3441,9 @@
     "dismissed": "Geen probleem nie. Die knoppie bly hier as jy van plan verander.",
     "alreadyInstalled": "FLEETWISE is op hierdie toestel geïnstalleer.",
     "whyTitle": "Hoekom die moeite",
-    "why": "Dit maak oop vanaf jou tuisskerm, sonder die blaaier in die pad\nDit maak steeds oop in 'n skuur of 'n ver land waar daar geen sein is nie\nWat jy sonder sein vasvang word gehou en gestuur sodra jy weer sein het\nDit vat nie spasie werd om oor te bekommer nie. Daar is niks om af te laai nie",
-    "noFileTitle": "Daar is geen lêer om af te laai nie",
-    "noFile": "FLEETWISE installeer direk vanaf hierdie bladsy. Daar is geen programwinkel, geen APK en niks om op die foon te kopieer nie. Dít is ook hoekom dit homself opdateer: jy is nooit op 'n ou weergawe nie.",
+    "why": "Dit maak oop van jou tuisskerm af, sonder die blaaier in die pad\nDit maak steeds oop in ’n skuur of ’n ver land waar daar geen sein is nie\nWat jy vanlyn vasvang, word gehou en gestuur sodra jy weer sein het\nDit neem min plek op die foon",
+    "noFileTitle": "Hoe opdaterings werk",
+    "noFile": "Die Android-toep sê vir jou wanneer daar ’n nuwe weergawe is en neem jou na die aflaai. Die webweergawe op ’n tuisskerm werk homself by, so dit is nooit verouderd nie.",
     "iosTitle": "Op 'n iPhone of iPad",
     "iosSteps": "Druk die Deel-knoppie onderaan Safari\nRollees af en druk “Add to Home Screen”\nDruk “Add”. FLEETWISE is nou op jou tuisskerm",
     "otherTitle": "Hoe om dit te installeer",
@@ -3449,7 +3451,15 @@
     "offlineTitle": "Wat werk sonder sein",
     "offline": "Om voorheen gelaaide bladsye oop te maak\nOm 'n probleem op 'n {{asset}} aan te meld\nOm ure of kilometers neer te skryf\nOm 'n dieseltrek op 'n {{asset}} aan te teken\nOm 'n kontrolelys op 'n {{asset}} in te vul\nOm werkkaartinskrywings op voorheen gelaaide vorms by te voeg",
     "offlineNote": "Ondersteunde inskrywings bly op hierdie toestel en word weer probeer wanneer jy verbind is. Kyk na die sinkroniseringstatus en hersien enigiets wat nog wag. Foto's op 'n kontrolelys, 'n trek uit die tenk sonder 'n {{asset}}, en bladsye wat jy nog nie oopgemaak het nie, benodig 'n verbinding.",
-    "nav": "Installeer die program"
+    "nav": "Installeer die program",
+    "androidTitle": "Die Android-toep",
+    "androidButton": "Laai die Android-toep af",
+    "androidVersion": "Weergawe {version}",
+    "androidSteps": "Tik Laai af en wag tot die lêer aankom\nMaak die afgelaaide lêer oop. As Android vra, laat installasies van jou blaaier toe\nMaak FLEETWISE oop en meld aan",
+    "androidOnPhone": "Op ’n Android-foon? Maak hierdie bladsy op die foon oop om die toep af te laai.",
+    "inApp": "Jy gebruik die FLEETWISE-toep op hierdie foon.",
+    "inAppHint": "Wanneer daar ’n nuwe weergawe is, sê die toep vir jou en neem jou na die aflaai.",
+    "webInstead": "Of sit die webweergawe op die tuisskerm"
   },
   "tour": {
     "stepOf": "Stap {n} van {total}",
@@ -7003,7 +7013,9 @@
     "downloadBusy": "Te veel aflaaie gelyk. Wag ’n minuut en probeer weer.",
     "downloadOffline": "Jy is vanlyn. Om ’n lêer af te laai het sein nodig.",
     "actionFailed": "Dit het nie deurgegaan nie. Kyk na jou sein en probeer weer.",
-    "actionOffline": "Jy is vanlyn. Dit het sein nodig, probeer weer wanneer jy sein het."
+    "actionOffline": "Jy is vanlyn. Dit het sein nodig, probeer weer wanneer jy sein het.",
+    "updateAppForFiles": "Hierdie weergawe van die toep kan nie lêers oopmaak nie. Maak FLEETWISE toe en weer oop om die opdatering te kry.",
+    "updateAppForPrint": "Hierdie weergawe van die toep kan nie druk nie. Maak FLEETWISE toe en weer oop om die opdatering te kry."
   },
   "support": {
     "pushTitle": "Ondersteuning",
