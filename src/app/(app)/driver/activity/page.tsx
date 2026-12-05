@@ -175,10 +175,18 @@ export default async function ActivityPage({
           const visits = stopVisits(stopEvents);
           const km = kmOf(s);
           return (
-            <article key={s.id} className="flex flex-col gap-3 rounded-xl border border-edge-soft bg-surface p-4">
+            <article key={s.id} className="flex flex-col gap-4 rounded-2xl border border-sand-200 bg-surface p-4 shadow-card">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <h3 className="truncate font-semibold text-ink">{name(machines, s.machine_id)}</h3>
+                  {/* A live drive says so at a glance (5 Dec 2026): a beating green dot while it
+                      hears from the phone, a still amber one once it has gone quiet. */}
+                  <h3 className="flex min-w-0 items-center gap-2 text-lg font-semibold text-ink">
+                    <span aria-hidden="true" className="relative flex size-2.5 shrink-0">
+                      {!stale ? <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-status-ok opacity-60" /> : null}
+                      <span className={`relative inline-flex size-2.5 rounded-full ${stale ? "bg-status-due" : "bg-status-ok"}`} />
+                    </span>
+                    <span className="truncate">{name(machines, s.machine_id)}</span>
+                  </h3>
                   <p className="text-sm text-ink-muted">
                     {name(drivers, s.driver_id)} · {dateTime(s.started_at, locale)}
                   </p>
@@ -193,7 +201,7 @@ export default async function ActivityPage({
                 </Link>
               </div>
               {stale ? (
-                <div role="alert" className="rounded-lg border border-callout-warn-edge bg-callout-warn-bg p-3 text-sm text-callout-warn-ink">
+                <div role="alert" className="rounded-xl border border-callout-warn-edge bg-callout-warn-bg px-3.5 py-3 text-sm text-callout-warn-ink">
                   <p className="font-semibold">{t("drive.stale", locale).replace("{time}", dateTime(heard ?? s.started_at, locale))}</p>
                   <p>{t("drive.staleHint", locale)}</p>
                 </div>
@@ -218,7 +226,7 @@ export default async function ActivityPage({
       {past.length > 0 ? (
         <section aria-labelledby="driving-past" className="flex flex-col gap-2">
           <h2 id="driving-past" className="text-lg font-semibold text-ink">{t("driving.past", locale)}</h2>
-          <ul className="flex flex-col divide-y divide-edge-soft overflow-hidden rounded-xl border border-edge-soft bg-surface">
+          <ul className="flex flex-col divide-y divide-sand-200 overflow-hidden rounded-2xl border border-sand-200 bg-surface shadow-card">
             {past.map((s) => {
               const km = kmOf(s);
               const took = durationOf(s);

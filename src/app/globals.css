@@ -122,9 +122,11 @@
   /* Callout tones. Text on its own tint clears 4.5:1 in BOTH themes; the tint is
      distinguishable from the page ground and from a card. Tone is never carried
      by colour alone, each callout also has its own icon and words. */
-  --callout-danger-bg: 248 220 219; --callout-danger-edge: 208 109 108; --callout-danger-ink: 143 26 25;
-  --callout-warn-bg: 251 231 180;   --callout-warn-edge: 201 144 31;    --callout-warn-ink: 111 76 4;
-  --callout-ok-bg: 216 235 223;     --callout-ok-edge: 127 185 154;     --callout-ok-ink: 1 69 36;
+  /* Softer tints since 5 Dec 2026: a callout is told apart by its icon, words and edge, so
+     its ground can whisper. Ink on tint: danger 8.3:1, warn 6.9:1, ok 9.4:1. */
+  --callout-danger-bg: 252 236 235; --callout-danger-edge: 226 160 158; --callout-danger-ink: 143 26 25;
+  --callout-warn-bg: 252 242 218;   --callout-warn-edge: 226 186 104;   --callout-warn-ink: 111 76 4;
+  --callout-ok-bg: 231 242 235;     --callout-ok-edge: 160 205 180;     --callout-ok-ink: 1 69 36;
   --callout-info-bg: 238 236 231;   --callout-info-edge: 196 191 180;   --callout-info-ink: 57 56 50;
 
   /* Traffic-light statuses (Scope §4.3) and the destructive solid.

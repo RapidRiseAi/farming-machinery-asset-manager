@@ -147,13 +147,16 @@ export default async function DrivePage({ params }: { params: Promise<{ id: stri
     </DialogForm>
   ) : null;
 
-  const stat = (label: string, value: string, tip?: string) => (
-    <div className="rounded-xl bg-surface-sunken px-3 py-2.5">
+  // Figures stand on the card itself (5 Dec 2026), as a workout summary does: the two that
+  // answer "how far and how long" large, the rest small under a hairline. Each sat in its own
+  // filled box inside the card, six boxes in a box.
+  const stat = (label: string, value: string, tip?: string, hero = false) => (
+    <div className="min-w-0">
       <dt className="flex items-center gap-1 text-xs font-medium text-ink-muted">
         {label}
         {tip ? <InfoTip>{tip}</InfoTip> : null}
       </dt>
-      <dd className="mt-0.5 text-lg font-semibold tabular-nums text-ink">{value}</dd>
+      <dd className={hero ? "mt-0.5 text-3xl font-semibold tabular-nums tracking-tight text-ink" : "mt-0.5 text-base font-semibold tabular-nums text-ink"}>{value}</dd>
     </div>
   );
 
@@ -183,9 +186,11 @@ export default async function DrivePage({ params }: { params: Promise<{ id: stri
             <p className="text-sm text-ink-muted">{t("drive.noRouteHint", locale)}</p>
           </div>
         ) : null}
-        <dl className="mt-3 grid grid-cols-2 gap-2">
-          {stat(t("drive.distance", locale), summary.km != null ? `${num(Math.round(summary.km * 10) / 10)} km` : "-", t("drive.distanceTip", locale))}
-          {stat(t("drive.time", locale), elapsedMin != null ? minutesText(elapsedMin, locale) : "-")}
+        <dl className="mt-4 grid grid-cols-2 gap-4">
+          {stat(t("drive.distance", locale), summary.km != null ? `${num(Math.round(summary.km * 10) / 10)} km` : "-", t("drive.distanceTip", locale), true)}
+          {stat(t("drive.time", locale), elapsedMin != null ? minutesText(elapsedMin, locale) : "-", undefined, true)}
+        </dl>
+        <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-sand-200 pt-4 sm:grid-cols-4">
           {stat(t("drive.moving", locale), summary.points > 1 ? minutesText(summary.movingMinutes, locale) : "-")}
           {stat(t("drive.avgSpeed", locale), summary.avgKmh != null ? `${Math.round(summary.avgKmh)} km/h` : "-")}
           {stat(t("drive.topSpeed", locale), summary.maxKmh != null ? `${Math.round(summary.maxKmh)} km/h` : "-")}
