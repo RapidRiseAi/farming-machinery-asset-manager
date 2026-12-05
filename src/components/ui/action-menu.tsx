@@ -116,7 +116,7 @@ export function ActionMenu({
         <PendingGuardProvider value={guard}>
           <div ref={rootRef} className="contents">
             <div className="flex items-center justify-between gap-3 border-b border-sand-100 px-5 py-3.5">
-              <h2 id={titleId} className="min-w-0 truncate text-base font-semibold text-sand-900">
+              <h2 id={titleId} className="min-w-0 truncate text-lg font-semibold tracking-tight text-ink">
                 {title}
               </h2>
               <button

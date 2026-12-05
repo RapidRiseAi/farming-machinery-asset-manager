@@ -575,7 +575,11 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
     }
     [data-board]:not([data-editing]) > [data-widget-id]:has([data-dash-empty]) [data-dash-empty] {
       justify-content: flex-end;
+      min-height: 0;
+    }
+    [data-board]:not([data-editing]) > [data-widget-id]:has([data-dash-empty]) [data-dash-empty] > p {
       padding: 0;
+      background: transparent;
       text-align: right;
       font-size: 0.75rem;
       line-height: 1rem;

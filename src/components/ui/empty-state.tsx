@@ -34,7 +34,8 @@ export function EmptyState({ icon, title, hint, action, className }: EmptyStateP
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center rounded-xl border border-dashed border-sand-300 bg-sand-50/60 px-6 py-10 text-center",
+        // A calm card, not a dashed outline (5 Dec 2026): dashes read as unfinished.
+        "flex flex-col items-center justify-center rounded-2xl border border-sand-200 bg-surface px-6 py-10 text-center",
         className,
       )}
     >
@@ -71,15 +72,16 @@ export function AllClear({
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center rounded-xl border border-brand-100 bg-brand-tint/70 px-6 py-9 text-center",
+        // "All clear" as a white card with one green tick (5 Dec 2026), not a green block.
+        "flex flex-col items-center justify-center rounded-2xl border border-sand-200 bg-surface px-6 py-9 text-center",
         className,
       )}
     >
-      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-brand-tint text-2xl text-brand-ink">
+      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-sand-100 text-2xl text-ink-muted">
         {icon ?? <CheckIcon />}
       </div>
-      <p className="text-base font-semibold text-brand-ink">{title}</p>
-      {hint ? <p className="mt-1 max-w-sm text-sm text-brand-ink/80">{hint}</p> : null}
+      <p className="text-base font-semibold text-ink">{title}</p>
+      {hint ? <p className="mt-1 max-w-sm text-sm text-ink-muted">{hint}</p> : null}
       {action ? <div className="mt-4">{action}</div> : null}
     </div>
   );
@@ -111,7 +113,7 @@ export function GetStarted({
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-xl border border-sand-200 bg-surface",
+        "overflow-hidden rounded-2xl border border-sand-200 bg-surface shadow-card",
         className,
       )}
     >
@@ -121,7 +123,7 @@ export function GetStarted({
             {icon}
           </div>
         ) : null}
-        <p className="text-lg font-bold tracking-tight text-sand-900">{title}</p>
+        <p className="text-lg font-semibold tracking-tight text-ink">{title}</p>
         {hint ? <p className="mt-1.5 max-w-md text-sm leading-relaxed text-sand-600">{hint}</p> : null}
         {action || secondaryAction ? (
           <div className="mt-5 flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-center">
