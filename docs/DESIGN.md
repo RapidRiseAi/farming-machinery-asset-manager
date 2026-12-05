@@ -270,3 +270,34 @@ pnpm i18n:parity      # en/af key parity
 
 Run them with `typecheck`, `lint` and `build`. `design:lint` reports 0
 violations as of this pass, down from 291.
+
+## 9. The premium overhaul (5 December 2026)
+
+The founder asked for a calmer, more premium app judged against award-winning software, not
+only against competitors. What it follows, and where:
+
+- **Not everything gets equal weight** (Linear's 2026 refresh): navigation recedes, the page
+  leads. The desktop sidebar is a light column (`--nav*`), not a block of brand green; the
+  selected row is a white key with a green icon. Green marks actions and where you are.
+- **State before controls** (Mercury): the dashboard says the date, then one status line with
+  a dot, before any button. On a phone, an empty widget drops to the foot of the board as a
+  one-line row (`[data-board]` rules in `globals.css`); on a laptop it shows a faint ghost of
+  its chart or list (`DashEmpty`) instead of a sentence in a blank box.
+- **Lists, not card soup** (Apple's apps): the phone vehicle list is one grouped list with a
+  row per vehicle; drive figures stand on the card like a workout summary; a `Stat` inside a
+  `Card` loses its own box (`[data-card] [data-stat]`); timeline events lose their boxes.
+- **Hairline first.** The page ground is the cream lifted toward white (246 245 241); cards
+  are white with a hairline and a whisper of shadow; buttons wear `edge-mid`, a lighter edge
+  than inputs (their words identify them; inputs keep the 3:1 control border).
+- **Quiet chrome.** The phone header and tab bar are translucent with blur; the active tab is
+  a soft green pill; Report is a green disc, not a filled slot; the online dot shows only when
+  something is not normal. Titles are semibold, not bold.
+- **One control per job.** Two views of one list are a segmented control (`AssetViews`); tabs
+  are ink over a thin green rule; the meter reading on a vehicle page is a dialog, like every
+  other capture form; a long upload hint sits behind an info icon.
+
+To go back to the look before this round, everything is kept: the git tag
+`ui-classic-2026-12-05` and branch `ui-classic` hold the code that was live (`052fd66`), and the
+Vercel deployment `1tfjym6iw` can be promoted again from the Vercel dashboard (Deployments,
+that deployment, Promote to Production / Instant Rollback). The round has no migration, so
+going back changes nothing in the database.
