@@ -352,7 +352,7 @@ export function NavGroups({
               className="focus-ring sticky top-0 z-10 -mx-3 flex min-h-[36px] w-[calc(100%+1.5rem)] items-center gap-2 bg-nav px-6 pb-1.5 pt-2.5 text-left text-xs font-semibold uppercase tracking-wider text-nav-heading transition-colors hover:text-nav-ink"
             >
               <span className="min-w-0 flex-1 truncate">{g.label}</span>
-              {!open && inside > 0 ? <Badge count={inside} tone="gold" /> : null}
+              {!open && inside > 0 ? <Badge count={inside} tone="quiet" /> : null}
               <ChevronDownIcon
                 aria-hidden
                 className={cn("shrink-0 text-base transition-transform duration-150", open ? "" : "-rotate-90")}

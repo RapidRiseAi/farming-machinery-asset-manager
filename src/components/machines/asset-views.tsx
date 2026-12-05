@@ -37,7 +37,7 @@ export function AssetViews({
     // A segmented control (5 Dec 2026): two views of one list are one control, a sunken track
     // with the chosen view as a white key, as on every phone's settings. It was two pills,
     // the chosen one solid black, which read as the loudest thing on the page.
-    <nav aria-label={t("assets.viewsLabel", locale)} className="flex w-full rounded-xl bg-sand-100 p-1 sm:inline-flex sm:w-auto">
+    <nav aria-label={t("assets.viewsLabel", locale)} className="flex w-full rounded-xl bg-sand-100 p-1 sm:inline-flex sm:w-auto sm:self-start">
       {views.map((v) => {
         const on = v.key === current;
         return (
