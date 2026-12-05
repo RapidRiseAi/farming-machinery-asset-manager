@@ -6403,7 +6403,7 @@ spacing; a major overhaul is fine, but keep the previous version to go back to.
   a thin green rule; empty states as calm cards; a `Stat` inside a `Card` drops its own box.
 - **Measured** on a throwaway farm (local production build against the live database): the
   phone dashboard 2 221 px to 2 042 px with every non-empty widget first; the vehicle page
-  3 249 px to 2 724 px; the vehicle list's two vehicles from 590 px to 200 px of list.
+  3 249 px to 2 724 px; the phone vehicle list's two vehicles from about 510 px to about 200 px.
 - **Gates:** typecheck; 1 316 unit tests (1 315 pass, 1 skipped); design lint 0 violations,
   contrast contract 42/42 (the sidebar pairs now test the light sidebar); i18n parity and
   keys; errors; dashes; security inventory; ESLint on all 41 changed files (via `lintText`);
