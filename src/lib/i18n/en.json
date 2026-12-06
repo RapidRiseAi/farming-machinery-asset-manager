@@ -796,6 +796,7 @@
     "tileProblem": "Something is wrong",
     "tileProblemHint": "It's broken, leaking or making a noise",
     "tileHours": "Write down the hours",
+    "tileKm": "Write down the kilometres",
     "tileHoursHint": "Last one was {last}",
     "tileHoursNone": "Write down the hours",
     "tileHoursNoneHint": "Nothing written down yet",
