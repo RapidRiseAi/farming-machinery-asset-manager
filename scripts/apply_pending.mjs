@@ -38,8 +38,8 @@ function readEnv(name) {
  * Written against the object the migration exists to create.
  */
 const PROBES = {
-  // A service line's status is decided on save, by the engine's own rule.
-  "20261206130000": "select to_regprocedure('app.service_due_status(numeric,date,numeric,meter_type,jsonb)') is not null",
+  // A service line's status is right as soon as the plan is saved (the engine, run on request).
+  "20261206130000": "select to_regprocedure('public.service_plan_refresh(uuid)') is not null",
   // Choice fields keep their typed order: the helper both field functions now call.
   "20261206120000": "select to_regprocedure('app.asset_field_choices(text[])') is not null",
   // The API watchdog: its log, its decision and the health read.
