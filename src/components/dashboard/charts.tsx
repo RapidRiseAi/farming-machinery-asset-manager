@@ -100,12 +100,26 @@ function Empty({ locale }: { locale: Lang }) {
   return <DashEmpty text={t("dash.empty.chart", locale)} />;
 }
 
+/**
+ * Which way a mark's tip opens: from its left edge near the start of the axis, from its right
+ * edge near the end, centred between. Always centred, the tip over December hung off the
+ * right of the chart: on a phone it widened a vehicle page to 367 px, zooming the whole page
+ * out, and when shown it was cut off (6 Dec 2026).
+ */
+function tipSide(i: number, n: number): "start" | "center" | "end" {
+  if (n < 3) return "center";
+  return i < n / 3 ? "start" : i >= (2 * n) / 3 ? "end" : "center";
+}
+
 /** A hover tip above a mark. Shown on hover and on keyboard focus within. */
-function Tip({ children }: { children: ReactNode }) {
+function Tip({ children, side = "center" }: { children: ReactNode; side?: "start" | "center" | "end" }) {
   return (
     <span
       role="presentation"
-      className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-md bg-ink px-2 py-1 text-xs font-medium text-surface opacity-0 shadow-soft transition-opacity group-hover:opacity-100"
+      className={cn(
+        "pointer-events-none absolute bottom-full z-10 mb-1.5 whitespace-nowrap rounded-md bg-ink px-2 py-1 text-xs font-medium text-surface opacity-0 shadow-soft transition-opacity group-hover:opacity-100",
+        side === "start" ? "left-0" : side === "end" ? "right-0" : "left-1/2 -translate-x-1/2",
+      )}
     >
       {children}
     </span>
@@ -217,7 +231,7 @@ export function SeriesChart({
                     className="viz-c viz-bg mx-auto w-full max-w-12 rounded-t-[4px]"
                     style={styled(sw, { height: `${Math.max(pct(p.value), p.value > 0 ? 1.5 : 0)}%` })}
                   />
-                  <Tip>{p.label}: {formatValue(p.value, data.format, locale)}</Tip>
+                  <Tip side={tipSide(i, pts.length)}>{p.label}: {formatValue(p.value, data.format, locale)}</Tip>
                 </div>
               ))
             : <LineArea pts={pts} pct={pct} sw={sw} area={chart === "area"} format={data.format} locale={locale} labelled={labelled} />}
@@ -267,7 +281,7 @@ function LineArea({
             </span>
           ) : null}
           <span className="absolute inset-x-0 bottom-0" style={{ height: `${pct(p.value)}%` }}>
-            <Tip>{p.label}: {formatValue(p.value, format, locale)}</Tip>
+            <Tip side={tipSide(i, pts.length)}>{p.label}: {formatValue(p.value, format, locale)}</Tip>
           </span>
         </div>
       ))}
