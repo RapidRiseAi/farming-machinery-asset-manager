@@ -7,6 +7,18 @@ import { requireRole } from "@/lib/auth";
 import { withTab } from "@/components/ui/tabs-url";
 import { errorCode } from "@/lib/action-errors";
 import { todayLocal } from "@/lib/format";
+import { captureError } from "@/lib/observability";
+
+/**
+ * Run the service engine for this machine now, so a plan just added, edited, marked done or
+ * applied shows its real status at once (20261206130000), not at the next meter reading or
+ * overnight: until 6 Dec 2026 a machine past its service read OK until the next night. A
+ * failure is reported rather than shown: the save stood, and the nightly pass corrects it.
+ */
+async function refreshServiceStatus(supabase: Awaited<ReturnType<typeof createClient>>, machineId: string, where: string) {
+  const { error } = await supabase.rpc("service_plan_refresh", { p_machine: machineId });
+  if (error) captureError(error, { where });
+}
 
 function numOrNull(fd: FormData, k: string): number | null {
   const v = String(fd.get(k) ?? "").trim();
@@ -26,9 +38,8 @@ function addMonths(dateStr: string, months: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** Derive next-due reading/date from last-done + interval. The database works out the
- *  ok/due/overdue status as the line is saved (20261206130000), with the nightly engine's
- *  rule; the "ok" sent here is overwritten. */
+/** Derive next-due reading/date from last-done + interval. The "ok" saved with it is a
+ *  placeholder: refreshServiceStatus asks the engine for the real status straight after. */
 function nextDue(opts: {
   interval_hours: number | null;
   interval_months: number | null;
@@ -75,6 +86,7 @@ export async function addServiceLine(formData: FormData) {
     status: "ok",
   });
   if (error) redirect(withTab(`/machines/${machineId}?error=${errorCode(error, "app/machines/[id]/service-actions:addServiceLine")}`, "servicing"));
+  await refreshServiceStatus(supabase, machineId, "service:add:refresh");
   revalidatePath(`/machines/${machineId}`);
   redirect(withTab(`/machines/${machineId}?saved=service`, "servicing"));
 }
@@ -98,6 +110,7 @@ export async function updateServiceLine(formData: FormData) {
     .update({ task, interval_hours, interval_months, last_done_reading, last_done_date, ...due })
     .eq("id", id);
   if (error) redirect(withTab(`/machines/${machineId}?error=${errorCode(error, "app/machines/[id]/service-actions:updateServiceLine")}`, "servicing"));
+  await refreshServiceStatus(supabase, machineId, "service:update:refresh");
   revalidatePath(`/machines/${machineId}`);
   redirect(withTab(`/machines/${machineId}?saved=service`, "servicing"));
 }
@@ -189,6 +202,7 @@ export async function applyTemplate(formData: FormData) {
     redirect(withTab(`/machines/${machineId}?saved=template`, "servicing"));
   }
   if (error) redirect(withTab(`/machines/${machineId}?error=${errorCode(error, "app/machines/[id]/service-actions:applyTemplate")}`, "servicing"));
+  await refreshServiceStatus(supabase, machineId, "service:template:refresh");
   revalidatePath(`/machines/${machineId}`);
   redirect(withTab(`/machines/${machineId}?saved=template`, "servicing"));
 }
