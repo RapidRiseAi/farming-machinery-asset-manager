@@ -217,6 +217,7 @@ echo "==> running WhatsApp completion tests (capability flags, forward-only stat
 pg "$DB" < "$ROOT/supabase/tests/whatsapp_completion.sql"
 echo "==> running custom asset field tests (plan, roles, typed values, visibility, rename and retire, isolation, audit)"
 pg "$DB" < "$ROOT/supabase/tests/custom_asset_fields.sql"
+pg "$DB" < "$ROOT/supabase/tests/service_status_on_save.sql"
 echo "==> running import staging tests (named issues, no silent accept, confirm once, documents gated, isolation)"
 pg "$DB" < "$ROOT/supabase/tests/import_staging.sql"
 echo "==> running manual question tests (flag and plan, server-only writes, cited pages, isolation, finance rule, reindex and delete)"

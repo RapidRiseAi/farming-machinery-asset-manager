@@ -26,8 +26,9 @@ function addMonths(dateStr: string, months: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** Derive next-due reading/date from last-done + interval. The nightly engine
- *  trues up the ok/due/overdue status; we insert a sensible starting point. */
+/** Derive next-due reading/date from last-done + interval. The database works out the
+ *  ok/due/overdue status as the line is saved (20261206130000), with the nightly engine's
+ *  rule; the "ok" sent here is overwritten. */
 function nextDue(opts: {
   interval_hours: number | null;
   interval_months: number | null;

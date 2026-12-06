@@ -10,7 +10,7 @@
 import { t, type Lang } from "@/lib/i18n";
 import { meterReading, relativeDate, shortDate, daysAgo } from "@/lib/format";
 import { shortMonth } from "@/lib/month-names";
-import { dateExpiryStatus, licenceTypeLabel, warrantyStatus } from "@/lib/compliance";
+import { dateExpiryStatus, licenceTypeLabel, warrantyNeedsAttention } from "@/lib/compliance";
 import type { BadgeTone } from "@/components/ui/badge";
 import type { DashData, DashMachine } from "./data";
 import type { WidgetSettings } from "./layout";
@@ -355,8 +355,9 @@ export function computeWidget(type: string, s: WidgetSettings, d: DashData, ctx:
       const out: Row[] = [];
       for (const m of active) {
         // The dashboard's own now, like every other widget (it read the real clock until A6).
-        const st = warrantyStatus(m, undefined, undefined, d.now);
-        if (st === "expiring" || st === "expired") {
+        // Ending soon or just ended; an old ended warranty is not an expiring paper.
+        const st = warrantyNeedsAttention(m, d.now);
+        if (st) {
           out.push({
             key: `w-${m.id}`, date: m.warranty_expiry_date ?? "9999-12-31", title: m.name, href: `/machines/${m.id}?tab=papers`,
             sub: `${t("compliance.warranty", locale)} · ${shortDate(m.warranty_expiry_date, locale)}`,

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { t, type Lang } from "@/lib/i18n";
 import { daysAgo, relativeDate } from "@/lib/format";
-import { dateExpiryStatus, licenceTypeLabel, warrantyStatus } from "@/lib/compliance";
+import { dateExpiryStatus, licenceTypeLabel, warrantyNeedsAttention } from "@/lib/compliance";
 import type { DashData } from "@/lib/dashboard/data";
 import { withTab } from "@/components/ui/tabs-url";
 import { buttonVariants } from "@/components/ui/button";
@@ -76,8 +76,9 @@ export function buildAttention(d: DashData, locale: Lang, finesAllowed: boolean)
       ctaLabel: t("dashboard.ctaSeeMachine", locale), ctaHref: withTab(machineHref(machineId), "papers"),
     });
   for (const m of active) {
-    const st = warrantyStatus(m);
-    if (st === "expiring" || st === "expired") expiry(`w-${m.id}`, m.id, t("compliance.warranty", locale), m.warranty_expiry_date ?? "", st);
+    // Ending soon or just ended; an old ended warranty has nothing left to do.
+    const st = warrantyNeedsAttention(m);
+    if (st) expiry(`w-${m.id}`, m.id, t("compliance.warranty", locale), m.warranty_expiry_date ?? "", st);
   }
   for (const l of d.licences) {
     if (!ids.has(l.machine_id)) continue;

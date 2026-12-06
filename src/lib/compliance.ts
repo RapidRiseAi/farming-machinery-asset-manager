@@ -76,6 +76,38 @@ export function warrantyStatus(m: {
   return worseExpiry(byDate, byHours);
 }
 
+/** How long an ended warranty stays on the lists that ask for attention. */
+export const WARRANTY_ENDED_SHOWN_DAYS = 30;
+
+/**
+ * A warranty on a "needs attention" list: ending soon, or ended within the last
+ * WARRANTY_ENDED_SHOWN_DAYS (or the last `leadHours` of meter), else null.
+ *
+ * An expired licence must be renewed, so it stays listed until it is. An ended warranty is a
+ * fact with nothing left to do: on 6 Dec 2026 a tractor's warranty that ended in March 2022
+ * led the dashboard's "Needs your attention" and "Expiring papers", above a licence that
+ * really had lapsed. The machine page and the packs still show every warranty as it is.
+ */
+export function warrantyNeedsAttention(m: {
+  warranty_expiry_date: string | null;
+  warranty_expiry_hours: number | null;
+  meter_type: string;
+  current_reading: number | null;
+}, now: Date = new Date(), leadDays = DEFAULT_WARRANTY_LEAD_DAYS, leadHours = DEFAULT_WARRANTY_HOURS_LEAD): "expiring" | "expired" | null {
+  const st = warrantyStatus(m, leadDays, leadHours, now);
+  if (st === "expiring") return st;
+  if (st !== "expired") return null;
+  const byDate = dateExpiryStatus(m.warranty_expiry_date, leadDays, now);
+  if (byDate === "expired") {
+    // Ended by date: listed for a while after, never again.
+    return (m.warranty_expiry_date ?? "").slice(0, 10) >= addDaysYmd(-WARRANTY_ENDED_SHOWN_DAYS, now) ? "expired" : null;
+  }
+  // Ended by hours (the date has not passed, or there is none): listed while the meter is
+  // still within `leadHours` past the limit.
+  const over = m.current_reading != null && m.warranty_expiry_hours != null ? m.current_reading - m.warranty_expiry_hours : null;
+  return over != null && over <= Math.max(0, leadHours) ? "expired" : null;
+}
+
 /** Badge tone (maps to the traffic-light status colours used across the kit). */
 export function expiryTone(s: ExpiryStatus | null): "ok" | "warning" | "danger" | "neutral" {
   if (s === "expired") return "danger";
