@@ -22,6 +22,8 @@ begin
      or coalesce(app.effective_farm_role((select auth.uid()), v_farm)::text, '') not in ('rr_admin', 'owner', 'manager') then
     raise exception 'forbidden' using errcode = '42501';
   end if;
+  -- Like every change a person makes: not on a farm that is suspended or closed.
+  perform app.require_open_farm(v_farm, true);
   perform app.recalc_machine_service(p_machine);
 end $$;
 

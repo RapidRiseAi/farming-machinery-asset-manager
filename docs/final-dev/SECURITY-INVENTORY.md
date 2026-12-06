@@ -156,7 +156,7 @@ anything but the service role; pay gate = `require_open_farm`/`farm_billing_gate
 | `public.run_recurring_expense(p_id uuid)` |  | yes | pinned | role, workshop |  |
 | `public.run_recurring_invoice(p_id uuid)` |  | yes | pinned | role, workshop |  |
 | `public.run_report_schedule(p_id uuid)` |  | yes | pinned | uid, role, pay gate |  |
-| `public.service_plan_refresh(p_machine uuid)` |  | yes | pinned | uid, farm access, role |  |
+| `public.service_plan_refresh(p_machine uuid)` |  | yes | pinned | uid, farm access, role, pay gate |  |
 | `public.set_company_type(p_farm uuid, p_type text)` |  | yes | pinned | uid, role, pay gate |  |
 | `public.set_machine_depreciation(p_machine uuid, p_method depreciation_method, p_rate_bps integer, p_life_months integer, p_residual_cents bigint, p_start date)` |  | yes | pinned | farm access, pay gate |  |
 | `public.set_notification_prefs(p_inapp boolean, p_push boolean, p_quiet_start integer, p_quiet_end integer, p_email boolean)` |  | yes | pinned | uid |  |
