@@ -190,7 +190,18 @@ export async function addLine(formData: FormData) {
 
   const draftToken = s(formData, "draft_token");
   if (!draftToken || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(draftToken)) fail(jobCardId, "job-invalid-line");
-  const { error } = await supabase.rpc("record_job_card_line", { p_job: jobCardId, p_capture: draftToken, p_line: line });
+  let { error } = await supabase.rpc("record_job_card_line", { p_job: jobCardId, p_capture: draftToken, p_line: line });
+  // The phone keeps an unsent line as a draft, capture id included, and drops it only when
+  // the page comes back acknowledging that id. When a save lands but the page is left (or
+  // the reply is lost on a weak signal) before that, the old draft and its spent id come
+  // back, and the next, different line was refused as "Capture ID already used for
+  // different work" and shown as "save-failed", for every line after it (6 Dec 2026). A
+  // retry of the SAME line still answers with the line already saved; a DIFFERENT line on
+  // a spent id is new work, so it gets its own id. The acknowledgement below names the old
+  // id, which clears the stale draft from the phone.
+  if (error && /Capture ID already used for different work/i.test(error.message ?? "")) {
+    ({ error } = await supabase.rpc("record_job_card_line", { p_job: jobCardId, p_capture: crypto.randomUUID(), p_line: line }));
+  }
   if (error) failSave(jobCardId, error, "jobcards:addLine");
   refreshJob(jobCardId, machineId);
   const acknowledgement = draftToken && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(draftToken) ? `&line_token=${draftToken}` : "";
