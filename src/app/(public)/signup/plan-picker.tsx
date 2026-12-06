@@ -394,8 +394,8 @@ export function PlanPicker({
           </dl>
         ) : null}
         <div className="flex items-baseline justify-between gap-3">
-          <span className="font-medium text-ink">{labels.total}</span>
-          <span className="text-2xl font-semibold tabular-nums">
+          <span className="shrink-0 whitespace-nowrap font-medium text-ink">{labels.total}</span>
+          <span className="text-right text-2xl font-semibold tabular-nums">
             {overLine
               ? labels.quoteTotal
               : total == null
