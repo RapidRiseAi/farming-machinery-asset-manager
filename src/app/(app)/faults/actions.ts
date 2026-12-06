@@ -52,6 +52,20 @@ export async function resolveFault(formData: FormData) {
   redirect("/faults?saved=resolved");
 }
 
+/**
+ * "Not sorted after all": a fault marked sorted by mistake, or one that came back, goes back
+ * on the list. There was no way back from "It's sorted" until 6 Dec 2026, and that was one
+ * tap in a menu.
+ */
+export async function reopenFault(formData: FormData) {
+  const id = String(formData.get("id") ?? "");
+  if (!id) redirect("/faults?error=missing-id");
+  await updateFaultStatus(id, "open", ["owner", "manager", "mechanic"], { resolved_at: null });
+  revalidatePath("/faults");
+  revalidatePath("/driver");
+  redirect("/faults?saved=reopened");
+}
+
 // == Fault lifecycle transitions (FR-7.3): Open → Acknowledged → In progress ==
 const LIFECYCLE_ROLES = ["owner", "manager", "mechanic", "workshop"] as const;
 

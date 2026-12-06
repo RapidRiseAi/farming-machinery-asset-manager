@@ -1764,6 +1764,9 @@
     "savedAcknowledged": "As gesien gemerk.",
     "savedStarted": "Gemerk dat daar aan gewerk word.",
     "savedAssigned": "Toekenning gestoor.",
+    "savedReopened": "Weer op die probleemlys.",
+    "reopen": "Tog nie reggemaak nie",
+    "sortedConfirm": "Dit gaan van die probleemlys af. As dit tog nie reggemaak is nie, kan jy dit onder Reggemaak terugsit.",
     "urgencyFilter": "Dringendheid",
     "sinceFilter": "Aangemeld",
     "since": {
