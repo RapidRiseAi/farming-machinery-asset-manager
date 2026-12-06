@@ -6526,3 +6526,12 @@ logic errors of that kind, and the pricing and website checked against the new f
   engine, and the plan actions call it right after saving. "Today" in the engine is still the
   server's UTC date; deciding it in SAST is a follow-up (dates flip a day late between 00:00
   and 02:00 SAST).
+- **Found last, and the biggest:** deleting was refused on every table the app soft-deletes
+  with a plain update (service lines, licences, budgets, checklists, driver documents, fines,
+  incidents, parts, partners, stock, report schedules, attachments and more): Postgres checks
+  the updated row against the SELECT policies, which hide deleted rows. The flash was cleared
+  from the address and the suites soft-delete as the superuser, so nothing showed it. Fixed by
+  `20261206140000` (stamp trigger plus a read policy for the deleting transaction only);
+  `soft_delete_own.sql` fails without it with the production error. Proved live: a service line
+  deleted from its menu is gone, deleted_by recorded. Released `main` = `eadf3a9` (Vercel
+  `bblavllwe`), migrations `20261206120000`, `20261206130000`, `20261206140000` applied.
