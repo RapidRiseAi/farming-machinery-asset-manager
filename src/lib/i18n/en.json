@@ -6283,7 +6283,7 @@
   "signup": {
     "title": "Start using FLEETWISE",
     "lead": "Pick a plan, tell us how many vehicles you run, and you are set up in a minute.",
-    "vehicles": "How many vehicle slots?",
+    "vehicles": "How many {{assets}}?",
     "monthly": "Monthly",
     "annual": "Yearly",
     "perMonth": "per month",
@@ -6329,7 +6329,7 @@
     "compareHide": "Hide the comparison",
     "saveAnnual": "Save {amount} a year",
     "annualPerMonth": "about {amount} a month",
-    "vehiclesHelp": "One slot per {{asset}} you want on FLEETWISE. The minimum is five, and you can add slots later.",
+    "vehiclesHelp": "You pay per {{asset}}, with a minimum of five. You can add more later.",
     "vehiclesFewer": "Fewer vehicles",
     "vehiclesMore": "More vehicles",
     "totalMonthlyNote": "billed every month",
@@ -6368,10 +6368,18 @@
     "companyTypeHint": "We use your words on every screen. You can change this later.",
     "companyTypeChoose": "Choose one",
     "equipment": "Support equipment",
-    "equipmentHelp": "Pumps, generators, compressors, trailers and workshop tools you want to keep records for. {included} are included on this plan; each one beyond that costs {price}.",
+    "equipmentHelp": "Pumps, generators, compressors, trailers and tools. {included} included on this plan, then {price} each.",
     "quoteNote": "More than 200 full spaces is arranged with us: we check the capacity and send you a quote. Sending this form asks for that quote; no account is created and nothing is charged.",
     "quoteTotal": "In a quote",
-    "quoteSent": "Thank you. Your request is with us; we will check the capacity and email you a quote. No account was created and nothing was charged."
+    "quoteSent": "Thank you. Your request is with us; we will check the capacity and email you a quote. No account was created and nothing was charged.",
+    "equipmentFewer": "Less support equipment",
+    "equipmentMore": "More support equipment",
+    "perAssetMonth": "per {{asset}} a month",
+    "perAssetYear": "per {{asset}} a year",
+    "lineSpaces": "{n} {{assets}} × {price}",
+    "lineEquipment": "Support equipment: {n}, {included} included",
+    "lineEquipmentExtra": "{n} extra × {price}",
+    "includedFree": "Included"
   },
   "closed": {
     "title": "Your FLEETWISE {{org}} is closed",
