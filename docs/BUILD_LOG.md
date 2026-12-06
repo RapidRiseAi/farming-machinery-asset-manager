@@ -6440,3 +6440,27 @@ logic errors of that kind, and the pricing and website checked against the new f
   on fleetwise-website branch `claude/pricing-sync` (`66d5c83`, local, not pushed, all eight
   browser checks and the content test pass); publishing waits for the founder.
 - Released: `main` = `2453afd` (Vercel `3b5hfet06`), CI green, no error log lines.
+
+## 6 December 2026: sign-up and website calculators, the website published
+
+- **Sign-up** (founder: the equipment selector like the vehicle one, less clutter, obviously
+  per asset): one `CountStepper` for vehicles and support equipment (equipment was a bare box);
+  each plan reads "R49,00 per vehicle a month"; the total is shown line by line (vehicles x
+  price, support equipment included or extra x R15) before "You will pay"; monthly or yearly is a
+  segmented control. Live check with the website's link (`vehicles=12&equipment=8`): both
+  counts arrive, R678,00 a month, the same as the website.
+- **Found while measuring:** `/signup` was 390px wide on a 360px phone (before this round too):
+  PublicShell's grid had no column rule below `lg`, so its one track took the business-type
+  list's longest option. `grid-cols-[minmax(0,1fr)]`; /signup, /login, /partners/apply and
+  /forgot-password measured 360/360 live in English and Afrikaans. `ui:check` covers signed-in
+  routes only, which is why this was never caught.
+- **Website** (fleetwise-website, published by the founder's request to bring it up to date,
+  `main` = `4cf21c6`, Cloudflare Pages deploy successful, pages.dev serves the same build): two
+  identical counters (assets, support equipment) and no preset chips; each plan card shows the
+  sum; the quote is the app's renewal sum, tested against the app's four fixtures; sign-up links
+  carry `equipment`; equipment spaces, storage corrected (2 GB minimum, 25 MB per equipment, R49
+  blocks), driving logs and trips, licence reminders, team chat, own fields, depreciation and the
+  Android app added (26 catalogue features). All eight browser checks and the content test pass.
+  **fleet-wise.co.za still serves the registrar's parking page**: the domain is not attached to
+  the Pages project.
+- Released: `main` = `4b73b4f`, CI green, no error log lines in the hour after.
