@@ -1764,6 +1764,9 @@
     "savedAcknowledged": "Marked as seen.",
     "savedStarted": "Marked as being worked on.",
     "savedAssigned": "Assignment saved.",
+    "savedReopened": "Back on the problem list.",
+    "reopen": "Not sorted after all",
+    "sortedConfirm": "It leaves the problem list. If it turns out not to be sorted, put it back from Sorted out.",
     "urgencyFilter": "Urgency",
     "sinceFilter": "Reported",
     "since": {

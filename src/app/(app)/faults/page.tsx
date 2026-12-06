@@ -7,7 +7,7 @@ import { signedUrlsByPath } from "@/lib/signed-urls";
 import { t } from "@/lib/i18n";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { relativeDate } from "@/lib/format";
-import { resolveFault, acknowledgeFault, startFault, assignFault } from "./actions";
+import { resolveFault, reopenFault, acknowledgeFault, startFault, assignFault } from "./actions";
 import { NewJobCard } from "@/app/(app)/jobcards/new-job-card";
 import { Card } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
@@ -196,6 +196,7 @@ export default async function FaultsPage({
     acknowledged: "faults.savedAcknowledged",
     started: "faults.savedStarted",
     assigned: "faults.savedAssigned",
+    reopened: "faults.savedReopened",
   };
   const savedMessage = sp.saved ? t(SAVED[sp.saved] ?? "ui.saved", locale) : undefined;
 
@@ -420,12 +421,27 @@ export default async function FaultsPage({
                               <SubmitButton look="menuItem">{t("faults.startWork", locale)}</SubmitButton>
                             </form>
                           ) : null}
-                          {canResolve ? (
-                            <form action={resolveFault}>
-                              <input type="hidden" name="id" value={f.id} />
-                              <SubmitButton look="menuItem">{t("faults.itsSorted", locale)}</SubmitButton>
-                            </form>
+                          {/* Sorted takes it off the list, so it asks first (6 Dec 2026: it was one
+                              tap with no way back); a sorted one can be put back from Sorted out. */}
+                          {canResolve && f.status !== "resolved" ? (
+                            <DialogForm
+                              triggerLook="menuItem"
+                              trigger={t("faults.itsSorted", locale)}
+                              title={t("faults.itsSorted", locale)}
+                              description={nameById[f.machine_id] ?? undefined}
+                              closeLabel={t("ui.close", locale)}
+                              size="md"
+                            >
+                              <form action={resolveFault}>
+                                <input type="hidden" name="id" value={f.id} />
+                                <p className="text-sm text-sand-700">{t("faults.sortedConfirm", locale)}</p>
+                                <DialogActions cancelLabel={t("common.cancel", locale)}>
+                                  <SubmitButton variant="primary">{t("faults.itsSorted", locale)}</SubmitButton>
+                                </DialogActions>
+                              </form>
+                            </DialogForm>
                           ) : null}
+
 
                           {/* The one action with a field of its own, so it gets a dialog
                               rather than a row: a `<Select>` of the whole farm inside a
@@ -490,14 +506,22 @@ export default async function FaultsPage({
                       {f.assigned_to ? <span>{`${t("faults.assignedTo", locale)} ${userName.get(f.assigned_to) ?? "-"}`}</span> : null}
                     </p>
                   </div>
-                  {f.job_card_id && jobStatus.has(f.job_card_id) ? (
-                    <Link
-                      href={`/jobcards/${f.job_card_id}`}
-                      className="focus-ring inline-flex min-h-[48px] items-center rounded px-1 text-sm font-medium text-brand-ink underline sm:min-h-[36px]"
-                    >
-                      {t("work.openJobCard", locale)}
-                    </Link>
-                  ) : null}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {f.job_card_id && jobStatus.has(f.job_card_id) ? (
+                      <Link
+                        href={`/jobcards/${f.job_card_id}`}
+                        className="focus-ring inline-flex min-h-[48px] items-center rounded px-1 text-sm font-medium text-brand-ink underline sm:min-h-[36px]"
+                      >
+                        {t("work.openJobCard", locale)}
+                      </Link>
+                    ) : null}
+                    {["rr_admin", "owner", "manager", "mechanic"].includes(roles.get(f.farm_id) ?? "") ? (
+                      <form action={reopenFault}>
+                        <input type="hidden" name="id" value={f.id} />
+                        <SubmitButton variant="ghost" size="sm">{t("faults.reopen", locale)}</SubmitButton>
+                      </form>
+                    ) : null}
+                  </div>
                 </div>
               </li>
             ))}
