@@ -30,7 +30,7 @@ import { Stepper } from "@/components/ui/stepper";
 import { WarrantyPanel } from "@/components/jobcards/warranty-panel";
 import { JobCardMedia } from "@/components/jobcard-media";
 import { removeLine, toggleServiceLine, assignJobWorker } from "../actions";
-import { LineEntry, type CataloguePart } from "../line-entry";
+import { LineDraftAcknowledger, LineEntry, type CataloguePart } from "../line-entry";
 import { JobCardEditor, type JobDraft } from "../job-card-editor";
 import { LifecycleActions } from "../lifecycle-actions";
 import { ServiceKitForm } from "../service-kit-form";
@@ -202,6 +202,7 @@ export default async function JobCardDetail({ params, searchParams }: {
 
   return (
     <PageContainer>
+      <LineDraftAcknowledger actorId={profile.id} jobCardId={id} />
       <IntakeAcknowledgement actorId={profile.id} />
       <PageHeader
         back={{ href: "/jobcards", label: t("jobcards.back", locale) }}

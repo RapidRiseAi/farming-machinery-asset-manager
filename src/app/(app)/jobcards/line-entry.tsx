@@ -15,6 +15,31 @@ import { DialogActions } from "@/components/ui/dialog-form";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 
+/**
+ * Drops the draft a save just acknowledged (`?line_token=`), from OUTSIDE the line dialog.
+ *
+ * LineEntry clears its own draft only when it mounts, and it mounts only when its dialog
+ * opens. Add a line, leave the job card, come back later and add another: the URL no longer
+ * carries the acknowledgement, so the form reopened holding the line already saved, spent
+ * capture id included, and the next different line failed (6 Dec 2026). This sits on the
+ * page itself, so the acknowledgement is acted on the moment it arrives.
+ */
+export function LineDraftAcknowledger({ actorId, jobCardId }: { actorId: string; jobCardId: string }) {
+  const token = useSearchParams().get("line_token");
+  useEffect(() => {
+    if (!token) return;
+    const prefix = `fleetwise:job-line-draft:${actorId}:${jobCardId}`;
+    try {
+      for (const key of Object.keys(localStorage)) {
+        if (key !== prefix && !key.startsWith(`${prefix}:`)) continue;
+        const saved = JSON.parse(localStorage.getItem(key) ?? "null") as { token?: unknown } | null;
+        if (saved?.token === token) localStorage.removeItem(key);
+      }
+    } catch { /* Device storage may be unavailable; LineEntry still clears on open. */ }
+  }, [token, actorId, jobCardId]);
+  return null;
+}
+
 export type CataloguePart = {
   id: string;
   part_no: string;
