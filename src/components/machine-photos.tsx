@@ -8,7 +8,7 @@ import { setPrimaryPhoto, clearPrimaryPhoto } from "@/app/(app)/machines/actions
 import { UploadField } from "@/components/upload/upload-field";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { reportClientError } from "@/lib/client-report";
-import { asError } from "@/lib/single-flight";
+import { asError, isConnectionFailure } from "@/lib/single-flight";
 
 type Photo = { id: string; url: string | null };
 
@@ -52,9 +52,12 @@ export function MachinePhotos({
       .is("deleted_at", null)
       .order("created_at", { ascending: false });
     // A failed read is not "no photos yet": say so instead of showing an empty gallery.
-    // Reported unless the phone is simply offline, which is not ours to hear about.
+    // Reported unless the connection failed (offline, or the request was cut off because
+    // the person left the page), which is not ours to hear about: on 6 Dec 2026 a quick
+    // tap away from a vehicle page reached Sentry as "TypeError: Failed to fetch".
     if (error) {
-      if (navigator.onLine !== false) reportClientError(asError(error), "machine-photos:load");
+      const failure = asError(error);
+      if (!isConnectionFailure(failure, navigator.onLine !== false)) reportClientError(failure, "machine-photos:load");
       setErr(t("errors.generic", locale));
       setLoadFailed(true);
       return;
@@ -69,7 +72,7 @@ export function MachinePhotos({
     // file is gone fails on every visit, so it is reported once per page session, not on
     // every load of every machine.
     if (signFailure) {
-      if (navigator.onLine !== false && !signReported) {
+      if (!signReported && !isConnectionFailure(asError(signFailure), navigator.onLine !== false)) {
         signReported = true;
         reportClientError(asError(signFailure), "machine-photos:sign");
       }
