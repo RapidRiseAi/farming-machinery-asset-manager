@@ -27,8 +27,11 @@ function Attachment({file,locale}:{file:ChatAttachment;locale:Lang}) {
   </div>;
 }
 function Compose({room,user,locale,draft,setDraft,onSent}:{room:ChatRoom;user:string;locale:Lang;draft:Draft;setDraft:(d:Draft)=>void;onSent:()=>Promise<void>}) {
-  const task=useChatTask(),{close}=useDialogForm();
-  const {run}=task;
+  // Loading this draft's files is its own task (6 Dec 2026): sharing the send task made the
+  // button read "Sending" while nothing was being sent, and a tap on it during that load was
+  // dropped by the single flight.
+  const task=useChatTask(),files=useChatTask(),{close}=useDialogForm();
+  const {run}=files;
   const [sent,setSent]=useState(false),[draftFiles,setDraftFiles]=useState<ChatAttachment[]>([]);
   const [prepared,setPrepared]=useState(false),[uploads,setUploads]=useState<Record<string,boolean>>({}),[attached,setAttached]=useState(0);
   const uploadBusy=Object.values(uploads).some(Boolean);
@@ -56,10 +59,12 @@ function Compose({room,user,locale,draft,setDraft,onSent}:{room:ChatRoom;user:st
       {target?<VoiceNote target={target} scope={`chat:${user}:${draft.id}:recording`} locale={locale} onBusy={recordingBusy} onDone={()=>setAttached(n=>n+1)}/>:null}
     </>}
     {attached>0?<p role="status" className="text-sm">{t("chat.attached",locale).replace("{count}",String(attached))}</p>:null}
-    <TaskState {...task} locale={locale}/>
+    <TaskState busy={task.busy||files.busy} error={task.error||files.error} locale={locale}/>
+    {/* Sent is sent: the dialog closes as soon as the message is saved and the list catches up
+        behind it. Waiting for that reload left "Sending" on screen over a message already sent. */}
     <Button loading={task.busy} disabled={uploadBusy} onClick={()=>void task.run(async()=>{
       await chatRequest("",{action:"send",room:room.id,id:draft.id,body:draft.body});
-      setSent(true);await onSent();
+      setSent(true);void onSent().catch(()=>{});
     })}>{task.busy?t("chat.sending",locale):t("chat.send",locale)}</Button>
   </div>;
 }
