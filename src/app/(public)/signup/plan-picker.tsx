@@ -88,6 +88,16 @@ export function PlanPicker({
     /** Support equipment (20261115130000): the field, its help ({included}, {price}). */
     equipment: string;
     equipmentHelp: string;
+    equipmentFewer: string;
+    equipmentMore: string;
+    /** "per vehicle a month": a plan's price is per asset, and says so (5 Dec 2026). */
+    perAssetMonth: string;
+    perAssetYear: string;
+    /** The total, line by line: "{n} vehicles x {price}", support equipment, included. */
+    lineSpaces: string;
+    lineEquipment: string;
+    lineEquipmentExtra: string;
+    includedFree: string;
     /** Above the online line (decision 39): a capacity check and a quote, no account yet. */
     quoteNote: string;
     quoteTotal: string;
@@ -132,8 +142,6 @@ export function PlanPicker({
     })),
   ];
 
-  // More than 200 is allowed here and becomes a quote request (decision 39), not a refusal.
-  const clampVehicles = (n: number) => Math.min(100000, Math.max(MIN_BILLED_SLOTS, n));
 
   // On a phone the plans scroll sideways under a fixed feature column, and the plan
   // somebody has chosen can start off-screen. Bring its column in beside the features when
@@ -155,17 +163,17 @@ export function PlanPicker({
 
       {/* Monthly / yearly FIRST, above the plans. It changes every price below it, so a
           visitor who finds it after choosing has to re-read the whole list. */}
-      <div className="flex gap-2" role="group" aria-label={labels.howOften}>
+      <div className="flex rounded-xl bg-sand-100 p-1" role="group" aria-label={labels.howOften}>
         {(["monthly", "annual"] as const).map((p) => (
           <button
             key={p}
             type="button"
             onClick={() => setPeriod(p)}
             aria-pressed={period === p}
-            className={`min-h-12 flex-1 rounded-lg border px-4 text-sm font-medium sm:min-h-11 ${
+            className={`min-h-12 flex-1 rounded-lg px-4 text-sm transition-colors sm:min-h-10 ${
               period === p
-                ? "border-brand-500 bg-brand-500 text-white"
-                : "border-sand-300 bg-surface"
+                ? "bg-surface font-semibold text-ink shadow-xs ring-1 ring-sand-200"
+                : "font-medium text-ink-muted hover:text-ink"
             }`}
           >
             {p === "monthly" ? labels.monthly : labels.annual}
@@ -207,7 +215,7 @@ export function PlanPicker({
                   <span className="text-sm font-medium">
                     {price == null
                       ? labels.unavailable
-                      : `${rands(price)} ${period === "annual" ? labels.perYear : labels.perMonth}`}
+                      : `${rands(price)} ${period === "annual" ? labels.perAssetYear : labels.perAssetMonth}`}
                   </span>
                 </span>
                 <span className="mt-1 block text-sm text-sand-700">{o.blurb}</span>
@@ -322,39 +330,15 @@ export function PlanPicker({
             with a thumb is the slowest control on the page, and it was the one that moved
             the price. The box stays, so forty vehicles is still one entry rather than
             thirty-seven presses. */}
-        <div className="mt-2 flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setVehicles((v) => clampVehicles((Number.isFinite(v) ? v : MIN_BILLED_SLOTS) - 1))}
-            aria-label={labels.vehiclesFewer}
-            className="flex size-12 shrink-0 items-center justify-center rounded-lg border border-sand-300 bg-surface text-xl font-semibold text-sand-800"
-          >
-            −
-          </button>
-          <input
-            id="vehicles"
-            name="vehicles"
-            type="number"
-            inputMode="numeric"
-            min={MIN_BILLED_SLOTS}
-            max={100000}
-            value={Number.isFinite(vehicles) ? vehicles : ""}
-            onChange={(e) => setVehicles(Number.parseInt(e.target.value, 10))}
-            onBlur={(e) => {
-              const n = Number.parseInt(e.target.value, 10);
-              setVehicles(Number.isFinite(n) ? clampVehicles(n) : MIN_BILLED_SLOTS);
-            }}
-            className="min-h-12 w-full rounded-lg border border-sand-300 bg-surface px-3 text-center text-lg font-semibold tabular-nums sm:min-h-11"
-          />
-          <button
-            type="button"
-            onClick={() => setVehicles((v) => clampVehicles((Number.isFinite(v) ? v : MIN_BILLED_SLOTS - 1) + 1))}
-            aria-label={labels.vehiclesMore}
-            className="flex size-12 shrink-0 items-center justify-center rounded-lg border border-sand-300 bg-surface text-xl font-semibold text-sand-800"
-          >
-            +
-          </button>
-        </div>
+        <CountStepper
+          id="vehicles"
+          name="vehicles"
+          value={vehicles}
+          min={MIN_BILLED_SLOTS}
+          onChange={setVehicles}
+          fewer={labels.vehiclesFewer}
+          more={labels.vehiclesMore}
+        />
       </div>
 
       {/* Support equipment: counted beside the full spaces, never part of the 200 line. */}
@@ -367,20 +351,15 @@ export function PlanPicker({
             .replace("{included}", String(isPlan(plan) ? includedEquipment(plan) : 0))
             .replace("{price}", `${rands(EXTRA_EQUIPMENT_CENTS[period])} ${period === "annual" ? labels.perYear : labels.perMonth}`)}
         </p>
-        <input
+        {/* The same stepper as the vehicles above (founder, 5 Dec 2026): it was a bare box. */}
+        <CountStepper
           id="equipment"
           name="equipment"
-          type="number"
-          inputMode="numeric"
+          value={equipment}
           min={0}
-          max={100000}
-          value={Number.isFinite(equipment) ? equipment : ""}
-          onChange={(e) => setEquipment(Number.parseInt(e.target.value, 10))}
-          onBlur={(e) => {
-            const n = Number.parseInt(e.target.value, 10);
-            setEquipment(Number.isFinite(n) ? Math.min(100000, Math.max(0, n)) : 0);
-          }}
-          className="mt-2 min-h-12 w-full rounded-lg border border-sand-300 bg-surface px-3 text-center text-lg font-semibold tabular-nums sm:min-h-11"
+          onChange={setEquipment}
+          fewer={labels.equipmentFewer}
+          more={labels.equipmentMore}
         />
       </div>
 
@@ -388,9 +367,34 @@ export function PlanPicker({
         <p className="rounded-lg border border-callout-info-edge bg-callout-info-bg p-3 text-sm text-ink">{labels.quoteNote}</p>
       ) : null}
 
-      <div className="border-t border-sand-300 pt-4">
+      <div className="border-t border-sand-200 pt-4">
+        {/* The sum, line by line (5 Dec 2026): what each asset costs and how many, then the
+            support equipment, so "per asset" is plain before the total. */}
+        {!overLine && priced ? (
+          <dl className="mb-3 space-y-1.5 text-sm">
+            <div className="flex items-baseline justify-between gap-3">
+              <dt className="text-ink-muted">
+                {labels.lineSpaces.replace("{n}", String(priced.fullSpaces)).replace("{price}", rands(unit ?? 0))}
+              </dt>
+              <dd className="tabular-nums text-ink">{rands(priced.fullCents)}</dd>
+            </div>
+            {priced.equipment > 0 ? (
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="text-ink-muted">
+                  {labels.lineEquipment.replace("{n}", String(priced.equipment)).replace("{included}", String(priced.includedEquipment))}
+                  {priced.chargedEquipment > 0 ? (
+                    <span className="block text-xs">
+                      {labels.lineEquipmentExtra.replace("{n}", String(priced.chargedEquipment)).replace("{price}", rands(EXTRA_EQUIPMENT_CENTS[period]))}
+                    </span>
+                  ) : null}
+                </dt>
+                <dd className="tabular-nums text-ink">{priced.chargedEquipment > 0 ? rands(priced.equipmentCents) : labels.includedFree}</dd>
+              </div>
+            ) : null}
+          </dl>
+        ) : null}
         <div className="flex items-baseline justify-between gap-3">
-          <span className="text-sand-700">{labels.total}</span>
+          <span className="font-medium text-ink">{labels.total}</span>
           <span className="text-2xl font-semibold tabular-nums">
             {overLine
               ? labels.quoteTotal
@@ -413,6 +417,60 @@ export function PlanPicker({
           <p className="mt-2 text-sm text-sand-700">{labels.annualNote}</p>
         ) : null}
       </div>
+    </div>
+  );
+}
+
+/** − / number / +, one control for any count on this page (vehicles, support equipment). */
+function CountStepper({
+  id, name, value, min, onChange, fewer, more,
+}: {
+  id: string;
+  name: string;
+  value: number;
+  min: number;
+  onChange: (next: number) => void;
+  fewer: string;
+  more: string;
+}) {
+  // More than 200 vehicles is allowed here and becomes a quote request (decision 39).
+  const clamp = (n: number) => Math.min(100000, Math.max(min, n));
+  // Stretched to the box beside it: forms before sign-in make inputs 54px (globals.css .site-form).
+  const key = "flex min-h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-edge-mid bg-surface text-xl font-semibold text-ink shadow-xs hover:bg-surface-hover disabled:opacity-40";
+  return (
+    <div className="mt-2 flex items-stretch gap-2">
+      <button
+        type="button"
+        onClick={() => onChange(clamp((Number.isFinite(value) ? value : min) - 1))}
+        disabled={Number.isFinite(value) && value <= min}
+        aria-label={fewer}
+        className={key}
+      >
+        −
+      </button>
+      <input
+        id={id}
+        name={name}
+        type="number"
+        inputMode="numeric"
+        min={min}
+        max={100000}
+        value={Number.isFinite(value) ? value : ""}
+        onChange={(e) => onChange(Number.parseInt(e.target.value, 10))}
+        onBlur={(e) => {
+          const n = Number.parseInt(e.target.value, 10);
+          onChange(Number.isFinite(n) ? clamp(n) : min);
+        }}
+        className="min-h-12 w-full rounded-xl border border-sand-300 bg-surface px-3 text-center text-lg font-semibold tabular-nums text-ink sm:min-h-11"
+      />
+      <button
+        type="button"
+        onClick={() => onChange(clamp((Number.isFinite(value) ? value : min - 1) + 1))}
+        aria-label={more}
+        className={key}
+      >
+        +
+      </button>
     </div>
   );
 }

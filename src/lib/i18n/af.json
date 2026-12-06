@@ -6283,7 +6283,7 @@
   "signup": {
     "title": "Begin met FLEETWISE",
     "lead": "Kies 'n plan, sê vir ons hoeveel voertuie jy het, en jy is binne 'n minuut reg.",
-    "vehicles": "Hoeveel voertuigplekke?",
+    "vehicles": "Hoeveel {{assets}}?",
     "monthly": "Maandeliks",
     "annual": "Jaarliks",
     "perMonth": "per maand",
@@ -6329,7 +6329,7 @@
     "compareHide": "Versteek die vergelyking",
     "saveAnnual": "Bespaar {amount} per jaar",
     "annualPerMonth": "omtrent {amount} per maand",
-    "vehiclesHelp": "Een plek per {{asset}} wat jy op FLEETWISE wil hê. Die minimum is vyf, en jy kan later plekke byvoeg.",
+    "vehiclesHelp": "Jy betaal per {{asset}}, met ’n minimum van vyf. Jy kan later meer byvoeg.",
     "vehiclesFewer": "Minder voertuie",
     "vehiclesMore": "Meer voertuie",
     "totalMonthlyNote": "elke maand gehef",
@@ -6368,10 +6368,18 @@
     "companyTypeHint": "Ons gebruik jou woorde op elke skerm. Jy kan dit later verander.",
     "companyTypeChoose": "Kies een",
     "equipment": "Ondersteuningstoerusting",
-    "equipmentHelp": "Pompe, kragopwekkers, kompressors, sleepwaens en werkswinkelgereedskap waarvoor jy rekords wil hou. {included} is by hierdie plan ingesluit; elkeen daarbo kos {price}.",
+    "equipmentHelp": "Pompe, kragopwekkers, kompressors, sleepwaens en gereedskap. {included} ingesluit by hierdie plan, daarna {price} elk.",
     "quoteNote": "Meer as 200 volle plekke word met ons gereël: ons kyk na die kapasiteit en stuur vir jou 'n kwotasie. As jy hierdie vorm stuur, vra jy vir daardie kwotasie; geen rekening word geskep nie en niks word gehef nie.",
     "quoteTotal": "In 'n kwotasie",
-    "quoteSent": "Dankie. Jou versoek is by ons; ons sal na die kapasiteit kyk en vir jou 'n kwotasie e-pos. Geen rekening is geskep nie en niks is gehef nie."
+    "quoteSent": "Dankie. Jou versoek is by ons; ons sal na die kapasiteit kyk en vir jou 'n kwotasie e-pos. Geen rekening is geskep nie en niks is gehef nie.",
+    "equipmentFewer": "Minder ondersteuningstoerusting",
+    "equipmentMore": "Meer ondersteuningstoerusting",
+    "perAssetMonth": "per {{asset}} per maand",
+    "perAssetYear": "per {{asset}} per jaar",
+    "lineSpaces": "{n} {{assets}} × {price}",
+    "lineEquipment": "Ondersteuningstoerusting: {n}, {included} ingesluit",
+    "lineEquipmentExtra": "{n} ekstra × {price}",
+    "includedFree": "Ingesluit"
   },
   "closed": {
     "title": "Jou FLEETWISE-{{org}} is gesluit",
