@@ -102,14 +102,24 @@ export default async function TripPage({
 
   const [jobs, machines, driver, income, expenses] = await Promise.all([
     supabase.from("trip_jobs").select("id, customer, reference, description, weight_kg, passengers, seal_no, pickup, dropoff, status, delivered_at, received_by, pod_note, pod_photo_path, pod_signature_path").eq("trip_id", id).is("deleted_at", null).order("created_at"),
-    supabase.from("machines").select("id, name, meter_type").in("id", [trip.machine_id, trip.trailer_id, trip.second_trailer_id].filter(Boolean) as string[]),
+    supabase.from("machines").select("id, name, meter_type, current_reading").in("id", [trip.machine_id, trip.trailer_id, trip.second_trailer_id].filter(Boolean) as string[]),
     trip.driver_id ? supabase.from("users").select("name").eq("id", trip.driver_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
     manager ? supabase.from("trip_income").select("amount_cents, invoice_ref").eq("trip_id", id).maybeSingle() : Promise.resolve({ data: null, error: null }),
     manager ? supabase.from("trip_expenses").select("id, kind, amount_cents, note").eq("trip_id", id).order("created_at") : Promise.resolve({ data: [], error: null }),
   ]);
   const jobRows = (must(jobs, "trip:jobs") ?? []) as Job[];
-  const machineRows = (must(machines, "trip:machines") ?? []) as { id: string; name: string; meter_type: string | null }[];
+  const machineRows = (must(machines, "trip:machines") ?? []) as { id: string; name: string; meter_type: string | null; current_reading: number | null }[];
   const names = new Map(machineRows.map((m) => [m.id, m.name]));
+  // A driver sees only the vehicles assigned to them, so the trailer they are told to hitch
+  // read as "-" (6 Dec 2026). The trip itself was read under their own access above, so its
+  // trailers' NAMES, and nothing else, are read here for whoever may open the trip.
+  const unnamed = [trip.trailer_id, trip.second_trailer_id].filter((m): m is string => !!m && !names.has(m));
+  if (unnamed.length > 0) {
+    const { data: trailerNames, error: trailerError } = await createServiceClient()
+      .from("machines").select("id, name").in("id", unnamed).eq("farm_id", trip.farm_id);
+    if (!trailerError) for (const m of (trailerNames ?? []) as { id: string; name: string }[]) names.set(m.id, m.name);
+  }
+  const vehicleReading = machineRows.find((m) => m.id === trip.machine_id)?.current_reading ?? null;
   // An hour meter says nothing about distance, so only a km reading is held against the plan.
   const kmMeter = machineRows.find((m) => m.id === trip.machine_id)?.meter_type === "km";
   const mapOn = await mapsAvailable(trip.farm_id, profile);
@@ -124,6 +134,9 @@ export default async function TripPage({
   const signed = (await signedUrlsByPath(svc, "jobcard-photos", paths, 3600)).urls;
 
   const fields = tripFields(locale);
+  // Loads not yet signed off, named in the finish dialog: finishing does not stop anyone
+  // signing them off afterwards, but nobody should end a trip without knowing.
+  const waiting = jobRows.filter((j) => j.status === "pending");
   const km = tripDistance(trip);
   const expenseTotal = expenseRows.reduce((sum, e) => sum + Number(e.amount_cents), 0);
   const result = tripResultCents(incomeRow ? Number(incomeRow.amount_cents) : null, expenseTotal);
@@ -154,27 +167,47 @@ export default async function TripPage({
           {trip.notes ? <Fact label={t("trips.notes", locale)} value={trip.notes} /> : null}
         </FactList>
 
+        {/* Start and finish are dialogs (6 Dec 2026). They sat on the card as a box and a
+            button, so one tap, even one that landed there while the page was still arriving,
+            ended a trip with no closing reading and its loads still waiting. */}
         {canWork && tripsOn && trip.status === "planned" ? (
-          <form action={startTrip} className="mt-4 flex flex-wrap items-end gap-3">
-            <input type="hidden" name="id" value={trip.id} />
-            <div className="min-w-0 flex-1 basis-48">
-              <Field label={t("trips.openingReading", locale)} htmlFor="t_open">
-                <Input id="t_open" name="reading" inputMode="decimal" />
-              </Field>
-            </div>
-            <SubmitButton variant="primary">{t("trips.start", locale)}</SubmitButton>
-          </form>
+          <div className="mt-4">
+            <DialogForm trigger={t("trips.start", locale)} triggerVariant="primary" title={t("trips.start", locale)} description={label} closeLabel={close} size="md">
+              <form action={startTrip}>
+                <input type="hidden" name="id" value={trip.id} />
+                <DialogFields columns={1}>
+                  <Field label={t("trips.openingReading", locale)} htmlFor="t_open" hint={vehicleReading != null ? t("trips.openingReadingHint", locale) : undefined}>
+                    <Input id="t_open" name="reading" inputMode="decimal" defaultValue={vehicleReading ?? ""} />
+                  </Field>
+                </DialogFields>
+                <DialogActions cancelLabel={cancel}>
+                  <SubmitButton variant="primary">{t("trips.start", locale)}</SubmitButton>
+                </DialogActions>
+              </form>
+            </DialogForm>
+          </div>
         ) : null}
         {canWork && trip.status === "underway" ? (
-          <form action={finishTrip} className="mt-4 flex flex-wrap items-end gap-3">
-            <input type="hidden" name="id" value={trip.id} />
-            <div className="min-w-0 flex-1 basis-48">
-              <Field label={t("trips.closingReading", locale)} htmlFor="t_close">
-                <Input id="t_close" name="reading" inputMode="decimal" />
-              </Field>
-            </div>
-            <SubmitButton variant="primary">{t("trips.finish", locale)}</SubmitButton>
-          </form>
+          <div className="mt-4">
+            <DialogForm trigger={t("trips.finish", locale)} triggerVariant="primary" title={t("trips.finish", locale)} description={label} closeLabel={close} size="md">
+              <form action={finishTrip}>
+                <input type="hidden" name="id" value={trip.id} />
+                <DialogFields columns={1}>
+                  {waiting.length > 0 ? (
+                    <p role="status" className="rounded-xl border border-sand-200 bg-callout-warn-bg p-3 text-sm text-callout-warn-ink">
+                      {t("trips.finishWaiting", locale).replace("{loads}", waiting.map((j) => j.customer).join(", "))}
+                    </p>
+                  ) : null}
+                  <Field label={t("trips.closingReading", locale)} htmlFor="t_close" required={trip.opening_reading != null} hint={t("trips.closingReadingHint", locale)}>
+                    <Input id="t_close" name="reading" inputMode="decimal" required={trip.opening_reading != null} />
+                  </Field>
+                </DialogFields>
+                <DialogActions cancelLabel={cancel}>
+                  <SubmitButton variant="primary">{t("trips.finish", locale)}</SubmitButton>
+                </DialogActions>
+              </form>
+            </DialogForm>
+          </div>
         ) : null}
         {manager && trip.status === "planned" ? (
           <form action={cancelTrip} className="mt-3">

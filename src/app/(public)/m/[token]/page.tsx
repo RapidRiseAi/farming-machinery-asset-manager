@@ -313,7 +313,9 @@ export default async function PublicMachinePage({
       ? [
           {
             task: "reading" as QrTask,
-            title: t("qr.tileHours", locale),
+            // A truck's meter is kilometres: "write down the hours" was on every sticker
+            // page until 6 Dec 2026, whatever the meter.
+            title: t(machine.meter_type === "km" ? "qr.tileKm" : "qr.tileHours", locale),
             hint: lastReading
               ? t("qr.tileHoursHint", locale).replace("{last}", lastReading)
               : t("qr.tileHoursNoneHint", locale),
