@@ -146,8 +146,10 @@ export function KpiTile({
   const trend = showTrend && data.trend && data.trend.some((v) => v > 0) ? data.trend : null;
   return (
     // The sparkline sits beside the figure: under it, a two-row tile clipped the line.
+    // The figure keeps its width; the sparkline takes what is left (6 Dec 2026: a fixed
+    // two-fifths for the line cut "R1 360" to "R1 3…" in a quarter-width tile).
     <div className="flex h-full min-h-0 items-center gap-3">
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 max-w-full shrink-0">
       <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
         <p className={cn("truncate font-semibold tabular-nums tracking-tight text-ink", large ? "text-4xl xl:text-5xl" : "text-3xl xl:text-4xl")}>
           {formatValue(data.value, data.format, locale)}
@@ -174,7 +176,7 @@ export function KpiTile({
         </p>
       ) : null}
       </div>
-      {trend ? <Sparkline values={trend} sw={sw} className="h-12 w-2/5 max-w-44 shrink-0" /> : null}
+      {trend ? <Sparkline values={trend} sw={sw} className="h-12 min-w-0 max-w-44 flex-1 basis-16" /> : null}
     </div>
   );
 }
