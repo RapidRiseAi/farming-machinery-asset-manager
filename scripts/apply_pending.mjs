@@ -38,6 +38,8 @@ function readEnv(name) {
  * Written against the object the migration exists to create.
  */
 const PROBES = {
+  // Soft deletes: the stamp trigger and the in-transaction read policy on a deletable table.
+  "20261206140000": "select exists (select 1 from pg_policy where polname = 'soft_delete_own' and polrelid = 'public.service_plan_lines'::regclass) and exists (select 1 from pg_trigger where tgname = 'soft_delete_stamp' and tgrelid = 'public.licences'::regclass)",
   // A service line's status is right as soon as the plan is saved (the engine, run on request).
   "20261206130000": "select to_regprocedure('public.service_plan_refresh(uuid)') is not null",
   // Choice fields keep their typed order: the helper both field functions now call.
