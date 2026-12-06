@@ -184,8 +184,11 @@ export function SplitLayout({
   /** `md` for a short form (sign in), `xl` for one with a plan picker (sign up). */
   formWidth?: "md" | "xl";
 }) {
+  // One column on a phone that may not grow past the screen (6 Dec 2026): with no column
+  // rule the track took its content's widest line, and the business-type list (as wide as its
+  // longest option) put /signup at 390px on a 360px phone.
   return (
-    <div className="grid lg:min-h-[calc(100dvh-5rem)] lg:grid-cols-[minmax(380px,0.82fr)_minmax(0,1.18fr)]">
+    <div className="grid grid-cols-[minmax(0,1fr)] lg:min-h-[calc(100dvh-5rem)] lg:grid-cols-[minmax(380px,0.82fr)_minmax(0,1.18fr)]">
       {aside}
       <div className="px-6 pb-16 pt-10 sm:px-[4vw] lg:px-16 lg:py-20">
         <div className={cn("w-full", formWidth === "xl" ? "max-w-3xl" : "max-w-lg")}>{children}</div>
