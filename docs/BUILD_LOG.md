@@ -6464,3 +6464,59 @@ logic errors of that kind, and the pricing and website checked against the new f
   **fleet-wise.co.za still serves the registrar's parking page**: the domain is not attached to
   the Pages project.
 - Released: `main` = `4b73b4f`, CI green, no error log lines in the hour after.
+
+## 6 December 2026 (evening): a test farm filled through the app, and what it found
+
+- **The test farm** (founder: "a test account full of data… use the apps functions to insert
+  the test data… test the entire system"): "Rivierplaas Boerdery (test)", farm
+  `de000000-0000-4000-8000-0000000fa001`, `is_test` and `billing_exempt`, plan Complete, map and
+  staff chat opened for it. Only the farm row and the owner's login were made directly (the
+  fence recipe); everything else went through the live screens in Chrome as the person who
+  would do it: owner, manager, mechanic and two drivers (invited from /team; the invite link
+  was followed for one driver; one driver uses Afrikaans). 13 assets (8 fleet, 5 support
+  equipment), custom fields, licences, two finance agreements, three contracts, budgets, a
+  diesel tank with six months of deliveries, dips and 132 draws, 70 meter readings (owner,
+  drivers on their own login and through the truck's QR sticker), 11 job cards (7 approved
+  history, one waiting for parts, one in progress, one sent to an outside auto electrician, one
+  awaiting approval), 6 faults through the whole workflow, 19 service-plan lines, 5 tyres with
+  9 tread checks, 3 trips, 3 drives, 2 checklist templates and 2 completed checklists, an
+  accident with a claim, a fine with the driver identified, driver documents, stock, chat, a
+  fuel-card statement import and a monthly report schedule. Logins are therandomneon+demo-…
+  (owner, manager, mechanic, driver1, driver2); the password is with the founder, not here.
+- **Fixed and released** (each reproduced on the live site first, then measured again after):
+  - React #418 on about one full load in ten (6 of 45 measured), the whole page rebuilt in the
+    browser and late streamed parts failing with "reading 'parentNode'" (Sentry emailed it):
+    next 15.5's bundled react-dom replays a host element during hydration without restoring the
+    cursor. Upstream fix facebook/react#35494 applied as a pnpm patch to next's compiled
+    react-dom; `react-hydration-patch.test.ts` guards it. After: 0 of 90 loads.
+  - Edit machine dropped the fuel tank size and saving any edit wiped it.
+  - Support equipment offered for diesel draws (Fuel page, QR page) and then refused.
+  - Job card lines failed with "save-failed" after leaving the job card and coming back: the
+    phone's line draft kept a spent capture id. A different line now gets its own id, and the
+    page drops the draft as soon as the save is acknowledged.
+  - Trips: Start and Finish were a box and a button on the card; one stray tap ended a trip
+    with no closing reading and its load waiting. Now dialogs (opening reading filled in,
+    closing reading required once there was an opening one, waiting loads named). Drivers saw
+    "-" for the trailer.
+  - Faults: "It's sorted" was one tap with no way back; it confirms, and Sorted out has "Not
+    sorted after all".
+  - Service plan status was saved "ok" and only corrected at the next reading or overnight, so
+    machines past their service read OK; a trigger now decides it on save with the engine's rule
+    (`20261206130000`, today in SAST).
+  - Chat: "Sending" on a button that was only loading, a tap during that load dropped, and
+    "Sending" held after the message was saved.
+  - A chart's hover tip widened a vehicle page to 367 px on a phone; the KPI figure was cut to
+    "R1 3…"; warranties ended years ago led "Needs your attention"; the QR page said "hours" for
+    km vehicles; choice fields lost their typed order (`20261206120000`); the VAT label said
+    basis points; cut-off photo requests and driving input refusals emailed Sentry.
+- **Measured:** owner screens 40/40 and a driver's Afrikaans screens 9/9 fit 360 px with no
+  page errors on the populated farm; downloads of the cost, by-type and budget reports add up to
+  the job cards to the cent; every release CI green and Vercel Ready, no server error lines.
+- **Left for the founder (decisions, not built):** diesel drawn from the farm tank never reaches
+  a vehicle's costs unless a rand amount is typed per draw (fuel budgets read R0, cost per km
+  and TCO leave diesel out, fuel-card fills likewise); a fuel draw's meter reading does not
+  count as a meter reading; applying a service template records every line as done today; the
+  library bakkie plan has no km interval; the fine "who was driving" suggestion uses the exact
+  day only; a library checklist copied for a farm is named "(copy)" and a driver with no
+  template is told to create one; the fines vehicle list offers support equipment; a chat
+  conversation is blank for a second or two while it loads.
