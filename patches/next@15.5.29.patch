@@ -1,0 +1,58 @@
+diff --git a/dist/compiled/react-dom/cjs/react-dom-client.development.js b/dist/compiled/react-dom/cjs/react-dom-client.development.js
+index 4376913076151ad78dcc4059ad4152fad25478da..2f60bf37a8569751ee594c9618f50a12c0da816f 100644
+--- a/dist/compiled/react-dom/cjs/react-dom-client.development.js
++++ b/dist/compiled/react-dom/cjs/react-dom-client.development.js
+@@ -4679,6 +4679,16 @@
+       nextHydratableInstance = hydrationParentFiber = null;
+       didSuspendOrErrorDEV = isHydrating = !1;
+     }
++    function popHydrationStateOnInterruptedWork(fiber) {
++      if (fiber !== hydrationParentFiber) return;
++      if (!isHydrating) {
++        popToNextHostParent(fiber);
++        isHydrating = !0;
++        return;
++      }
++      popToNextHostParent(fiber);
++      5 === fiber.tag && null != fiber.stateNode && (nextHydratableInstance = fiber.stateNode);
++    }
+     function upgradeHydrationErrorsToRecoverable() {
+       var queuedErrors = hydrationErrors;
+       null !== queuedErrors &&
+@@ -15776,6 +15786,7 @@
+           break;
+         case 5:
+           resetHooksOnUnwind(unitOfWork);
++          popHydrationStateOnInterruptedWork(unitOfWork);
+         default:
+           unwindInterruptedWork(current, unitOfWork),
+             (unitOfWork = workInProgress =
+diff --git a/dist/compiled/react-dom/cjs/react-dom-client.production.js b/dist/compiled/react-dom/cjs/react-dom-client.production.js
+index 755076a5cf15273f024c18fdc6a8805f1e36860b..4d4cb15c76d8ec38f5ca0d9ac3988acd4be43cb7 100644
+--- a/dist/compiled/react-dom/cjs/react-dom-client.production.js
++++ b/dist/compiled/react-dom/cjs/react-dom-client.production.js
+@@ -2880,6 +2880,16 @@ function resetHydrationState() {
+   nextHydratableInstance = hydrationParentFiber = null;
+   isHydrating = !1;
+ }
++function popHydrationStateOnInterruptedWork(fiber) {
++  if (fiber !== hydrationParentFiber) return;
++  if (!isHydrating) {
++    popToNextHostParent(fiber);
++    isHydrating = !0;
++    return;
++  }
++  popToNextHostParent(fiber);
++  5 === fiber.tag && null != fiber.stateNode && (nextHydratableInstance = fiber.stateNode);
++}
+ function upgradeHydrationErrorsToRecoverable() {
+   var queuedErrors = hydrationErrors;
+   null !== queuedErrors &&
+@@ -11210,6 +11220,7 @@ function replaySuspendedUnitOfWork(unitOfWork) {
+       break;
+     case 5:
+       resetHooksOnUnwind(next);
++      popHydrationStateOnInterruptedWork(next);
+     default:
+       unwindInterruptedWork(current, next),
+         (next = workInProgress =

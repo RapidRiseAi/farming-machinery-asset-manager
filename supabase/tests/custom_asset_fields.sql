@@ -43,6 +43,12 @@ insert into ids values ('tank', public.asset_field_define('cf000000-0000-4000-90
 insert into ids values ('bought', public.asset_field_define('cf000000-0000-4000-9000-000000000001','Bought on','date'));
 insert into ids values ('insured', public.asset_field_define('cf000000-0000-4000-9000-000000000001','Insured','yes_no'));
 insert into ids values ('site', public.asset_field_define('cf000000-0000-4000-9000-000000000001','Yard','choice',null,array['North','South'],true));
+insert into ids values ('condition', public.asset_field_define('cf000000-0000-4000-9000-000000000001','Condition','choice',null,array['Good','Fair','Poor','Good',' ']));
+select pg_temp.assert((select choices from public.asset_field_definitions where id=(select id from ids where name='condition'))='{Good,Fair,Poor}'::text[],
+  '[2] a choice list keeps the order it was typed in, without repeats or blanks (20261206120000)');
+select public.asset_field_update((select id from ids where name='condition'), null, null, array['Poor','Fair','Good']);
+select pg_temp.assert((select choices from public.asset_field_definitions where id=(select id from ids where name='condition'))='{Poor,Fair,Good}'::text[],
+  '[2] editing a choice list can put it in a new order');
 insert into ids values ('secret', public.asset_field_define('cf000000-0000-4000-9000-000000000001','Purchase ref','text',null,'{}',false,'managers','Finance'));
 select pg_temp.assert((select key from public.asset_field_definitions where id=(select id from ids where name='tank'))='tank_size',
   '[2] the key comes from the label, chosen by the server');

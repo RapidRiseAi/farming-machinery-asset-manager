@@ -20,6 +20,11 @@ overrides:
   ws@>=8.0.0 <8.23.0: 8.23.0
   zod@>=4.0.0 <4.6.6: 4.6.7
 
+patchedDependencies:
+  next@15.5.29:
+    hash: 920e22178d11f37e39d3aa5b48da83ec392e4ab4d85509f6842eda5b6d83c1fc
+    path: patches/next@15.5.29.patch
+
 importers:
 
   .:
@@ -50,7 +55,7 @@ importers:
         version: 1.53.0
       next:
         specifier: ^15.5.29
-        version: 15.5.29(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 15.5.29(patch_hash=920e22178d11f37e39d3aa5b48da83ec392e4ab4d85509f6842eda5b6d83c1fc)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       pdf-lib:
         specifier: ^1.17.1
         version: 1.17.1
@@ -4818,7 +4823,7 @@ snapshots:
 
   natural-compare@1.4.0: {}
 
-  next@15.5.29(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  next@15.5.29(patch_hash=920e22178d11f37e39d3aa5b48da83ec392e4ab4d85509f6842eda5b6d83c1fc)(@types/node@22.20.5)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       '@next/env': 15.5.29
       '@swc/helpers': 0.5.15
