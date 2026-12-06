@@ -98,6 +98,11 @@ export async function finishTrip(formData: FormData) {
   const reading = number(formData, "reading");
 
   const supabase = await createClient();
+  // A trip that started with a reading needs one at the end, or its distance is lost.
+  if (reading == null) {
+    const { data: started } = await supabase.from("trips").select("opening_reading").eq("id", id).maybeSingle();
+    if ((started as { opening_reading: number | null } | null)?.opening_reading != null) redirect(`/trips/${id}?error=trip-closing-required`);
+  }
   const { error } = await supabase.rpc("trip_finish", { p_trip: id, p_reading: reading });
   if (error) redirect(`/trips/${id}?error=${errorCode(error, "app/trips/actions:finishTrip", "trip-reading")}`);
 

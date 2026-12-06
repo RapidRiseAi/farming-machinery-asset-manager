@@ -281,6 +281,7 @@ const CODE_KEYS: Record<string, string> = {
   "trip-vehicle": "trips.errors.vehicle",
   "trip-failed": "trips.errors.failed",
   "trip-reading": "trips.errors.reading",
+  "trip-closing-required": "trips.errors.closingRequired",
   "trip-customer": "trips.errors.customer",
   "trip-received-by": "trips.errors.receivedBy",
   "trip-photo": "trips.errors.photo",
