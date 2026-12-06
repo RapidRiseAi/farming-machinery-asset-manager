@@ -53,6 +53,10 @@ export function MachineFields({
         serial_no: machine.serial_no,
         reg_no: machine.reg_no,
         meter_type: machine.meter_type,
+        // Picked like every other field: until 6 Dec 2026 it was left out, so the Edit
+        // dialog showed the tank size blank and saving any edit wrote null over it,
+        // which silently switched off the over-tank fuel check for that vehicle.
+        fuel_tank_litres: machine.fuel_tank_litres,
         current_reading: machine.current_reading,
         purchase_date: machine.purchase_date,
         purchase_price_cents: machine.purchase_price_cents,

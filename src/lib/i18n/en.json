@@ -1375,7 +1375,7 @@
     "dueDays": "Service due soon, by date",
     "staleDays": "A meter reading goes stale after",
     "money": "Money & VAT",
-    "vatRate": "VAT rate (basis points, 1500 = 15%)",
+    "vatRate": "VAT rate (%)",
     "workflow": "Workflow",
     "approvalRequired": "Require owner approval of job cards",
     "costVisible": "Show costs to operators",

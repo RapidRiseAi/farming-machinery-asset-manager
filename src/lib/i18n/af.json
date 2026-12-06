@@ -1375,7 +1375,7 @@
     "dueDays": "Diens binnekort verskuldig, volgens datum",
     "staleDays": "'n Meterlesing word verouderd na",
     "money": "Geld & BTW",
-    "vatRate": "BTW-koers (basispunte, 1500 = 15%)",
+    "vatRate": "BTW-koers (%)",
     "workflow": "Werkvloei",
     "approvalRequired": "Vereis eienaar se goedkeuring van werkkaarte",
     "costVisible": "Wys koste aan operateurs",

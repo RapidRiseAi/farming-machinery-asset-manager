@@ -2,6 +2,7 @@ import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { errorMessage } from "@/lib/errors";
 import { checkEntitlement, currentFarmId, effectiveFarmRole } from "@/lib/auth";
+import { profileRefuses } from "@/lib/entitlements";
 import { createClient } from "@/lib/supabase/server";
 import { canViewFarmCosts } from "@/lib/cost-visibility";
 import { rands } from "@/lib/money";
@@ -42,7 +43,7 @@ export const dynamic = "force-dynamic";
 
 type Tank = { id: string; name: string; capacity_l: number | null };
 type Machine = {
-  id: string; name: string; meter_type: string; status: string;
+  id: string; name: string; meter_type: string; status: string; profile: string | null;
   current_reading: number | null; current_reading_date: string | null;
 };
 type Delivery = { id: string; tank_id: string; date: string; litres: number | null; price_per_l_cents: number | null; supplier: string | null; invoice_no: string | null };
@@ -168,7 +169,7 @@ export default async function FuelPage({
 
   const [tankRes, machineRes, delRes, issRes, opRes, balRes] = await Promise.all([
     byFarm(supabase.from("fuel_tanks").select("id, name, capacity_l").is("deleted_at", null).order("name")),
-    byFarm(supabase.from("machines").select("id, name, meter_type, status, current_reading, current_reading_date").is("deleted_at", null).order("name")),
+    byFarm(supabase.from("machines").select("id, name, meter_type, status, profile, current_reading, current_reading_date").is("deleted_at", null).order("name")),
     byFarm(supabase.from("fuel_deliveries_visible").select("id, tank_id, date, litres, price_per_l_cents, supplier, invoice_no").is("deleted_at", null).order("date", { ascending: false }).limit(400)),
     byFarm(supabase.from("fuel_issues_visible").select("id, tank_id, machine_id, date, litres, meter_reading, cost_cents, activity, anomaly_notified_at, driver_name, by_user").is("deleted_at", null).order("date", { ascending: false }).limit(600)),
     supabase.from("users").select("id, name").eq("active", true).is("deleted_at", null).order("name"),
@@ -212,7 +213,10 @@ export default async function FuelPage({
   for (const i of issues) {
     if (i.machine_id && i.meter_reading != null && !lastMeteredDraw.has(i.machine_id)) lastMeteredDraw.set(i.machine_id, i);
   }
-  const drawMachines: FuelDrawMachine[] = machines.map((m) => {
+  // Support equipment keeps no fuel records (the database refuses them,
+  // `equipment-refused-fuel`), so it is not offered: until 6 Dec 2026 a generator was in this
+  // list and the person only learnt after pressing Log.
+  const drawMachines: FuelDrawMachine[] = machines.filter((m) => !profileRefuses(m.profile, "fuel")).map((m) => {
     const fromDraw = lastMeteredDraw.get(m.id);
     const reading = m.current_reading ?? fromDraw?.meter_reading ?? null;
     const on = m.current_reading != null ? m.current_reading_date : (fromDraw?.date ?? null);

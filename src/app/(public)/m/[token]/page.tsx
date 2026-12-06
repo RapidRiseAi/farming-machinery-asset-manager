@@ -14,7 +14,7 @@ import { meterReading, relativeDate } from "@/lib/format";
 import { DeviceLanguageSwitcher } from "@/components/ui/device-language-switcher";
 import { FaultCapture } from "@/components/fault-capture";
 import { FUEL_ACTIVITIES, activityLabel } from "@/lib/fuel";
-import { isPlan, planAllows } from "@/lib/entitlements";
+import { isPlan, planAllows, profileRefuses } from "@/lib/entitlements";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -36,6 +36,7 @@ type PublicMachine = {
   current_reading: number | null;
   current_reading_date: string | null;
   primary_attachment_id: string | null;
+  profile: string | null;
   farms: { plan: string } | null;
 };
 
@@ -82,7 +83,7 @@ async function getMachine(token: string): Promise<MachineLookup> {
     const svc = createServiceClient();
     const { data, error } = await svc
       .from("machines")
-      .select("id, name, meter_type, current_reading, current_reading_date, primary_attachment_id, farms!inner(plan, status, deleted_at)")
+      .select("id, name, meter_type, current_reading, current_reading_date, primary_attachment_id, profile, farms!inner(plan, status, deleted_at)")
       .eq("public_token", token)
       .is("deleted_at", null)
       .in("farms.status", ["trial", "active"])
@@ -295,7 +296,8 @@ export default async function PublicMachinePage({
   // Only surface the fuel quick-action when the farm's plan unlocks fuel (the server
   // action enforces this too, this just hides the UI on under-plan farms).
   const machinePlan = machine.farms?.plan;
-  const fuelAllowed = !!machinePlan && isPlan(machinePlan) && planAllows(machinePlan, "fuel");
+  // Support equipment keeps no fuel records whatever the plan (20261114090200 refuses them).
+  const fuelAllowed = !!machinePlan && isPlan(machinePlan) && planAllows(machinePlan, "fuel") && !profileRefuses(machine.profile, "fuel");
   const metered = machine.meter_type !== "none";
 
   const lastReading =
