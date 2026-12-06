@@ -20,7 +20,10 @@ export async function saveManualActivity(draft:ManualDriveDraft,context:ManualDr
     if(error.message==="driving-request-changed")return {ok:false,reason:"changed"};
     if(error.message==="driving-km-backwards")return {ok:false,reason:"backwards"};
     if(error.message==="driving-plan-changed")return {ok:false,reason:"stale"};
-    captureError(new Error("Manual driving update refused"),{where:"driving:manual",extra:{code:error.code??null}});
+    // The database's own "that does not fit this drive" (a time before its start, a stop on an
+    // ended drive) is the person's to fix, and the dialog says so; reporting it emailed Rapid
+    // Rise a new Sentry issue for an input mistake (6 Dec 2026). Anything else is ours.
+    if(error.message!=="driving-invalid")captureError(new Error("Manual driving update refused"),{where:"driving:manual",extra:{code:error.code??null}});
     return {ok:false,reason:"invalid"};
   }
   revalidatePath("/driver/activity");
