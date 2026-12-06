@@ -6520,3 +6520,9 @@ logic errors of that kind, and the pricing and website checked against the new f
   day only; a library checklist copied for a farm is named "(copy)" and a driver with no
   template is told to create one; the fines vehicle list offers support equipment; a chat
   conversation is blank for a second or two while it loads.
+- **Correction to the service-status line above:** the trigger was replaced before release
+  (CI's isolation suite failed: fixtures set statuses directly and a trigger overrode them).
+  Released form: `public.service_plan_refresh(machine)` (owners and managers) runs the unchanged
+  engine, and the plan actions call it right after saving. "Today" in the engine is still the
+  server's UTC date; deciding it in SAST is a follow-up (dates flip a day late between 00:00
+  and 02:00 SAST).
