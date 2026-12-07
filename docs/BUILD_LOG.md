@@ -6560,4 +6560,4 @@ state, chat messages one bordered white box each with the name in 12px grey. No 
   unit tests 1324 pass. A local production build against the populated test farm: owner 40/40 and
   Afrikaans driver 9/9 pages fit 360px with no page errors; dark mode and 1280px looked at.
 - Not done: nothing pressed on a real phone yet (the message bar above the tab bar, the keyboard
-  pushing it up on Android and iOS) — the founder's to check.
+  pushing it up on Android and iOS). The founder is to check these.
