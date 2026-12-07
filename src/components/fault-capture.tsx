@@ -8,7 +8,7 @@ import { canQueueOffline, isOnline, prepareMutation } from "@/lib/offline/captur
 import { enqueue } from "@/lib/offline/queue";
 import { buildFormData } from "@/lib/offline/sync";
 import type { QueuedMutation } from "@/lib/offline/types";
-import { CameraIcon, MicIcon, StopIcon, PinIcon, CheckIcon } from "@/components/ui/icons";
+import { DocumentsIcon, CameraIcon, MicIcon, StopIcon, PinIcon, CheckIcon } from "@/components/ui/icons";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
@@ -141,6 +141,7 @@ export function FaultCapture({
   const pendingRef = useRef<QueuedMutation | null>(null);
   const qrAttempt = useRef<{key:string;id:string}|null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
+  const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const doneRef = useRef<HTMLHeadingElement | null>(null);
   // The text a chip last wrote, so a second chip can replace it without ever
   // overwriting something the person typed themselves.
@@ -233,6 +234,7 @@ export function FaultCapture({
     setPhoto(null);
     // Without this, picking the same photo again fires no change event.
     if (photoInputRef.current) photoInputRef.current.value = "";
+    if (galleryInputRef.current) galleryInputRef.current.value = "";
   };
 
   const pickChip = (c: (typeof COMMON)[number]) => {
@@ -530,19 +532,32 @@ export function FaultCapture({
         </Field>
       ) : null}
 
-      {/* Photo, voice note and location share one row: three optional extras used
-          to take three full-width rows and pushed Send off the screen. */}
+      {/* The optional extras as tiles, two by two on a phone: three full-width rows used to push
+          Send off the screen. The camera and the phone's photos are separate tiles (7 Dec 2026):
+          one input with `capture` only ever opened the camera, so a photo already taken could
+          not be added, and in the app one without it offers only files. */}
       <div>
         <p className="mb-1.5 text-sm font-medium text-sand-800">{t("faults.extras", locale)}</p>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <label className={cn(extraButton, "focus-within:ring-2 focus-within:ring-brand-600", photo ? added : idle)}>
             <span className="text-xl" aria-hidden>{photo ? <CheckIcon /> : <CameraIcon />}</span>
-            <span className="min-w-0 break-words">{photo ? t("faults.photoAdded", locale) : t("faults.addPhoto", locale)}</span>
+            <span className="min-w-0 break-words">{photo ? t("faults.photoAdded", locale) : t("upload.takePhoto", locale)}</span>
             <input
               ref={photoInputRef}
               type="file"
               accept="image/*"
               capture="environment"
+              className="sr-only"
+              onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
+            />
+          </label>
+          <label className={cn(extraButton, "focus-within:ring-2 focus-within:ring-brand-600", idle)}>
+            <span className="text-xl" aria-hidden><DocumentsIcon /></span>
+            <span className="min-w-0 break-words">{t("upload.choosePhoto", locale)}</span>
+            <input
+              ref={galleryInputRef}
+              type="file"
+              accept="image/*"
               className="sr-only"
               onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
             />

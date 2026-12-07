@@ -3,7 +3,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { t, type Lang } from "@/lib/i18n";
 import { errorMessage } from "@/lib/errors";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { CameraIcon, DocumentsIcon } from "@/components/ui/icons";
 import { cn } from "@/components/ui/cn";
 import { InfoTip } from "@/components/ui/info-tip";
 import type { UploadTarget, UploadOutcome } from "@/lib/upload/client";
@@ -47,6 +48,7 @@ export function UploadField({
   attachmentKind?: "photo" | "voice" | "doc" | "invoice";
   /** The word in the stored name (photo, quote, invoice, document, receipt, proof, voice). */
   uploadLabel: string;
+  /** Put "Take a photo" first (a photo of the job). Both ways are always offered. */
   capture?: boolean;
   onDone?: (outcome: Extract<UploadOutcome, { ok: true }>) => void;
   onStateChange?: (state: DirectUploadState) => void;
@@ -86,6 +88,7 @@ export function UploadField({
     ? t("upload.reducedNote", locale).replace("{from}", String(prepared.original.width)).replace("{to}", String(prepared.stored.width))
     : prepared && accept === "photo" && prepared.kept === "asked" ? t("upload.keptNote", locale) : null;
 
+  const off = Boolean(disabled || upload.busy || !target);
   const choose = (file: File | undefined) => {
     if (!file) return;
     void upload.start(file, keepOriginal);
@@ -97,20 +100,42 @@ export function UploadField({
         <input type="hidden" name={name} value={state.intentId} />
       ) : null}
       {label ? <label htmlFor={inputId} className="text-sm font-medium text-sand-800">{label}</label> : null}
-      <input
-        ref={inputRef}
-        id={inputId}
-        type="file"
-        accept={ACCEPT[accept]}
-        capture={capture ? "environment" : undefined}
-        disabled={disabled || upload.busy || !target}
-        onChange={(event) => {
-          choose(event.target.files?.[0]);
-          event.target.value = "";
-        }}
-        // The browser's file button dressed as the kit's secondary button (5 Dec 2026).
-        className="block w-full text-sm text-ink-subtle file:mr-3 file:min-h-[44px] file:cursor-pointer file:rounded-xl file:border file:border-solid file:border-edge-mid file:bg-surface file:px-4 file:py-2 file:text-sm file:font-semibold file:text-ink file:shadow-xs hover:file:bg-surface-hover"
-      />
+      {/* Two plain buttons, never the phone's own file box (7 Dec 2026). A file input with
+          `capture` goes straight to the camera on Android, and in the FLEETWISE app one
+          without it offers only files: "Upload file" opened the camera and a PDF quote
+          could not be chosen at all. So the camera and the phone's files are each a button
+          of their own, saying what they do. */}
+      <div className="flex flex-wrap gap-2">
+        {(capture ? ["camera", "files"] as const : ["files", "camera"] as const).map((way) =>
+          way === "camera" && accept === "voice" ? null : (
+            <label
+              key={way}
+              aria-disabled={off || undefined}
+              className={cn(
+                buttonVariants({ variant: "secondary", size: "md" }),
+                "gap-2 focus-within:ring-2 focus-within:ring-brand-600",
+                off ? "cursor-not-allowed opacity-60" : "cursor-pointer",
+              )}
+            >
+              {way === "camera" ? <CameraIcon className="text-base" /> : <DocumentsIcon className="text-base" />}
+              {way === "camera" ? t("upload.takePhoto", locale) : t(accept === "photo" ? "upload.choosePhoto" : "upload.chooseFile", locale)}
+              <input
+                ref={way === "files" ? inputRef : undefined}
+                id={way === "files" ? inputId : undefined}
+                type="file"
+                accept={way === "camera" ? "image/*" : ACCEPT[accept]}
+                capture={way === "camera" ? "environment" : undefined}
+                disabled={off}
+                onChange={(event) => {
+                  choose(event.target.files?.[0]);
+                  event.target.value = "";
+                }}
+                className="sr-only"
+              />
+            </label>
+          ),
+        )}
+      </div>
       {accept !== "voice" ? (
         // The why behind an info icon (5 Dec 2026): two lines of small print under every
         // upload. Outside the label, so opening the tip never ticks the box.

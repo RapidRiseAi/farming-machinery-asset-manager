@@ -9,7 +9,7 @@ import { stableRequestId, uploadFile } from "@/lib/upload/client";
 import { errorMessage } from "@/lib/errors";
 import { ratingMax, isChecklistValueEmpty, type ChecklistFieldType } from "@/lib/checklists";
 import { CloseIcon, PlusIcon, ChevronUpIcon, CheckIcon } from "@/components/ui/icons";
-import { canQueueOffline, isOnline, queueMutation } from "@/lib/offline/capture";
+import { canQueueOffline, canReachServer, queueMutation } from "@/lib/offline/capture";
 import { reportClientError } from "@/lib/client-report";
 import { asError } from "@/lib/single-flight";
 import { newRequestId } from "@/lib/request-id";
@@ -153,9 +153,12 @@ export function ChecklistForm({
       photo_data_url: null,
       upload_intent_id: f.field_type === "photo" ? (photos[f.id]?.intentId ?? null) : null,
     }));
+    // Whether FLEETWISE answers, asked once (7 Dec 2026): the phone's own online flag is not
+    // trusted, the Android app reports online with no signal at all.
+    const reachable = await canReachServer();
     // A photo still on its way, or refused, is said before anything saves.
     const unsent = fields.find((f) => f.field_type === "photo" && photos[f.id] && !photos[f.id].intentId);
-    if (unsent && isOnline()) {
+    if (unsent && reachable) {
       const code = photos[unsent.id]?.code;
       setError(code ? errorMessage(code, locale) ?? t("checklists.photoFailed", locale) : t("upload.stillSending", locale));
       return;
@@ -180,11 +183,11 @@ export function ChecklistForm({
     // they land. Two things a queued checklist cannot carry: a DRAFT, which is a local
     // half-finished thing rather than an event, and PHOTOS, because the queue's media path
     // belongs to faults. Both say so rather than failing quietly.
-    if (status === "draft" && !isOnline()) {
+    if (status === "draft" && !reachable) {
       setError(t("checklists.draftNeedsSignal", locale));
       return;
     }
-    if (status === "completed" && !isOnline() && canQueueOffline()) {
+    const keepOnPhone = async () => {
       const hasPhoto = Object.keys(photos).length > 0;
       try {
         await queueMutation({
@@ -214,6 +217,9 @@ export function ChecklistForm({
         return;
       }
       setQueuedOffline(hasPhoto ? "photos" : "yes");
+    };
+    if (status === "completed" && !reachable && canQueueOffline()) {
+      await keepOnPhone();
       return;
     }
 
@@ -227,7 +233,9 @@ export function ChecklistForm({
       }
       router.refresh();
     } catch (failure) {
-      if (navigator.onLine !== false) reportClientError(asError(failure), "checklists:save");
+      // Not queued here: the save may have landed before the answer was lost, and the queue
+      // would not know it for the same inspection. The form keeps every answer to send again.
+      if (await canReachServer()) reportClientError(asError(failure), "checklists:save");
       setError(t("checklists.saveFailed", locale));
       setSubmitting(false);
     }
@@ -338,7 +346,7 @@ export function ChecklistForm({
               ) : null}
 
               {field.field_type === "photo" ? (
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                   {photos[field.id] ? (
                     <span className="relative">
                       {/* A local object URL, but it still needs a reserved box -
@@ -370,12 +378,23 @@ export function ChecklistForm({
                       {t("upload.keepOriginal", locale)}
                     </label>
                   )}
-                  <label className="focus-ring inline-flex min-h-[48px] cursor-pointer items-center gap-1.5 rounded-lg border border-sand-300 px-3 text-sm font-medium text-sand-700 hover:bg-sand-50 sm:min-h-[40px]">
+                  {/* The camera, or a photo already on the phone (7 Dec 2026): with `capture` alone
+                      the only way in was the camera. */}
+                  <label className="focus-ring inline-flex min-h-[48px] cursor-pointer items-center gap-1.5 rounded-lg border border-sand-300 px-3 text-sm font-medium text-sand-700 focus-within:ring-2 focus-within:ring-brand-600 hover:bg-sand-50 sm:min-h-[40px]">
                     {photos[field.id] ? t("checklists.retakePhoto", locale) : t("checklists.takePhoto", locale)}
                     <input
                       type="file"
                       accept="image/*"
                       capture="environment"
+                      className="sr-only"
+                      onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void onPhoto(field.id, f); }}
+                    />
+                  </label>
+                  <label className="focus-ring inline-flex min-h-[48px] cursor-pointer items-center gap-1.5 rounded-lg border border-sand-300 px-3 text-sm font-medium text-sand-700 focus-within:ring-2 focus-within:ring-brand-600 hover:bg-sand-50 sm:min-h-[40px]">
+                    {t("upload.choosePhoto", locale)}
+                    <input
+                      type="file"
+                      accept="image/*"
                       className="sr-only"
                       onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void onPhoto(field.id, f); }}
                     />

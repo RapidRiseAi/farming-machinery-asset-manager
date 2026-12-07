@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { DialogForm, DialogFields, DialogSection, DialogActions } from "@/components/ui/dialog-form";
-import { PlusIcon } from "@/components/ui/icons";
+import { CameraIcon, PlusIcon } from "@/components/ui/icons";
 import { createExpense } from "@/app/(app)/expenses/actions";
 import { RequestIdInput } from "@/components/ui/request-id-input";
 
@@ -190,6 +190,29 @@ function ExpenseFields({
             accept="image/*,application/pdf"
             className="focus-ring block w-full min-w-0 rounded-lg border border-sand-300 bg-surface px-3 py-2.5 text-sm text-sand-700 file:mr-3 file:rounded-md file:border-0 file:bg-sand-100 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-sand-700"
           />
+          {/* The camera as a way in too (7 Dec 2026): the box above opens the phone's files,
+              and in the FLEETWISE app it cannot open the camera at all. The photo taken here
+              is put into that same box, so the form sends one receipt as before. */}
+          <label className="focus-ring mt-2 inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-edge-mid bg-surface px-4 text-sm font-semibold text-ink shadow-xs focus-within:ring-2 focus-within:ring-brand-600 hover:bg-surface-hover">
+            <CameraIcon className="text-base" />
+            {t("upload.takePhoto", locale)}
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="sr-only"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                const box = event.currentTarget.form?.elements.namedItem("receipt");
+                if (file && box instanceof HTMLInputElement) {
+                  const chosen = new DataTransfer();
+                  chosen.items.add(file);
+                  box.files = chosen.files;
+                }
+                event.target.value = "";
+              }}
+            />
+          </label>
         </Field>
 
         <DialogSection title={t("expenses.vatDetail", locale)}>

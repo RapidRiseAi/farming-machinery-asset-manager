@@ -15,7 +15,8 @@ import { Photo } from "@/components/ui/photo";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Flash } from "@/components/ui/flash";
-import { SquareIcon, CheckIcon, PlusIcon } from "@/components/ui/icons";
+import { buttonVariants } from "@/components/ui/button";
+import { SquareIcon, CheckIcon, PlusIcon, DownloadIcon } from "@/components/ui/icons";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { JobStatus } from "@/components/ui/status";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -210,6 +211,12 @@ export default async function JobCardDetail({ params, searchParams }: {
         meta={<>{t(`jobType.${jc.type}`, locale)} · {who}{jc.date_in ? <> · {t("jobview.cameInOn", locale).replace("{date}", shortDate(jc.date_in, locale))}</> : null}</>}
         badge={<JobStatus value={jc.status} locale={locale} />}
         menu={
+          // The PDF in sight beside More (7 Dec 2026): as "Print" inside the menu, nobody found it.
+          <div className="flex items-center gap-2">
+          <DownloadLink href={`/jobcards/${id}/pdf`} className={buttonVariants({ variant: "secondary", size: "md", className: "gap-1.5" })} labels={downloadLabels(locale)}>
+            <DownloadIcon className="text-base" />
+            {t("jobcards.pdf", locale)}
+          </DownloadLink>
           <ActionMenu title={machine?.name ?? t("jobcards.title", locale)} label={t("nav.more", locale)} closeLabel={closeLabel} trigger={t("nav.more", locale)}>
             {canWork ? sectionDialog("intake", t("jobcards.workflow.edit_intake", locale), "menuItem") : null}
             {!external && canWork && canApprove ? (
@@ -229,8 +236,9 @@ export default async function JobCardDetail({ params, searchParams }: {
             ) : null}
             {workRequest ? <Link href={`/work/${workRequest.id}`} className={menuItemClass()}>{t("jobview.linkedRequest", locale)}</Link> : null}
             <Link href={`/machines/${jc.machine_id}`} className={menuItemClass()}>{t("jobcards.openMachine", locale)}</Link>
-            <DownloadLink href={`/jobcards/${id}/pdf`} className={menuItemClass()} labels={downloadLabels(locale)}>{t("common.print", locale)}</DownloadLink>
+            <DownloadLink href={`/jobcards/${id}/pdf`} className={menuItemClass()} labels={downloadLabels(locale)}>{t("jobcards.downloadPdf", locale)}</DownloadLink>
           </ActionMenu>
+          </div>
         }
       />
       <Flash tone="error" message={errorMessage(sp.error, locale)} />

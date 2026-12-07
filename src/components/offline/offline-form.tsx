@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { t, type Lang } from "@/lib/i18n";
-import { canQueueOffline, fieldsFromForm, isOnline, queueMutation } from "@/lib/offline/capture";
+import { fieldsFromForm, queueMutation, submitOrKeep } from "@/lib/offline/capture";
 import type { MutationScope, MutationType } from "@/lib/offline/types";
 import { CheckIcon } from "@/components/ui/icons";
 import { reportClientError } from "@/lib/client-report";
@@ -47,31 +47,31 @@ export function OfflineForm({
   // here: two quick taps queued two captures with different ids, and both applied on sync.
   const queueing = useRef(false);
 
-  const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    // Online (or no IndexedDB) → let the server action submit normally.
-    if (isOnline() || !canQueueOffline()) return;
-    e.preventDefault();
-    if (queueing.current) return;
-    queueing.current = true;
-    const form = e.currentTarget;
-    const fields = fieldsFromForm(form);
-    setSaveError(false);
-    try {
-      await queueMutation({ type, scope, fields });
-    } catch (failure) {
-      reportClientError(asError(failure), `offline:queue:${type}`);
-      setSaveError(true);
-      return;
-    } finally {
-      queueing.current = false;
-    }
-    // Settled: the request id the form carried now belongs to the queued capture, and the
-    // next capture, even an identical one made on purpose, is a new request.
-    form.dispatchEvent(new Event(REQUEST_SETTLED_EVENT));
-    form.reset();
-    setQueued(true);
-    onQueued?.();
-    if (confirmMs > 0) window.setTimeout(() => setQueued(false), confirmMs);
+  // Sent now when FLEETWISE answers, kept on the phone when it does not (submitOrKeep): the
+  // phone's own online flag is not trusted, the Android app always reports online.
+  const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    submitOrKeep(e, async (form) => {
+      if (queueing.current) return;
+      queueing.current = true;
+      const fields = fieldsFromForm(form);
+      setSaveError(false);
+      try {
+        await queueMutation({ type, scope, fields });
+      } catch (failure) {
+        reportClientError(asError(failure), `offline:queue:${type}`);
+        setSaveError(true);
+        return;
+      } finally {
+        queueing.current = false;
+      }
+      // Settled: the request id the form carried now belongs to the queued capture, and the
+      // next capture, even an identical one made on purpose, is a new request.
+      form.dispatchEvent(new Event(REQUEST_SETTLED_EVENT));
+      form.reset();
+      setQueued(true);
+      onQueued?.();
+      if (confirmMs > 0) window.setTimeout(() => setQueued(false), confirmMs);
+    });
   };
 
   return (

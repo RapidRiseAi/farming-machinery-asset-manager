@@ -1166,7 +1166,8 @@
       "meterDetail": "Lesings",
       "recent": "Onlangse geskiedenis",
       "fullHistory": "Volle geskiedenis",
-      "openProblemsChip": "{n} oop probleme"
+      "openProblemsChip": "{n} oop probleme",
+      "openProblemChip": "1 oop probleem"
     }
   },
   "admin": {
@@ -1600,7 +1601,7 @@
     "to": "Tot",
     "apply": "Pas toe",
     "includeInactive": "Sluit afgetree / verkoop in",
-    "print": "Druk",
+    "print": "Stoor as PDF of druk",
     "csv": "CSV",
     "downloadExcel": "Excel-werkboek",
     "costsHidden": "Koste- en begrotingsbedrae is vir jou rol {{on}} hierdie {{org}} versteek. Bedryfsverslae bly beskikbaar.",
@@ -1794,6 +1795,8 @@
     "emptyHint": "Maak 'n werkkaart oop vanaf 'n {{asset}} of 'n foutrapport.",
     "total": "Totaal",
     "back": "Werkkaarte",
+    "downloadPdf": "Laai PDF af",
+    "pdf": "PDF",
     "lockedBanner": "Goedgekeur & gesluit",
     "approvedBy": "Goedgekeur",
     "parts": "Onderdele",
@@ -8589,9 +8592,10 @@
       "unavailable": "Oplaai werk nie nou nie. Jou besonderhede bly gestoor: probeer oor 'n paar minute weer.",
       "interrupted": "Die verbinding het tydens die oplaai weggeval. Dit gaan voort van waar dit gestop het wanneer jy weer probeer."
     },
-    "choosePhoto": "Kies of neem 'n foto",
+    "choosePhoto": "Kies 'n foto",
     "chooseFile": "Kies 'n lêer",
     "chooseAnother": "Kies 'n ander lêer",
+    "takePhoto": "Neem 'n foto",
     "keepOriginal": "Hou die oorspronklike foto (nie kleiner gemaak nie)",
     "keepOriginalHint": "Foto's word kleiner gemaak sodat hulle vinnig stuur; reeksnommers en skade bly leesbaar. Merk dit om die foto presies soos dit is te stuur.",
     "reducedNote": "Kleiner gemaak om te stuur: {from} na {to} pieksels breed.",

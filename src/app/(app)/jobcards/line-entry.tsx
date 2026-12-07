@@ -8,7 +8,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { canQueueOffline, fieldsFromForm, isOnline, queueMutation } from "@/lib/offline/capture";
+import { fieldsFromForm, queueMutation, submitOrKeep } from "@/lib/offline/capture";
 import { addLine, editJobLine } from "./actions";
 import { CheckIcon } from "@/components/ui/icons";
 import { DialogActions } from "@/components/ui/dialog-form";
@@ -140,17 +140,17 @@ export function LineEntry({
   };
 
   // Offline: queue the line locally (idempotency UUID + client ts) instead of failing.
-  const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    if (isOnline() || !canQueueOffline()) return; // online → native server action
-    e.preventDefault();
-    if (line) { setQueueError(true); return; }
-    const form = e.currentTarget;
-    try {
-      await queueMutation({ type: "add_job_line", scope: "app", fields: fieldsFromForm(form) });
-      setQty("1"); setUnit(""); setHours(""); setRate(""); setPartNo(""); setDesc("");
-      setDraftToken(crypto.randomUUID());
-      setQueued(true);
-    } catch { setQueueError(true); }
+  // FLEETWISE unreachable (submitOrKeep asks; the phone's online flag is not trusted).
+  const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    submitOrKeep(e, async (form) => {
+      if (line) { setQueueError(true); return; }
+      try {
+        await queueMutation({ type: "add_job_line", scope: "app", fields: fieldsFromForm(form) });
+        setQty("1"); setUnit(""); setHours(""); setRate(""); setPartNo(""); setDesc("");
+        setDraftToken(crypto.randomUUID());
+        setQueued(true);
+      } catch { setQueueError(true); }
+    });
   };
 
   // Live preview of what will be stored (the DB trigger computes the canonical total).

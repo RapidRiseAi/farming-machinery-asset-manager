@@ -9,7 +9,7 @@ import { Modal } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { CheckIcon, SquareIcon } from "@/components/ui/icons";
-import { canQueueOffline, fieldsFromForm, isOnline, queueMutation } from "@/lib/offline/capture";
+import { fieldsFromForm, queueMutation, submitOrKeep } from "@/lib/offline/capture";
 import { completeJobCard, approveJobCard, changeJobCardStatus, returnJobCard } from "./actions";
 
 /**
@@ -50,14 +50,14 @@ export function LifecycleActions({
   const transitionLabel = status === "waiting_parts" ? "resumeWork" : status === "in_progress" ? "waitForParts" : "startWork";
   const showChecklist = canComplete && (blocked || needsServiceSelection);
 
-  const onCompleteSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
-    if (isOnline() || !canQueueOffline()) return;
-    event.preventDefault();
-    try {
-      await queueMutation({ type: "complete_job", scope: "app", fields: fieldsFromForm(event.currentTarget) });
-      setConfirm(null);
-      setQueued(true);
-    } catch { setQueueError(true); }
+  const onCompleteSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    submitOrKeep(event, async (form) => {
+      try {
+        await queueMutation({ type: "complete_job", scope: "app", fields: fieldsFromForm(form) });
+        setConfirm(null);
+        setQueued(true);
+      } catch { setQueueError(true); }
+    });
   };
 
   const item = (done: boolean, label: string, fix?: ReactNode) => (

@@ -1166,7 +1166,8 @@
       "meterDetail": "Readings",
       "recent": "Latest history",
       "fullHistory": "Full history",
-      "openProblemsChip": "{n} open problems"
+      "openProblemsChip": "{n} open problems",
+      "openProblemChip": "1 open problem"
     }
   },
   "admin": {
@@ -1600,7 +1601,7 @@
     "to": "To",
     "apply": "Apply",
     "includeInactive": "Include retired / sold",
-    "print": "Print",
+    "print": "Save as PDF or print",
     "csv": "CSV",
     "downloadExcel": "Excel workbook",
     "costsHidden": "Cost and budget figures are hidden for your role {{on}} this {{org}}. Operational reports remain available.",
@@ -1794,6 +1795,8 @@
     "emptyHint": "Open a job card from a {{asset}} or a fault report.",
     "total": "Total",
     "back": "Job cards",
+    "downloadPdf": "Download PDF",
+    "pdf": "PDF",
     "lockedBanner": "Approved & locked",
     "approvedBy": "Approved",
     "parts": "Parts",
@@ -8589,9 +8592,10 @@
       "unavailable": "Uploads are not working right now. Your details are kept: try again in a few minutes.",
       "interrupted": "The connection dropped during the upload. It carries on from where it stopped when you try again."
     },
-    "choosePhoto": "Choose or take a photo",
+    "choosePhoto": "Choose a photo",
     "chooseFile": "Choose a file",
     "chooseAnother": "Choose another file",
+    "takePhoto": "Take a photo",
     "keepOriginal": "Keep the original photo (not made smaller)",
     "keepOriginalHint": "Photos are made smaller so they send quickly; serial numbers and damage stay readable. Tick this to send the photo exactly as it is.",
     "reducedNote": "Made smaller for sending: {from} to {to} pixels wide.",
