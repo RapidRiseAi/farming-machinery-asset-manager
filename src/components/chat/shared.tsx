@@ -52,7 +52,7 @@ export function PeoplePicker({farm,locale,selected,onChange}:{farm:string;locale
 const TONES = [
   { badge: "bg-brand-600 text-white", name: "text-brand-ink" },
   { badge: "bg-accent text-accent-on-fill", name: "text-accent-ink" },
-  { badge: "bg-sand-800 text-sand-50", name: "text-ink" },
+  { badge: "bg-sand-800 text-surface", name: "text-ink" },
   { badge: "bg-brand-tint text-brand-ink ring-1 ring-inset ring-brand-ink/20", name: "text-brand-ink" },
   { badge: "bg-accent-tint text-accent-ink ring-1 ring-inset ring-accent-ink/25", name: "text-accent-ink" },
 ] as const;

@@ -75,7 +75,9 @@ export function Photo({
       ) : (
         <span
           aria-hidden
-          className="flex h-full w-full items-center justify-center text-ink-subtle"
+          // The brand-green tint (7 Dec 2026): a vehicle with no photo yet reads as FleetWise's,
+          // not as a grey box that failed to load.
+          className="flex h-full w-full items-center justify-center bg-brand-tint text-brand-ink/70"
         >
           {placeholder}
         </span>
