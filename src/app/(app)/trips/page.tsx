@@ -19,7 +19,7 @@ import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field } from "@/components/ui/field";
 import { Flash } from "@/components/ui/flash";
-import { PlusIcon } from "@/components/ui/icons";
+import { ChevronRightIcon, PlusIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
@@ -187,7 +187,37 @@ export default async function TripsPage({ searchParams }: { searchParams: Promis
       {trips.length === 0 ? (
         <EmptyState title={t("trips.emptyTitle", locale)} hint={canPlan ? t("trips.emptyHint", locale) : t("trips.emptyHintDriver", locale)} />
       ) : (
-        <Card flush>
+        <>
+        {/* A phone gets one tappable card per trip (7 Dec 2026): the seven-column table
+            scrolled sideways with the number as a tiny "3" link, and the route, date and
+            status off-screen to the right. From `lg` it is the table. */}
+        <ul className="flex flex-col gap-2 lg:hidden">
+          {trips.map((x) => {
+            const km = tripDistance(x);
+            const when = x.started_at ?? x.planned_start ?? x.created_at;
+            const route = [x.origin, x.destination].filter(Boolean).join(" to ");
+            return (
+              <li key={x.id}>
+                <Link href={`/trips/${x.id}`} className="focus-ring flex min-h-[48px] items-center gap-3 rounded-2xl border border-sand-200 bg-surface px-4 py-3 shadow-card hover:bg-sand-50">
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-start justify-between gap-2">
+                      <span className="min-w-0 break-words font-semibold text-ink">
+                        {t("trips.number", locale)} {x.number} · {vehicleName.get(x.machine_id) ?? "-"}
+                      </span>
+                      <Badge tone={TRIP_STATUS_TONE[x.status] ?? "neutral"} className="shrink-0">{t(`trips.statusName.${x.status}`, locale)}</Badge>
+                    </span>
+                    {route ? <span className="mt-0.5 block break-words text-sm text-sand-700">{route}</span> : null}
+                    <span className="mt-0.5 block text-xs text-sand-500">
+                      {[shortDate(when, locale), x.driver_id ? personName.get(x.driver_id) : null, km == null ? null : `${num(km)} km`].filter(Boolean).join(" · ")}
+                    </span>
+                  </span>
+                  <ChevronRightIcon aria-hidden className="shrink-0 text-sand-400" />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+        <Card flush className="hidden lg:block">
           <div className="overflow-x-auto">
             <Table>
               <Thead>
@@ -221,6 +251,7 @@ export default async function TripsPage({ searchParams }: { searchParams: Promis
             </Table>
           </div>
         </Card>
+        </>
       )}
     </PageContainer>
   );

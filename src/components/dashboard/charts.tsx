@@ -30,6 +30,11 @@ function formatValue(n: number, format: ValueFormat, locale: Lang): string {
   return num(n, 0);
 }
 
+/** Rands without the cents, for a headline figure: R1 360. */
+function wholeRands(cents: number): string {
+  return rands(Math.round(cents / 100) * 100).replace(/,00$/, "");
+}
+
 /** Short forms for axis labels: R12,5k and 1,2k L. */
 function compactValue(n: number, format: ValueFormat, locale: Lang): string {
   const v = format === "rands" ? n / 100 : n;
@@ -144,6 +149,11 @@ export function KpiTile({
         .replace("{month}", data.delta.month)
     : null;
   const trend = showTrend && data.trend && data.trend.some((v) => v > 0) ? data.trend : null;
+  // A headline figure in whole rands (7 Dec 2026): "R1 360,00" was cut to "R1 360,…" in half a
+  // phone, and the cents say nothing at this size. A long figure steps down a size instead of
+  // being cut.
+  const figure = data.format === "rands" ? wholeRands(data.value) : formatValue(data.value, data.format, locale);
+  const long = figure.length > 7;
   return (
     // The sparkline sits beside the figure: under it, a two-row tile clipped the line.
     // The figure keeps its width; the sparkline takes what is left (6 Dec 2026: a fixed
@@ -152,13 +162,18 @@ export function KpiTile({
     // standing still, the due gold when it needs a look, the ink otherwise, so the numbers that
     // want action are the ones the eye lands on. `data-kpi-tone` lets the card around it
     // (globals.css) tint its icon and draw the matching strip along its top.
-    <div data-kpi-tone={data.tone} data-kpi-zero={data.value === 0 || undefined} className="flex h-full min-h-0 items-center gap-3">
+    // `kpi-tile` makes the tile a size container: the sparkline shows only where there is room
+    // for it (globals.css). In half a phone it had none, and its end dot sat alone at the edge.
+    // Top-aligned on a phone: centred, a two-line note under one figure lifted it above the
+    // figure beside it in the same row.
+    <div data-kpi-tone={data.tone} data-kpi-zero={data.value === 0 || undefined} className="kpi-tile flex h-full min-h-0 items-center gap-3 max-lg:items-start">
       <div className="min-w-0 max-w-full shrink-0">
       <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
         <p className={cn("truncate font-bold tabular-nums tracking-tight",
           data.tone === "bad" && data.value > 0 ? "text-status-overdue" : data.tone === "warn" && data.value > 0 ? "text-status-due" : "text-ink",
-          large ? "text-4xl xl:text-5xl" : "text-3xl xl:text-4xl")}>
-          {formatValue(data.value, data.format, locale)}
+          large ? (long ? "text-3xl xl:text-5xl" : "text-4xl xl:text-5xl") : long ? "text-2xl sm:text-3xl xl:text-4xl" : "text-3xl xl:text-4xl")}
+          title={formatValue(data.value, data.format, locale)}>
+          {figure}
         </p>
         {data.delta && deltaText ? (
           <span
@@ -182,7 +197,7 @@ export function KpiTile({
         </p>
       ) : null}
       </div>
-      {trend ? <Sparkline values={trend} sw={sw} className="h-12 min-w-0 max-w-44 flex-1 basis-16" /> : null}
+      {trend ? <Sparkline values={trend} sw={sw} className="kpi-spark h-12 min-w-0 max-w-44 flex-1 basis-16" /> : null}
     </div>
   );
 }
@@ -232,8 +247,10 @@ export function SeriesChart({
           {chart === "bar"
             ? pts.map((p, i) => (
                 <div key={p.key} className="group relative flex min-w-0 flex-1 flex-col justify-end">
+                  {/* Never cut: "R6,4k" read "R6…" over a phone's narrow bar (7 Dec 2026). Centred
+                      on its bar, it may reach past the bar's edges; only two bars are labelled. */}
                   {labelled.has(i) && p.value > 0 ? (
-                    <span className="mb-0.5 truncate text-center text-2xs font-medium tabular-nums text-sand-700">{compactValue(p.value, data.format, locale)}</span>
+                    <span className="mb-0.5 flex justify-center whitespace-nowrap text-2xs font-medium tabular-nums text-sand-700">{compactValue(p.value, data.format, locale)}</span>
                   ) : null}
                   <div
                     className="viz-c viz-bg mx-auto w-full max-w-12 rounded-t-[4px]"
@@ -247,7 +264,8 @@ export function SeriesChart({
       </div>
       <div className="mt-1 flex gap-[2px]" aria-hidden="true">
         {pts.map((p, i) => (
-          <span key={p.key} className={cn("min-w-0 flex-1 truncate text-center text-2xs text-sand-600", pts.length > 8 && i % 2 === 1 && "max-sm:invisible")}>
+          // Whole month names: every other one is hidden on a phone, so each has two columns of room.
+          <span key={p.key} className={cn("flex min-w-0 flex-1 justify-center whitespace-nowrap text-2xs text-sand-600", pts.length > 8 && i % 2 === 1 && "max-sm:invisible")}>
             {p.label}
           </span>
         ))}

@@ -411,6 +411,13 @@ will bite again.
   a release fails on its next form. `DeployWatch` reloads such a page on return or offers
   Reload; keep it mounted in the root layout. The Android app's own version is
   `native/version.json` only, enforced through `/admin/app-version` (docs/ANDROID.md).
+- **Never resolve a promise to a Capacitor plugin.** Its proxy answers every property as a
+  native method, `then` included, so `await` throws "X.then() is not implemented on android"
+  and only the installed app fails (every download and print, 7 Dec 2026). Box it: `{ plugin }`.
+- **The Android app's online flag lies.** Without `ACCESS_NETWORK_STATE` (app 1.2.0) the WebView
+  always says online and fires no online/offline events. Send-or-keep asks the server
+  (`canReachServer`, `/api/public/ping`); test offline with `setOffline` AND with every request
+  failing while `navigator.onLine` stays true.
 - **Prove an APK's signing key from the APK** (`scripts/apk_cert_sha256.mjs`), never from
   the step that placed the key: Gradle on the runner ignored `~/.android/debug.keystore`
   and signed with its own key while the workflow said "ok".

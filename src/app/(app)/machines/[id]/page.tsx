@@ -912,7 +912,8 @@ export default async function MachineDetailPage({
         chips={[
           machine.meter_type !== "none" && machine.current_reading != null ? readingText(machine.current_reading) : null,
           machine.assigned_operator_id ? operatorName.get(machine.assigned_operator_id) ?? null : null,
-          openFaultCount > 0 ? t("machine.dash.openProblemsChip", locale).replace("{n}", String(openFaultCount)) : null,
+          openFaultCount === 1 ? t("machine.dash.openProblemChip", locale)
+            : openFaultCount > 1 ? t("machine.dash.openProblemsChip", locale).replace("{n}", String(openFaultCount)) : null,
         ]}
         note={isOutOfService ? t("machine.outOfServiceHint", locale) : null}
         actions={

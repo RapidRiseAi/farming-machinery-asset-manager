@@ -363,7 +363,9 @@ for (const f of files) {
    */
   if (/\.tsx$/.test(rel(f)) && /<Table stacked/.test(src)) {
     const tds = (src.match(/<Td[\s>]/g) || []).length;
-    const labelled = (src.match(/<Td label=/g) || []).length;
+    // A `<Td lead>` is the card's headline (7 Dec 2026): the name the card is ABOUT, so it
+    // carries no label by design and counts as labelled.
+    const labelled = (src.match(/<Td (?:label=|lead[\s>])/g) || []).length;
     const emptyHeaders = (src.match(/<Th ?\/>/g) || []).length;
     const bare = tds - labelled;
     if (bare > emptyHeaders)

@@ -534,7 +534,10 @@ export function DashboardGrid({
                   aria-hidden={holder || undefined}
                   className={cn(
                     placement,
-                    "relative flex min-h-0 min-w-0 flex-col rounded-2xl p-4 transition-shadow duration-150",
+                    // 12px on a phone (7 Dec 2026): at 16px a half-width tile's title had 98px for
+                    // "Machines with" (99px), so it ran to three lines and its figure sat lower
+                    // than its neighbour's.
+                    "relative flex min-h-0 min-w-0 flex-col rounded-2xl p-3 transition-shadow duration-150 lg:p-4",
                     holder
                       ? "z-[1] border-2 border-dashed border-brand-600 bg-brand-tint/60 [&>*]:invisible"
                       : cn(
@@ -696,11 +699,23 @@ function FrameHeader({
       <span aria-hidden="true" data-frame-icon className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg text-base", tile && "max-lg:hidden", accent ? "viz-c viz-icon" : "bg-brand-tint text-brand-ink")}>
         {look.icon}
       </span>
-      <h2 className={cn("min-w-0 flex-1 text-sm font-bold text-ink", tile ? "line-clamp-3" : "line-clamp-2")}>
+      {/* A number tile on a phone (7 Dec 2026): the title keeps two lines' room so the figures of
+          a row line up, the arrow sits in the corner instead of eating the title's width
+          ("Machines with problems" ran to three lines), and the whole tile is the link. */}
+      <h2 className={cn("min-w-0 flex-1 text-sm font-bold text-ink", tile ? "line-clamp-3 max-lg:min-h-11" : "line-clamp-2")}>
         {href ? (
-          <Link href={href} title={seeAll} className="focus-ring group -mx-1 inline-flex max-w-full items-center gap-0.5 rounded-md px-1 hover:text-brand-ink">
+          <Link
+            href={href}
+            title={seeAll}
+            className={cn(
+              "focus-ring group -mx-1 max-w-full gap-0.5 rounded-md px-1 hover:text-brand-ink",
+              tile
+                ? "flex w-[calc(100%+0.5rem)] items-start justify-between max-lg:after:absolute max-lg:after:inset-0 max-lg:after:rounded-2xl max-lg:after:content-['']"
+                : "inline-flex items-center",
+            )}
+          >
             <span className={tile ? "line-clamp-3" : "line-clamp-2"}>{name}</span>
-            <ChevronRightIcon className="shrink-0 text-base text-sand-500 transition group-hover:translate-x-0.5 group-hover:text-brand-ink" />
+            <ChevronRightIcon className={cn("shrink-0 text-base text-sand-500 transition group-hover:translate-x-0.5 group-hover:text-brand-ink", tile && "mt-0.5")} />
           </Link>
         ) : name}
       </h2>

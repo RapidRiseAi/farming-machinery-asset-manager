@@ -556,7 +556,7 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
 
   /*
    * A dashboard number that wants action marks its whole card (7 Dec 2026): the icon takes
-   * the state's tint and a strip in the state's colour runs along the top edge, so "4 overdue"
+   * the state's tint and the card's top edge takes the state's colour, so "4 overdue"
    * stands out from "13 machines" across the room. Not when the owner chose the card's colour
    * (`.viz-icon`), and not on a zero. WebView without :has() (before 105) keeps the coloured
    * figure alone, which is the part that carries the meaning.
@@ -569,19 +569,33 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
     background: rgb(var(--callout-warn-bg));
     color: rgb(var(--callout-warn-ink));
   }
-  [data-widget-id]:has([data-kpi-tone="bad"]:not([data-kpi-zero]))::before,
-  [data-widget-id]:has([data-kpi-tone="warn"]:not([data-kpi-zero]))::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 1.25rem;
-    right: 1.25rem;
-    height: 0.1875rem;
-    border-radius: 0 0 9999px 9999px;
-    background: rgb(var(--status-overdue));
+  /* The strip is the card's own top edge in the state's colour, clipped by the card's rounded
+     corners: a separate bar inside them read as a stray line (7 Dec 2026). Painted as a
+     background under the edge, not a thicker border, so a tile with a strip keeps its content
+     exactly where the tile beside it has it (a 4px border put that tile's figure 3px lower). */
+  [data-widget-id]:has([data-kpi-tone="bad"]:not([data-kpi-zero])),
+  [data-widget-id]:has([data-kpi-tone="warn"]:not([data-kpi-zero])) {
+    --kpi-strip: var(--status-overdue);
+    border-top-color: rgb(var(--kpi-strip));
+    background-image: linear-gradient(rgb(var(--kpi-strip)), rgb(var(--kpi-strip)));
+    background-origin: border-box;
+    background-position: top;
+    background-repeat: no-repeat;
+    background-size: 100% 0.25rem;
   }
-  [data-widget-id]:has([data-kpi-tone="warn"]:not([data-kpi-zero]))::before {
-    background: rgb(var(--accent));
+  [data-widget-id]:has([data-kpi-tone="warn"]:not([data-kpi-zero])) {
+    --kpi-strip: var(--accent);
+  }
+
+  /* A KPI's sparkline only where it has room to be a line (7 Dec 2026). Beside the figure in
+     half a phone it was squeezed to nothing, and its end dot was left at the tile's edge. */
+  .kpi-tile {
+    container-type: inline-size;
+  }
+  @container (max-width: 15rem) {
+    .kpi-spark {
+      display: none;
+    }
   }
 
   /* Honour the iOS/Android home-indicator safe area on the fixed bottom bar.
@@ -739,6 +753,34 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
       display: block;
       min-width: 0;
       text-align: right;
+    }
+    /*
+     * A `lead` cell is the card's headline and a `corner` cell (the row's menu) pins to
+     * its top-right (7 Dec 2026): /team on a phone read "Name ....... Fred" right-aligned
+     * over a lone menu button on a line of its own at the bottom of every card.
+     */
+    table[data-stacked] tbody > tr {
+      position: relative;
+      background-color: rgb(var(--surface));
+    }
+    /* A card holding nothing but a stacked table steps aside: its rows are the cards, and a
+       frame around them drew a second edge hard against each row's own. */
+    [data-card]:has(> div:only-child > table[data-stacked]) {
+      border-color: transparent;
+      background-color: transparent;
+      box-shadow: none;
+    }
+    table[data-stacked] td[data-cell-lead] > [data-cell-value] {
+      text-align: left;
+    }
+    table[data-stacked] td[data-cell-corner] {
+      position: absolute;
+      top: 0.25rem;
+      right: 0.25rem;
+      padding: 0;
+    }
+    table[data-stacked] tr:has(> td[data-cell-corner]) > td[data-cell-lead] {
+      padding-right: 3.5rem;
     }
   }
 }

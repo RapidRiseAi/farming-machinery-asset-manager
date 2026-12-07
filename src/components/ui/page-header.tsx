@@ -185,7 +185,7 @@ export type PageHeaderProps = InfoProps & {
   /**
    * The page's own actions. At most ONE filled primary (the thing this screen exists to
    * start), plus secondaries or an ActionMenu for the rest. Right-aligned from `sm`; on a
-   * phone they take their own full-width row under the title.
+   * phone the first takes the full width under the title and the rest pair up beneath it.
    */
   actions?: ReactNode;
   /**
@@ -217,7 +217,7 @@ export type PageHeaderProps = InfoProps & {
  *      never takes width from the title, and it never lands between the title and the
  *      date, because the date is on the same line;
  *   4. the lead, one style;
- *   5. actions: on the right from `sm`, their own full-width row on a phone.
+ *   5. actions: on the right from `sm`; on a phone the first full width, the rest in pairs.
  *
  * Server component. Put it first inside `PageContainer`, which sets the space below it.
  *
@@ -291,8 +291,11 @@ export function PageHeader({
         </div>
 
         {actions ? (
-          // Phone: a column, so each action stretches to the full width under the title.
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
+          // Phone: the first action (the page's primary) takes the full width under the title
+          // and the others pair up two to a row, a lone one stretching (7 Dec 2026). A column of
+          // three full-width slabs pushed the page's content below the fold on /fuel. A label
+          // too long for half the row wraps the button onto a row of its own, never overflows.
+          <div className="flex flex-wrap gap-2 sm:items-center sm:justify-end max-sm:[&>*:first-child]:basis-full max-sm:[&>*]:grow max-sm:[&>*]:basis-[calc(50%-0.25rem)] max-sm:[&>form>button]:w-full">
             {actions}
           </div>
         ) : null}

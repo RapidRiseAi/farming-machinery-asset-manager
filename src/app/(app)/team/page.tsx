@@ -322,7 +322,7 @@ export default async function TeamPage({
                 );
                 return (
                   <Tr key={u.id}>
-                    <Td label={t("team.name", locale)} className="font-medium text-sand-900">
+                    <Td lead className="font-medium text-sand-900">
                       <span className="break-words">{u.name}</span>
                       <Link className="ml-2 text-sm underline" href={`/driver/activity?driver=${u.id}`}>{t("driving.title",locale)}</Link>
                       {isMe ? <span className="ml-1 text-xs font-normal text-sand-500">({t("team.you", locale)})</span> : null}
@@ -351,7 +351,7 @@ export default async function TeamPage({
                     <Td label={t("team.role", locale)}><Badge tone="neutral">{roleLabel(u.role, locale)}</Badge></Td>
                     <Td label={t("team.email", locale)} className="break-all text-sand-500">{u.email ?? "-"}</Td>
                     {canManage ? (
-                      <Td className="text-right">
+                      <Td corner className="text-right">
                         <ActionMenu title={label} label={t("common.actions", locale)} closeLabel={closeLabel}>
                           {!isMe && u.active ? (
                             <DialogForm

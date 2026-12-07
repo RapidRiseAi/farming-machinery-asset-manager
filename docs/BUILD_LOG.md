@@ -6561,3 +6561,55 @@ state, chat messages one bordered white box each with the name in 12px grey. No 
   Afrikaans driver 9/9 pages fit 360px with no page errors; dark mode and 1280px looked at.
 - Not done: nothing pressed on a real phone yet (the message bar above the tab bar, the keyboard
   pushing it up on Android and iOS). The founder is to check these.
+
+## 7 December 2026 (evening): an outage, the app's downloads, uploads, offline hours, PDFs, and the phone layout
+
+The founder sent a phone screenshot of the dashboard with stray dots circled, a Sentry error
+(`FleetwiseFiles.then()` is not implemented on android), and four reports: "Upload file" opened
+the camera with no way to pick a file, hours logged offline never synced, no PDF on job cards
+or reports, and accounting export downloads did nothing.
+
+- **Outage, found while reproducing:** every signed-in page on production answered 500 "The app
+  did not start" with PGRST303 "JWT issued at future" from 09:30 UTC, after "Warp server error:
+  Thread killed by timeout manager" in the PostgREST log. Postgres was fine; PostgREST's clock had
+  stuck. The watchdog could not see it (it pings with the service key, issued long ago).
+  Restarted at 16:19 UTC through the management API with the Vault token; recovered in about
+  64 s; the owner dashboard loaded and health answered ok. New `20261207090000`: the app reports
+  each PGRST303 (`public.report_api_token_fault`, service role only, at most 30 a minute, a day
+  kept), and the watchdog restarts on 3 or more reports in 2 or more different minutes of the
+  last 5, counted since its last restart (reason `token_clock`); health warns
+  `api_token_refused_1h:<n>`. `api_watchdog.sql` covers the
+  truth table, the grants and the limiter.
+- **Downloads and print in the Android app:** the plugin loader resolved a promise to the
+  Capacitor proxy, which answers `then` as a native method, so every in-app download (accounting
+  exports, PDFs) and print rejected. Now boxed as `{ plugin }`. In a browser the export always
+  worked (CSV 200 with attachment, download event fired on live).
+- **Uploads:** a file input with `capture` opens only the camera on Android, and the app's
+  WebView offers only files without it. Upload fields, the fault capture, checklist photos and
+  the expense receipt now have two buttons, "Take a photo" and "Choose a photo"/"Choose a file".
+- **Offline:** app 1.2.0 has no `ACCESS_NETWORK_STATE`, so its WebView always reports online and
+  never fires online/offline; an hours reading "offline" went straight to the server action and
+  failed. Forms now ask `canReachServer()` (GET `/api/public/ping`, outside the middleware, 4 s,
+  an answer kept 8 s) through `submitOrKeep` and queue when it does not answer; the actor id
+  falls back to the auth cookie when the session cannot refresh offline. Measured on a local
+  build against the test farm: with the browser offline the reading said "Saved on this phone"
+  and reached the database 2.8 s after reconnecting; with `navigator.onLine` true and every
+  request failing it was kept and sent 56 s after the line came back (the minute retry, no
+  online event). This wrote two readings on Rivierplaas's Lugkompressor (2215 to 2217 hours).
+- **PDFs:** a visible PDF button on the job card (it was the menu's last item); the report's
+  print button says "Save as PDF or print".
+- **Phone layout (360px, populated test farm):** KPI sparklines hide where there is no room (the
+  stranded dots), rand figures in whole rands with the full value in `title`, tile titles keep
+  two lines and figures top-align (measured equal in both rows), the strip is a background so it
+  moves nothing, tile padding 12px on a phone; chart labels no longer cut; "1 open problem";
+  machine header chips full width with the main action on its own row; problem cards name and
+  badge on one row, the rest full width; job card rows wrap with the status beside the name;
+  card headers drop their actions under the title when narrow; empty states lose their frame
+  inside a card; page actions pair up under the primary; trips a card list on a phone; a stacked
+  table's `lead` and `corner` cells (Team) and a card holding only a stacked table steps aside.
+- Gates: typecheck, ESLint via lintText on 32 files, design:lint 0 violations (the stacked-table
+  rule counts `<Td lead>` as labelled), i18n parity and keys, errors:check, unit tests 1327 pass,
+  `migrate_check --suite` 107 suites pass, chat_ui_check 7/7, phone audit with no page errors.
+- Not done: `ACCESS_NETWORK_STATE` in the next APK (recommended; publishing needs the founder);
+  nothing pressed on a real phone yet (the two upload buttons in the app, offline hours in the
+  app, the PDF download in the app).
