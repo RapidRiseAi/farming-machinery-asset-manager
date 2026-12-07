@@ -92,6 +92,8 @@ const config: Config = {
           /** Chip / callout ground that follows the theme. */
           tint: "rgb(var(--brand-tint) / <alpha-value>)",
         },
+        /** Page titles and the marker bar on section titles (globals.css --heading, 7 Dec 2026). */
+        heading: "rgb(var(--heading) / <alpha-value>)",
         // == The sidebar's own ground and inks (globals.css: --nav*). Green as a large
         //    section, gold for the selected row. Values and ratios in globals.css.
         nav: {

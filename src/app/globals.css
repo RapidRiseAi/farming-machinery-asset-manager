@@ -59,6 +59,10 @@
      green button is green in both themes. */
   --brand-ink: 1 69 36; /* brand-700 */
   --brand-tint: 232 242 236; /* brand-50, chip and callout ground */
+  /* Headings (7 Dec 2026): the page title in FleetWise Green and the marker bar in front of a
+     section or card title. The exact brand green on light (7.89:1 on cream); the dark theme
+     takes the light green it uses for brand text, since #00572C is 1.27:1 on near-black. */
+  --heading: 0 87 44;
 
   /* == Light: Warm Cream ground, white cards, charcoal text =========== */
   --surface: 255 255 255; /* white      , cards, panels                */
@@ -191,6 +195,7 @@
     --sand-950: 255 255 255;
 
     --brand-ink: 95 170 132; /* brand-300, the deep green is 1.27:1 here */
+    --heading: 95 170 132;
     --brand-tint: 13 42 27;
 
     --surface: 29 33 29;
@@ -269,6 +274,7 @@
   --sand-950: 255 255 255;
 
   --brand-ink: 95 170 132; /* brand-300, the deep green is 1.27:1 here */
+  --heading: 95 170 132;
   --brand-tint: 13 42 27;
 
   --surface: 29 33 29;
@@ -526,6 +532,56 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
   }
   .skip-link:focus-visible {
     transform: translateY(0);
+  }
+
+  /*
+   * Headings that stand out (7 Dec 2026). The 5 December overhaul made every heading the
+   * same charcoal as the text under it, so a section's title read as one more line of
+   * content (founder: "the headings get lost with the rest of the UI"). A section or card
+   * title now carries a short bar in the heading green in front of it: the eye finds the
+   * start of each section without reading. Inline, so a title that wraps keeps its own
+   * layout, and a flex title simply gets one more item.
+   */
+  .section-mark::before {
+    content: "";
+    display: inline-block;
+    flex-shrink: 0;
+    width: 0.3125rem;
+    height: 0.95em;
+    margin-right: 0.5rem;
+    border-radius: 9999px;
+    background: rgb(var(--heading));
+    vertical-align: -0.12em;
+  }
+
+  /*
+   * A dashboard number that wants action marks its whole card (7 Dec 2026): the icon takes
+   * the state's tint and a strip in the state's colour runs along the top edge, so "4 overdue"
+   * stands out from "13 machines" across the room. Not when the owner chose the card's colour
+   * (`.viz-icon`), and not on a zero. WebView without :has() (before 105) keeps the coloured
+   * figure alone, which is the part that carries the meaning.
+   */
+  [data-widget-id]:has([data-kpi-tone="bad"]:not([data-kpi-zero])) [data-frame-icon]:not(.viz-icon) {
+    background: rgb(var(--callout-danger-bg));
+    color: rgb(var(--callout-danger-ink));
+  }
+  [data-widget-id]:has([data-kpi-tone="warn"]:not([data-kpi-zero])) [data-frame-icon]:not(.viz-icon) {
+    background: rgb(var(--callout-warn-bg));
+    color: rgb(var(--callout-warn-ink));
+  }
+  [data-widget-id]:has([data-kpi-tone="bad"]:not([data-kpi-zero]))::before,
+  [data-widget-id]:has([data-kpi-tone="warn"]:not([data-kpi-zero]))::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 1.25rem;
+    right: 1.25rem;
+    height: 0.1875rem;
+    border-radius: 0 0 9999px 9999px;
+    background: rgb(var(--status-overdue));
+  }
+  [data-widget-id]:has([data-kpi-tone="warn"]:not([data-kpi-zero]))::before {
+    background: rgb(var(--accent));
   }
 
   /* Honour the iOS/Android home-indicator safe area on the fixed bottom bar.

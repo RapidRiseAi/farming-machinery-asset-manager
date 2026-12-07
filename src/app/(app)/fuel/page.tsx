@@ -468,7 +468,7 @@ export default async function FuelPage({
           {/* == The answer: what is in each tank ============================== */}
           <section aria-labelledby="fuel-tanks" className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id="fuel-tanks" className="text-base font-semibold text-sand-900">
+              <h2 id="fuel-tanks" className="section-mark text-lg font-bold tracking-tight text-ink">
                 {t("fuel.reconciliation", locale)}
               </h2>
               {/* Measuring the tank is the same person at the same bowser as drawing from it. */}

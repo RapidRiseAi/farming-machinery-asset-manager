@@ -171,7 +171,7 @@ export default async function AdminOverviewPage({
       {supportAlertAddress() ? null : <Flash tone="info" clearParams={false} message={t("adminHome.alertEmailOff", locale)} />}
 
       <section className="flex flex-col gap-3" aria-labelledby="overview-support">
-        <h2 id="overview-support" className="text-base font-bold text-sand-900">{t("adminHome.supportTitle", locale)}</h2>
+        <h2 id="overview-support" className="section-mark text-lg font-bold tracking-tight text-ink">{t("adminHome.supportTitle", locale)}</h2>
         <StatGrid columns={4}>
           <Stat label={t("adminHome.tileNew", locale)} value={num(support.new)} tone={support.new ? "brand" : "default"} href="/admin/support?status=unanswered" />
           <Stat label={t("adminHome.tileDueToday", locale)} value={num(support.due_today)} tone={support.due_today ? "due" : "default"} href="/admin/support" />
@@ -190,7 +190,7 @@ export default async function AdminOverviewPage({
       </section>
 
       <section className="flex flex-col gap-3" aria-labelledby="overview-clients">
-        <h2 id="overview-clients" className="text-base font-bold text-sand-900">{t("adminHome.clientsTitle", locale)}</h2>
+        <h2 id="overview-clients" className="section-mark text-lg font-bold tracking-tight text-ink">{t("adminHome.clientsTitle", locale)}</h2>
         <StatGrid columns={4}>
           {CLIENT_STATES.map((s) => (
             <Stat

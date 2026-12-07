@@ -846,7 +846,7 @@ export default async function AdminBillingPage({
         <>
           <div className="flex flex-wrap items-center gap-2">
             <div className="min-w-0">
-              <h2 className="text-lg font-bold tracking-tight text-sand-900">
+              <h2 className="section-mark text-lg font-bold tracking-tight text-ink">
                 {t("adminBilling.detailTitle", locale).replace("{farm}", farmName)}
               </h2>
               <p className="text-sm text-sand-600">{t("adminBilling.detailLead", locale)}</p>

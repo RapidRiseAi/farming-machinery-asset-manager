@@ -29,9 +29,11 @@ export function MachineHero({
   return (
     <section className="rounded-3xl border border-sand-200 bg-surface p-4 shadow-card sm:p-6">
       <div className="flex min-w-0 items-start gap-4 sm:gap-6">
-        <div className="shrink-0 overflow-hidden rounded-2xl bg-sand-100 ring-1 ring-sand-200">{photo}</div>
+        <div className="shrink-0 overflow-hidden rounded-2xl bg-brand-tint text-brand-ink ring-1 ring-brand-ink/15">{photo}</div>
         <div className="min-w-0 flex-1">
-          <h1 className="break-words text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{title}</h1>
+          {/* The page title, as on every screen (7 Dec 2026): FleetWise Green, bold, the gold bar. */}
+          <h1 className="break-words text-2xl font-bold tracking-tight text-heading sm:text-3xl">{title}</h1>
+          <span aria-hidden className="mt-2 block h-1 w-10 rounded-full bg-gold-500" />
           {subtitle ? <p className="mt-1 text-sm text-ink-muted sm:text-base">{subtitle}</p> : null}
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {status}
@@ -50,8 +52,9 @@ export function MachineHero({
 function TileHead({ icon, tone, label }: { icon: ReactNode; tone: BadgeTone; label: string }) {
   return (
     <div className="mb-3 flex items-center gap-2.5">
-      {/* Neutral icons (5 Dec 2026): four tiles in four tints competed; the label names it. */}
-      <span aria-hidden="true" data-tone={tone} className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sand-100 text-base text-ink-muted max-sm:hidden">{icon}</span>
+      {/* One brand-green tint for every tile's icon (7 Dec 2026): four tints competed (before
+          5 Dec), grey (5 Dec) made the tiles disappear into the page. */}
+      <span aria-hidden="true" data-tone={tone} className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand-tint text-base text-brand-ink max-sm:hidden">{icon}</span>
       <span className="min-w-0 text-sm font-medium text-ink-muted">{label}</span>
     </div>
   );
@@ -201,8 +204,8 @@ function ChartCard({
   return (
     <section className="flex flex-col rounded-2xl border border-sand-200 bg-surface p-4 shadow-card">
       <header className="mb-3 flex items-center gap-2.5">
-        <span aria-hidden="true" data-tone={tone} className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sand-100 text-base text-ink-muted">{icon}</span>
-        <h2 className="min-w-0 flex-1 text-base font-semibold text-ink">{title}</h2>
+        <span aria-hidden="true" data-tone={tone} className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand-tint text-base text-brand-ink">{icon}</span>
+        <h2 className="min-w-0 flex-1 text-base font-bold tracking-tight text-ink">{title}</h2>
         <Link href={href} className="focus-ring inline-flex shrink-0 items-center gap-0.5 rounded-md text-sm font-semibold text-brand-ink hover:underline">
           {more}
           <ChevronRightIcon className="text-base" />

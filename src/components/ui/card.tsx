@@ -46,10 +46,14 @@ export type CardTitleProps = HTMLAttributes<HTMLHeadingElement> & {
   as?: ElementType;
 };
 
-/** Card title. Defaults to an `<h2>`; override level with `as`. */
+/**
+ * Card title. Defaults to an `<h2>`; override level with `as`. Bold, a step larger once there
+ * is room, with the green section marker in front (7 Dec 2026), so a card's title reads as its
+ * heading and not as the first line of what is in it.
+ */
 export function CardTitle({ as: Tag = "h2", className, children, ...props }: CardTitleProps) {
   return (
-    <Tag className={cn("text-base font-semibold text-sand-900", className)} {...props}>
+    <Tag className={cn("section-mark text-base font-bold tracking-tight text-ink sm:text-lg", className)} {...props}>
       {children}
     </Tag>
   );

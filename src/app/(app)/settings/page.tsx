@@ -101,7 +101,7 @@ export default async function SettingsPage({
     </option>
   ));
   const heading = (id: string, key: string) => (
-    <h2 id={id} className="pt-2 text-lg font-semibold tracking-tight text-ink xl:[column-span:all]">
+    <h2 id={id} className="section-mark pt-2 text-lg font-bold tracking-tight text-ink sm:text-xl xl:[column-span:all]">
       {t(key, locale)}
     </h2>
   );

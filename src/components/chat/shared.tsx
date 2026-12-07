@@ -56,7 +56,13 @@ const TONES = [
   { badge: "bg-brand-tint text-brand-ink ring-1 ring-inset ring-brand-ink/20", name: "text-brand-ink" },
   { badge: "bg-accent-tint text-accent-ink ring-1 ring-inset ring-accent-ink/25", name: "text-accent-ink" },
 ] as const;
-export function personTone(id: string) {
+/**
+ * A tone from an id, or from a position: inside a conversation the members are numbered (in id
+ * order, so it is the same for everyone and between visits), which keeps five people in five
+ * different tones; the conversation list, which has no member ids, hashes the room's id.
+ */
+export function personTone(id: string, index?: number) {
+  if (index !== undefined && index >= 0) return TONES[index % TONES.length];
   let hash = 0;
   for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
   return TONES[hash % TONES.length];
@@ -66,11 +72,11 @@ export function initials(name: string) {
   if (!words.length) return "?";
   return (words.length === 1 ? words[0].slice(0, 2) : words[0][0] + words[words.length - 1][0]).toUpperCase();
 }
-export function ChatAvatar({ id, name, size = "md" }: { id: string; name: string; size?: "md" | "lg" }) {
+export function ChatAvatar({ id, name, size = "md", index }: { id: string; name: string; size?: "md" | "lg"; index?: number }) {
   return (
     <span
       aria-hidden
-      className={`grid shrink-0 place-items-center rounded-full font-bold ${size === "lg" ? "size-11 text-sm" : "size-8 text-2xs"} ${personTone(id).badge}`}
+      className={`grid shrink-0 place-items-center rounded-full font-bold ${size === "lg" ? "size-11 text-sm" : "size-8 text-2xs"} ${personTone(id, index).badge}`}
     >
       {initials(name)}
     </span>

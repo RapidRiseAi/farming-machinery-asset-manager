@@ -690,12 +690,13 @@ function FrameHeader({
     <header className="mb-3 flex min-h-8 items-center gap-2.5">
       {handle}
       {/* A chosen card colour paints the icon too (the card carries the colour as --c). */}
-      {/* Neutral unless the owner chose a card colour (5 Dec 2026): ten tinted icons in ten
-          colours made every widget shout at once. The title says what it is. */}
-      <span aria-hidden="true" data-frame-icon className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg text-base", tile && "max-lg:hidden", accent ? "viz-c viz-icon" : "bg-sand-100 text-ink-muted")}>
+      {/* One brand-green tint unless the owner chose a card colour (7 Dec 2026; grey from 5 Dec):
+          ten tinted icons in ten colours made every widget shout at once, and grey made them
+          all disappear. A number that needs action turns its icon red or gold (globals.css). */}
+      <span aria-hidden="true" data-frame-icon className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg text-base", tile && "max-lg:hidden", accent ? "viz-c viz-icon" : "bg-brand-tint text-brand-ink")}>
         {look.icon}
       </span>
-      <h2 className={cn("min-w-0 flex-1 text-sm font-semibold text-sand-800", tile ? "line-clamp-3" : "line-clamp-2")}>
+      <h2 className={cn("min-w-0 flex-1 text-sm font-bold text-ink", tile ? "line-clamp-3" : "line-clamp-2")}>
         {href ? (
           <Link href={href} title={seeAll} className="focus-ring group -mx-1 inline-flex max-w-full items-center gap-0.5 rounded-md px-1 hover:text-brand-ink">
             <span className={tile ? "line-clamp-3" : "line-clamp-2"}>{name}</span>

@@ -200,7 +200,7 @@ export default async function DriverHomePage({
       ) : null}
       {machines.length > 0 ? (
         <section id="assigned-machines" aria-labelledby="driver-machines" className="scroll-mt-24">
-          <h2 id="driver-machines" className="text-lg font-bold text-sand-900">{t("driver.whichMachine", locale)}</h2>
+          <h2 id="driver-machines" className="section-mark text-lg font-bold tracking-tight text-ink">{t("driver.whichMachine", locale)}</h2>
           <p className="mt-0.5 text-sm text-sand-500">{t("driver.machinesHint", locale)}</p>
           <ul className="mt-3 flex flex-col gap-3">
             {shown.map((m) => {
@@ -279,7 +279,7 @@ export default async function DriverHomePage({
 
       {tiles.length > 0 ? (
         <section aria-labelledby="driver-other">
-          <h2 id="driver-other" className="text-lg font-bold text-sand-900">{t("driver.otherThings", locale)}</h2>
+          <h2 id="driver-other" className="section-mark text-lg font-bold tracking-tight text-ink">{t("driver.otherThings", locale)}</h2>
           <ul className="mt-3 flex flex-col gap-2.5">
             {tiles.map((tile) => (
               <li key={tile.href}>

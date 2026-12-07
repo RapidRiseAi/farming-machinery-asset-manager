@@ -37,7 +37,7 @@ export function AssetKindChooser({
   ];
   return (
     <section aria-labelledby="asset-kind-heading" className="flex flex-col gap-3">
-      <h2 id="asset-kind-heading" className="text-base font-semibold text-sand-900">
+      <h2 id="asset-kind-heading" className="section-mark text-lg font-bold tracking-tight text-ink">
         {t("assets.kindQuestion", locale)}
       </h2>
       <div className="grid gap-3 sm:grid-cols-2">

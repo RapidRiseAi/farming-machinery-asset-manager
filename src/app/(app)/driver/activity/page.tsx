@@ -163,7 +163,7 @@ export default async function ActivityPage({
       {sp.saved ? <p role="status" className="text-sm text-ink-muted">{t("driving.saved", locale)}</p> : null}
 
       <section aria-labelledby="driving-now" className="flex flex-col gap-3">
-        <h2 id="driving-now" className="text-lg font-semibold text-ink">{t("driving.active", locale)}</h2>
+        <h2 id="driving-now" className="section-mark text-lg font-bold tracking-tight text-ink">{t("driving.active", locale)}</h2>
         {running.length === 0 ? <p className="text-sm text-ink-muted">{t("driving.noActive", locale)}</p> : null}
         {running.map((s) => {
           const detail = details.find((d) => d.session_id === s.id);
@@ -225,7 +225,7 @@ export default async function ActivityPage({
 
       {past.length > 0 ? (
         <section aria-labelledby="driving-past" className="flex flex-col gap-2">
-          <h2 id="driving-past" className="text-lg font-semibold text-ink">{t("driving.past", locale)}</h2>
+          <h2 id="driving-past" className="section-mark text-lg font-bold tracking-tight text-ink">{t("driving.past", locale)}</h2>
           <ul className="flex flex-col divide-y divide-sand-200 overflow-hidden rounded-2xl border border-sand-200 bg-surface shadow-card">
             {past.map((s) => {
               const km = kmOf(s);

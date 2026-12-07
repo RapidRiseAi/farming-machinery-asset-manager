@@ -64,7 +64,7 @@ export function Disclosure({
           card ? "p-4 sm:p-5" : "min-h-[48px] rounded-lg px-1 sm:min-h-[36px]",
         )}
       >
-        <span className={cn("min-w-0", card ? "font-semibold text-ink" : "text-sm font-medium text-brand-ink")}>
+        <span className={cn("min-w-0", card ? "section-mark font-bold tracking-tight text-ink sm:text-lg" : "text-sm font-medium text-brand-ink")}>
           {summary}
         </span>
         <span className="flex shrink-0 items-center gap-2">

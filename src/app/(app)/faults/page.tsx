@@ -10,6 +10,7 @@ import { relativeDate } from "@/lib/format";
 import { resolveFault, reopenFault, acknowledgeFault, startFault, assignFault } from "./actions";
 import { NewJobCard } from "@/app/(app)/jobcards/new-job-card";
 import { Card } from "@/components/ui/card";
+import { cn } from "@/components/ui/cn";
 import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { AllClear } from "@/components/ui/empty-state";
@@ -305,10 +306,18 @@ export default async function FaultsPage({
             const resolved = f.status === "resolved";
             return (
               <li key={f.id} id={`fault-${f.id}`} className="scroll-mt-24">
-                <Card className={resolved ? "opacity-70" : undefined}>
+                {/* A thick edge in the urgency's colour (7 Dec 2026): standing still is red, limping
+                    the due gold, so the worst problems read from across the room before a word. */}
+                <Card
+                  className={cn(
+                    resolved && "opacity-70",
+                    !resolved && f.urgency === "stopped" && "border-l-4 border-l-status-overdue",
+                    !resolved && f.urgency === "limping" && "border-l-4 border-l-accent",
+                  )}
+                >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="font-semibold text-sand-900">{nameById[f.machine_id] ?? "-"}</p>
+                      <p className="text-base font-bold text-ink">{nameById[f.machine_id] ?? "-"}</p>
                       <p className="mt-0.5 text-sm text-sand-700">{f.description}</p>
                       <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-sand-500">
                         <FaultStatus value={f.status} locale={locale} />

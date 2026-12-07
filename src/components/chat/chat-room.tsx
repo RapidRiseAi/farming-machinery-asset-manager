@@ -126,7 +126,7 @@ function Manage({room,locale,onChange}:{room:ChatRoom;locale:Lang;onChange:()=>P
       setPeople([]);await onChange();
     })}>{t("chat.addMembers",locale)}</Button>
     <ul className="flex flex-col gap-2">{room.members.map(member=><li className="flex flex-wrap items-center justify-between gap-2" key={member.id}>
-      <span className="flex items-center gap-2"><ChatAvatar id={member.id} name={member.name}/>{member.name}</span>{!member.admin?<Button variant="danger" size="sm" loading={task.busy} onClick={()=>void change("remove",member.id)}>{t("chat.removeMember",locale)}</Button>:null}
+      <span className="flex items-center gap-2"><ChatAvatar id={member.id} name={member.name} index={[...room.members].sort((x,y)=>x.id<y.id?-1:1).findIndex(x=>x.id===member.id)}/>{member.name}</span>{!member.admin?<Button variant="danger" size="sm" loading={task.busy} onClick={()=>void change("remove",member.id)}>{t("chat.removeMember",locale)}</Button>:null}
     </li>)}</ul><TaskState {...task} locale={locale}/>
   </div>;
 }
@@ -205,6 +205,7 @@ export function ChatRoomClient({id,user,locale}:{id:string;user:string;locale:La
   const lang=localeOf(locale)==="af"?"af-ZA":"en-ZA";
   const rows=useMemo(()=>chatRows(messages),[messages]);
   const names=useMemo(()=>new Map(room?.members.map(m=>[m.id,m.name])??[]),[room]);
+  const order=useMemo(()=>new Map([...(room?.members??[])].sort((a,b)=>a.id<b.id?-1:1).map((m,i)=>[m.id,i])),[room]);
   const others=room?.members.filter(m=>m.id!==user)??[];
   const title=room?.kind==="direct"?others.map(m=>m.name).join(", ")||t("chat.direct",locale):room?.title??t("chat.title",locale);
   const group=room?.kind==="group";
@@ -216,7 +217,7 @@ export function ChatRoomClient({id,user,locale}:{id:string;user:string;locale:La
       title={title}
       lead={room?.kind==="group"?t("chat.history",locale):undefined}
       meta={room?.kind==="group"?<span className="flex min-w-0 items-center gap-2">
-        <span className="flex shrink-0 -space-x-2">{room.members.slice(0,5).map(m=><span key={m.id} className="rounded-full ring-2 ring-sand-50"><ChatAvatar id={m.id} name={m.name}/></span>)}</span>
+        <span className="flex shrink-0 -space-x-2">{room.members.slice(0,5).map(m=><span key={m.id} className="rounded-full ring-2 ring-sand-50"><ChatAvatar id={m.id} name={m.name} index={order.get(m.id)}/></span>)}</span>
         <span className="min-w-0 truncate">{t("chat.people",locale).replace("{count}",String(room.members.length))}</span>
       </span>:null}
       menu={room?<div className="flex items-center gap-1">
@@ -251,13 +252,13 @@ export function ChatRoomClient({id,user,locale}:{id:string;user:string;locale:La
               <li id={`chat-message-${message.id}`} className={cn("flex min-w-0 scroll-mb-40 gap-2",mine?"items-end justify-end":"items-start justify-start",row.startsRun?"mt-3":"mt-1")}>
                 {/* In a group, who is talking: their initials at the start of each run of messages
                     and their name on its first bubble. A direct chat has only one other person. */}
-                {!mine&&group?(row.startsRun?<ChatAvatar id={message.sender_id} name={name}/>:<span aria-hidden className="w-8 shrink-0"/>):null}
+                {!mine&&group?(row.startsRun?<ChatAvatar id={message.sender_id} name={name} index={order.get(message.sender_id)}/>:<span aria-hidden className="w-8 shrink-0"/>):null}
                 {mine&&room.can_write&&!deleted?<DialogForm trigger={<MoreIcon/>} triggerLabel={t("chat.edit",locale)} triggerVariant="ghost" triggerSize="sm" triggerClassName="self-center rounded-full"
                   title={t("chat.edit",locale)} closeLabel={t("ui.close",locale)}><EditMessage message={message} room={id} locale={locale} onChange={refresh}/></DialogForm>:null}
                 <div className={cn("min-w-0 max-w-[85%] rounded-2xl px-3.5 pb-1.5 pt-2 shadow-xs sm:max-w-[70%]",
                   mine?"bg-brand-600 text-white":"bg-surface text-ink ring-1 ring-sand-200",
                   row.startsRun&&(mine?"rounded-tr-md":"rounded-tl-md"))}>
-                  {mine?<span className="sr-only">{t("chat.you",locale)}: </span>:group&&row.startsRun?<p className={cn("mb-0.5 text-xs font-bold",personTone(message.sender_id).name)}>{name}</p>:<span className="sr-only">{name}: </span>}
+                  {mine?<span className="sr-only">{t("chat.you",locale)}: </span>:group&&row.startsRun?<p className={cn("mb-0.5 text-xs font-bold",personTone(message.sender_id,order.get(message.sender_id)).name)}>{name}</p>:<span className="sr-only">{name}: </span>}
                   <p className={cn("whitespace-pre-wrap break-words [overflow-wrap:anywhere]",deleted&&"italic opacity-75")}>{deleted?t("chat.deleted",locale):message.body}</p>
                   {!deleted?own.map(file=><Attachment key={file.id} file={file} locale={locale}/>):null}
                   <p className={cn("mt-0.5 flex justify-end gap-1.5 text-2xs",mine?"text-white/80":"text-ink-subtle")}>
