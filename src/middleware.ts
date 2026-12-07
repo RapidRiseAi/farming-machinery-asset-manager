@@ -33,7 +33,8 @@ export const config = {
   // Run on all routes except static assets. The public QR page (/m/[token]) is
   // handled inside route logic; role-based guards are added in the auth phase.
   // Skipped paths get no content security policy, which is fine: none of them is a page.
+  // The reachability ping is skipped so it answers without asking Supabase who is signed in.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|icon.svg|sw.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|icon.svg|sw.js|api/public/ping|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

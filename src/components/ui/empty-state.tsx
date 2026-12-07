@@ -17,6 +17,13 @@ import { buttonVariants } from "./button";
 import { cn } from "./cn";
 import { CheckIcon, SearchIcon } from "./icons";
 
+/**
+ * Inside a Card the card is already the box (7 Dec 2026): a second bordered box inside it
+ * read as a mistake on a phone (the inbox showed two nested frames around "All clear").
+ */
+const IN_CARD_FRAME = "[[data-card]_&]:border-0 [[data-card]_&]:bg-transparent [[data-card]_&]:shadow-none";
+const IN_CARD = `${IN_CARD_FRAME} [[data-card]_&]:px-2 [[data-card]_&]:py-6`;
+
 export type EmptyStateProps = {
   icon?: ReactNode;
   title: ReactNode;
@@ -36,6 +43,7 @@ export function EmptyState({ icon, title, hint, action, className }: EmptyStateP
       className={cn(
         // A calm card, not a dashed outline (5 Dec 2026): dashes read as unfinished.
         "flex flex-col items-center justify-center rounded-2xl border border-sand-200 bg-surface px-6 py-10 text-center",
+        IN_CARD,
         className,
       )}
     >
@@ -74,6 +82,7 @@ export function AllClear({
       className={cn(
         // "All clear" as a white card with one green tick (5 Dec 2026), not a green block.
         "flex flex-col items-center justify-center rounded-2xl border border-sand-200 bg-surface px-6 py-9 text-center",
+        IN_CARD,
         className,
       )}
     >
@@ -114,6 +123,7 @@ export function GetStarted({
     <div
       className={cn(
         "overflow-hidden rounded-2xl border border-sand-200 bg-surface shadow-card",
+        IN_CARD_FRAME,
         className,
       )}
     >

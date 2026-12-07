@@ -8,6 +8,7 @@ import { safePath } from "@/lib/safe-path";
 import { must, ReadFailed } from "@/lib/supabase/must";
 import { authUnanswered } from "@/lib/auth-unanswered";
 import { captureError } from "@/lib/observability";
+import { reportApiTokenFault } from "@/lib/api-token-fault";
 import {
   type Plan,
   type Feature,
@@ -187,7 +188,9 @@ const loadProfile = cache(async (): Promise<LoadedProfile> => {
       row = retry ? ({ ...(retry as object), is_test: false } as ProfileRow) : null;
     } else {
       // A failed read is not "no profile": answering null sent a signed-in person to the
-      // sign-in page with "no profile", as if their account had gone.
+      // sign-in page with "no profile", as if their account had gone. A fresh token refused as
+      // "issued at future" means Supabase's API clock has stopped: the watchdog restarts it.
+      await reportApiTokenFault(error.code);
       throw new ReadFailed("auth:profile", error);
     }
   }

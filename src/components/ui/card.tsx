@@ -32,12 +32,16 @@ export type CardHeaderProps = HTMLAttributes<HTMLDivElement> & {
   action?: ReactNode;
 };
 
-/** Header row for a Card: title area on the left, optional `action` on the right. */
+/**
+ * Header row for a Card: title area on the left, optional `action` on the right. When the
+ * title would get less than 10rem the action wraps onto its own line under it (7 Dec 2026):
+ * on a phone "Recent activity" was squeezed to one word a line beside two actions.
+ */
 export function CardHeader({ action, className, children, ...props }: CardHeaderProps) {
   return (
-    <div className={cn("mb-3 flex items-start justify-between gap-3", className)} {...props}>
-      <div className="min-w-0">{children}</div>
-      {action ? <div className="shrink-0">{action}</div> : null}
+    <div className={cn("mb-3 flex flex-wrap items-start justify-between gap-x-3 gap-y-2", className)} {...props}>
+      <div className="min-w-[min(100%,10rem)] flex-1">{children}</div>
+      {action ? <div className="max-w-full shrink-0">{action}</div> : null}
     </div>
   );
 }

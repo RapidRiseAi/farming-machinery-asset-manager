@@ -138,11 +138,23 @@ export type TdProps = TdHTMLAttributes<HTMLTableCellElement> & {
    * values with nothing saying which is the date and which is the amount.
    */
   label?: string;
+  /**
+   * On a stacked table, this cell is the card's headline (a person's or a thing's name):
+   * left-aligned, no label. Leave `label` off it; the column's `Th` still names it.
+   */
+  lead?: boolean;
+  /**
+   * On a stacked table, this cell (the row's ActionMenu) sits in the card's top-right
+   * corner instead of on a line of its own at the bottom.
+   */
+  corner?: boolean;
 };
 
-export function Td({ label, className, children, ...props }: TdProps) {
+export function Td({ label, lead, corner, className, children, ...props }: TdProps) {
   return (
     <td
+      data-cell-lead={lead ? "" : undefined}
+      data-cell-corner={corner ? "" : undefined}
       className={cn("px-3 py-2.5 align-middle text-ink first:pl-4 last:pr-4", className)}
       {...props}
     >

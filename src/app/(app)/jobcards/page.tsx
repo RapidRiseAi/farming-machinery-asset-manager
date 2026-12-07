@@ -212,13 +212,20 @@ function JobRow({ card, machine, who, locale }: { card: JobCard; machine: string
   return (
     <li>
       <Link href={`/jobcards/${card.id}`} className="focus-ring flex items-center gap-3 rounded-xl px-4 py-3 hover:bg-sand-50">
+        {/* On a phone the status and amount join the text column (7 Dec 2026): as a column
+            of their own they left the name about 120px, so it was cut ("Lugkompr...") and,
+            once allowed to wrap, broke mid-word ("Besproeiingspo / mp 1"). */}
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium text-sand-900">{machine}</span>
-          <span className="block truncate text-sm text-sand-500">
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="min-w-0 break-words font-medium text-sand-900">{machine}</span>
+            <span className="sm:hidden"><JobStatus value={card.status} locale={locale} /></span>
+          </span>
+          <span className="block break-words text-sm text-sand-500">
             {t(`jobType.${card.type}`, locale)} · {who}{card.date_in ? ` · ${shortDate(card.date_in, locale)}` : ""}
+            {card.total_cents ? <span className="font-medium tabular-nums text-sand-900 sm:hidden"> · {rands(card.total_cents)}</span> : null}
           </span>
         </span>
-        <span className="flex shrink-0 flex-col items-end gap-1">
+        <span className="hidden shrink-0 flex-col items-end gap-1 sm:flex">
           <JobStatus value={card.status} locale={locale} />
           {card.total_cents ? <span className="text-sm font-medium tabular-nums text-sand-900">{rands(card.total_cents)}</span> : null}
         </span>

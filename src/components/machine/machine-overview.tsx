@@ -35,16 +35,20 @@ export function MachineHero({
           <h1 className="break-words text-2xl font-bold tracking-tight text-heading sm:text-3xl">{title}</h1>
           <span aria-hidden className="mt-2 block h-1 w-10 rounded-full bg-gold-500" />
           {subtitle ? <p className="mt-1 text-sm text-ink-muted sm:text-base">{subtitle}</p> : null}
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            {status}
-            {chips.filter(Boolean).map((c) => (
-              <span key={c} className="rounded-full bg-sand-100 px-2.5 py-1 text-xs font-medium text-ink-muted">{c}</span>
-            ))}
-          </div>
         </div>
       </div>
+      {/* The state across the card's full width on a phone, lined up under the name from `sm`
+          (7 Dec 2026): beside the photo, three chips stacked one per line in a narrow column. */}
+      <div className="mt-3 flex flex-wrap items-center gap-2 sm:ml-[7.5rem]">
+        {status}
+        {chips.filter(Boolean).map((c) => (
+          <span key={c} className="rounded-full bg-sand-100 px-2.5 py-1 text-xs font-medium text-ink-muted">{c}</span>
+        ))}
+      </div>
       {note ? <p className="mt-3 max-w-prose text-sm text-ink-muted">{note}</p> : null}
-      <div className="mt-4 flex flex-wrap gap-2 border-t border-sand-200 pt-4">{actions}</div>
+      {/* On a phone the primary action takes its own row, so the others share the next one
+          instead of "More" wrapping onto a line of its own. */}
+      <div className="mt-4 flex flex-wrap gap-2 border-t border-sand-200 pt-4 max-sm:[&>button:first-child]:w-full">{actions}</div>
     </section>
   );
 }

@@ -315,44 +315,47 @@ export default async function FaultsPage({
                     !resolved && f.urgency === "limping" && "border-l-4 border-l-accent",
                   )}
                 >
+                  {/* The name shares its row with the urgency badge and everything after it runs
+                      the card's full width (7 Dec 2026): on a phone the badge's column squeezed
+                      the description into a strip of two or three words a line. */}
                   <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-base font-bold text-ink">{nameById[f.machine_id] ?? "-"}</p>
-                      <p className="mt-0.5 text-sm text-sand-700">{f.description}</p>
-                      <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-sand-500">
-                        <FaultStatus value={f.status} locale={locale} />
-                        <span>
-                          {f.reporter_name
-                            ? t("faults.reportedByWhen", locale)
-                                .replace("{name}", f.reporter_name)
-                                .replace("{when}", relativeDate(f.created_at, locale))
-                            : relativeDate(f.created_at, locale)}
-                        </span>
-                        {/* Who has it. A fault in a job says where the work is instead of
-                            "nobody looking", which contradicted its own "In job" badge. */}
-                        {f.job_card_id && jobStatus.has(f.job_card_id) ? (
-                          <span className="inline-flex items-center gap-1.5">
-                            {t("work.jobCard", locale)}
-                            <JobStatus value={jobStatus.get(f.job_card_id)} locale={locale} />
-                          </span>
-                        ) : f.assigned_to ? (
-                          <span>{`${t("faults.assignedTo", locale)} ${userName.get(f.assigned_to) ?? "-"}`}</span>
-                        ) : !resolved && !f.job_card_id ? (
-                          <span className="font-medium text-status-due">{t("faults.nobodyLooking", locale)}</span>
-                        ) : null}
-                      </p>
-                      {f.lat != null && f.lng != null ? (
-                        <a
-                          href={`https://www.google.com/maps?q=${f.lat},${f.lng}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="focus-ring mt-1 inline-flex items-center gap-1 rounded text-xs font-medium text-brand-ink"
-                        >
-                          {t("faults.viewLocation", locale)}
-                        </a>
-                      ) : null}
-                    </div>
+                    <p className="min-w-0 break-words text-base font-bold text-ink">{nameById[f.machine_id] ?? "-"}</p>
                     {f.urgency && !resolved ? <UrgencyStatus value={f.urgency} locale={locale} className="shrink-0" /> : null}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="mt-0.5 text-sm text-sand-700">{f.description}</p>
+                    <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-sand-500">
+                      <FaultStatus value={f.status} locale={locale} />
+                      <span>
+                        {f.reporter_name
+                          ? t("faults.reportedByWhen", locale)
+                              .replace("{name}", f.reporter_name)
+                              .replace("{when}", relativeDate(f.created_at, locale))
+                          : relativeDate(f.created_at, locale)}
+                      </span>
+                      {/* Who has it. A fault in a job says where the work is instead of
+                          "nobody looking", which contradicted its own "In job" badge. */}
+                      {f.job_card_id && jobStatus.has(f.job_card_id) ? (
+                        <span className="inline-flex items-center gap-1.5">
+                          {t("work.jobCard", locale)}
+                          <JobStatus value={jobStatus.get(f.job_card_id)} locale={locale} />
+                        </span>
+                      ) : f.assigned_to ? (
+                        <span>{`${t("faults.assignedTo", locale)} ${userName.get(f.assigned_to) ?? "-"}`}</span>
+                      ) : !resolved && !f.job_card_id ? (
+                        <span className="font-medium text-status-due">{t("faults.nobodyLooking", locale)}</span>
+                      ) : null}
+                    </p>
+                    {f.lat != null && f.lng != null ? (
+                      <a
+                        href={`https://www.google.com/maps?q=${f.lat},${f.lng}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="focus-ring mt-1 inline-flex items-center gap-1 rounded text-xs font-medium text-brand-ink"
+                      >
+                        {t("faults.viewLocation", locale)}
+                      </a>
+                    ) : null}
                   </div>
 
                   {media.length > 0 ? (
