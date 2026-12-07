@@ -206,7 +206,7 @@ export default async function HelpPage({
 
       {/* Beside "Talk to a person" on a PC (PageContainer pairs it with that card). */}
       <section data-span="half" className="flex flex-col gap-2" aria-labelledby="help-quick">
-        <h2 id="help-quick" className="text-base font-bold text-sand-900">{t("help.quickTitle", locale)}</h2>
+        <h2 id="help-quick" className="section-mark text-lg font-bold tracking-tight text-ink">{t("help.quickTitle", locale)}</h2>
         {answers.map((key) => (
           <Disclosure key={key} summary={t(`pageInfo.${key}Title`, locale)}>
             <div className="flex flex-col gap-2 text-sm leading-relaxed text-sand-700">
@@ -220,7 +220,7 @@ export default async function HelpPage({
       {/* How the plan, storage, spending, chat, exports, payments and phones behave (task A5),
           in the customer's language; the figures are docs/commercial-source.json's. */}
       <section data-span="half" className="flex flex-col gap-2" aria-labelledby="help-guide">
-        <h2 id="help-guide" className="text-base font-bold text-sand-900">{t("help.guideTitle", locale)}</h2>
+        <h2 id="help-guide" className="section-mark text-lg font-bold tracking-tight text-ink">{t("help.guideTitle", locale)}</h2>
         {GUIDE_TOPICS.map((topic) => (
           <Disclosure key={topic} summary={t(`help.guide.${topic}Title`, locale)}>
             <p className="text-sm leading-relaxed text-sand-700">{t(`help.guide.${topic}Body`, locale)}</p>

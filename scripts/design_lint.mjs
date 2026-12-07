@@ -434,6 +434,8 @@ const CONTRACT = [
   ["dark: ink-muted on card surface", dk("ink-muted"), dk("surface"), 4.5],
   ["dark: ink-subtle on card surface", dk("ink-subtle"), dk("surface"), 4.5],
   ["dark: brand-ink as text on surface", dk("brand-ink"), dk("surface"), 4.5],
+  ["dark: heading (page titles) on the page ground", dk("heading"), dk("sand-50"), 4.5],
+  ["dark: heading (page titles) on a card", dk("heading"), dk("surface"), 4.5],
   ["dark: selected nav row ink on accent-tint", dk("ink"), dk("accent-tint"), 4.5],
   ["dark: selected nav icon on accent-tint", dk("accent-ink"), dk("accent-tint"), 3.0],
   ["dark: accent-on-fill on the gold fill", dk("accent-on-fill"), dk("accent"), 4.5],

@@ -301,3 +301,34 @@ To go back to the look before this round, everything is kept: the git tag
 Vercel deployment `1tfjym6iw` can be promoted again from the Vercel dashboard (Deployments,
 that deployment, Promote to Production / Instant Rollback). The round has no migration, so
 going back changes nothing in the database.
+
+## 10. Things that stand out (7 December 2026)
+
+Two days after §9 the founder judged it on the phone: calm, but too calm. Headings got lost in
+the content under them, every icon was grey, and the staff chat's messages were identical white
+boxes, so nobody could see which were their own. The layout and the palette stay; contrast comes
+back where it carries meaning:
+
+- **Page titles** are FleetWise Green again (`text-heading`, a token: the brand green on light,
+  the light brand green on dark), bold, a step larger from `sm`, with a short gold bar under them
+  (`PageHeader`, and the vehicle banner). The bar is the website's gold accent: one per screen,
+  decoration only (`aria-hidden`), not a status.
+- **Section and card titles** are bold, a step larger from `sm`, with a green marker bar in front
+  (`.section-mark` in `globals.css`, on `CardTitle`, card `Disclosure`s and the hand-built section
+  headings). Use `section-mark` on any new section heading; do not invent another style.
+- **A number that wants action is coloured by its state.** Dashboard KPIs: red (`status-overdue`)
+  when something is overdue or standing still, the due gold (`status-due`) when it needs a look,
+  ink otherwise; the card draws a strip of that colour along its top and tints its icon
+  (`[data-kpi-tone]` with `:has`, never on a zero, never over an owner's chosen card colour).
+  Problems carry a thick left edge in the urgency's colour. Still shape + word + colour.
+- **Icons on tiles** (dashboard widgets, vehicle overview) wear one brand-green tint instead of
+  grey; an empty photo slot is brand-green tinted too. Still one hue, never one per tile.
+- **The open tab** is green words over a 3px green rule.
+- **Staff chat** reads like a messaging app: your messages on the right in brand green, everyone
+  else's on the left in white, each person with initials and a name tone (five fills from the
+  palette, numbered per conversation), runs of one person's messages grouped, a divider per SAST
+  day, the time in the bubble, and a message bar at the foot of the screen (the one place a
+  capture field sits on the page rather than in a dialog: a conversation is typed into, not
+  filled in). Attachments stay in their dialog behind the +.
+
+Everything in §9 not named here stands.

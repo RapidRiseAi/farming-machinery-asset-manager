@@ -148,10 +148,16 @@ export function KpiTile({
     // The sparkline sits beside the figure: under it, a two-row tile clipped the line.
     // The figure keeps its width; the sparkline takes what is left (6 Dec 2026: a fixed
     // two-fifths for the line cut "R1 360" to "R1 3…" in a quarter-width tile).
-    <div className="flex h-full min-h-0 items-center gap-3">
+    // The figure takes its state's colour (7 Dec 2026): red when something is overdue or
+    // standing still, the due gold when it needs a look, the ink otherwise, so the numbers that
+    // want action are the ones the eye lands on. `data-kpi-tone` lets the card around it
+    // (globals.css) tint its icon and draw the matching strip along its top.
+    <div data-kpi-tone={data.tone} data-kpi-zero={data.value === 0 || undefined} className="flex h-full min-h-0 items-center gap-3">
       <div className="min-w-0 max-w-full shrink-0">
       <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-        <p className={cn("truncate font-semibold tabular-nums tracking-tight text-ink", large ? "text-4xl xl:text-5xl" : "text-3xl xl:text-4xl")}>
+        <p className={cn("truncate font-bold tabular-nums tracking-tight",
+          data.tone === "bad" && data.value > 0 ? "text-status-overdue" : data.tone === "warn" && data.value > 0 ? "text-status-due" : "text-ink",
+          large ? "text-4xl xl:text-5xl" : "text-3xl xl:text-4xl")}>
           {formatValue(data.value, data.format, locale)}
         </p>
         {data.delta && deltaText ? (

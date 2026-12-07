@@ -96,7 +96,7 @@ export default async function SitesPage() {
       ) : null}
 
       <div className="mt-6 flex items-center justify-between gap-3">
-        <h2 className="text-base font-semibold text-sand-900">{t("sites.byFarm", locale)}</h2>
+        <h2 className="section-mark text-lg font-bold tracking-tight text-ink">{t("sites.byFarm", locale)}</h2>
         <DownloadLink
           href="/sites/export.csv"
           labels={downloadLabels(locale)}

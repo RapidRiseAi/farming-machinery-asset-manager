@@ -184,13 +184,13 @@ export default async function JobCardsPage({
         <div className="flex flex-col gap-6 xl:grid xl:grid-cols-[repeat(auto-fit,minmax(24rem,1fr))] xl:items-start">
           {review.length > 0 ? (
             <section className="flex flex-col gap-2">
-              <h2 className="text-sm font-semibold text-sand-700">{t("jobview.list.review", locale)} <span className="font-normal text-sand-500">{review.length}</span></h2>
+              <h2 className="section-mark text-base font-bold tracking-tight text-ink">{t("jobview.list.review", locale)} <span className="ml-1 rounded-full bg-sand-100 px-2 py-0.5 text-xs font-semibold text-ink-muted">{review.length}</span></h2>
               {rows(review)}
             </section>
           ) : null}
           {active.length > 0 ? (
             <section className="flex flex-col gap-2">
-              <h2 className="text-sm font-semibold text-sand-700">{t("jobview.list.active", locale)} <span className="font-normal text-sand-500">{active.length}</span></h2>
+              <h2 className="section-mark text-base font-bold tracking-tight text-ink">{t("jobview.list.active", locale)} <span className="ml-1 rounded-full bg-sand-100 px-2 py-0.5 text-xs font-semibold text-ink-muted">{active.length}</span></h2>
               {rows(active)}
             </section>
           ) : null}

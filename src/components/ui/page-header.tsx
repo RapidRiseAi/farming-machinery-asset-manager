@@ -266,16 +266,19 @@ export function PageHeader({
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           {eyebrow ? <p className="text-sm font-medium text-ink-subtle">{eyebrow}</p> : null}
           <div className="flex min-w-0 items-start justify-between gap-3">
-            {/* Neutral ink: the brand green is kept for the one action that matters on the
-                screen and for where you are, so it still means something (3 Dec 2026). */}
+            {/* FleetWise Green, bold, a step larger from `sm`, with a short gold bar under it
+                (7 Dec 2026). The 3 December neutral-ink title lost itself among the cards
+                under it; the founder asked for titles that stand apart. The bar is the
+                website's gold accent, one per screen, and decoration only (aria-hidden). */}
             <div className="flex min-w-0 items-start gap-1.5">
-              <h1 id={titleId} className="min-w-0 break-words text-2xl font-semibold tracking-tight text-ink">
+              <h1 id={titleId} className="min-w-0 break-words text-2xl font-bold tracking-tight text-heading sm:text-3xl">
                 {title}
               </h1>
-              {info ? <span className="mt-0.5 shrink-0 sm:mt-1">{info}</span> : null}
+              {info ? <span className="mt-0.5 shrink-0 sm:mt-1.5">{info}</span> : null}
             </div>
             {menu ? <div className="shrink-0">{menu}</div> : null}
           </div>
+          <span aria-hidden className="mb-1 mt-1.5 block h-1 w-10 rounded-full bg-gold-500" />
 
           {metaRow ? (
             <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-muted">

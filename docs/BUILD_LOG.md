@@ -6535,3 +6535,29 @@ logic errors of that kind, and the pricing and website checked against the new f
   `soft_delete_own.sql` fails without it with the production error. Proved live: a service line
   deleted from its menu is gone, deleted_by recorded. Released `main` = `eadf3a9` (Vercel
   `bblavllwe`), migrations `20261206120000`, `20261206130000`, `20261206140000` applied.
+
+## 7 December 2026: things that stand out, and a chat that reads like one
+
+The founder judged the 5 December look on the phone: calm, but headings got lost in the content,
+every icon was grey, and the staff chat's messages were identical boxes, so nobody could see which
+were their own. Measured before: page titles charcoal semibold (`text-ink`), card titles
+`text-base font-semibold` (the body's own size), dashboard figures all charcoal whatever their
+state, chat messages one bordered white box each with the name in 12px grey. No migration.
+
+- Chat: mine right in brand green, theirs left in white with initials and a name tone (numbered per
+  conversation, so five people get five tones), runs grouped, a divider per SAST day, the time in
+  the bubble, a message bar at the foot (Enter sends where there is a mouse), the + opening the
+  existing attachments dialog with the same draft id. Opens on the newest message. The list shows
+  initials, the last time and a green unread count. `timeline.ts` (runs, days, labels) is
+  unit-tested; `chat_ui_check.mjs` follows the new flow and asserts mine right and green, theirs
+  left with a name, one day divider: 7/7 PASS.
+- Headings: `--heading` token, page titles green bold with a gold bar, `.section-mark` on card and
+  section titles. Dashboard figures coloured by tone with a strip and tinted icon on the card;
+  problems with an urgency edge; the open tab green; tile icons and empty photos brand-tinted.
+  docs/DESIGN.md section 10.
+- Gates: typecheck, ESLint on the 23 changed files (lintText), design:lint 0 violations and
+  44/44 contrast pairs (two new dark pairs for `--heading`), i18n parity and keys, errors:check,
+  unit tests 1324 pass. A local production build against the populated test farm: owner 40/40 and
+  Afrikaans driver 9/9 pages fit 360px with no page errors; dark mode and 1280px looked at.
+- Not done: nothing pressed on a real phone yet (the message bar above the tab bar, the keyboard
+  pushing it up on Android and iOS). The founder is to check these.
