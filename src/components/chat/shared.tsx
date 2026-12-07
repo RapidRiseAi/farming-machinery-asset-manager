@@ -41,3 +41,38 @@ export function PeoplePicker({farm,locale,selected,onChange}:{farm:string;locale
     <p className="text-sm text-sand-600">{t("chat.selected",locale).replace("{count}",String(selected.length))}</p>
   </div>;
 }
+
+/*
+ * Who said it, at a glance (7 Dec 2026). Every message was the same white box with the name in
+ * small grey type, so a conversation read as a list of forms. A person now has initials in a
+ * round badge and a name colour that stay the same everywhere (picked from their id, so it does
+ * not change when the list reorders), from the brand's own fills only: green, gold, charcoal
+ * and the two soft tints. Two people can share a tone; the initials still tell them apart.
+ */
+const TONES = [
+  { badge: "bg-brand-600 text-white", name: "text-brand-ink" },
+  { badge: "bg-accent text-accent-on-fill", name: "text-accent-ink" },
+  { badge: "bg-sand-800 text-sand-50", name: "text-ink" },
+  { badge: "bg-brand-tint text-brand-ink ring-1 ring-inset ring-brand-ink/20", name: "text-brand-ink" },
+  { badge: "bg-accent-tint text-accent-ink ring-1 ring-inset ring-accent-ink/25", name: "text-accent-ink" },
+] as const;
+export function personTone(id: string) {
+  let hash = 0;
+  for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
+  return TONES[hash % TONES.length];
+}
+export function initials(name: string) {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return "?";
+  return (words.length === 1 ? words[0].slice(0, 2) : words[0][0] + words[words.length - 1][0]).toUpperCase();
+}
+export function ChatAvatar({ id, name, size = "md" }: { id: string; name: string; size?: "md" | "lg" }) {
+  return (
+    <span
+      aria-hidden
+      className={`grid shrink-0 place-items-center rounded-full font-bold ${size === "lg" ? "size-11 text-sm" : "size-8 text-2xs"} ${personTone(id).badge}`}
+    >
+      {initials(name)}
+    </span>
+  );
+}

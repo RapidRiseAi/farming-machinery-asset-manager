@@ -3,12 +3,14 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { t, type Lang } from "@/lib/i18n";
+import { t, localeOf, type Lang } from "@/lib/i18n";
 import { CHAT_PAGE, type ChatSummary } from "@/lib/chat/protocol";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DialogForm } from "@/components/ui/dialog-form";
-import { chatRequest, PeoplePicker, TaskState, useChatTask } from "./shared";
+import { ChatIcon } from "@/components/ui/icons";
+import { ChatAvatar, chatRequest, PeoplePicker, TaskState, useChatTask } from "./shared";
+import { chatDayKey, chatDayLabel, chatTime } from "./timeline";
 
 export function ChatHome({farm,locale}:{farm:string;locale:Lang}) {
   const [rooms,setRooms]=useState<ChatSummary[]>([]),[more,setMore]=useState(false),[ready,setReady]=useState(false);
@@ -56,12 +58,32 @@ export function ChatHome({farm,locale}:{farm:string;locale:Lang}) {
     </div>
     <TaskState {...task} locale={locale}/>
     {ready&&!rooms.length?<p className="text-sand-600">{t("chat.empty",locale)}</p>:null}
-    <ul className="divide-y divide-sand-200 rounded-xl border border-sand-200 bg-surface">
-      {rooms.map(room=><li key={room.id}><Link href={`/chat/${room.id}`} className="flex min-h-[60px] items-center justify-between gap-3 p-4 hover:bg-sand-50">
-        <span className="min-w-0 break-words font-medium">{room.kind==="direct"?room.people.join(", ")||t("chat.direct",locale):room.title}</span>
-        {room.unread>0?<span className="shrink-0 text-sm text-brand-700">{t("chat.unread",locale).replace("{count}",String(room.unread))}</span>:null}
-      </Link></li>)}
-    </ul>
+    {/* A conversation list as a messaging app has it (7 Dec 2026): who, when, and a green count
+        of what you have not read, so the unread ones stand out from across the room. */}
+    {rooms.length?<ul className="divide-y divide-sand-200 overflow-hidden rounded-2xl border border-sand-200 bg-surface shadow-card">
+      {rooms.map(room=>{
+        const name=room.kind==="direct"?room.people.join(", ")||t("chat.direct",locale):room.title;
+        const unread=room.unread>0;
+        const at=room.updated_at&&!Number.isNaN(Date.parse(room.updated_at))?room.updated_at:null,lang=localeOf(locale)==="af"?"af-ZA":"en-ZA";
+        const day=at?chatDayKey(at):null;
+        const when=!at||!day?null:day===chatDayKey(new Date())?chatTime(at,lang):chatDayLabel(day,new Date(),lang,{today:t("chat.today",locale),yesterday:t("chat.yesterday",locale)});
+        return <li key={room.id}><Link href={`/chat/${room.id}`} className="flex min-h-[72px] items-center gap-3 px-4 py-3 hover:bg-surface-hover">
+          {room.kind==="group"
+            ?<span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-brand-tint text-brand-ink ring-1 ring-inset ring-brand-ink/20"><ChatIcon className="text-xl"/></span>
+            :<ChatAvatar id={room.id} name={name} size="lg"/>}
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className={`min-w-0 truncate ${unread?"font-bold text-ink":"font-semibold text-ink"}`}>{name}</span>
+            {room.kind==="group"&&room.people.length?<span className="min-w-0 truncate text-sm text-ink-muted">{room.people.join(", ")}</span>:null}
+          </span>
+          <span className="flex shrink-0 flex-col items-end gap-1">
+            {when&&at?<time dateTime={at} className={`text-xs ${unread?"font-semibold text-brand-ink":"text-ink-subtle"}`}>{when}</time>:null}
+            {unread?<span className="grid h-6 min-w-6 place-items-center rounded-full bg-brand-600 px-1.5 text-xs font-bold text-white">
+              <span aria-hidden>{room.unread}</span><span className="sr-only">{t("chat.unread",locale).replace("{count}",String(room.unread))}</span>
+            </span>:null}
+          </span>
+        </Link></li>;
+      })}
+    </ul>:null}
     {more?<Button variant="secondary" loading={task.busy} onClick={()=>void task.run(()=>load(rooms.length))}>{t("chat.more",locale)}</Button>:null}
   </div>;
 }
