@@ -45,4 +45,31 @@ begin
   end if;
 end $t$;
 
+-- New sign-ins refused (20261207090000): reports in two different minutes, three in all, are stuck.
+do $t$
+begin
+  if not app.api_watchdog_token_stuck(3, 2) then raise exception 'three reports over two minutes should count as stuck'; end if;
+  if app.api_watchdog_token_stuck(30, 1) then raise exception 'one burst in one minute counted as stuck'; end if;
+  if app.api_watchdog_token_stuck(2, 2) then raise exception 'two reports counted as stuck'; end if;
+  if app.api_watchdog_token_stuck(0, 0) or app.api_watchdog_token_stuck(null, null) then raise exception 'no reports counted as stuck'; end if;
+  if has_function_privilege('anon', 'public.report_api_token_fault(text)', 'EXECUTE')
+     or has_function_privilege('authenticated', 'public.report_api_token_fault(text)', 'EXECUTE') then
+    raise exception 'a person can report token faults';
+  end if;
+  if not has_function_privilege('service_role', 'public.report_api_token_fault(text)', 'EXECUTE') then
+    raise exception 'the app cannot report token faults';
+  end if;
+  if has_function_privilege('authenticated', 'app.api_watchdog_token_stuck(integer, integer, integer, integer)', 'EXECUTE')
+     or has_table_privilege('service_role', 'app.api_token_faults', 'SELECT') then
+    raise exception 'the token fault log is reachable from outside the database';
+  end if;
+  -- Only PGRST303 is kept, and at most 30 a minute.
+  perform public.report_api_token_fault('PGRST301');
+  perform public.report_api_token_fault(null);
+  if (select count(*) from app.api_token_faults) <> 0 then raise exception 'a code other than PGRST303 was kept'; end if;
+  for i in 1..35 loop perform public.report_api_token_fault('PGRST303'); end loop;
+  if (select count(*) from app.api_token_faults) <> 30 then raise exception 'reports past 30 a minute were kept: %', (select count(*) from app.api_token_faults); end if;
+  if (public.api_watchdog_status()->>'token_faults_1h')::int <> 30 then raise exception 'status does not count the reports'; end if;
+end $t$;
+
 rollback;

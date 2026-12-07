@@ -84,10 +84,12 @@ export async function GET(request: Request) {
   // the last day, so a self-healed outage is still seen. Warnings, never a failed health check.
   if (routes !== null) {
     const { data: watchdog } = await createServiceClient().rpc("api_watchdog_status");
-    const w = watchdog as { armed?: boolean; restarts_24h?: number; would_have_restarted_24h?: number } | null;
+    const w = watchdog as { armed?: boolean; restarts_24h?: number; would_have_restarted_24h?: number; token_faults_1h?: number } | null;
     if (w && !w.armed) warnings.push("watchdog_not_armed");
     if (w && (w.restarts_24h ?? 0) > 0) warnings.push(`watchdog_restarted_24h:${w.restarts_24h}`);
     if (w && (w.would_have_restarted_24h ?? 0) > 0) warnings.push("watchdog_would_have_restarted");
+    // New sign-ins refused as "issued at future" in the last hour (20261207090000).
+    if (w && (w.token_faults_1h ?? 0) > 0) warnings.push(`api_token_refused_1h:${w.token_faults_1h}`);
   }
 
   const crons = Object.entries(EXPECTED).map(([route, maxHours]) => {
