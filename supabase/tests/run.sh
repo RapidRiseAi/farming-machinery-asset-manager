@@ -337,6 +337,8 @@ echo "==> running partner access expiry tests (seven days for a contractor, no e
 pg "$DB" < "$ROOT/supabase/tests/partner_access_expiry.sql"
 echo "==> running partner client link tests (the partner makes and ends a link; the page sends only to its own client, twenty an hour)"
 pg "$DB" < "$ROOT/supabase/tests/partner_client_links.sql"
+echo "==> running suggested partner tests (an approved FLEETWISE partner is suggested to every business, a test one never)"
+pg "$DB" < "$ROOT/supabase/tests/suggested_partners.sql"
 echo "==> running app version tests (the service key only, Rapid Rise sets it, versions and link checked)"
 pg "$DB" < "$ROOT/supabase/tests/native_app_releases.sql"
 echo "==> running final isolation tests (catalogue: row security, anon, read policies, pinned search paths; people against the new tables; switched-off sessions; scenarios 37 and 38)"

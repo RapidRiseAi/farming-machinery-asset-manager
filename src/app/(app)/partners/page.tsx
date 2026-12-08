@@ -180,7 +180,11 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
   const data = must(await partnersQuery, "partners:directory");
   const all = (data as Partner[] | null) ?? [];
   const yours = all.filter((p) => p.farm_id === viewingFarmId);
-  const suggested = all.filter((p) => p.farm_id == null);
+  // An approved FLEETWISE partner is listed with its workshop (20261208190000) and comes
+  // first; Rapid Rise's own picks follow. The sort is stable, so each group stays by name.
+  const suggested = all
+    .filter((p) => p.farm_id == null)
+    .sort((a, b) => Number(!a.workshop_id) - Number(!b.workshop_id));
 
   // A row is editable when it is a farm row the user manages, or a global row and the
   // user is RR admin. (RLS also enforces this on write.)
@@ -442,6 +446,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="min-w-0 break-words font-semibold text-sand-900">{p.name}</span>
                   <Badge tone="info">{t(`partnerKind.${p.kind}`, locale)}</Badge>
+                  {p.workshop_id ? <Badge tone="brand">{t("partners.fleetwisePartner", locale)}</Badge> : null}
                 </div>
                 {p.area ? <p className="mt-0.5 text-xs text-sand-500">{p.area}</p> : null}
               </div>
@@ -604,7 +609,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="min-w-0 break-words font-medium text-sand-900">{r.shop!.trading_name || r.shop!.name}</span>
                   <Badge tone="neutral">{t(`partnerKind.${r.shop!.kind}`, locale)}</Badge>
-                  {r.shop!.partner_approved_at ? <Badge tone="info">{t("partners.fleetwisePartner", locale)}</Badge> : null}
+                  {r.shop!.partner_approved_at ? <Badge tone="brand">{t("partners.fleetwisePartner", locale)}</Badge> : null}
                   {r.shop!.area ? <span className="text-sm text-sand-500">{r.shop!.area}</span> : null}
                 </div>
                 <p className="break-words text-sm text-sand-600">
@@ -677,7 +682,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
                         {connected ? (
                           <Badge tone="ok">{t("partners.connected", locale)}</Badge>
                         ) : null}
-                        {access?.approved ? <Badge tone="info">{t("partners.fleetwisePartner", locale)}</Badge> : null}
+                        {access?.approved ? <Badge tone="brand">{t("partners.fleetwisePartner", locale)}</Badge> : null}
                       </div>
                       {p.area ? <p className="mt-0.5 text-xs text-sand-500">{p.area}</p> : null}
                       {access ? <PartnerAccessSummary access={access} locale={locale} className="mt-1 text-sm text-sand-600" /> : null}
@@ -867,7 +872,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="min-w-0 break-words font-semibold text-sand-900">{a.name}</span>
                     <Badge tone="ok">{t("partners.connected", locale)}</Badge>
-                    {a.approved ? <Badge tone="info">{t("partners.fleetwisePartner", locale)}</Badge> : null}
+                    {a.approved ? <Badge tone="brand">{t("partners.fleetwisePartner", locale)}</Badge> : null}
                   </div>
                   <PartnerAccessSummary access={a} locale={locale} className="mt-1 text-sm text-sand-600" />
                   <PartnerAccessEnd access={a} locale={locale} className="text-sm text-sand-600" />
