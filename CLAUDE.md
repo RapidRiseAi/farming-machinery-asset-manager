@@ -350,6 +350,10 @@ will bite again.
   actually ran.
 - **Prove it by running it**, against production inside a rolled-back transaction, rather
   than asserting it from the code.
+- **A health check is blind to whatever its own credential skips.** `/api/health` and the
+  watchdog's ping use the service key, issued long ago, so on 7 Dec 2026 they said ok while
+  Supabase's API refused every NEW sign-in token (PGRST303). `/api/health/live` signs in as the
+  fenced monitor account each time, as a person does; point monitors at that one too.
 - **Headless Chrome on Windows will not lay a window out narrower than ~500px.** A "360px"
   measurement taken with `--window-size=360,…` is really 504px. Render inside a fixed-width
   `srcdoc` iframe and read the frame's own `innerWidth`.

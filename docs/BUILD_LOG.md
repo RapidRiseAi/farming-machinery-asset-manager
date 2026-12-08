@@ -6613,3 +6613,63 @@ or reports, and accounting export downloads did nothing.
 - Not done: `ACCESS_NETWORK_STATE` in the next APK (recommended; publishing needs the founder);
   nothing pressed on a real phone yet (the two upload buttons in the app, offline hours in the
   app, the PDF download in the app).
+- Correction (8 Dec): "every signed-in page ... from 09:30 UTC" above overstates who was hit.
+  PostgREST's clock was stuck from 09:30, but the edge logs hold no refused (401) request before
+  16:09 UTC, and that first one was this session's own check: nobody signed in during those
+  hours, so nobody was turned away before the restart at 16:19.
+
+## 8 December 2026: Supabase upgraded, a real sign-in checked every minute, alerts, app 1.2.1
+
+The founder asked whether the 7 Dec outage came from an old PostgREST, whether it could be
+updated, and approved the upgrade, the monitoring suggestions, the next APK and the release (no
+real customers yet).
+
+- **Upgrade:** the project ran PostgREST 14.5; Supabase's knowledge base calls PGRST303 "JWT
+  issued at future" a clock-skew bug of older releases, fixed in 14.18+. The management API said
+  eligible (17.6.1.127 to 17.12.0.002, no warnings). Before it: a data-only copy of every table in
+  public, app, auth, storage and cron (222 tables, 25,614 rows, kept in the session scratchpad,
+  never committed) and the watchdog paused (cron job 5), so it could not restart the project
+  mid-upgrade. Requested through `POST /v1/projects/{ref}/upgrade`; the API failed between 06:09
+  and 06:16 UTC (`whatsapp_prune` 503/520/522) and has served every request since. After it:
+  Postgres 17.12, "Starting PostgREST 17.1" in the log, all six scheduled jobs and the three Vault
+  secrets present, every table's row count equal to the copy except `cron.job_run_details`
+  (still running), watchdog re-enabled.
+- **`/api/health/live`** (behind `MONITOR_KEY`, query `key` or header `x-monitor-key`): an admin
+  sign-in link for the fenced monitor account (no email sent, no password exists), verify to a
+  fresh session, read the account's own `users` row with that token, sign out. 503 names the step
+  (`auth_link`, `auth_verify`, `api`) and a code only. A PGRST303 is reported to the watchdog.
+  `scripts/seed_uptime_monitor.mjs` made the account: farm "FLEETWISE uptime monitor (test)" and
+  one operator, both `is_test`, fixed ids `fa000000-...-a1`/`-b1`, address
+  `therandomneon+uptime-monitor@gmail.com`. Measured on production: 100 to 600 ms on the server,
+  no session, refresh token or one-time token left behind; wrong or missing key 401.
+- **`20261208090000`:** the watchdog's tick also calls the live check every minute (Vault
+  `fleetwise_monitor_key`) without reading the answer: only reported PGRST303s count, through the
+  existing two-minute detector, so a misconfigured monitor can never restart the project. A
+  restart, or one it could not make (at most every six hours), is posted to
+  `/api/ops/watchdog-alert` (Vault `fleetwise_ops_alert_secret` = `OPS_ALERT_SECRET`), which
+  emails `OPS_ALERT_EMAIL` and reports to Sentry without reading the database. A daily job
+  (`fleetwise-uptime-monitor-tidy`, 02:50 UTC) removes any session the monitor left. Status read
+  gains `live_probe_armed` and `alerts_armed`; health warns `watchdog_live_probe_off` /
+  `watchdog_alerts_off`. Both ops routes are outside the middleware. Applied with apply_pending
+  (one pending, then nothing pending).
+- **Secrets:** both generated here (32 bytes, hex), set as Vercel Production Sensitive variables
+  and as Vault secrets (parameterised, checked equal), never printed.
+- **Measured live (main `40dd62a`, Vercel Ready):** the database's own probe answered
+  `{"ok":true,"ms":112,"signedOut":true}` at 06:42 UTC (404s at 06:40 and 06:41 from the previous
+  deployment, ignored by design); `app.api_watchdog_alert()` called by hand sent one real alert,
+  Resend `delivered` to the founder at 06:42:25 (a test: nothing restarted); 40 owner and 8 driver
+  pages on the populated test farm at 360px with no 5xx and no page errors after the PostgREST
+  jump from 14 to 17; no Vercel error log; health ok with all three watchdog parts armed.
+- **Android 1.2.1:** `ACCESS_NETWORK_STATE`, so the WebView's online flag and events are real.
+  CI's APK carries the permission and 1.2.1 in its manifest and the fixed test certificate
+  (`F3:F1:...:1D:FB:C9`); uploaded as its own object `internal-builds/fleetwise-1.2.1.apk`
+  (90-day link, checked byte for byte, refused without the link); policy latest 1.2.1, minimum
+  1.0.0; the founder was emailed the link (delivered). Not on Play.
+- Gates: typecheck, ESLint via lintText on 10 files, unit tests 1338 pass (11 new), design:lint,
+  i18n parity and keys, errors:check, dashes:check, security:inventory, `migrate_check --suite`
+  107 suites over 320 migrations; the alert's error handler mutation-tested (removed, the suite
+  fails on the missing Vault; restored). CI `48002930824` and Android `48002931069` green.
+- Not done, the founder's: UptimeRobot and Sentry settings (given in the session's answer);
+  Supabase Pro (dedicated compute and support) is a spending decision; nothing pressed on a real
+  phone yet (offline in 1.2.1, the two upload buttons, the job card PDF); whether to delete the
+  four test readings on Rivierplaas's Lugkompressor (2215 to 2219 hours) is still unanswered.
