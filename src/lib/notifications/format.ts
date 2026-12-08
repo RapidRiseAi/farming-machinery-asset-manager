@@ -189,6 +189,12 @@ export function formatNotification(
         contractor: String(p.contractor ?? ""),
         when: dateTime(p.access_until as string, locale),
       });
+    // A contractor asks the business for more time (20261208230000).
+    case "contractor_more_time":
+      return fill("notifications.tplContractorMoreTime", locale, {
+        contractor: String(p.contractor ?? ""),
+        when: dateTime(p.access_until as string, locale),
+      });
     // A partner sent a quote or an invoice (F14, 0381 notify trigger). The amount is the
     // VAT-INCLUSIVE total, because that is what the farmer is being asked to agree to.
     case "partner_quote_received":
@@ -477,7 +483,7 @@ export function notificationTitle(template: string, locale: Lang): string {
           ? "clientMessage"
         : template.startsWith("access_")
           ? "access"
-        : template === "contractor_connected"
+        : template === "contractor_connected" || template === "contractor_more_time"
           ? "partners"
         : template.startsWith("fault_")
           ? "fault"
@@ -513,7 +519,7 @@ export function notificationUrl(template: string, payload: NotePayload): string 
   if (template.startsWith("fault_")) return "/faults";
   // Where the contractor's customers and how long each one lasts are listed.
   if (template.startsWith("access_")) return "/contractor";
-  if (template === "contractor_connected") return "/partners";
+  if (template === "contractor_connected" || template === "contractor_more_time") return "/partners";
   if ((template === "job_completed" || template === "job_assigned") && p.job_card_id) return `/jobcards/${p.job_card_id}`;
   // Work-request activity + quote/invoice reminders deep-link to the request itself.
   if (

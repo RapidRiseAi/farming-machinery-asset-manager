@@ -200,3 +200,13 @@ test("a business is told who used its access link and until when, and it opens t
   }
   assert.equal(notificationUrl("contractor_connected", { workshop_id: "w-1" }), "/partners");
 });
+
+test("a business is told which contractor asks for more time and when access ends, and it opens the partners page", () => {
+  for (const lang of LANGS) {
+    const text = formatNotification("contractor_more_time", { contractor: "Karoo Diesel", access_until: "2026-12-15T08:00:00Z" }, lang);
+    assert.ok(text.includes("Karoo Diesel") && text.includes(shortDate("2026-12-15T08:00:00Z", lang)) && text.includes("10:00"), `ask in ${lang}: ${text}`);
+    assert.ok(!/{[a-z_]+}/.test(text), `unfilled in ${lang}: ${text}`);
+    assert.equal(notificationTitle("contractor_more_time", lang), notificationTitle("contractor_connected", lang));
+  }
+  assert.equal(notificationUrl("contractor_more_time", { workshop_id: "w-1" }), "/partners");
+});

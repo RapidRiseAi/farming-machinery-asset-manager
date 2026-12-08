@@ -1382,7 +1382,8 @@
     "tplBillingRetrievalEnding": "Jou toegang om jou rekords te lees en uit te voer, eindig op {date}. Laai alles af wat jy nodig het voor dan.",
     "tplCapacityQuoteRequested": "'n Besigheid het vir 'n kwotasie gevra: {full} volle plekke en {equipment} ondersteuningstoerusting.",
     "tplRetentionDeletionScheduled": "Die rekords en lêers van hierdie besigheid sal op {date} geskrap word, omdat die tyd om dit te lees en uit te voer verby is. Betaal wat geskuld word of begin weer voor dan om dit te behou. Faktureringsrekords word apart bewaar.",
-    "tplClientMessagePartner": "{client} het vir jou 'n {kind} van hul blad gestuur."
+    "tplClientMessagePartner": "{client} het vir jou 'n {kind} van hul blad gestuur.",
+    "tplContractorMoreTime": "{contractor} vra vir meer tyd. Hul toegang eindig {when}."
   },
   "settings": {
     "notSet": "Nie gestel nie",
@@ -2995,13 +2996,17 @@
     "partnerCta": "Vra oor 'n vennootskap",
     "accessTitle": "Waar jy toegang het",
     "accessEnds": "Eindig {date} ({left})",
-    "accessHint": "Elke kliënt besluit hoe lank jy toegang het. Vra hulle vir meer dae as jy dit nodig het.",
+    "accessHint": "Elke kliënt besluit hoe lank jy toegang het. Vra hier vir meer tyd en hulle word dadelik laat weet.",
     "tempTitle": "Tydelike kontrakteur-aanmelding.",
     "tempBody": "Elke kliënt kan jou tot {days} dae op 'n slag gee. As 'n {app}-vennoot hou jy toegang so lank as wat 'n kliënt toelaat, en doen jy jou kwotasies, fakture, boeke en al jou kliënte hier.",
     "tempCta": "Word 'n vennoot",
     "clientInboxTitle": "Van jou kliënte se blaaie",
     "clientInboxOne": "1 wag",
-    "clientInboxMany": "{n} wag"
+    "clientInboxMany": "{n} wag",
+    "askMoreTime": "Vra vir meer tyd",
+    "askedMoreTime": "Jy het op {when} vir meer tyd gevra.",
+    "moreTimeAsked": "Gevra. Hulle sien dit nou in hul kennisgewings.",
+    "moreTimeRecent": "Jy het reeds in die laaste 12 uur gevra. Hulle het dit in hul kennisgewings."
   },
   "inbox": {
     "title": "Aktiwiteit-inmandjie",
@@ -3936,7 +3941,8 @@
     "changeDurationFor": "Hoe lank {name} toegang het",
     "changeDurationHint": "Getel van nou af. Kies enige tyd weer om meer dae te gee.",
     "saveDuration": "Stoor",
-    "savedDuration": "Gestoor. Hul toegang eindig nou op die tyd wat gewys word."
+    "savedDuration": "Gestoor. Hul toegang eindig nou op die tyd wat gewys word.",
+    "moreTimeAsked": "Het op {when} vir meer tyd gevra."
   },
   "correct": {
     "title": "Is iets hier verkeerd?",
@@ -5767,7 +5773,9 @@
     "manualInvalid": "Daardie handleiding kon nie gelees word nie. Kyk na die lêer en sy titel.",
     "manualEmpty": "Geen teks is in daardie dokument gevind nie, dus is daar niks om te deursoek nie.",
     "clientLinkUnavailable": "Kliëntbladskakels kan nie nou gemaak word nie. Probeer later weer.",
-    "clientLinkClosed": "Hierdie bladskakel het verval. Vra vir 'n nuwe een."
+    "clientLinkClosed": "Hierdie bladskakel het verval. Vra vir 'n nuwe een.",
+    "moreTimeNoEnd": "Jou toegang tot hierdie kliënt het geen einddatum nie, so daar is niks om voor te vra nie.",
+    "moreTimeNoLink": "Jou toegang tot hierdie kliënt het geëindig. Vra hulle vir 'n nuwe skakel."
   },
   "billing": {
     "title": "Rekening",

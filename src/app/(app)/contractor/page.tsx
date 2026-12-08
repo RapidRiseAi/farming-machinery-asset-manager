@@ -31,6 +31,9 @@ import { WorkStatus } from "@/components/ui/status";
 import { relativeDate, num, todayLocal, dateTime } from "@/lib/format";
 import { daysLeft } from "@/lib/partner-access";
 import { cn } from "@/components/ui/cn";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { RequestIdInput } from "@/components/ui/request-id-input";
+import { askForMoreTime } from "./actions";
 import {
   WorkIcon, PartsIcon, InfoIcon, ChevronRightIcon,
   PhoneIcon, ChatIcon, MailIcon,
@@ -133,19 +136,29 @@ export default async function ContractorDashboardPage({
   const accessData = must(
     await supabase
       .from("workshop_links")
-      .select("farm_id, access_until, farms(name)")
+      .select("farm_id, access_until, more_time_asked_at, farms(name)")
       .eq("workshop_id", profile.workshop_id!)
       .eq("status", "active")
       .is("deleted_at", null)
       .order("access_until", { ascending: true, nullsFirst: false }),
     "contractor:access",
   );
-  type AccessRow = { farm_id: string; access_until: string | null; farms: { name: string } | { name: string }[] | null };
+  type AccessRow = {
+    farm_id: string; access_until: string | null; more_time_asked_at: string | null;
+    farms: { name: string } | { name: string }[] | null;
+  };
+  // The database allows one ask every twelve hours (20261208230000); the button follows it.
+  const ASK_AGAIN_MS = 12 * 60 * 60 * 1000;
+  const nowMs = Date.now();
   const accessEnds = ((accessData as AccessRow[] | null) ?? [])
     .filter((a) => a.access_until)
     .map((a) => {
       const farm = Array.isArray(a.farms) ? (a.farms[0] ?? null) : a.farms;
-      return { farmId: a.farm_id, name: farm?.name ?? "-", until: a.access_until as string, left: daysLeft(a.access_until) ?? 0 };
+      const asked = a.more_time_asked_at;
+      return {
+        farmId: a.farm_id, name: farm?.name ?? "-", until: a.access_until as string, left: daysLeft(a.access_until) ?? 0,
+        asked, canAsk: !asked || nowMs - Date.parse(asked) >= ASK_AGAIN_MS,
+      };
     });
 
   // What clients sent from their pages and nobody has dealt with yet (20261208170000). must:
@@ -411,6 +424,14 @@ export default async function ContractorDashboardPage({
 
       {/* Other contractor screens send a missing workshop here (?error=no-workshop). */}
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
+      <Flash
+        tone="success"
+        message={
+          sp.asked === "more-time" ? t("contractor.moreTimeAsked", locale)
+            : sp.asked === "recent" ? t("contractor.moreTimeRecent", locale)
+            : undefined
+        }
+      />
 
       {/* What clients sent from their own pages, waiting for the partner. */}
       {clientInbox.size > 0 ? (
@@ -448,6 +469,20 @@ export default async function ContractorDashboardPage({
                       a.left === 1 ? t("access.oneDayLeft", locale) : t("access.nDaysLeft", locale).replace("{n}", String(a.left)),
                     )}
                 </span>
+                <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 pt-1">
+                  {a.asked ? (
+                    <span className="text-sm text-sand-600">
+                      {t("contractor.askedMoreTime", locale).replace("{when}", () => dateTime(a.asked as string, locale))}
+                    </span>
+                  ) : null}
+                  {a.canAsk ? (
+                    <form action={askForMoreTime}>
+                      <RequestIdInput action="contractor:ask-more-time" />
+                      <input type="hidden" name="farm_id" value={a.farmId} />
+                      <SubmitButton variant="secondary" size="sm">{t("contractor.askMoreTime", locale)}</SubmitButton>
+                    </form>
+                  ) : null}
+                </div>
               </li>
             ))}
           </ul>
