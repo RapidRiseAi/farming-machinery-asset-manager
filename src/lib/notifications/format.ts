@@ -6,7 +6,7 @@
 import type { Lang } from "@/lib/i18n";
 import { t } from "@/lib/i18n";
 import { rands } from "@/lib/money";
-import { enumLabel, num, shortDate } from "@/lib/format";
+import { dateTime, enumLabel, num, shortDate } from "@/lib/format";
 import { gigabytes } from "@/lib/storage-allowance";
 
 export type NotePayload = Record<string, unknown>;
@@ -173,6 +173,15 @@ export function formatNotification(
       if (p.priority === "urgent") return fill("notifications.tplWorkNewPartnerUrgent", locale, vars);
       return fill("notifications.tplWorkNewPartner", locale, vars);
     }
+    // A contractor's access to a customer ends soon, or has ended (20261208210000).
+    case "access_ending_partner":
+      return fill("notifications.tplAccessEndingPartner", locale, {
+        customer: String(p.customer ?? ""),
+        when: dateTime(p.ends_at as string, locale),
+      });
+    case "access_ended_partner":
+      if (p.ran_out === true) return fill("notifications.tplAccessRanOutPartner", locale, { customer: String(p.customer ?? "") });
+      return fill("notifications.tplAccessEndedPartner", locale, { customer: String(p.customer ?? "") });
     // A partner sent a quote or an invoice (F14, 0381 notify trigger). The amount is the
     // VAT-INCLUSIVE total, because that is what the farmer is being asked to agree to.
     case "partner_quote_received":
@@ -459,6 +468,8 @@ export function notificationTitle(template: string, locale: Lang): string {
           ? "claim"
         : template === "client_message_partner"
           ? "clientMessage"
+        : template.startsWith("access_")
+          ? "access"
         : template.startsWith("fault_")
           ? "fault"
           : template.startsWith("job_")
@@ -491,6 +502,8 @@ export function notificationUrl(template: string, payload: NotePayload): string 
   const p = payload ?? {};
   if (template === "staff_chat") return typeof p.href === "string" && /^\/chat\/[0-9a-f-]{36}$/i.test(p.href) ? p.href : "/chat";
   if (template.startsWith("fault_")) return "/faults";
+  // Where the contractor's customers and how long each one lasts are listed.
+  if (template.startsWith("access_")) return "/contractor";
   if ((template === "job_completed" || template === "job_assigned") && p.job_card_id) return `/jobcards/${p.job_card_id}`;
   // Work-request activity + quote/invoice reminders deep-link to the request itself.
   if (
