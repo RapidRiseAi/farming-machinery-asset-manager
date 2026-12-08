@@ -4,9 +4,26 @@
  * this file would be the same on every response. The headers below are the fixed ones.
  */
 
+/**
+ * The release, stamped into the bundle at build time for the small print under the menu
+ * (src/components/app-version.tsx). The date is SAST, the day the founder would name; the
+ * commit is Vercel's (or CI's), shortened, and "local" for a build on someone's machine.
+ */
+const buildDate = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Africa/Johannesburg",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+}).format(new Date());
+const buildCommit = (process.env.VERCEL_GIT_COMMIT_SHA || process.env.GITHUB_SHA || "local").slice(0, 7);
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  env: {
+    NEXT_PUBLIC_BUILD_DATE: buildDate,
+    NEXT_PUBLIC_BUILD_COMMIT: buildCommit,
+  },
   // No `X-Powered-By: Next.js` on every response: it tells a scanner what to try first.
   poweredByHeader: false,
   // Keep tracing anchored to this application when a parent folder also has a lockfile.
