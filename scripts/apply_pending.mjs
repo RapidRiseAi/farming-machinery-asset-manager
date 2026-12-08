@@ -41,6 +41,7 @@ const PROBES = {
   // The watchdog also restarts when new sign-ins are refused: the report function and its log.
   // The watchdog's live sign-in probe and its alert emails.
   // Draws priced from their tank, a draw's reading as a reading, SAST days in farm functions.
+  "20261208210000": "select to_regprocedure('app.workshop_link_access_ended()') is not null and to_regprocedure('app.workshop_link_access_warning()') is not null and exists (select 1 from pg_attribute where attrelid = 'public.workshop_links'::regclass and attname = 'access_warned_at' and not attisdropped)",
   "20261208200000": "select to_regprocedure('app.work_request_notify_provider()') is not null and exists (select 1 from pg_trigger where tgname = 'work_requests_notify_provider' and tgrelid = 'public.work_requests'::regclass)",
   "20261208190000": "select to_regprocedure('app.workshop_partner_suggestion()') is not null and to_regclass('public.partners_suggested_workshop_key') is not null and exists (select 1 from pg_trigger where tgname = 'workshops_partner_suggestion' and tgrelid = 'public.workshops'::regclass)",
   "20261208170000": "select to_regclass('public.partner_client_links') is not null and to_regclass('public.partner_client_messages') is not null and to_regprocedure('public.client_link_submit(text,text,text,text,uuid,uuid,text,text,text,integer)') is not null and exists (select 1 from pg_attribute where attrelid = 'public.partner_client_vehicles'::regclass and attname = 'status' and not attisdropped)",

@@ -170,3 +170,21 @@ test("a contractor's new-work notice names the customer, the work and the vehicl
   }
   assert.equal(notificationUrl("work_request_new_partner", { work_request_id: "wr-1" }), "/work/wr-1");
 });
+
+test("a contractor's access notices name the customer and the end, and open the contractor home", () => {
+  for (const lang of LANGS) {
+    const ending = formatNotification("access_ending_partner", { customer: "Karoo Haulage", ends_at: "2026-12-09T14:30:00Z" }, lang);
+    assert.ok(ending.includes("Karoo Haulage") && ending.includes(shortDate("2026-12-09T14:30:00Z", lang)), `ending in ${lang}: ${ending}`);
+    assert.ok(ending.includes("16:30"), `the end is not in South African time in ${lang}: ${ending}`);
+    const ranOut = formatNotification("access_ended_partner", { customer: "Karoo Haulage", ran_out: true }, lang);
+    const ended = formatNotification("access_ended_partner", { customer: "Karoo Haulage", ran_out: false }, lang);
+    for (const text of [ending, ranOut, ended]) {
+      assert.ok(text.includes("Karoo Haulage") && !/\{[a-z_]+\}/.test(text), `unfilled in ${lang}: ${text}`);
+    }
+    assert.notEqual(ranOut, ended, `running out reads the same as being ended in ${lang}`);
+    for (const template of ["access_ending_partner", "access_ended_partner"]) {
+      assert.ok(!notificationTitle(template, lang).startsWith("pushTitle."), `the push title fell through in ${lang}`);
+    }
+  }
+  assert.equal(notificationUrl("access_ended_partner", { farm_id: "f-1" }), "/contractor");
+});

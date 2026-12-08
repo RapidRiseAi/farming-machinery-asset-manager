@@ -1319,6 +1319,9 @@
     "tplWorkInvoiced": "{machine}: faktuur ontvang, {amount}",
     "tplWorkNewPartner": "{customer} het vir jou werk gestuur: {kind} aan {machine}.",
     "tplWorkNewPartnerUrgent": "{customer} het vir jou dringende werk gestuur: {kind} aan {machine}.",
+    "tplAccessEndingPartner": "Jou toegang tot {customer} eindig {when}. Vra hulle vir meer tyd as die werk nie klaar is nie.",
+    "tplAccessRanOutPartner": "Jou toegang tot {customer} het verval. Vra hulle vir 'n nuwe skakel as daar nog werk is.",
+    "tplAccessEndedPartner": "{customer} het jou toegang beëindig.",
     "tplQuoteAwaiting": "{machine}: kwotasie wag op jou goedkeuring, {amount}",
     "tplInvoiceAwaiting": "{machine}: faktuur wag op jou goedkeuring, {amount}",
     "tplAartoNominationDue": "{machine}: nomineer die bestuurder vir boete {notice} voor {deadline}",
@@ -2589,7 +2592,8 @@
     "stock": "Stoor",
     "billing": "Rekening",
     "ai": "AI en stem",
-    "clientMessage": "Van 'n kliënt"
+    "clientMessage": "Van 'n kliënt",
+    "access": "Kliënttoegang"
   },
   "prefs": {
     "title": "Jou waarskuwingvoorkeure",
