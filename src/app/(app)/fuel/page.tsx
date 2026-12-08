@@ -38,6 +38,7 @@ import { FuelIcon, PlusIcon } from "@/components/ui/icons";
 import { DialogActions, DialogFields, DialogForm, DialogSection } from "@/components/ui/dialog-form";
 import { meterReading, num, shortDate, todayLocal } from "@/lib/format";
 import { RequestIdInput } from "@/components/ui/request-id-input";
+import { FuelCost } from "@/components/fuel/fuel-cost";
 
 export const dynamic = "force-dynamic";
 
@@ -49,7 +50,7 @@ type Machine = {
 type Delivery = { id: string; tank_id: string; date: string; litres: number | null; price_per_l_cents: number | null; supplier: string | null; invoice_no: string | null };
 type Issue = {
   id: string; tank_id: string; machine_id: string | null; date: string; litres: number | null;
-  meter_reading: number | null; cost_cents: number | null; activity: string | null;
+  meter_reading: number | null; cost_cents: number | null; cost_estimated?: boolean | null; activity: string | null;
   anomaly_notified_at: string | null; driver_name: string | null; by_user: string | null;
 };
 type Op = { id: string; name: string };
@@ -171,7 +172,7 @@ export default async function FuelPage({
     byFarm(supabase.from("fuel_tanks").select("id, name, capacity_l").is("deleted_at", null).order("name")),
     byFarm(supabase.from("machines").select("id, name, meter_type, status, profile, current_reading, current_reading_date").is("deleted_at", null).order("name")),
     byFarm(supabase.from("fuel_deliveries_visible").select("id, tank_id, date, litres, price_per_l_cents, supplier, invoice_no").is("deleted_at", null).order("date", { ascending: false }).limit(400)),
-    byFarm(supabase.from("fuel_issues_visible").select("id, tank_id, machine_id, date, litres, meter_reading, cost_cents, activity, anomaly_notified_at, driver_name, by_user").is("deleted_at", null).order("date", { ascending: false }).limit(600)),
+    byFarm(supabase.from("fuel_issues_visible").select("id, tank_id, machine_id, date, litres, meter_reading, cost_cents, cost_estimated, activity, anomaly_notified_at, driver_name, by_user").is("deleted_at", null).order("date", { ascending: false }).limit(600)),
     supabase.from("users").select("id, name").eq("active", true).is("deleted_at", null).order("name"),
     // The tank cards, counted in the database from every delivery and draw (20261005122000).
     // The two lists above are capped, and for an operator the draws are only their own
@@ -359,7 +360,7 @@ export default async function FuelPage({
                 {tankField("i_tank", defaultTankId)}
                 {/* Cost is a farm figure: nobody is asked for one they are not shown. */}
                 {costsVisible ? (
-                  <Field label={t("fuel.cost", locale)} htmlFor="i_cost">
+                  <Field label={t("fuel.cost", locale)} htmlFor="i_cost" hint={t("fuel.drawCostHint", locale)}>
                     <Input id="i_cost" name="cost" inputMode="decimal" placeholder="R" />
                   </Field>
                 ) : null}
@@ -714,7 +715,7 @@ export default async function FuelPage({
                         <span className="text-sand-500"> · {i.machine_id ? (machineName.get(i.machine_id) ?? t("fines.unknownVehicle", locale)) : t("fuel.farmLevel", locale)}{i.activity ? ` · ${activityLabel(i.activity, locale)}` : ""}{draweeLabel(i) ? ` · ${draweeLabel(i)}` : ""}</span>
                       </span>
                       <span className="flex shrink-0 flex-wrap items-center gap-2 text-xs text-sand-500">
-                        {costsVisible && i.cost_cents != null ? <span className="tabular-nums">{rands(i.cost_cents)}</span> : null}
+                        {costsVisible && i.cost_cents != null ? <FuelCost cents={i.cost_cents} estimated={i.cost_estimated} locale={locale} /> : null}
                         {i.anomaly_notified_at ? <StatusBadge tone="danger" shape="triangle" label={t("fuel.flagged", locale)} /> : null}
                         <span className="tabular-nums">{shortDate(i.date, locale)}</span>
                       </span>

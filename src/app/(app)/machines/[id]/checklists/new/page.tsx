@@ -83,6 +83,7 @@ export default async function NewMachineChecklistPage({
           templates={templates}
           initialTemplateId={sp.template}
           locale={locale}
+          canCreateTemplates={["owner", "manager", "mechanic", "rr_admin"].includes(profile.role)}
         />
       </Card>
     </PageContainer>

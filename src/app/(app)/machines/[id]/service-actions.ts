@@ -132,8 +132,13 @@ export async function deleteServiceLine(formData: FormData) {
 
 type TemplateLine = { task: string; interval_hours?: number | null; interval_months?: number | null };
 
-/** Apply a service template: insert one plan line per template line, seeding
- *  last-done at the machine's current reading / today. */
+/** Apply a service template: one plan line per template line.
+ *
+ *  Last done is what the person says it was (the dialog asks, both optional). It used to be
+ *  seeded as "done today at the current reading" for every line, which put a service on
+ *  record that never happened (6 Dec 2026 test-farm run). Left empty now, nothing is claimed:
+ *  last done stays empty and the FIRST due point is counted from today's reading and date,
+ *  which the engine keeps as the stored next due until a service is recorded. */
 export async function applyTemplate(formData: FormData) {
   await requireRole(["owner", "manager"]);
   const machineId = String(formData.get("machine_id") ?? "");
@@ -162,6 +167,15 @@ export async function applyTemplate(formData: FormData) {
   // The farm's day: before 02:00 in South Africa the UTC date is still yesterday.
   const today = todayLocal();
   const currentReading = (mach as { current_reading: number | null } | null)?.current_reading ?? null;
+  const givenDate = strOrNull(formData, "last_done_date");
+  const givenReading = numOrNull(formData, "last_done_reading");
+  // A last service cannot be in the future, or above what the meter reads now.
+  if (
+    (givenDate != null && (!/^d{4}-d{2}-d{2}$/.test(givenDate) || givenDate > today)) ||
+    (givenReading != null && (givenReading < 0 || (currentReading != null && givenReading > currentReading)))
+  ) {
+    redirect(withTab(`/machines/${machineId}?error=bad-request`, "servicing"));
+  }
 
   // A task once, even when the template itself names it twice.
   const fresh = lines.filter((l) => {
@@ -173,9 +187,15 @@ export async function applyTemplate(formData: FormData) {
   const rows = fresh.map((l) => {
     const interval_hours = l.interval_hours ?? null;
     const interval_months = l.interval_months ?? null;
-    const last_done_reading = interval_hours != null ? currentReading : null;
-    const last_done_date = interval_months != null ? today : null;
-    const due = nextDue({ interval_hours, interval_months, last_done_reading, last_done_date });
+    const last_done_reading = interval_hours != null ? givenReading : null;
+    const last_done_date = interval_months != null ? givenDate : null;
+    // From the last service when it was given, else from now (a start, not a service).
+    const due = nextDue({
+      interval_hours,
+      interval_months,
+      last_done_reading: last_done_reading ?? currentReading,
+      last_done_date: last_done_date ?? today,
+    });
     return {
       farm_id: farmId,
       machine_id: machineId,

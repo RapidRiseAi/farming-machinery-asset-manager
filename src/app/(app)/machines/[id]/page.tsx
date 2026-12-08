@@ -102,6 +102,7 @@ import { RequestIdInput } from "@/components/ui/request-id-input";
 import { CustomFieldsCard } from "@/components/machines/custom-fields-card";
 import { ManualsCard } from "@/components/machines/manuals-card";
 import { isIsoDate, isUuid } from "@/lib/ids";
+import { FuelCost } from "@/components/fuel/fuel-cost";
 
 type Machine = {
   id: string; farm_id: string; name: string; type: string; make: string | null; model: string | null;
@@ -256,7 +257,7 @@ export default async function MachineDetailPage({
     costsVisible
       ? readAll(() => supabase.from("cost_entries").select("type, amount_cents, occurred_on, machine_id").eq("machine_id", id).is("deleted_at", null))
       : Promise.resolve({ data: [], error: null }),
-    supabase.from("fuel_issues_visible").select("id, date, litres, meter_reading, cost_cents, activity, anomaly_notified_at").eq("machine_id", id).is("deleted_at", null).order("date", { ascending: false }).limit(200),
+    supabase.from("fuel_issues_visible").select("id, date, litres, meter_reading, cost_cents, cost_estimated, activity, anomaly_notified_at").eq("machine_id", id).is("deleted_at", null).order("date", { ascending: false }).limit(200),
     supabase.from("fuel_tanks").select("id, name").is("deleted_at", null).order("name"),
     supabase.from("licences").select("id, type, number, expiry_date, reminder_lead_days, notes").eq("machine_id", id).is("deleted_at", null).order("expiry_date"),
     supabase.from("farms").select("settings").eq("id", machine.farm_id).maybeSingle(),
@@ -293,7 +294,7 @@ export default async function MachineDetailPage({
   const openWatch = watchAll.filter((w) => w.status === "open");
 
   // Fuel & consumption (F4). L/hr or L/100km from this machine's metered draws (0242).
-  type FuelDraw = { id: string; date: string; litres: number | null; meter_reading: number | null; cost_cents: number | null; activity: string | null; anomaly_notified_at: string | null };
+  type FuelDraw = { id: string; date: string; litres: number | null; meter_reading: number | null; cost_cents: number | null; cost_estimated?: boolean | null; activity: string | null; anomaly_notified_at: string | null };
   const fuelDraws = (fuelRes.data as FuelDraw[] | null) ?? [];
   const fuelTanks = (fuelTankRes.data as { id: string; name: string }[] | null) ?? [];
   const fuelConsumption = computeConsumption(fuelDraws, machine.meter_type);
@@ -535,7 +536,7 @@ export default async function MachineDetailPage({
       date: f.date,
       kind: "fuel",
       title: t("machine.evFuel", locale).replace("{litres}", num(Number(f.litres), 0)),
-      sub: [f.activity ? activityLabel(f.activity, locale) : null, costsVisible && f.cost_cents != null ? rands(f.cost_cents) : null].filter(Boolean).join(" · "),
+      sub: [f.activity ? activityLabel(f.activity, locale) : null, costsVisible && f.cost_cents != null ? `${rands(f.cost_cents)}${f.cost_estimated ? ` (${t("fuel.estimated", locale)})` : ""}` : null].filter(Boolean).join(" · "),
       href: `/fuel?machine=${machine.id}`,
     });
   }
@@ -834,6 +835,15 @@ export default async function MachineDetailPage({
               ))}
             </Select>
           </Field>
+          {/* Optional, and never assumed: an empty pair records no service (8 Dec 2026). */}
+          <Field label={t("machine.templateLastServiced", locale)} htmlFor="sl-tpl-ld" hint={t("machine.templateLastHint", locale)}>
+            <Input id="sl-tpl-ld" name="last_done_date" type="date" max={todayYmd} />
+          </Field>
+          {machine.meter_type !== "none" ? (
+            <Field label={`${t("machine.templateLastReading", locale)} (${meterUnit(machine.meter_type, locale)})`} htmlFor="sl-tpl-lr">
+              <Input id="sl-tpl-lr" name="last_done_reading" type="number" step="0.1" min={0} inputMode="decimal" />
+            </Field>
+          ) : null}
         </DialogFields>
         <DialogActions cancelLabel={cancelLabel}>
           <SubmitButton variant="primary">{t("machine.apply", locale)}</SubmitButton>
@@ -1316,7 +1326,7 @@ export default async function MachineDetailPage({
                             </Field>
                           ) : null}
                           {costsVisible ? (
-                            <Field label={t("fuel.cost", locale)} htmlFor="f_cost">
+                            <Field label={t("fuel.cost", locale)} htmlFor="f_cost" hint={t("fuel.drawCostHint", locale)}>
                               <Input id="f_cost" name="cost" inputMode="decimal" placeholder="R" />
                             </Field>
                           ) : null}
@@ -1384,7 +1394,7 @@ export default async function MachineDetailPage({
                           {d.meter_reading != null ? <span className="text-sand-500"> · {readingText(d.meter_reading)}</span> : null}
                         </span>
                         <span className="flex shrink-0 items-center gap-2 text-xs text-sand-500">
-                          {costsVisible && d.cost_cents != null ? <span className="tabular-nums">{rands(d.cost_cents)}</span> : null}
+                          {costsVisible && d.cost_cents != null ? <FuelCost cents={d.cost_cents} estimated={d.cost_estimated} locale={locale} /> : null}
                           {d.anomaly_notified_at ? <Badge tone="danger">{t("fuel.flagged", locale)}</Badge> : null}
                           <span className="tabular-nums">{shortDate(d.date, locale)}</span>
                         </span>

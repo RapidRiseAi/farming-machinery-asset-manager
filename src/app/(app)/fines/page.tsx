@@ -38,7 +38,7 @@ import { ExpiryStatus, FineStatus } from "@/components/ui/status";
 import { TrashIcon } from "@/components/ui/icons";
 import { isIsoDate } from "@/lib/ids";
 
-type MachineRow = { id: string; farm_id: string; name: string; reg_no: string | null; status: string };
+type MachineRow = { id: string; farm_id: string; name: string; reg_no: string | null; status: string; profile: string | null };
 type OperatorRow = { id: string; name: string };
 type FineRow = {
   id: string; machine_id: string; notice_number: string | null; authority: string | null;
@@ -46,7 +46,7 @@ type FineRow = {
   nomination_deadline: string | null; status: string; driver_user_id: string | null; driver_name: string | null;
   notes: string | null; created_at: string;
 };
-type UsageRow = { driver_user_id: string | null; driver_name: string | null; meter_reading: number | null };
+type UsageRow = { driver_user_id: string | null; driver_name: string | null; meter_reading: number | null; occurred_on: string };
 
 /**
  * The one-tap status changes offered in a fine's menu: the steps that usually come next.
@@ -140,7 +140,7 @@ export default async function FinesPage({
 
   let machinesQ = supabase
     .from("machines")
-    .select("id, farm_id, name, reg_no, status")
+    .select("id, farm_id, name, reg_no, status, profile")
     .is("deleted_at", null)
     .order("name");
   if (farmId) machinesQ = machinesQ.eq("farm_id", farmId);
@@ -225,20 +225,36 @@ export default async function FinesPage({
   // chosen offence date. This is the heart of "who was driving vehicle X on date D?".
   const sm = sp.sm && machineById.has(sp.sm) ? sp.sm : null;
   const sd = isIsoDate(sp.sd) ? sp.sd : null;
+  // The day before and after count too (6 Dec 2026 test-farm run): a vehicle logged out the
+  // evening before, or back the next morning, was the same person's, and the exact day alone
+  // often found nobody. The day itself is always preferred; a neighbour is named as such.
   let suggestions: UsageRow[] = [];
+  const shiftDay = (iso: string, days: number) => {
+    const d = new Date(`${iso}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+  };
   if (sm && sd) {
     // Not soft: "nobody logged on that day" is an answer someone nominates a driver from.
     const usage = must(await supabase
       .from("usage_logs")
-      .select("driver_user_id, driver_name, meter_reading")
+      .select("driver_user_id, driver_name, meter_reading, occurred_on")
       .eq("machine_id", sm)
-      .eq("occurred_on", sd)
+      .gte("occurred_on", shiftDay(sd, -1))
+      .lte("occurred_on", shiftDay(sd, 1))
       .is("deleted_at", null)
       .order("created_at", { ascending: false }), "fines:driver-suggestion");
-    suggestions = (usage as UsageRow[] | null) ?? [];
+    const rows = (usage as UsageRow[] | null) ?? [];
+    // Stable: the day itself first, then the day before, then the day after; newest first within each.
+    const rank = (r: UsageRow) => (r.occurred_on === sd ? 0 : r.occurred_on < sd ? 1 : 2);
+    suggestions = rows.map((r, i) => ({ r, i })).sort((a, b) => rank(a.r) - rank(b.r) || a.i - b.i).map((x) => x.r);
   }
   const topSuggestion = suggestions[0] ?? null;
-  const suggestionNames = suggestions.map(driverText).filter((v, i, a) => a.indexOf(v) === i);
+  const suggestionText = (r: UsageRow) =>
+    r.occurred_on === sd
+      ? driverText(r)
+      : `${driverText(r)} (${t(r.occurred_on < (sd ?? "") ? "fines.dayBefore" : "fines.dayAfter", locale)})`;
+  const suggestionNames = suggestions.map(suggestionText).filter((v, i, a) => a.indexOf(v) === i);
   const captureMachine = sm ? machineById.get(sm) ?? null : null;
 
   // Pending nominations (§23) sort to the top, soonest deadline first; the rest by recency.
@@ -466,7 +482,8 @@ export default async function FinesPage({
             <Field label={t("fines.vehicle", locale)} htmlFor="sm" className="min-w-[12rem] flex-1">
               <Select id="sm" name="sm" defaultValue={sm ?? ""} required>
                 <option value="" disabled>{t("fines.selectVehicle", locale)}</option>
-                {machines.map((m) => (
+                {/* Vehicles only: support equipment (a trailer, a sprayer) gets no traffic fine. */}
+                {machines.filter((m) => m.profile !== "equipment").map((m) => (
                   <option key={m.id} value={m.id}>{m.reg_no ? `${m.name} · ${m.reg_no}` : m.name}</option>
                 ))}
               </Select>

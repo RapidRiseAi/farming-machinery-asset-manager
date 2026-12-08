@@ -4,6 +4,7 @@ import { t, localeOf, type Lang } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/client";
 import { CHAT_BODY, CHAT_PAGE, draftKey, readDraft, mergeMessages, type Draft, type ChatRoom, type ChatMessage, type ChatAttachment } from "@/lib/chat/protocol";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Input, controlBase } from "@/components/ui/input";
 import { DialogForm, useDialogForm } from "@/components/ui/dialog-form";
 import { PageHeader } from "@/components/ui/page-header";
@@ -231,6 +232,17 @@ export function ChatRoomClient({id,user,locale}:{id:string;user:string;locale:La
     />
     <TaskState busy={task.busy} error={task.error||readError} locale={locale}/>
     {denied?<p role="alert">{t("chat.accessLost",locale)}</p>:null}
+    {/* While the first page loads: the shape of a conversation, not a blank page for a second
+        or two (6 Dec 2026 test-farm run). */}
+    {!room&&!denied&&!readError?<section role="status" aria-live="polite" className="-mx-4 min-w-0 rounded-none bg-surface-sunken px-3 py-4 sm:mx-0 sm:rounded-3xl sm:px-5">
+      <span className="sr-only">{t("common.loading",locale)}</span>
+      <div className="flex flex-col gap-3">
+        <div className="flex items-start gap-2"><Skeleton className="h-8 w-8 shrink-0 rounded-full"/><Skeleton className="h-12 w-3/5 rounded-2xl"/></div>
+        <div className="flex justify-end"><Skeleton className="h-10 w-2/5 rounded-2xl"/></div>
+        <div className="flex items-start gap-2"><Skeleton className="h-8 w-8 shrink-0 rounded-full"/><Skeleton className="h-16 w-1/2 rounded-2xl"/></div>
+        <div className="flex justify-end"><Skeleton className="h-10 w-1/3 rounded-2xl"/></div>
+      </div>
+    </section>:null}
     {room?<>
       {filter?<Button variant="secondary" onClick={()=>{setFilter("");setSearch("");}}>{t("chat.clearSearch",locale)}</Button>:null}
       {/* The conversation sits on its own sunken ground, so the bubbles read as a conversation

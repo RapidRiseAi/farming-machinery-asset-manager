@@ -50,6 +50,7 @@ export function ChecklistForm({
   templates,
   initialTemplateId,
   locale,
+  canCreateTemplates = true,
 }: {
   machineId: string;
   farmId: string;
@@ -58,6 +59,8 @@ export function ChecklistForm({
   templates: FormTemplate[];
   initialTemplateId?: string;
   locale: Lang;
+  /** Owners, managers and mechanics make checklists; a driver is told whom to ask instead. */
+  canCreateTemplates?: boolean;
 }) {
   const router = useRouter();
   const [templateId, setTemplateId] = useState(initialTemplateId ?? templates[0]?.id ?? "");
@@ -244,7 +247,7 @@ export function ChecklistForm({
   if (templates.length === 0) {
     return (
       <p className="rounded-lg border border-dashed border-sand-300 p-4 text-sm text-sand-600">
-        {t("checklists.noTemplatesForMachine", locale)}
+        {t(canCreateTemplates ? "checklists.noTemplatesForMachine" : "checklists.noTemplatesAskManager", locale)}
       </p>
     );
   }

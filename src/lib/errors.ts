@@ -142,6 +142,9 @@ const CODE_KEYS: Record<string, string> = {
   "job-return-reason": "errors.jobReturnReason",
   "job-assignee-invalid": "errors.jobAssigneeInvalid",
   "job-meter-decreased": "errors.jobMeterDecreased",
+  // record_meter_reading and record_fuel_issue (20261208120000): a reading for today or later
+  // that is lower than the machine already reads. Raised in the database's own words.
+  "a-currentnewer-meter-reading-cannot-decrease-the-machines-reading": "errors.meterDecreased",
   "job-invalid-line": "errors.jobInvalidLine",
   "job-line-description": "errors.jobLineDescription",
   "job-line-quantity": "errors.jobLineQuantity",

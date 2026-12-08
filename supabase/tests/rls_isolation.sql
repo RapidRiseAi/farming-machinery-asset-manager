@@ -916,10 +916,19 @@ do $$ declare v bigint; begin
   select count(*) into v from cost_entries
     where source_type = 'fuel_issue' and machine_id = 'aaf20000-0000-0000-0000-000000000001' and deleted_at is null;
   if v <> 5 then raise exception 'FUEL SYNC FAIL: expected 5 issue cost entries, got %', v; end if;
-  -- Farm A fuel total = Σ issue costs (630000), NOT Σ issues + delivery(1 800 000): once.
+  -- Farm A fuel total = Σ the costs of the draws, NOT Σ draws + delivery (1 800 000): once.
+  -- Since 20261208120000 an UNPRICED draw elsewhere on Farm A is priced from the tank
+  -- delivery (it was R0 before), so the farm total is read from the draws, and these five
+  -- typed draws are pinned on their own machine.
   select coalesce(sum(amount_cents), 0) into v from cost_entries
     where type = 'fuel' and farm_id = '11111111-1111-1111-1111-111111111111' and deleted_at is null;
-  if v <> 630000 then raise exception 'FUEL ONCE FAIL: farm fuel in ledger = % (expected 630000, proving no delivery double-count)', v; end if;
+  if v <> (select coalesce(sum(cost_cents), 0) from fuel_issues
+            where farm_id = '11111111-1111-1111-1111-111111111111' and deleted_at is null) then
+    raise exception 'FUEL ONCE FAIL: farm fuel in ledger = % is not the total of the draws (a delivery double-count?)', v;
+  end if;
+  select coalesce(sum(amount_cents), 0) into v from cost_entries
+    where type = 'fuel' and machine_id = 'aaf20000-0000-0000-0000-000000000001' and deleted_at is null;
+  if v <> 630000 then raise exception 'FUEL ONCE FAIL: Fuel A in ledger = % (expected 630000)', v; end if;
 end $$;
 
 -- (b) app.machine_tco includes the issued fuel (machine has only fuel costs → 630000).

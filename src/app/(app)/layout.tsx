@@ -707,7 +707,7 @@ export default async function AppLayout({
   const sheetLabel = "flex-1 text-left text-base font-medium text-ink";
   const sheetIcon = "shrink-0 text-xl text-ink-muted";
   const signOutSlot = (
-    <div className="flex flex-col">
+    <div className="flex flex-col gap-1">
       <Link href="/account" className={`focus-ring ${sheetRow} hover:bg-surface-sunken`}>
         <SettingsIcon className={sheetIcon} aria-hidden />
         <span className={sheetLabel}>{accountPrefsLabel}</span>
@@ -723,10 +723,20 @@ export default async function AppLayout({
         <ThemeToggle label={themeLabel} labels={themeLabels} />
       </div>
       {/* Text size one tap from anywhere (3 Dec 2026), not only on /account. */}
-      <div className={sheetRow}>
-        <TextSizeIcon className={sheetIcon} aria-hidden />
-        <span className={sheetLabel}>{t("account.textSize", locale)}</span>
-        <TextSizeControl compact label={t("account.textSize", locale)} labels={textSizeLabels} />
+      {/* Two lines on purpose: the four sizes need ~190px, and beside the label on a 360px
+          phone "Text size" broke over two lines (measured live, 8 Dec 2026). The label keeps
+          the shared icon column; the control sits under it (ml-8 = icon 20 + gap 12). */}
+      <div className="flex flex-col gap-2 px-3 py-2">
+        <div className="flex items-center gap-3">
+          <TextSizeIcon className={sheetIcon} aria-hidden />
+          <span className={sheetLabel}>{t("account.textSize", locale)}</span>
+        </div>
+        <TextSizeControl
+          compact
+          label={t("account.textSize", locale)}
+          labels={textSizeLabels}
+          className="ml-8 w-[calc(100%-2rem)] [&>button]:flex-1"
+        />
       </div>
       <AssistantSafeSignOutForm action={signOut} locale={locale}>
         <SubmitButton look="plain" className={`focus-ring ${sheetRow} hover:bg-surface-sunken`}>
