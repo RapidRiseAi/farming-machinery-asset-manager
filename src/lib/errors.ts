@@ -320,6 +320,8 @@ const CODE_KEYS: Record<string, string> = {
   "partner-connected": "errors.partnerConnected",
   "partner-no-login": "errors.partnerNoLogin",
   "partner-not-connected": "errors.partnerNotConnected",
+  "client-link-unavailable": "errors.clientLinkUnavailable",
+  "client-link-closed": "errors.clientLinkClosed",
   "application-missing": "errors.applicationMissing",
   "application-email-taken": "errors.applicationEmailTaken",
   "application-failed": "errors.applicationFailed",

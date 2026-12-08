@@ -5,7 +5,7 @@ change the table in code and regenerate; `src/lib/limits-catalogue.test.ts` fail
 Media sizes are decimal (1 MB = 1,000,000 bytes) unless a limit says MiB. docs/LIMITS.md explains
 the reasoning, the provider facts and how files travel.
 
-80 limits. "Shown" means the limit is stated to customers (help, plan pages, error messages).
+81 limits. "Shown" means the limit is stated to customers (help, plan pages, error messages).
 
 ## Commercial limits (what a plan or decision promises)
 
@@ -87,6 +87,7 @@ the reasoning, the provider facts and how files travel.
 | `functionBodyMaxBytes` | 4.5 MB (4 500 000 bytes) |  | Vercel Functions limits (page dated 2026-08-24): 4.5 MB request or response body. |
 | `legacyMultipartMaxBytes` | 4.4 MB (4 400 000 bytes) |  | Under Vercel's 4.5 MB with room for the form fields around the file. |
 | `serverActionBodyMaxBytes` | 4.5 MB (4 500 000 bytes) |  | Server actions sit behind the same Vercel 4.5 MB body limit; a larger Next setting promises nothing. |
+| `clientPageUploadMaxBytes` | 4 MB (4 000 000 bytes) | yes | A client's file from their page passes one server action, under Vercel's 4.5 MB body with room for the form; photos are shrunk in the browser first. |
 | `hearingClipMaxBytes` | 2 MB (2 000 000 bytes) |  | The instant hearing posts WAV through a function (Vercel 4.5 MB); a longer clip uses the upload pipeline. |
 | `instantClipMaxMs` | 1 minutes |  | One minute of 16 kHz WAV is 1.92 MB, the most the instant hearing can post through a function. |
 | `whatsappImageMaxBytes` | 5 MB (5 000 000 bytes) | yes | Meta's WhatsApp image limit: 5 MB (JPEG, PNG, static WebP). |

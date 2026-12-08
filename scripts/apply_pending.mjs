@@ -41,6 +41,7 @@ const PROBES = {
   // The watchdog also restarts when new sign-ins are refused: the report function and its log.
   // The watchdog's live sign-in probe and its alert emails.
   // Draws priced from their tank, a draw's reading as a reading, SAST days in farm functions.
+  "20261208170000": "select to_regclass('public.partner_client_links') is not null and to_regclass('public.partner_client_messages') is not null and to_regprocedure('public.client_link_submit(text,text,text,text,uuid,uuid,text,text,text,integer)') is not null and exists (select 1 from pg_attribute where attrelid = 'public.partner_client_vehicles'::regclass and attname = 'status' and not attisdropped)",
   "20261208150000": "select to_regprocedure('app.expire_partner_access()') is not null and exists (select 1 from pg_attribute where attrelid = 'public.workshop_links'::regclass and attname = 'access_until' and not attisdropped) and exists (select 1 from pg_attribute where attrelid = 'public.workshops'::regclass and attname = 'partner_approved_at' and not attisdropped)",
   "20261208120000": "select to_regprocedure('app.fuel_tank_price(uuid,date)') is not null and exists (select 1 from pg_attribute where attrelid = 'public.meter_readings'::regclass and attname = 'source_fuel_issue_id' and not attisdropped)",
   "20261208090000": "select to_regprocedure('app.api_watchdog_alert(text,text)') is not null and to_regprocedure('app.uptime_monitor_tidy()') is not null",

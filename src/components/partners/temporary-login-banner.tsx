@@ -14,9 +14,9 @@ export function TemporaryLoginBanner({ locale }: { locale: Lang }) {
     <div
       role="note"
       data-temporary-login=""
-      className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-brand-200 bg-brand-tint/40 px-4 py-3"
+      className="mb-5 flex flex-col items-start gap-3 rounded-xl border border-brand-200 bg-brand-tint/40 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
     >
-      <p className="min-w-0 flex-1 text-sm text-sand-700">
+      <p className="min-w-0 text-sm text-sand-700 sm:flex-1">
         <span className="font-semibold text-sand-900">{t("contractor.tempTitle", locale)}</span>{" "}
         {t("contractor.tempBody", locale)
           .replace("{days}", String(CONTRACTOR_MAX_DAYS))

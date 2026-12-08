@@ -148,6 +148,27 @@ export default async function ContractorDashboardPage({
       return { farmId: a.farm_id, name: farm?.name ?? "-", until: a.access_until as string, left: daysLeft(a.access_until) ?? 0 };
     });
 
+  // What clients sent from their pages and nobody has dealt with yet (20261208170000). must:
+  // unread, a question would sit unanswered with nothing on the dashboard to say so.
+  const clientMsgData = must(
+    await supabase
+      .from("partner_client_messages")
+      .select("id, client_id, kind, created_at, partner_clients(name)")
+      .eq("workshop_id", profile.workshop_id!)
+      .is("handled_at", null)
+      .order("created_at", { ascending: false })
+      .limit(50),
+    "contractor:client-messages",
+  );
+  type ClientMsgRow = { id: string; client_id: string; kind: string; created_at: string; partner_clients: { name: string } | { name: string }[] | null };
+  const clientInbox = new Map<string, { name: string; count: number; latest: string }>();
+  for (const m of (clientMsgData as ClientMsgRow[] | null) ?? []) {
+    const c = Array.isArray(m.partner_clients) ? (m.partner_clients[0] ?? null) : m.partner_clients;
+    const seen = clientInbox.get(m.client_id);
+    if (seen) seen.count += 1;
+    else clientInbox.set(m.client_id, { name: c?.name ?? "-", count: 1, latest: m.created_at });
+  }
+
   const farmIds = [...new Set(all.map((r) => r.farm_id))];
   const machineIds = [...new Set(all.map((r) => r.machine_id))];
 
@@ -390,6 +411,27 @@ export default async function ContractorDashboardPage({
 
       {/* Other contractor screens send a missing workshop here (?error=no-workshop). */}
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
+
+      {/* What clients sent from their own pages, waiting for the partner. */}
+      {clientInbox.size > 0 ? (
+        <Card data-client-inbox="">
+          <CardHeader><CardTitle>{t("contractor.clientInboxTitle", locale)}</CardTitle></CardHeader>
+          <ul className="flex flex-col divide-y divide-sand-100">
+            {[...clientInbox.entries()].slice(0, 8).map(([clientId, c]) => (
+              <li key={clientId} className="py-2 first:pt-0 last:pb-0">
+                <Link href={`/contractor/clients/${clientId}#client-messages`} className="focus-ring flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 rounded-md hover:underline">
+                  <span className="min-w-0 break-words font-medium text-sand-900">{c.name}</span>
+                  <span className="text-sm text-sand-600">
+                    {(c.count === 1 ? t("contractor.clientInboxOne", locale) : t("contractor.clientInboxMany", locale).replace("{n}", String(c.count)))}
+                    {" · "}
+                    {relativeDate(c.latest, locale)}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ) : null}
 
       {/* When each farm's access ends. A farm renews it; the contractor only needs to know. */}
       {accessEnds.length > 0 ? (
