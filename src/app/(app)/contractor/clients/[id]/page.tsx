@@ -21,6 +21,14 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
 import { TrashIcon, PlusIcon, PhoneIcon, ChatIcon, MailIcon } from "@/components/ui/icons";
 import { isUuid } from "@/lib/ids";
+import { createServiceClient } from "@/lib/supabase/service";
+import { captureError } from "@/lib/observability";
+import { readFreshClientLink } from "@/lib/client-link-cookie";
+import { ActionMenu } from "@/components/ui/action-menu";
+import {
+  ClientMessagesCard, ClientPageLinkCard, VehicleStatusBadge, VehicleStatusDialog,
+  type ClientLinkRow, type ClientMessage,
+} from "./client-page-cards";
 import {
   updateClientRecord, removeClientRecord, addClientVehicle,
   removeClientVehicle, requestClientLink, syncClientVehicles,
@@ -50,7 +58,10 @@ type Vehicle = {
   id: string; name: string; make: string | null; model: string | null;
   reg_no: string | null; serial_no: string | null; year: number | null;
   notes: string | null; machine_id: string | null;
+  status: string | null; status_note: string | null; status_updated_at: string | null;
 };
+
+type MessageRow = Omit<ClientMessage, "fileUrl" | "vehicleName" | "documentNumber">;
 
 export default async function PartnerClientPage({
   params,
@@ -83,7 +94,7 @@ export default async function PartnerClientPage({
   const results = await Promise.all([
     supabase
       .from("partner_client_vehicles")
-      .select("id, name, make, model, reg_no, serial_no, year, notes, machine_id")
+      .select("id, name, make, model, reg_no, serial_no, year, notes, machine_id, status, status_note, status_updated_at")
       .eq("client_id", id)
       .is("deleted_at", null)
       .order("name"),
@@ -96,10 +107,28 @@ export default async function PartnerClientPage({
       p_workshop: profile.workshop_id,
       p_client: id,
     }),
+    // The client's own page (20261208170000): the open link, and what they sent from it.
+    supabase
+      .from("partner_client_links")
+      .select("id, expires_at, revoked_at, last_viewed_at, created_at")
+      .eq("client_id", id)
+      .is("revoked_at", null)
+      .gt("expires_at", new Date().toISOString())
+      .order("created_at", { ascending: false })
+      .limit(1),
+    supabase
+      .from("partner_client_messages")
+      .select("id, kind, body, sender_name, vehicle_id, document_id, file_name, file_path, read_at, handled_at, created_at")
+      .eq("client_id", id)
+      .order("created_at", { ascending: false })
+      .limit(50),
   ]);
   // A failed read showed no vehicles to copy and hid the over-limit warning.
   mustAll(results, "contractor-client:detail");
-  const [{ data: vData }, { data: farmData }, { data: expData }] = results;
+  const [{ data: vData }, { data: farmData }, { data: expData }, { data: linkData }, { data: msgData }] = results;
+  const link = ((linkData ?? []) as ClientLinkRow[])[0] ?? null;
+  const freshUrl = await readFreshClientLink(id);
+  const messages = await clientMessages(supabase, id, (msgData ?? []) as MessageRow[], (vData ?? []) as Vehicle[]);
 
   const vehicles = (vData ?? []) as Vehicle[];
   const farm = farmData as { id: string; name: string } | null;
@@ -131,6 +160,7 @@ export default async function PartnerClientPage({
       <Flash tone="error" message={sp.error === "already-synced" ? t("clients.alreadySynced", locale) : errorMessage(sp.error, locale)} />
       <Flash tone="success" message={sp.saved || sp.added ? t("ui.saved", locale) : undefined} />
       <Flash tone="success" message={sp.asked ? t("clients.askedFlash", locale) : undefined} />
+      <Flash tone="success" message={sp.link === "made" ? t("clientPage.madeFlash", locale) : sp.link === "ended" ? t("clientPage.endedFlash", locale) : undefined} />
       <Flash tone="success" message={sp.connected ? t("clients.connectedFlash", locale) : undefined} />
       {/* A partial copy is a warning, not a success: the offer stays open and the rest
           are still waiting, so saying "done" would be a lie. */}
@@ -442,13 +472,15 @@ export default async function PartnerClientPage({
                 {v.machine_id ? (
                   <Badge tone="ok">{t("clients.inFleet", locale)}</Badge>
                 ) : null}
+                <VehicleStatusBadge status={v.status} locale={locale} />
                 <span className="ml-auto">
+                  <ActionMenu title={v.name} label={t("common.actions", locale)} closeLabel={t("ui.close", locale)}>
+                  <VehicleStatusDialog locale={locale} clientId={client.id} vehicle={v} />
                   <ConfirmDialog
                     action={removeClientVehicle}
                     triggerLabel={t("common.remove", locale)}
                     triggerIcon={<TrashIcon />}
-                    triggerVariant="ghost"
-                    triggerSize="sm"
+                    triggerLook="menuItem"
                     title={t("clients.removeVehicle", locale)}
                     intro={v.name}
                     confirmLabel={t("common.remove", locale)}
@@ -458,7 +490,9 @@ export default async function PartnerClientPage({
                     <input type="hidden" name="client_id" value={client.id} />
                     <input type="hidden" name="vehicle_id" value={v.id} />
                   </ConfirmDialog>
+                  </ActionMenu>
                 </span>
+                {v.status_note ? <p className="w-full text-sm text-sand-600">{v.status_note}</p> : null}
               </li>
             ))}
           </ul>
@@ -467,6 +501,17 @@ export default async function PartnerClientPage({
         )}
 
       </Card>
+
+      <ClientPageLinkCard
+        locale={locale}
+        clientId={client.id}
+        clientName={client.name}
+        link={link}
+        freshUrl={freshUrl}
+        whatsapp={client.whatsapp}
+        email={client.email}
+      />
+      <ClientMessagesCard locale={locale} clientId={client.id} messages={messages} />
 
       <div>
         <ConfirmDialog
@@ -488,4 +533,49 @@ export default async function PartnerClientPage({
       </div>
     </PageContainer>
   );
+}
+
+/**
+ * What the client sent, ready to show: the vehicle and document named, and a ten-minute link
+ * to any file. The rows were read through the partner's own login, so every path here is one
+ * of theirs before the service role signs it. Opening the page marks them read.
+ */
+async function clientMessages(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  clientId: string,
+  rows: MessageRow[],
+  vehicles: Vehicle[],
+): Promise<ClientMessage[]> {
+  if (rows.length === 0) return [];
+  const docIds = [...new Set(rows.map((r) => r.document_id).filter((x): x is string => !!x))];
+  const paths = rows.map((r) => r.file_path).filter((x): x is string => !!x);
+  const [docs, signed] = await Promise.all([
+    docIds.length
+      ? supabase.from("partner_documents").select("id, number").in("id", docIds)
+      : Promise.resolve({ data: [] as { id: string; number: string }[], error: null }),
+    paths.length
+      ? createServiceClient().storage.from("partner-docs").createSignedUrls(paths, 600)
+      : Promise.resolve({ data: [] as { path: string | null; signedUrl: string }[], error: null }),
+  ]);
+  if (docs.error) captureError(docs.error, { where: "contractor-client:message-documents" });
+  if (signed.error) captureError(signed.error, { where: "contractor-client:message-files" });
+  const docNumber = new Map(((docs.data ?? []) as { id: string; number: string }[]).map((d) => [d.id, d.number]));
+  const fileUrl = new Map(((signed.data ?? []) as { path: string | null; signedUrl: string }[])
+    .filter((x) => x.path && x.signedUrl).map((x) => [x.path as string, x.signedUrl]));
+  const vehicleName = new Map(vehicles.map((v) => [v.id, v.name]));
+
+  if (rows.some((r) => !r.read_at)) {
+    const { error } = await supabase
+      .from("partner_client_messages")
+      .update({ read_at: new Date().toISOString() })
+      .eq("client_id", clientId)
+      .is("read_at", null);
+    if (error) captureError(error, { where: "contractor-client:mark-read" });
+  }
+  return rows.map((r) => ({
+    ...r,
+    fileUrl: r.file_path ? fileUrl.get(r.file_path) ?? null : null,
+    vehicleName: r.vehicle_id ? vehicleName.get(r.vehicle_id) ?? null : null,
+    documentNumber: r.document_id ? docNumber.get(r.document_id) ?? null : null,
+  }));
 }

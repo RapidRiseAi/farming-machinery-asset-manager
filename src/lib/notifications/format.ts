@@ -217,6 +217,12 @@ export function formatNotification(
       return fill("notifications.tplQuoteDeclinedPartner", locale, {
         number: String(p.number ?? ""), reason: String(p.reason ?? ""),
       });
+    // A client wrote from their page with the partner (20261208170000).
+    case "client_message_partner":
+      return fill("notifications.tplClientMessagePartner", locale, {
+        client: String(p.client ?? ""),
+        kind: p.kind ? t(`clientMessageKind.${p.kind}`, locale).toLowerCase() : "",
+      });
     case "payment_claimed_partner":
       return fill("notifications.tplPaymentClaimedPartner", locale, {
         number: String(p.number ?? ""), reference: String(p.reference ?? ""), amount: rands(p.amount as number),
@@ -441,6 +447,8 @@ export function notificationTitle(template: string, locale: Lang): string {
           ? "driverCredential"
         : template === "claim_outstanding"
           ? "claim"
+        : template === "client_message_partner"
+          ? "clientMessage"
         : template.startsWith("fault_")
           ? "fault"
           : template.startsWith("job_")
@@ -480,6 +488,9 @@ export function notificationUrl(template: string, payload: NotePayload): string 
     p.work_request_id
   )
     return `/work/${p.work_request_id}`;
+  // What a client sent from their page opens that client, where the partner reads it.
+  if (template === "client_message_partner" && typeof p.client_id === "string" && /^[0-9a-f-]{36}$/i.test(p.client_id))
+    return `/contractor/clients/${p.client_id}#client-messages`;
   // Anything that names a document opens that document, the partner-side reminders and
   // the customer's answers from the emailed link included.
   if (p.document_id) return `/documents/${p.document_id}`;
