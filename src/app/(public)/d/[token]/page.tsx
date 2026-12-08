@@ -21,6 +21,7 @@ import { publicDocumentUrl, siteUrl } from "@/lib/public-url";
 import { DownloadLink } from "@/components/ui/download-link";
 import { downloadLabels } from "@/lib/interaction-labels";
 import { LeavingForm } from "@/components/ui/leaving-form";
+import { JoinPromo } from "@/components/join-promo";
 
 export const dynamic = "force-dynamic";
 
@@ -346,6 +347,7 @@ export default async function PublicDocumentPage({
         {brand.phone ? <p>{t("pubDoc.questions", locale)} {brand.phone}</p> : null}
         <p className="mt-1">{brand.footer ?? brand.name}</p>
       </footer>
+      <JoinPromo locale={locale} />
     </main>
   );
 }

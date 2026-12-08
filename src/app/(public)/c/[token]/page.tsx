@@ -9,7 +9,6 @@ import { rands } from "@/lib/money";
 import { dateTime, shortDate } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { deviceLocale } from "@/lib/locale";
-import { APP_NAME } from "@/lib/env";
 import { captureError } from "@/lib/observability";
 import { DeviceLanguageSwitcher } from "@/components/ui/device-language-switcher";
 import { Field } from "@/components/ui/field";
@@ -19,7 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Flash } from "@/components/ui/flash";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
+import { JoinPromo } from "@/components/join-promo";
 import { sendFromClientPage } from "./actions";
 import { ClientFileInput } from "./file-input";
 import { MB } from "@/lib/limits";
@@ -93,7 +92,7 @@ export default async function ClientPage({
       </div>
     </header>
   );
-  const promo = <JoinFooter locale={locale} />;
+  const promo = <JoinPromo locale={locale} />;
 
   if (closed) {
     return (
@@ -275,21 +274,5 @@ export default async function ClientPage({
       </footer>
       {promo}
     </main>
-  );
-}
-
-/**
- * Every temporary way in shows what FLEETWISE is (founder, 8 Dec 2026). Quiet, at the foot of
- * the page, under everything the client came for.
- */
-function JoinFooter({ locale }: { locale: Parameters<typeof t>[1] }) {
-  return (
-    <aside className="rounded-xl border border-sand-200 bg-sand-50 p-4 text-sm text-sand-700" data-join-promo="">
-      <p className="font-semibold text-sand-900">{t("clientView.joinTitle", locale).replaceAll("{app}", () => APP_NAME)}</p>
-      <p className="mt-1">{t("clientView.joinBody", locale).replaceAll("{app}", () => APP_NAME)}</p>
-      <Link href="/signup" className={`${buttonVariants({ variant: "secondary", size: "sm" })} mt-3`}>
-        {t("clientView.joinCta", locale)}
-      </Link>
-    </aside>
   );
 }
