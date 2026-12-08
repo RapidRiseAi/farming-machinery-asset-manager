@@ -74,6 +74,12 @@ Supabase auth shim, applies every migration in order, then runs the RLS isolatio
 
 ## Current state
 
+**Release update, 2026-12-08:** production is `de35645` (CI `48139453912` green), every
+migration through `20261208230000` applied: partner access that ends, client view pages,
+suggested FLEETWISE partners, the partner notices and "Ask for more time". Details and what
+was measured live: `docs/BUILD_LOG.md`, "8 December 2026 (afternoon)". The paragraphs below
+are older snapshots.
+
 **Release update, 2026-10-16:** production runtime is `c9e4fe4`, including the WhatsApp
 text pilot and dedicated scheduler authentication; CI `38875082906` passed and Vercel
 reported Ready. The minute scheduler is active and HTTP-verified. The production flag
@@ -232,6 +238,11 @@ will bite again.
 - **`pnpm db:check`** applies every migration and suite to PGlite (fresh database per suite)
   when there is no psql. Four non-billing suites fail there on a stubbed `digest()`, run it
   on a clean checkout before blaming your change for a failure.
+- **CI runs every suite in ONE database, one after another; `db:check` gives each its own.**
+  A check over the whole table (`exists (... where template = 'x')`) passes on PGlite and fails
+  on CI on rows an earlier suite left behind, and the CI run then stops, so every suite after
+  it goes unrun. Scope every assertion to the suite's own fixture ids, and give each suite its
+  own id prefix (8 Dec 2026, `work_request_partner_notice.sql`).
 - **Three test layers all miss reachability.** The TS tests mock the Supabase client, so they
   assert *arguments* and never whether a function exists; `db:test` does not call the
   database the way the app does; the build only compiles a string. **`pnpm ui:check` is the
