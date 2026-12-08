@@ -27,7 +27,10 @@ import { ActionMenu } from "@/components/ui/action-menu";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
 import { CopyButton, CopyField } from "./copy-field";
 import {
+  AccessDurationField,
   PartnerAccessDialog,
+  PartnerAccessDurationDialog,
+  PartnerAccessEnd,
   PartnerAccessSummary,
   PartnerDisconnect,
   PartnerInviteGrants,
@@ -57,6 +60,7 @@ type WorkshopBrief = {
   whatsapp: string | null;
   email: string | null;
   area: string | null;
+  partner_approved_at: string | null;
 };
 
 const KINDS = [
@@ -206,7 +210,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
     ? must(
         await supabase
           .from("workshop_links")
-          .select("workshop_id, farm_id, status, created_at, workshops(id, name, trading_name, kind, phone, whatsapp, email, area)")
+          .select("workshop_id, farm_id, status, created_at, workshops(id, name, trading_name, kind, phone, whatsapp, email, area, partner_approved_at)")
           .eq("status", "pending")
           .eq("farm_id", viewingFarmId)
           .is("deleted_at", null),
@@ -221,7 +225,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
     ? must(
         await supabase
           .from("workshop_links")
-          .select("workshop_id, farm_id, see_all_vehicles, see_service_history, see_costs, see_team, workshops(id, name, trading_name)")
+          .select("workshop_id, farm_id, see_all_vehicles, see_service_history, see_costs, see_team, access_until, workshops(id, name, trading_name, partner_approved_at)")
           .eq("status", "active")
           .eq("farm_id", viewingFarmId)
           .is("deleted_at", null),
@@ -258,10 +262,12 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
     inviteByPartner.set(row.partner_id, row);
   }
 
+  type ShopName = { name: string; trading_name: string | null; partner_approved_at: string | null };
   const accessRows: PartnerAccess[] = ((accessData ?? []) as unknown as {
     workshop_id: string; farm_id: string;
     see_all_vehicles: boolean; see_service_history: boolean; see_costs: boolean; see_team: boolean;
-    workshops: { name: string; trading_name: string | null } | { name: string; trading_name: string | null }[] | null;
+    access_until: string | null;
+    workshops: ShopName | ShopName[] | null;
   }[]).map((r) => {
     const w = Array.isArray(r.workshops) ? (r.workshops[0] ?? null) : r.workshops;
     return {
@@ -272,6 +278,8 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
       see_service_history: r.see_service_history,
       see_costs: r.see_costs,
       see_team: r.see_team,
+      access_until: r.access_until,
+      approved: !!w?.partner_approved_at,
     };
   }).filter((r) => r.name);
 
@@ -322,6 +330,8 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
       ? t("partners.removedFlash", locale)
       : sp.saved === "access"
         ? t("access.saved", locale)
+        : sp.saved === "access-until"
+          ? t("access.savedDuration", locale)
         : sp.saved
           ? t("ui.saved", locale)
           : sp.cancelled
@@ -409,6 +419,9 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
           <PartnerInviteGrants locale={locale} idPrefix="ga" />
         </DialogFields>
         <p className="mt-3 text-sm text-sand-500">{t("access.neverPartners", locale)}</p>
+        <DialogFields columns={1} className="mt-4">
+          <AccessDurationField locale={locale} id="ga_access_days" />
+        </DialogFields>
         <DialogActions cancelLabel={cancelLabel}>
           <SubmitButton variant="primary" leftIcon={<LinkIcon className="text-base" />}>
             {t("partners.makeLink", locale)}
@@ -591,6 +604,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="min-w-0 break-words font-medium text-sand-900">{r.shop!.trading_name || r.shop!.name}</span>
                   <Badge tone="neutral">{t(`partnerKind.${r.shop!.kind}`, locale)}</Badge>
+                  {r.shop!.partner_approved_at ? <Badge tone="info">{t("partners.fleetwisePartner", locale)}</Badge> : null}
                   {r.shop!.area ? <span className="text-sm text-sand-500">{r.shop!.area}</span> : null}
                 </div>
                 <p className="break-words text-sm text-sand-600">
@@ -616,6 +630,11 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
                   >
                     <input type="hidden" name="workshop_id" value={r.workshop_id} />
                     <input type="hidden" name="farm_id" value={r.farm_id} />
+                    <AccessDurationField
+                      locale={locale}
+                      id={`ap_${r.workshop_id}_access_days`}
+                      approved={!!r.shop!.partner_approved_at}
+                    />
                   </ConfirmDialog>
                   <form action={declineLinkRequest}>
                     <input type="hidden" name="workshop_id" value={r.workshop_id} />
@@ -658,9 +677,11 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
                         {connected ? (
                           <Badge tone="ok">{t("partners.connected", locale)}</Badge>
                         ) : null}
+                        {access?.approved ? <Badge tone="info">{t("partners.fleetwisePartner", locale)}</Badge> : null}
                       </div>
                       {p.area ? <p className="mt-0.5 text-xs text-sand-500">{p.area}</p> : null}
                       {access ? <PartnerAccessSummary access={access} locale={locale} className="mt-1 text-sm text-sand-600" /> : null}
+                      {access ? <PartnerAccessEnd access={access} locale={locale} className="text-sm text-sand-600" /> : null}
                       {invite ? (
                         <p className="mt-1 break-words text-sm text-sand-600">
                           {invite.redeemed_at
@@ -720,6 +741,9 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
                                 <PartnerInviteGrants locale={locale} idPrefix={`iv_${p.id}`} />
                               </DialogFields>
                               <p className="mt-3 text-sm text-sand-500">{t("access.neverPartners", locale)}</p>
+                              <DialogFields columns={1} className="mt-4">
+                                <AccessDurationField locale={locale} id={`iv_${p.id}_access_days`} />
+                              </DialogFields>
                               <DialogActions cancelLabel={cancelLabel}>
                                 <SubmitButton variant="primary" leftIcon={<LinkIcon className="text-base" />}>
                                   {t("partners.makeLink", locale)}
@@ -746,6 +770,10 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
 
                         {access ? (
                           <PartnerAccessDialog access={access} locale={locale} closeLabel={closeLabel} cancelLabel={cancelLabel} />
+                        ) : null}
+
+                        {access ? (
+                          <PartnerAccessDurationDialog access={access} locale={locale} closeLabel={closeLabel} cancelLabel={cancelLabel} />
                         ) : null}
 
                         {canEditRow(p) ? (
@@ -839,11 +867,14 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="min-w-0 break-words font-semibold text-sand-900">{a.name}</span>
                     <Badge tone="ok">{t("partners.connected", locale)}</Badge>
+                    {a.approved ? <Badge tone="info">{t("partners.fleetwisePartner", locale)}</Badge> : null}
                   </div>
                   <PartnerAccessSummary access={a} locale={locale} className="mt-1 text-sm text-sand-600" />
+                  <PartnerAccessEnd access={a} locale={locale} className="text-sm text-sand-600" />
                 </div>
                 <ActionMenu title={a.name} label={actionsLabel} closeLabel={closeLabel}>
                   <PartnerAccessDialog access={a} locale={locale} closeLabel={closeLabel} cancelLabel={cancelLabel} />
+                  <PartnerAccessDurationDialog access={a} locale={locale} closeLabel={closeLabel} cancelLabel={cancelLabel} />
                   <PartnerDisconnect access={a} locale={locale} closeLabel={closeLabel} />
                 </ActionMenu>
               </li>

@@ -2728,7 +2728,8 @@
     "copyMessage": "Copy the message",
     "linkWaiting": "Link made, not used yet. Ends {date}.",
     "linkUsedBy": "Link used by {email} on {date}.",
-    "sendLoginHint": "We will email {name} a sign-in link at the address on their login."
+    "sendLoginHint": "We will email {name} a sign-in link at the address on their login.",
+    "fleetwisePartner": "FLEETWISE partner"
   },
   "checklistField": {
     "checkbox": "Checkbox",
@@ -2980,7 +2981,13 @@
     "analyticsOwed": "Owed",
     "partnerTitle": "Become a {app} partner",
     "partnerBody": "Partners can run their quotes, invoices and books here too, and work with all their customers in one place. Terms are agreed with each business.",
-    "partnerCta": "Ask about a partnership"
+    "partnerCta": "Ask about a partnership",
+    "accessTitle": "Where you have access",
+    "accessEnds": "Ends {date} ({left})",
+    "accessHint": "Each customer decides how long you have access. Ask them for more days if you need them.",
+    "tempTitle": "Temporary contractor login.",
+    "tempBody": "Each customer can give you up to {days} days at a time. As a {app} partner you keep access for as long as a customer allows, and run your quotes, invoices, books and all your clients here.",
+    "tempCta": "Become a partner"
   },
   "inbox": {
     "title": "Activity inbox",
@@ -3900,7 +3907,22 @@
     "titleFor": "What {name} can see",
     "summaryNone": "Sees only the vehicles they work on for you.",
     "summaryExtra": "Also sees: {list}",
-    "disconnectedFlash": "Disconnected. They can no longer see this {{org}}."
+    "disconnectedFlash": "Disconnected. They can no longer see this {{org}}.",
+    "duration": "How long they have access",
+    "durationHint": "A contractor without a FLEETWISE partner account gets at most {days} days at a time. You can give them more days whenever you like.",
+    "durationHintPartner": "An approved FLEETWISE partner can keep access until you end it, for example to keep an eye on the equipment they look after.",
+    "oneDay": "1 day",
+    "nDays": "{n} days",
+    "noEnd": "Until I end it",
+    "endsNever": "Access has no end date. It stays until you end it.",
+    "endsOn": "Access ends {date} ({left}).",
+    "oneDayLeft": "1 day left",
+    "nDaysLeft": "{n} days left",
+    "changeDuration": "Change how long",
+    "changeDurationFor": "How long {name} has access",
+    "changeDurationHint": "Counted from now. Choose again at any time to give more days.",
+    "saveDuration": "Save",
+    "savedDuration": "Saved. Their access now ends at the time shown."
   },
   "correct": {
     "title": "Something wrong with this one?",
@@ -5628,6 +5650,7 @@
     "partnerNameNeeded": "Enter the contractor's name.",
     "partnerConnected": "This contractor is already connected. Open their actions to email them a sign-in link.",
     "partnerNoLogin": "This contractor has no login yet. Disconnect them, then send a new access link.",
+    "partnerNotConnected": "This contractor is no longer connected. Send them a new access link to connect them again.",
     "applicationMissing": "That request could not be found, or it is already approved.",
     "applicationEmailTaken": "That address already belongs to a {{org}} or staff login. Ask them for another address.",
     "applicationFailed": "The account could not be made. Nothing was approved. Please try again.",

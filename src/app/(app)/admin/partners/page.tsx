@@ -12,7 +12,7 @@ import {
   workshopPlanNameKey,
 } from "@/lib/contractor-plan";
 import { num, shortDate } from "@/lib/format";
-import { approveApplication, deleteApplication, reviewApplication, setPartnerPlan } from "./actions";
+import { approveApplication, deleteApplication, reviewApplication, setPartnerApproval, setPartnerPlan } from "./actions";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, Thead, Tbody, Tr, Th, Td } from "@/components/ui/table";
 import { SelectField } from "@/components/ui/field";
@@ -47,6 +47,7 @@ type Row = {
   plan: string;
   area: string | null;
   created_at: string;
+  partner_approved_at: string | null;
 };
 
 type Application = {
@@ -232,7 +233,7 @@ export default async function AdminPartnersPage({
   const results = await Promise.all([
     readAll(() => supabase
       .from("workshops")
-      .select("id, name, trading_name, kind, plan, area, created_at")
+      .select("id, name, trading_name, kind, plan, area, created_at, partner_approved_at")
       .is("deleted_at", null)
       .order("created_at", { ascending: false })),
     readAll<Activity>(() => supabase.rpc("admin_partner_activity"), { key: "workshop_id" }),
@@ -331,6 +332,13 @@ export default async function AdminPartnersPage({
                     <Td>
                       <span className="font-medium text-sand-900">{name}</span>
                       {p.area ? <span className="block text-xs text-sand-500">{p.area}</span> : null}
+                      <span className="mt-0.5 block">
+                        {p.partner_approved_at ? (
+                          <Badge tone="info">FLEETWISE partner</Badge>
+                        ) : (
+                          <span className="text-xs text-sand-500">Contractor by link, 7 days at a time</span>
+                        )}
+                      </span>
                     </Td>
                     <Td>
                       <Badge tone="neutral">{t(`partnerKind.${p.kind}`, "en")}</Badge>
@@ -373,6 +381,38 @@ export default async function AdminPartnersPage({
                             </DialogActions>
                           </form>
                         </DialogForm>
+                        {p.partner_approved_at ? (
+                          <ConfirmDialog
+                            action={setPartnerApproval}
+                            triggerLook="menuItem"
+                            triggerLabel="Withdraw partner approval"
+                            title={`Withdraw partner approval for ${name}?`}
+                            intro="They become a contractor by link again."
+                            consequences={["Every farm's access for them ends within 7 days, unless the farm renews it, 7 days at a time."]}
+                            confirmLabel="Withdraw approval"
+                            cancelLabel={t("common.cancel", "en")}
+                            closeLabel={t("ui.close", "en")}
+                          >
+                            <input type="hidden" name="workshop_id" value={p.id} />
+                            <input type="hidden" name="approve" value="0" />
+                          </ConfirmDialog>
+                        ) : (
+                          <ConfirmDialog
+                            action={setPartnerApproval}
+                            triggerLook="menuItem"
+                            triggerLabel="Approve as FLEETWISE partner"
+                            title={`Approve ${name} as a FLEETWISE partner?`}
+                            intro="Use this when terms have been agreed with them outside the product."
+                            consequences={["Farms can then give them access with no end date, instead of 7 days at a time."]}
+                            confirmLabel="Approve"
+                            cancelLabel={t("common.cancel", "en")}
+                            closeLabel={t("ui.close", "en")}
+                            tone="brand"
+                          >
+                            <input type="hidden" name="workshop_id" value={p.id} />
+                            <input type="hidden" name="approve" value="1" />
+                          </ConfirmDialog>
+                        )}
                       </ActionMenu>
                     </Td>
                   </Tr>

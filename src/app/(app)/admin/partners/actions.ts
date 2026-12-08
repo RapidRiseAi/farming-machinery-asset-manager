@@ -150,8 +150,13 @@ export async function approveApplication(formData: FormData) {
     }
   }
 
-  // The admin's own client: `workshops_guard_plan` refuses a plan change from anyone else.
-  const { error: planError } = await supabase.from("workshops").update({ plan }).eq("id", workshopId);
+  // The admin's own client: `workshops_guard_plan` refuses a plan change from anyone else, and
+  // `workshops_guard_partner_approval` the approval. Approved, a farm may give this business
+  // access with no end date (20261208150000); a contractor without approval gets seven days.
+  const { error: planError } = await supabase
+    .from("workshops")
+    .update({ plan, partner_approved_at: new Date().toISOString() })
+    .eq("id", workshopId);
   if (planError) redirect(`/admin/partners?error=${errorCode(planError, "app/admin/partners/actions:approve:plan")}`);
 
   const now = new Date().toISOString();
@@ -173,6 +178,30 @@ export async function approveApplication(formData: FormData) {
 
   revalidatePath("/admin/partners");
   redirect(mail.ok ? "/admin/partners?approved=1" : "/admin/partners?approved=nomail");
+}
+
+/**
+ * Mark a business as an approved FLEETWISE partner, or withdraw it (20261208150000).
+ *
+ * For a contractor that joined through a farm's link and was agreed with outside the product.
+ * Withdrawing ends every farm's open-ended access to them within seven days (the database
+ * does that, `workshops_partner_approval_withdrawn`), so the confirm says so.
+ */
+export async function setPartnerApproval(formData: FormData) {
+  await requireRole(["rr_admin"]);
+  const id = String(formData.get("workshop_id") ?? "");
+  const approve = formData.get("approve") === "1";
+  if (!id) redirect("/admin/partners?error=bad-request");
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("workshops")
+    .update({ partner_approved_at: approve ? new Date().toISOString() : null })
+    .eq("id", id);
+  if (error) redirect(`/admin/partners?error=${errorCode(error, "app/admin/partners/actions:setPartnerApproval")}`);
+
+  revalidatePath("/admin/partners");
+  redirect("/admin/partners?saved=1");
 }
 
 /** Remove a decided request. It can name people, so it should not outlive its use. */
