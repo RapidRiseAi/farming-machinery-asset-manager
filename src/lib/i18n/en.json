@@ -1322,6 +1322,8 @@
     "tplAccessEndingPartner": "Your access to {customer} ends {when}. Ask them for more time if the work is not done.",
     "tplAccessRanOutPartner": "Your access to {customer} has run out. Ask them for a new link if there is more to do.",
     "tplAccessEndedPartner": "{customer} has ended your access.",
+    "tplContractorConnected": "{contractor} used your link and is connected until {when}.",
+    "tplContractorConnectedNoEnd": "{contractor} used your link and is connected, with no end date.",
     "tplQuoteAwaiting": "{machine}: quote awaiting your approval, {amount}",
     "tplInvoiceAwaiting": "{machine}: invoice awaiting your approval, {amount}",
     "tplAartoNominationDue": "{machine}: nominate the driver for fine {notice} before {deadline}",
@@ -2593,7 +2595,8 @@
     "billing": "Billing",
     "ai": "AI and voice",
     "clientMessage": "From a client",
-    "access": "Customer access"
+    "access": "Customer access",
+    "partners": "Partners"
   },
   "prefs": {
     "title": "Your alert preferences",

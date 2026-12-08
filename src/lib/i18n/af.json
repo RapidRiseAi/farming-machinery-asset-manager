@@ -1322,6 +1322,8 @@
     "tplAccessEndingPartner": "Jou toegang tot {customer} eindig {when}. Vra hulle vir meer tyd as die werk nie klaar is nie.",
     "tplAccessRanOutPartner": "Jou toegang tot {customer} het verval. Vra hulle vir 'n nuwe skakel as daar nog werk is.",
     "tplAccessEndedPartner": "{customer} het jou toegang beëindig.",
+    "tplContractorConnected": "{contractor} het jou skakel gebruik en is gekoppel tot {when}.",
+    "tplContractorConnectedNoEnd": "{contractor} het jou skakel gebruik en is gekoppel, sonder 'n einddatum.",
     "tplQuoteAwaiting": "{machine}: kwotasie wag op jou goedkeuring, {amount}",
     "tplInvoiceAwaiting": "{machine}: faktuur wag op jou goedkeuring, {amount}",
     "tplAartoNominationDue": "{machine}: nomineer die bestuurder vir boete {notice} voor {deadline}",
@@ -2593,7 +2595,8 @@
     "billing": "Rekening",
     "ai": "AI en stem",
     "clientMessage": "Van 'n kliënt",
-    "access": "Kliënttoegang"
+    "access": "Kliënttoegang",
+    "partners": "Vennote"
   },
   "prefs": {
     "title": "Jou waarskuwingvoorkeure",

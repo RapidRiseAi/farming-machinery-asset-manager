@@ -343,6 +343,8 @@ echo "==> running work request notice tests (a contractor is told when a custome
 pg "$DB" < "$ROOT/supabase/tests/work_request_partner_notice.sql"
 echo "==> running partner access notice tests (warned a day before access ends, told when it has)"
 pg "$DB" < "$ROOT/supabase/tests/partner_access_notices.sql"
+echo "==> running contractor connected tests (a business is told when a contractor uses its link)"
+pg "$DB" < "$ROOT/supabase/tests/contractor_connected_notice.sql"
 echo "==> running app version tests (the service key only, Rapid Rise sets it, versions and link checked)"
 pg "$DB" < "$ROOT/supabase/tests/native_app_releases.sql"
 echo "==> running final isolation tests (catalogue: row security, anon, read policies, pinned search paths; people against the new tables; switched-off sessions; scenarios 37 and 38)"
