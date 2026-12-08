@@ -322,6 +322,9 @@ const CODE_KEYS: Record<string, string> = {
   "partner-not-connected": "errors.partnerNotConnected",
   "client-link-unavailable": "errors.clientLinkUnavailable",
   "client-link-closed": "errors.clientLinkClosed",
+  // A contractor asking a customer for more time (20261208230000).
+  "more-time-no-end": "errors.moreTimeNoEnd",
+  "more-time-no-link": "errors.moreTimeNoLink",
   "application-missing": "errors.applicationMissing",
   "application-email-taken": "errors.applicationEmailTaken",
   "application-failed": "errors.applicationFailed",

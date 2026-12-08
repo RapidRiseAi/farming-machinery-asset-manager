@@ -1382,7 +1382,8 @@
     "tplBillingRetrievalEnding": "Your access to read and export your records ends on {date}. Download anything you need before then.",
     "tplCapacityQuoteRequested": "A business asked for a quote: {full} full spaces and {equipment} support equipment.",
     "tplRetentionDeletionScheduled": "The records and files of this business are scheduled to be deleted on {date}, because the time to read and export them has ended. Pay what is owed or start again before then to keep them. Billing records are kept separately.",
-    "tplClientMessagePartner": "{client} sent you a {kind} from their page."
+    "tplClientMessagePartner": "{client} sent you a {kind} from their page.",
+    "tplContractorMoreTime": "{contractor} asks for more time. Their access ends {when}."
   },
   "settings": {
     "notSet": "Not set",
@@ -2995,13 +2996,17 @@
     "partnerCta": "Ask about a partnership",
     "accessTitle": "Where you have access",
     "accessEnds": "Ends {date} ({left})",
-    "accessHint": "Each customer decides how long you have access. Ask them for more days if you need them.",
+    "accessHint": "Each customer decides how long you have access. Ask for more time here and they are told at once.",
     "tempTitle": "Temporary contractor login.",
     "tempBody": "Each customer can give you up to {days} days at a time. As a {app} partner you keep access for as long as a customer allows, and run your quotes, invoices, books and all your clients here.",
     "tempCta": "Become a partner",
     "clientInboxTitle": "From your clients' pages",
     "clientInboxOne": "1 waiting",
-    "clientInboxMany": "{n} waiting"
+    "clientInboxMany": "{n} waiting",
+    "askMoreTime": "Ask for more time",
+    "askedMoreTime": "You asked for more time on {when}.",
+    "moreTimeAsked": "Asked. They see it in their alerts now.",
+    "moreTimeRecent": "You already asked in the last 12 hours. They have it in their alerts."
   },
   "inbox": {
     "title": "Activity inbox",
@@ -3936,7 +3941,8 @@
     "changeDurationFor": "How long {name} has access",
     "changeDurationHint": "Counted from now. Choose again at any time to give more days.",
     "saveDuration": "Save",
-    "savedDuration": "Saved. Their access now ends at the time shown."
+    "savedDuration": "Saved. Their access now ends at the time shown.",
+    "moreTimeAsked": "Asked for more time on {when}."
   },
   "correct": {
     "title": "Something wrong with this one?",
@@ -5767,7 +5773,9 @@
     "manualInvalid": "That manual could not be read. Check the file and its title.",
     "manualEmpty": "No text was found in that document, so there is nothing to search.",
     "clientLinkUnavailable": "Client page links cannot be made right now. Try again later.",
-    "clientLinkClosed": "This page link has ended. Ask for a new one."
+    "clientLinkClosed": "This page link has ended. Ask for a new one.",
+    "moreTimeNoEnd": "Your access to this customer has no end date, so there is nothing to ask for.",
+    "moreTimeNoLink": "Your access to this customer has ended. Ask them for a new link."
   },
   "billing": {
     "title": "Billing",

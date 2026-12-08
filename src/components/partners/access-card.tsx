@@ -27,6 +27,8 @@ export type PartnerAccess = {
   access_until: string | null;
   /** Rapid Rise has approved this business as a FLEETWISE partner. */
   approved: boolean;
+  /** When the contractor asked for more time; null once the end moves (20261208230000). */
+  more_time_asked_at: string | null;
 };
 
 /** The four grants, in the order the dialog asks about them. */
@@ -131,7 +133,7 @@ export function PartnerAccessDialog({
  * a contractor with no jobs yet would open an empty page. The farmer sees it and can untick.
  */
 export function PartnerInviteGrants({ locale, idPrefix }: { locale: Lang; idPrefix: string }) {
-  const none = { workshop_id: "", farm_id: "", name: "", see_all_vehicles: true, see_service_history: false, see_costs: false, see_team: false, access_until: null, approved: false };
+  const none = { workshop_id: "", farm_id: "", name: "", see_all_vehicles: true, see_service_history: false, see_costs: false, see_team: false, access_until: null, approved: false, more_time_asked_at: null };
   return (
     <>
       {grantsOf(none).map((g) => (
@@ -196,15 +198,22 @@ export function PartnerAccessEnd({
 }) {
   const left = daysLeft(access.access_until);
   return (
-    <p className={className ?? "text-sm text-sand-600"}>
-      {access.access_until == null
-        ? t("access.endsNever", locale)
-        : t("access.endsOn", locale)
-            .replace("{date}", () => dateTime(access.access_until, locale))
-            .replace("{left}", () =>
-              left === 1 ? t("access.oneDayLeft", locale) : t("access.nDaysLeft", locale).replace("{n}", String(left ?? 0)),
-            )}
-    </p>
+    <>
+      <p className={className ?? "text-sm text-sand-600"}>
+        {access.access_until == null
+          ? t("access.endsNever", locale)
+          : t("access.endsOn", locale)
+              .replace("{date}", () => dateTime(access.access_until, locale))
+              .replace("{left}", () =>
+                left === 1 ? t("access.oneDayLeft", locale) : t("access.nDaysLeft", locale).replace("{n}", String(left ?? 0)),
+              )}
+      </p>
+      {access.more_time_asked_at ? (
+        <p className="text-sm font-semibold text-status-due" data-more-time-asked="">
+          {t("access.moreTimeAsked", locale).replace("{when}", () => dateTime(access.more_time_asked_at, locale))}
+        </p>
+      ) : null}
+    </>
   );
 }
 

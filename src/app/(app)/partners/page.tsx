@@ -229,7 +229,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
     ? must(
         await supabase
           .from("workshop_links")
-          .select("workshop_id, farm_id, see_all_vehicles, see_service_history, see_costs, see_team, access_until, workshops(id, name, trading_name, partner_approved_at)")
+          .select("workshop_id, farm_id, see_all_vehicles, see_service_history, see_costs, see_team, access_until, more_time_asked_at, workshops(id, name, trading_name, partner_approved_at)")
           .eq("status", "active")
           .eq("farm_id", viewingFarmId)
           .is("deleted_at", null),
@@ -271,6 +271,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
     workshop_id: string; farm_id: string;
     see_all_vehicles: boolean; see_service_history: boolean; see_costs: boolean; see_team: boolean;
     access_until: string | null;
+    more_time_asked_at: string | null;
     workshops: ShopName | ShopName[] | null;
   }[]).map((r) => {
     const w = Array.isArray(r.workshops) ? (r.workshops[0] ?? null) : r.workshops;
@@ -284,6 +285,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
       see_team: r.see_team,
       access_until: r.access_until,
       approved: !!w?.partner_approved_at,
+      more_time_asked_at: r.more_time_asked_at,
     };
   }).filter((r) => r.name);
 
