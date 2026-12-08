@@ -6673,3 +6673,109 @@ real customers yet).
   Supabase Pro (dedicated compute and support) is a spending decision; nothing pressed on a real
   phone yet (offline in 1.2.1, the two upload buttons, the job card PDF); whether to delete the
   four test readings on Rivierplaas's Lugkompressor (2215 to 2219 hours) is still unanswered.
+
+
+## 8 December 2026 (afternoon): the menu, owner fixes, the partner model (access that ends, client pages, suggestions, notices)
+
+The founder asked for what was still missing on owner accounts and set out the partner model:
+a business adds a partner itself or picks a suggested one and chooses how long access lasts;
+a contractor that is not a FLEETWISE partner gets seven days at most; an approved partner may
+keep access and look after the equipment; partners run their own books and clients, can send a
+client a view-only page that writes back into those books; and every temporary login invites
+the person to join. Each step below was released and checked on the live site before the next.
+
+- **Menu (`3ef3892`).** The More sheet and account menu rows share one box (icon x=28, label
+  x=61 at 360px, measured); "FLEETWISE version {date} ({commit})" in small print at the bottom
+  (Android adds the app version).
+- **Owner fixes (`ccc60cf`, `20261208120000`).** Farm-tank diesel reaches vehicle costs: a draw
+  is priced at the litres-weighted average ex-VAT price of that tank's deliveries over 90 days
+  (else the nearest delivery), marked estimated, and repriced when a delivery lands; Rivierplaas
+  132/132 draws priced. A fuel draw's meter reading counts as a reading. Dates decided in SAST
+  (36 functions set the timezone). Templates ask for the last service; the library bakkie plan
+  has 10 000/20 000 km; a copied checklist keeps its name; fines offer vehicles only and the
+  day either side; a chat skeleton.
+- **Partner access that ends (`90c7a97`, `20261208150000`).** `workshops.partner_approved_at`
+  (Rapid Rise or the server only) marks an approved FLEETWISE partner; `workshop_links.
+  access_until` caps any other contractor at seven days (trigger), the access helpers stop at
+  the end, and `fleetwise-partner-access-expiry` (pg_cron, every minute) revokes. Owner picks
+  1/3/7 days (30/90/no end for partners only), changes or ends it; the contractor sees a
+  temporary-login banner with the partner pitch. Live: every choice saved, withdrawal capped
+  back to seven days, a one-minute end revoked by the next run.
+- **Client page links (`57956c8`, `20261208170000`).** A partner makes a link for a client
+  (30/90/365 days, default 90; shown once through a ten-minute cookie; the database keeps its
+  hash; a new link ends the old one). `/c/[token]` (service role, zero anon access) shows the
+  client's vehicles with a status the partner sets, open quotes and invoices (to `/d/`), the
+  amount owed, and a form for a message, question, details, word of a payment (stamps
+  `payment_claimed_at`) or a file (4 MB, catalogue `clientPageUploadMaxBytes`: Vercel's 4.5 MB
+  body); twenty an hour per link through one RPC, `client_link_submit`. The partner's client
+  page has an inbox and the contractor home "From your clients' pages"; notification
+  `client_message_partner`. Footer: Made with FLEETWISE, try it free.
+- **Suggested partners (`cb70734`, `20261208190000`).** An approved, real, undeleted business is
+  on every business's suggested list with its workshop (one row each, unique index), comes
+  first with a FLEETWISE partner badge (brand colour everywhere now); its own changes reach the
+  list field by field while Rapid Rise's wording of other fields stays. Picking it copies the
+  contact details only (a row with a workshop reads "Connected" to someone who cannot give
+  access). None on production yet, so the backfill wrote nothing.
+- **Client page photo hold (`cb70734`).** Found on the live check: a 10 MB photo still being made
+  smaller when Send was pressed went up whole and Vercel refused it. The form now holds while a
+  photo is being prepared or is still too big, and says so.
+- **A contractor is told when a customer sends them work (`30de293`, `20261208200000`).** The work request
+  trigger only ever told the customer. Now everyone active at the workshop gets
+  `work_request_new_partner` on sending or on being picked later, once; never closed work, never
+  the customer's people, no money in the payload.
+- **A contractor is warned before access ends and told when it has (`30de293`, `20261208210000`).**
+  `access_warned_at`; the minute job warns once within a day of the end (not for an end set
+  that close; a moved end is warned again), and a trigger tells the workshop when an active
+  link ends, ran out or ended by the customer.
+- **A business is told when a contractor uses its link (`9167f69`, `20261208220000`).** Only
+  `connectContractor` (service role, nobody signed in) makes a link active; that now tells the
+  owners and managers `contractor_connected` with the end date or "no end date" for a partner.
+  A business connecting someone itself is not told about its own tap.
+- **A shared quote or invoice says what FLEETWISE is (`9167f69`).** `/d/[token]` ended at the
+  sender's footer; it now carries the same join note as the client page
+  (`components/join-promo.tsx`). With the contractor banner, the client page and the QR gate,
+  every temporary way in now has one.
+- **A contractor can ask for more time in one tap (`de35645`, `20261208230000`).** "Ask them for more
+  time" had no button. Each row of "Where you have access" now has one: the business's owners
+  and managers are told (`contractor_more_time`) and the partner's row on /partners says when
+  they asked until the business moves the end, which settles it. `partner_ask_more_time` is a
+  definer function for the caller's own active link with an end to come, once in twelve hours,
+  behind the pay gate; workshops cannot write links, so a contractor cannot clear its own ask.
+- **Measured live:** see the release lines in each bullet; for the client pages on a fenced
+  throwaway (e8... ids, removed after, storage emptied): 360px no overflow at either end, link
+  30/90/365 with WhatsApp and email, status and note on the client page, a 10.4 MB photo made
+  1.8 MB and sent, the signed file opened (200, image/jpeg), payment told stamped and shown
+  ("you said you paid"), three messages in the partner's inbox, mark dealt with, an ended link
+  shows its closed page; with the hold: Send in the same instant as choosing the photo was not
+  sent and said why, then sent once ready. Notices, on the same kind of throwaway (machine,
+  urgent work request, end set a day and 90 s away): the contractor's alerts on a 360px phone
+  read "... sent you urgent work: repair on ...", then at the next minute "Your access to ...
+  ends 09 Dec 2026, 18:11. Ask them for more time ..." (warned once, `access_warned_at`
+  stamped); the owner's real Disconnect tap gave "... has ended your access." and the
+  contractor, with no customer left, still read all three; a service-role reconnect through
+  the API told the owner `contractor_connected`. Ask for more time, on a fresh throwaway: one
+  tap showed "Asked. They see it in their alerts now.", the row then read "You asked for more
+  time on 08 Dec 2026, 21:27." with no button; the owner's alerts read "... asks for more time.
+  Their access ends 15 Dec 2026, 21:23." and the partner row "Asked for more time on ...";
+  changing how long through the real dialog cleared it (the line gone as soon as "Saved"
+  showed, `more_time_asked_at` null) and the contractor could ask again. The shared invoice
+  page (/d) at 360px ends with the join note. Vercel error log empty after each release.
+- **Gates:** typecheck, ESLint (lintText), unit tests (1356 at the end, 1 skipped), i18n parity and keys,
+  dashes, security inventory, wording; `migrate_check --suite` over all suites (115 at the
+  end) on PGlite; mutation tests: client links 19/19, suggestions 13/13, work notice 8/9 and
+  access notices 9/10 (each survivor changes nothing: a guard a null cannot pass, a revoke
+  create or replace keeps), connected notice 8/8, ask for more time 14/15 (the survivor drops the workshop-role check,
+  which `users_scope_ck` makes the same as having a workshop). CI failed once (`977c020`): the work notice
+  suite checked "nobody else was told" over the whole table, and CI runs every suite in one
+  database, so it saw other suites' rows; scoped to the suite's own ids (`47ea2e5`, also two
+  counts in audit_redaction and rls_isolation F16c). Green on every merge after.
+- **Not done:** Supabase Pro (the founder's, later; leaked-password protection is a Pro
+  feature and still off); Sentry alerts and the UptimeRobot rename (the founder's); approving
+  a real partner, which is what puts the first business on the suggested list; the founder's
+  phone test of Android 1.2.1 (awaited).
+- **Answered since the morning entry:** the four Lugkompressor test readings on Rivierplaas
+  (2215 to 2219 hours) stay; the founder said to keep them.
+- **Interruptions:** the founder's PC lost its drive and restarted several times mid-session.
+  Checked after: `git fsck` clean, both worktrees and origin at the expected commits, the
+  files being written whole, no temporary env file left, production Ready, every cron run
+  succeeded.
