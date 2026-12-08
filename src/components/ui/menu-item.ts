@@ -52,3 +52,12 @@ export function menuItemClass(
     className,
   );
 }
+
+/**
+ * A menu row that holds a control (language, appearance, text size) rather than being one.
+ * The same box as `menuItemClass()` (height, border, padding, icon gap) so its icon and
+ * label start on the same line as the link rows around it, and no hover, because the row
+ * itself does nothing when pressed: the control on its right does (8 Dec 2026).
+ */
+export const MENU_CONTROL_ROW =
+  "flex min-h-[48px] w-full items-center gap-2.5 rounded-lg border border-sand-200 px-3.5 py-1 text-left";

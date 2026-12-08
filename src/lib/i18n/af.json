@@ -82,6 +82,8 @@
     "adminBilling": "Intekeninge",
     "account": "Jou rekening",
     "accountAndPrefs": "Jou rekening en voorkeure",
+    "versionWeb": "FLEETWISE-weergawe {date} ({commit})",
+    "versionAndroid": "Android-toep {version}",
     "alertsUnread": "Kennisgewings, {count} ongelees",
     "groupSales": "Verkope",
     "groupBooks": "Boeke",

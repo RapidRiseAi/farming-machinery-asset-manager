@@ -641,3 +641,36 @@ export const ArrowRightIcon = (p: IconProps) => (
     <path d="m13 6 6 6-6 6" />
   </Svg>
 );
+
+// == The menu's settings rows (8 Dec 2026) =====================================
+// Every row in the account menu now leads with an icon, so the labels start on one line.
+// Language, Appearance and Text size had none and sat a column further left than Account
+// settings and Sign out.
+
+/** Language: a globe. */
+export const GlobeIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M3 12h18" />
+    <path d="M12 3a13.5 13.5 0 0 1 0 18" />
+    <path d="M12 3a13.5 13.5 0 0 0 0 18" />
+  </Svg>
+);
+
+/** Appearance: a circle half light, half dark. */
+export const ContrastIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor" />
+  </Svg>
+);
+
+/** Text size: a large A beside a small one. */
+export const TextSizeIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="m3 19 5.5-14L14 19" />
+    <path d="M5 14h7" />
+    <path d="m14.5 19 3.25-8L21 19" />
+    <path d="M15.6 16.3h4.3" />
+  </Svg>
+);

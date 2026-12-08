@@ -34,11 +34,14 @@ import {
   FaultsIcon,
   ChevronUpIcon,
   SettingsIcon,
+  GlobeIcon,
+  ContrastIcon,
+  TextSizeIcon,
 } from "@/components/ui/icons";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { BrandMark, Wordmark } from "@/components/ui/brand-mark";
 import { ActionMenu } from "@/components/ui/action-menu";
-import { menuItemClass } from "@/components/ui/menu-item";
+import { menuItemClass, MENU_CONTROL_ROW } from "@/components/ui/menu-item";
 // Direct, not the barrel: see the note above. The palette is the only new
 // client code this shell pulls, and it is one list plus two arrow keys.
 import { CommandPalette, SearchButton, type CommandAction } from "@/components/ui/command-palette";
@@ -65,6 +68,7 @@ import {
   standardHomeFor,
 } from "@/lib/preferences";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { AppVersion } from "@/components/app-version";
 
 /**
  * Two-letter initials from a display name, for the avatar chip. A bracketed part is
@@ -563,6 +567,7 @@ export default async function AppLayout({
   const appName = t("app.name", locale);
   const signOutLabel = t("nav.signOut", locale);
   const languageLabel = t("nav.language", locale);
+  const versionLabels = { web: t("nav.versionWeb", locale), android: t("nav.versionAndroid", locale) };
   const themeLabel = t("nav.appearance", locale);
   const textSizeLabels = {
     small: t("account.textSmall", locale),
@@ -651,17 +656,22 @@ export default async function AppLayout({
         <SettingsIcon className="text-xl text-sand-500" aria-hidden />
         {accountPrefsLabel}
       </Link>
-      <div className="flex items-center justify-between gap-3 px-1 py-1">
-        <span className="text-sm font-medium text-sand-800">{languageLabel}</span>
+      {/* The same box, padding and icon column as the link rows above and below (8 Dec 2026):
+          these three had no icon and less padding, so their labels sat a column to the left. */}
+      <div className={MENU_CONTROL_ROW}>
+        <GlobeIcon className="shrink-0 text-xl text-sand-500" aria-hidden />
+        <span className="flex-1 text-sm font-medium text-sand-800">{languageLabel}</span>
         <LanguageSwitcher current={languageChoice} label={languageLabel} />
       </div>
-      <div className="flex items-center justify-between gap-3 px-1 py-1">
-        <span className="text-sm font-medium text-sand-800">{themeLabel}</span>
+      <div className={MENU_CONTROL_ROW}>
+        <ContrastIcon className="shrink-0 text-xl text-sand-500" aria-hidden />
+        <span className="flex-1 text-sm font-medium text-sand-800">{themeLabel}</span>
         <ThemeToggle label={themeLabel} labels={themeLabels} />
       </div>
       {/* Text size one tap from anywhere (3 Dec 2026), not only on /account. */}
-      <div className="flex items-center justify-between gap-3 px-1 py-1">
-        <span className="text-sm font-medium text-sand-800">{t("account.textSize", locale)}</span>
+      <div className={MENU_CONTROL_ROW}>
+        <TextSizeIcon className="shrink-0 text-xl text-sand-500" aria-hidden />
+        <span className="flex-1 text-sm font-medium text-sand-800">{t("account.textSize", locale)}</span>
         <TextSizeControl compact label={t("account.textSize", locale)} labels={textSizeLabels} />
       </div>
       <AssistantSafeSignOutForm action={signOut} locale={locale}>
@@ -688,37 +698,44 @@ export default async function AppLayout({
 
   // Footer slot for the "More" sheet: the account page, language, theme and sign-out
   // (the server action stays server-side).
+  // Every row the same height, padding and icon column (8 Dec 2026): Text size had less
+  // padding and smaller type, and the three switcher rows had no icon, so the labels did not
+  // start on one line.
+  // The colours are the nav rows' above them (text-ink, muted icon), so the footer reads as
+  // the same list.
+  const sheetRow = "flex min-h-[52px] w-full items-center gap-3 rounded-lg px-3";
+  const sheetLabel = "flex-1 text-left text-base font-medium text-ink";
+  const sheetIcon = "shrink-0 text-xl text-ink-muted";
   const signOutSlot = (
-    <div className="space-y-2">
-      <Link
-        href="/account"
-        className="focus-ring flex min-h-[52px] w-full items-center gap-3 rounded-lg px-3 text-base font-medium text-sand-800 hover:bg-sand-100"
-      >
-        <SettingsIcon className="text-xl text-sand-500" aria-hidden />
-        {accountPrefsLabel}
+    <div className="flex flex-col">
+      <Link href="/account" className={`focus-ring ${sheetRow} hover:bg-surface-sunken`}>
+        <SettingsIcon className={sheetIcon} aria-hidden />
+        <span className={sheetLabel}>{accountPrefsLabel}</span>
       </Link>
-      <div className="flex items-center justify-between gap-3 px-3 py-1">
-        <span className="text-base font-medium text-sand-800">{languageLabel}</span>
+      <div className={sheetRow}>
+        <GlobeIcon className={sheetIcon} aria-hidden />
+        <span className={sheetLabel}>{languageLabel}</span>
         <LanguageSwitcher current={languageChoice} label={languageLabel} />
       </div>
-      <div className="flex items-center justify-between gap-3 px-3 py-1">
-        <span className="text-base font-medium text-sand-800">{themeLabel}</span>
+      <div className={sheetRow}>
+        <ContrastIcon className={sheetIcon} aria-hidden />
+        <span className={sheetLabel}>{themeLabel}</span>
         <ThemeToggle label={themeLabel} labels={themeLabels} />
       </div>
       {/* Text size one tap from anywhere (3 Dec 2026), not only on /account. */}
-      <div className="flex items-center justify-between gap-3 px-1 py-1">
-        <span className="text-sm font-medium text-sand-800">{t("account.textSize", locale)}</span>
+      <div className={sheetRow}>
+        <TextSizeIcon className={sheetIcon} aria-hidden />
+        <span className={sheetLabel}>{t("account.textSize", locale)}</span>
         <TextSizeControl compact label={t("account.textSize", locale)} labels={textSizeLabels} />
       </div>
       <AssistantSafeSignOutForm action={signOut} locale={locale}>
-        <SubmitButton
-          look="plain"
-          className="focus-ring flex min-h-[52px] w-full items-center gap-3 rounded-lg px-3 text-base font-medium text-sand-800 hover:bg-sand-100"
-        >
-          <SignOutIcon className="text-xl text-sand-500" />
-          {signOutLabel}
+        <SubmitButton look="plain" className={`focus-ring ${sheetRow} hover:bg-surface-sunken`}>
+          <SignOutIcon className={sheetIcon} />
+          <span className={sheetLabel}>{signOutLabel}</span>
         </SubmitButton>
       </AssistantSafeSignOutForm>
+      {/* The very bottom, in small print: which release this is (8 Dec 2026). */}
+      <AppVersion label={versionLabels} className="px-3 pb-1 pt-3 text-ink-muted" />
     </div>
   );
 
@@ -833,6 +850,8 @@ export default async function AppLayout({
           >
             {accountMenuRows}
           </ActionMenu>
+          {/* The very bottom of the sidebar, in small print: which release this is (8 Dec 2026). */}
+          <AppVersion label={versionLabels} className="px-2 pt-1 text-nav-muted" />
         </div>
       </aside>
 

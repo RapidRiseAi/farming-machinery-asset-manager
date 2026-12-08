@@ -82,6 +82,8 @@
     "adminBilling": "Subscriptions",
     "account": "Your account",
     "accountAndPrefs": "Your account and preferences",
+    "versionWeb": "FLEETWISE version {date} ({commit})",
+    "versionAndroid": "Android app {version}",
     "alertsUnread": "Alerts, {count} unread",
     "groupSales": "Sales",
     "groupBooks": "Books",
