@@ -40,6 +40,8 @@ function readEnv(name) {
 const PROBES = {
   // The watchdog also restarts when new sign-ins are refused: the report function and its log.
   // The watchdog's live sign-in probe and its alert emails.
+  // Draws priced from their tank, a draw's reading as a reading, SAST days in farm functions.
+  "20261208120000": "select to_regprocedure('app.fuel_tank_price(uuid,date)') is not null and exists (select 1 from pg_attribute where attrelid = 'public.meter_readings'::regclass and attname = 'source_fuel_issue_id' and not attisdropped)",
   "20261208090000": "select to_regprocedure('app.api_watchdog_alert(text,text)') is not null and to_regprocedure('app.uptime_monitor_tidy()') is not null",
   "20261207090000":"select to_regclass('app.api_token_faults') is not null and to_regprocedure('public.report_api_token_fault(text)') is not null and to_regprocedure('app.api_watchdog_token_stuck(integer,integer,integer,integer)') is not null",
   // Soft deletes: the stamp trigger and the in-transaction read policy on a deletable table.

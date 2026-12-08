@@ -230,24 +230,39 @@ export async function duplicateChecklistTemplate(formData: FormData) {
 
   const { data: src, error: srcError } = await supabase
     .from("checklist_templates")
-    .select("name, description, machine_type, checklist_template_fields!checklist_template_fields_template_fk(sort_order, field_type, label, required, help_text, config, fail_when, fail_threshold, fail_urgency)")
+    .select("farm_id, name, description, machine_type, checklist_template_fields!checklist_template_fields_template_fk(sort_order, field_type, label, required, help_text, config, fail_when, fail_threshold, fail_urgency)")
     .eq("id", id)
     .is("deleted_at", null)
     .maybeSingle();
   if (srcError) redirect(`/checklists?error=${errorCode(srcError, "checklists:duplicate:source")}`);
   const source = src as
-    | { name: string; description: string | null; machine_type: string | null; checklist_template_fields: { sort_order: number; field_type: string; label: string; required: boolean; help_text: string | null; config: Record<string, unknown> | null; fail_when: string | null; fail_threshold: number | null; fail_urgency: string | null }[] | null }
+    | { farm_id: string | null; name: string; description: string | null; machine_type: string | null; checklist_template_fields: { sort_order: number; field_type: string; label: string; required: boolean; help_text: string | null; config: Record<string, unknown> | null; fail_when: string | null; fail_threshold: number | null; fail_urgency: string | null }[] | null }
     | null;
   if (!source) redirect("/checklists?error=Template+not+found");
 
   const farmId = profile.role === "rr_admin" ? null : profile.farm_id;
   if (profile.role !== "rr_admin" && !farmId) redirect("/checklists?error=No+farm");
 
+  // A library list copied for the farm is the farm's own "Pre-start check", not
+  // "Pre-start check (copy)" (6 Dec 2026 test-farm run): it is the first of its name there.
+  // Duplicating the farm's OWN list, or a library list it already has, still says copy, in
+  // the person's own language ("(copy)" on an Afrikaans farm's list was the one English word).
+  let copyName = t("checklists.copyName", profile.lang).replace("{name}", source!.name);
+  if (source!.farm_id == null && farmId != null) {
+    const { data: sameName, error: sameError } = await supabase
+      .from("checklist_templates")
+      .select("id")
+      .eq("farm_id", farmId)
+      .eq("name", source!.name)
+      .is("deleted_at", null)
+      .limit(1);
+    if (sameError) redirect(`/checklists?error=${errorCode(sameError, "checklists:duplicate:name")}`);
+    if ((sameName ?? []).length === 0) copyName = source!.name;
+  }
+
   const { data: created, error: insErr } = await supabase
     .from("checklist_templates")
-    // The copy's name in the person's own language: "(copy)" on an Afrikaans farm's list
-    // was the one English word on the screen.
-    .insert({ farm_id: farmId, name: t("checklists.copyName", profile.lang).replace("{name}", source!.name), description: source!.description, machine_type: source!.machine_type, created_by: profile.id })
+    .insert({ farm_id: farmId, name: copyName, description: source!.description, machine_type: source!.machine_type, created_by: profile.id })
     .select("id")
     .single();
   if (insErr || !created) redirect(`/checklists?error=${errorCode(insErr, "app/checklists/actions:duplicateChecklistTemplate", "copy failed")}`);
