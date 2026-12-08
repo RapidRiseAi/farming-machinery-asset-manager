@@ -9115,6 +9115,7 @@
     "tooMany": "That is a lot in one hour. Wait a while, then send again.",
     "empty": "Write a message or choose a file first.",
     "badFile": "That file cannot be sent. Send a photo or a PDF of up to {size}.",
+    "preparingPhoto": "Getting your photo ready to send. Wait a moment, then press Send.",
     "vehiclesTitle": "Your vehicles",
     "noVehicles": "No vehicles on your page yet.",
     "updated": "Updated {when}",
