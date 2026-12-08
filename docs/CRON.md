@@ -81,6 +81,15 @@ answer, a scheduled route has not started within 26 hours, or its last run start
 hour ago and never finished; a finished run with a failed step is a warning (still 200),
 because the alert email covers it and one bounced email must not show the product as down.
 
+**`GET /api/health/live`** (8 Dec 2026) is the person's-eye check, behind `MONITOR_KEY`
+(`?key=` or header `x-monitor-key`): a fresh sign-in for the fenced monitor account, a read of
+its own row with that token, then a sign-out. `/api/health` uses the service key, which kept
+working through 7 Dec while every new sign-in was refused. The database's API watchdog calls
+it every minute (Vault `fleetwise_monitor_key`, the same value) and a refused token it sees is
+reported, so the watchdog restarts the project within about three minutes with nobody signed
+in; each restart is emailed (`/api/ops/watchdog-alert`, Vault `fleetwise_ops_alert_secret` =
+`OPS_ALERT_SECRET`). Migration `20261208090000`.
+
 **A failed step is now reported, not swallowed.** Each engine's error is captured to the
 observability layer (`NFR-6`, env-gated on `SENTRY_DSN`; otherwise the server log) and the
 pass **continues**, step 7 failing must not stop steps 8 through 15. Until this was added,

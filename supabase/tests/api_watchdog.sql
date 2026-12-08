@@ -72,4 +72,28 @@ begin
   if (public.api_watchdog_status()->>'token_faults_1h')::int <> 30 then raise exception 'status does not count the reports'; end if;
 end $t$;
 
+-- The live probe and the alerts (20261208090000): off without their secrets, out of reach of every
+-- key, and an alert that cannot be sent never stops the watchdog.
+do $t$
+declare s jsonb;
+begin
+  s := public.api_watchdog_status();
+  if not (s ? 'live_probe_armed' and s ? 'alerts_armed') then raise exception 'status lacks the probe and alert flags: %', s; end if;
+  if (s->>'live_probe_armed')::boolean or (s->>'alerts_armed')::boolean then
+    raise exception 'live probe or alerts armed without their secrets in a test database';
+  end if;
+  -- No Vault, no pg_net here: the alert must return quietly, not raise into the tick.
+  perform app.api_watchdog_alert('restart_requested', 'token_clock');
+  if app.uptime_monitor_tidy() <> 0 then raise exception 'the tidy removed sessions in a test database'; end if;
+  if has_function_privilege('service_role', 'app.api_watchdog_alert(text, text)', 'EXECUTE')
+     or has_function_privilege('authenticated', 'app.api_watchdog_alert(text, text)', 'EXECUTE')
+     or has_function_privilege('anon', 'app.api_watchdog_alert(text, text)', 'EXECUTE') then
+    raise exception 'anyone but the database can send a watchdog alert';
+  end if;
+  if has_function_privilege('service_role', 'app.uptime_monitor_tidy()', 'EXECUTE')
+     or has_function_privilege('authenticated', 'app.uptime_monitor_tidy()', 'EXECUTE') then
+    raise exception 'the monitor tidy is reachable from outside the database';
+  end if;
+end $t$;
+
 rollback;
