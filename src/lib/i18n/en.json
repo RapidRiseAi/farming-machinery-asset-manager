@@ -1317,6 +1317,8 @@
     "tplWorkStatus": "{machine}: {kind}, {status}",
     "tplWorkQuoted": "{machine}: quote received, {amount}",
     "tplWorkInvoiced": "{machine}: invoice received, {amount}",
+    "tplWorkNewPartner": "{customer} sent you work: {kind} on {machine}.",
+    "tplWorkNewPartnerUrgent": "{customer} sent you urgent work: {kind} on {machine}.",
     "tplQuoteAwaiting": "{machine}: quote awaiting your approval, {amount}",
     "tplInvoiceAwaiting": "{machine}: invoice awaiting your approval, {amount}",
     "tplAartoNominationDue": "{machine}: nominate the driver for fine {notice} before {deadline}",

@@ -154,3 +154,19 @@ test("the renewal notice says 'plus AI and voice use' only while that use is inv
     assert.ok(!withAi.includes("{"), `${locale}: no placeholder left: ${withAi}`);
   }
 });
+
+test("a contractor's new-work notice names the customer, the work and the vehicle, and opens the request", () => {
+  for (const kind of ["repair", "quote", "inspection", "parts", "other"]) {
+    for (const lang of LANGS) {
+      const payload = { work_request_id: "wr-1", customer: "Karoo Haulage", machine_name: "Truck 7", kind, priority: "normal" };
+      const text = formatNotification("work_request_new_partner", payload, lang);
+      assert.ok(text.includes("Karoo Haulage") && text.includes("Truck 7"), `customer or vehicle missing in ${lang}: ${text}`);
+      assert.ok(text.includes(t(`workKind.${kind}`, lang).toLowerCase()), `the kind of work is missing in ${lang}: ${text}`);
+      assert.ok(!/\{[a-z_]+\}/.test(text) && !text.includes("workKind."), `unfilled in ${lang}: ${text}`);
+      const urgent = formatNotification("work_request_new_partner", { ...payload, priority: "urgent" }, lang);
+      assert.notEqual(urgent, text, `urgent work reads the same as normal work in ${lang}`);
+      assert.ok(!notificationTitle("work_request_new_partner", lang).startsWith("pushTitle."), `the push title fell through in ${lang}`);
+    }
+  }
+  assert.equal(notificationUrl("work_request_new_partner", { work_request_id: "wr-1" }), "/work/wr-1");
+});

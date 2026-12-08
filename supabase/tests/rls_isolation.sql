@@ -3510,8 +3510,10 @@ do $$ declare c bigint; begin
     raise exception 'F16c FAIL [PAYLOAD LEAK]: a contractor reads % notifications addressed to the farm', c;
   end if;
 
-  -- Its own alerts still arrive, or the contractor dashboard goes blank.
-  select count(*) into c from notifications where user_id = 'f1630000-0000-0000-0000-000000000001';
+  -- Its own alerts still arrive, or the contractor dashboard goes blank. (The one written
+  -- here; the work sent to Workshop Y earlier also told it so, 20261208200000.)
+  select count(*) into c from notifications where user_id = 'f1630000-0000-0000-0000-000000000001'
+     and template = 'work_request_status';
   if c <> 1 then raise exception 'F16c FAIL [too tight]: a contractor sees % of its own alerts (expected 1)', c; end if;
 end $$;
 

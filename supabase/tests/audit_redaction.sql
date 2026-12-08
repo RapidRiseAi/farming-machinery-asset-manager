@@ -451,7 +451,9 @@ begin
     raise exception 'AUDIT FAIL [f admin]: Rapid Rise cannot read the dispute it works (% rows)', n;
   end if;
   select count(*) into n from audit_log
-   where entity = 'notifications' and about_farm_id = 'ad000000-0000-4000-8000-000000000001';
+   where entity = 'notifications' and about_farm_id = 'ad000000-0000-4000-8000-000000000001'
+     -- The two this suite wrote; the work request above also tells its contractor (20261208200000).
+     and entity_id in ('ad700000-0000-4000-8000-000000000001', 'ad700000-0000-4000-8000-000000000002');
   if n <> 2 then raise exception 'AUDIT FAIL [f admin]: Rapid Rise reads % of 2 notification rows', n; end if;
   select count(*) into n from audit_log
    where entity = 'billing_payment_methods' and about_farm_id = 'ad000000-0000-4000-8000-000000000001';

@@ -1317,6 +1317,8 @@
     "tplWorkStatus": "{machine}: {kind}, {status}",
     "tplWorkQuoted": "{machine}: kwotasie ontvang, {amount}",
     "tplWorkInvoiced": "{machine}: faktuur ontvang, {amount}",
+    "tplWorkNewPartner": "{customer} het vir jou werk gestuur: {kind} aan {machine}.",
+    "tplWorkNewPartnerUrgent": "{customer} het vir jou dringende werk gestuur: {kind} aan {machine}.",
     "tplQuoteAwaiting": "{machine}: kwotasie wag op jou goedkeuring, {amount}",
     "tplInvoiceAwaiting": "{machine}: faktuur wag op jou goedkeuring, {amount}",
     "tplAartoNominationDue": "{machine}: nomineer die bestuurder vir boete {notice} voor {deadline}",
