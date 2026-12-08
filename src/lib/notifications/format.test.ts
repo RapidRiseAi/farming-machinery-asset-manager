@@ -188,3 +188,15 @@ test("a contractor's access notices name the customer and the end, and open the 
   }
   assert.equal(notificationUrl("access_ended_partner", { farm_id: "f-1" }), "/contractor");
 });
+
+test("a business is told who used its access link and until when, and it opens the partners page", () => {
+  for (const lang of LANGS) {
+    const until = formatNotification("contractor_connected", { contractor: "Karoo Diesel", access_until: "2026-12-15T08:00:00Z" }, lang);
+    const open = formatNotification("contractor_connected", { contractor: "Karoo Diesel", access_until: null, approved_partner: true }, lang);
+    assert.ok(until.includes("Karoo Diesel") && until.includes(shortDate("2026-12-15T08:00:00Z", lang)) && until.includes("10:00"), `until in ${lang}: ${until}`);
+    assert.ok(open.includes("Karoo Diesel") && !open.includes("-") , `no end in ${lang}: ${open}`);
+    for (const text of [until, open]) assert.ok(!/\{[a-z_]+\}/.test(text), `unfilled in ${lang}: ${text}`);
+    assert.ok(!notificationTitle("contractor_connected", lang).startsWith("pushTitle."), `the push title fell through in ${lang}`);
+  }
+  assert.equal(notificationUrl("contractor_connected", { workshop_id: "w-1" }), "/partners");
+});

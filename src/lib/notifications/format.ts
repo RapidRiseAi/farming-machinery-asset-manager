@@ -182,6 +182,13 @@ export function formatNotification(
     case "access_ended_partner":
       if (p.ran_out === true) return fill("notifications.tplAccessRanOutPartner", locale, { customer: String(p.customer ?? "") });
       return fill("notifications.tplAccessEndedPartner", locale, { customer: String(p.customer ?? "") });
+    // A contractor used the business's access link (20261208220000).
+    case "contractor_connected":
+      if (!p.access_until) return fill("notifications.tplContractorConnectedNoEnd", locale, { contractor: String(p.contractor ?? "") });
+      return fill("notifications.tplContractorConnected", locale, {
+        contractor: String(p.contractor ?? ""),
+        when: dateTime(p.access_until as string, locale),
+      });
     // A partner sent a quote or an invoice (F14, 0381 notify trigger). The amount is the
     // VAT-INCLUSIVE total, because that is what the farmer is being asked to agree to.
     case "partner_quote_received":
@@ -470,6 +477,8 @@ export function notificationTitle(template: string, locale: Lang): string {
           ? "clientMessage"
         : template.startsWith("access_")
           ? "access"
+        : template === "contractor_connected"
+          ? "partners"
         : template.startsWith("fault_")
           ? "fault"
           : template.startsWith("job_")
@@ -504,6 +513,7 @@ export function notificationUrl(template: string, payload: NotePayload): string 
   if (template.startsWith("fault_")) return "/faults";
   // Where the contractor's customers and how long each one lasts are listed.
   if (template.startsWith("access_")) return "/contractor";
+  if (template === "contractor_connected") return "/partners";
   if ((template === "job_completed" || template === "job_assigned") && p.job_card_id) return `/jobcards/${p.job_card_id}`;
   // Work-request activity + quote/invoice reminders deep-link to the request itself.
   if (
