@@ -163,6 +163,16 @@ export function formatNotification(
       return fill("notifications.tplWorkQuoted", locale, { machine: m, amount: rands(p.amount_cents as number) });
     case "work_request_invoiced":
       return fill("notifications.tplWorkInvoiced", locale, { machine: m, amount: rands(p.amount_cents as number) });
+    // A customer sent a contractor work (20261208200000), told to everyone at the workshop.
+    case "work_request_new_partner": {
+      const vars = {
+        customer: String(p.customer ?? ""),
+        machine: m,
+        kind: p.kind ? t(`workKind.${p.kind}`, locale).toLowerCase() : "",
+      };
+      if (p.priority === "urgent") return fill("notifications.tplWorkNewPartnerUrgent", locale, vars);
+      return fill("notifications.tplWorkNewPartner", locale, vars);
+    }
     // A partner sent a quote or an invoice (F14, 0381 notify trigger). The amount is the
     // VAT-INCLUSIVE total, because that is what the farmer is being asked to agree to.
     case "partner_quote_received":
