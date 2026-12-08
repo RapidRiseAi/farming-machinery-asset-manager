@@ -84,8 +84,19 @@ export async function GET(request: Request) {
   // the last day, so a self-healed outage is still seen. Warnings, never a failed health check.
   if (routes !== null) {
     const { data: watchdog } = await createServiceClient().rpc("api_watchdog_status");
-    const w = watchdog as { armed?: boolean; restarts_24h?: number; would_have_restarted_24h?: number; token_faults_1h?: number } | null;
+    const w = watchdog as {
+      armed?: boolean;
+      live_probe_armed?: boolean;
+      alerts_armed?: boolean;
+      restarts_24h?: number;
+      would_have_restarted_24h?: number;
+      token_faults_1h?: number;
+    } | null;
     if (w && !w.armed) warnings.push("watchdog_not_armed");
+    // The minute's real sign-in and the founder's email when it acts (20261208090000). Compared
+    // with false, so a database from before that migration raises neither.
+    if (w && w.live_probe_armed === false) warnings.push("watchdog_live_probe_off");
+    if (w && w.alerts_armed === false) warnings.push("watchdog_alerts_off");
     if (w && (w.restarts_24h ?? 0) > 0) warnings.push(`watchdog_restarted_24h:${w.restarts_24h}`);
     if (w && (w.would_have_restarted_24h ?? 0) > 0) warnings.push("watchdog_would_have_restarted");
     // New sign-ins refused as "issued at future" in the last hour (20261207090000).

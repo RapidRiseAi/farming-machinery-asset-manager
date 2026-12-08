@@ -28,6 +28,15 @@ When unsure, call it the higher severity and lower it later.
   (no email can be sent), `payments_unset` or `payments_test_mode` (no Paystack key, or a
   test key, so no real money moves), `site_url_unset` or `site_url_mismatch` (links in emails
   and PDFs point elsewhere), and a scheduled job whose last run had a failed step.
+- **`/api/health/live?key=<MONITOR_KEY>`** (8 Dec 2026): a real sign-in for the fenced
+  monitor account (`scripts/seed_uptime_monitor.mjs`) and a read of its own row with the fresh
+  token. 503 names the step (`auth_link`, `auth_verify`, `api`) and a code (`PGRST303`,
+  `timeout`, `http_503`, `no_profile`). UptimeRobot calls it every five minutes, and the
+  database's watchdog every minute. It is what `/api/health` cannot see: on 7 Dec the service
+  key kept working while every new sign-in was refused.
+- **The watchdog's email** (`OPS_ALERT_EMAIL`, subject "FLEETWISE: the database restarted
+  itself..."): the database restarted the Supabase project by itself, or would have but has
+  no management token. Check `/api/health` and the live check ten minutes later.
 - **Sentry** (`SENTRY_DSN`): every server error and every uncaught browser error, with the
   request id the customer sees on the error screen.
 - **Alert email** (`OPS_ALERT_EMAIL`): failed scheduled runs, AI cost alerts, every new

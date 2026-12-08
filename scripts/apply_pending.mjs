@@ -39,7 +39,9 @@ function readEnv(name) {
  */
 const PROBES = {
   // The watchdog also restarts when new sign-ins are refused: the report function and its log.
-  "20261207090000": "select to_regclass('app.api_token_faults') is not null and to_regprocedure('public.report_api_token_fault(text)') is not null and to_regprocedure('app.api_watchdog_token_stuck(integer,integer,integer,integer)') is not null",
+  // The watchdog's live sign-in probe and its alert emails.
+  "20261208090000": "select to_regprocedure('app.api_watchdog_alert(text,text)') is not null and to_regprocedure('app.uptime_monitor_tidy()') is not null",
+  "20261207090000":"select to_regclass('app.api_token_faults') is not null and to_regprocedure('public.report_api_token_fault(text)') is not null and to_regprocedure('app.api_watchdog_token_stuck(integer,integer,integer,integer)') is not null",
   // Soft deletes: the stamp trigger and the in-transaction read policy on a deletable table.
   "20261206140000": "select exists (select 1 from pg_policy where polname = 'soft_delete_own' and polrelid = 'public.service_plan_lines'::regclass) and exists (select 1 from pg_trigger where tgname = 'soft_delete_stamp' and tgrelid = 'public.licences'::regclass)",
   // A service line's status is right as soon as the plan is saved (the engine, run on request).
