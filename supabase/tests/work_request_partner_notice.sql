@@ -51,7 +51,10 @@ begin
     raise exception 'expected two notices (the two active people who take them), got %',
       (select count(*) from public.notifications where template = 'work_request_new_partner');
   end if;
+  -- Scoped to this request: on CI every suite shares one database, and earlier suites send
+  -- work to contractors of their own.
   if exists (select 1 from public.notifications where template = 'work_request_new_partner'
+               and payload->>'work_request_id' = 'd8400000-0000-4000-9000-000000000001'
                and user_id not in ('d8100000-0000-4000-9000-000000000002', 'd8100000-0000-4000-9000-000000000003')) then
     raise exception 'someone outside the contractor''s active people was told';
   end if;
