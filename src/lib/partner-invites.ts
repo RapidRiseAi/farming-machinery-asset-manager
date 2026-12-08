@@ -4,6 +4,7 @@ import { createHash, randomBytes, randomInt } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { mintSignIn } from "@/lib/email/partner-access";
+import { accessUntilFrom } from "@/lib/partner-access";
 import { captureError } from "@/lib/observability";
 
 /**
@@ -100,11 +101,18 @@ export async function connectContractor(
 
   const { data: invite, error: inviteError } = await svc
     .from("partner_invites")
-    .select("see_all_vehicles, see_service_history, see_costs, see_team")
+    .select("see_all_vehicles, see_service_history, see_costs, see_team, access_days")
     .eq("id", inviteId)
     .maybeSingle();
   if (inviteError) captureError(inviteError, { where: "partner-invites:grants" });
   if (!invite) return { ok: false, reason: "link" };
+  // What the farm chose on the link, from the moment it is claimed. A contractor that is not an
+  // approved FLEETWISE partner is held to seven days by the database whatever was chosen.
+  const { access_days: accessDays, ...grants } = invite as {
+    see_all_vehicles: boolean; see_service_history: boolean; see_costs: boolean; see_team: boolean;
+    access_days: number | null;
+  };
+  const access = { ...grants, access_until: accessUntilFrom(accessDays) };
 
   const personName = input.personName.trim() || (partner.name as string);
 
@@ -196,7 +204,7 @@ export async function connectContractor(
   if (!link) {
     const { error } = await svc
       .from("workshop_links")
-      .insert({ workshop_id: workshopId, farm_id: farmId, status: "active", ...invite });
+      .insert({ workshop_id: workshopId, farm_id: farmId, status: "active", ...access });
     if (error) {
       captureError(error, { where: "partner-invites:link" });
       return { ok: false, reason: "link" };
@@ -204,7 +212,7 @@ export async function connectContractor(
   } else if (firstClaim) {
     const { error } = await svc
       .from("workshop_links")
-      .update({ status: "active", deleted_at: null, ...invite })
+      .update({ status: "active", deleted_at: null, ...access })
       .eq("id", link.id);
     if (error) {
       captureError(error, { where: "partner-invites:link-update" });

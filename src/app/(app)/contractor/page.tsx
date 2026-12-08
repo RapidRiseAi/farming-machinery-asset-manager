@@ -5,7 +5,6 @@ import { requireProfile, workshopPlan } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { readAll, readByIds } from "@/lib/supabase/read-all";
 import { must, mustAll } from "@/lib/supabase/must";
-import { APP_NAME } from "@/lib/env";
 import { rands } from "@/lib/money";
 import { ledgerSign, isNote } from "@/lib/partner-docs";
 import { t } from "@/lib/i18n";
@@ -29,7 +28,8 @@ import { EmptyState, NoMatches } from "@/components/ui/empty-state";
 import { FilterBar } from "@/components/ui/filter-bar";
 import type { FilterGroup } from "@/components/ui/filter-state";
 import { WorkStatus } from "@/components/ui/status";
-import { relativeDate, num, todayLocal } from "@/lib/format";
+import { relativeDate, num, todayLocal, dateTime } from "@/lib/format";
+import { daysLeft } from "@/lib/partner-access";
 import { cn } from "@/components/ui/cn";
 import {
   WorkIcon, PartsIcon, InfoIcon, ChevronRightIcon,
@@ -127,6 +127,26 @@ export default async function ContractorDashboardPage({
     "contractor:requests",
   );
   const all = (wrData as WorkRequest[] | null) ?? [];
+
+  // Where this workshop has access, and until when (20261208150000). must: unread, the card
+  // that says access is about to end would silently not be there.
+  const accessData = must(
+    await supabase
+      .from("workshop_links")
+      .select("farm_id, access_until, farms(name)")
+      .eq("workshop_id", profile.workshop_id!)
+      .eq("status", "active")
+      .is("deleted_at", null)
+      .order("access_until", { ascending: true, nullsFirst: false }),
+    "contractor:access",
+  );
+  type AccessRow = { farm_id: string; access_until: string | null; farms: { name: string } | { name: string }[] | null };
+  const accessEnds = ((accessData as AccessRow[] | null) ?? [])
+    .filter((a) => a.access_until)
+    .map((a) => {
+      const farm = Array.isArray(a.farms) ? (a.farms[0] ?? null) : a.farms;
+      return { farmId: a.farm_id, name: farm?.name ?? "-", until: a.access_until as string, left: daysLeft(a.access_until) ?? 0 };
+    });
 
   const farmIds = [...new Set(all.map((r) => r.farm_id))];
   const machineIds = [...new Set(all.map((r) => r.machine_id))];
@@ -371,6 +391,28 @@ export default async function ContractorDashboardPage({
       {/* Other contractor screens send a missing workshop here (?error=no-workshop). */}
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
 
+      {/* When each farm's access ends. A farm renews it; the contractor only needs to know. */}
+      {accessEnds.length > 0 ? (
+        <Card>
+          <CardHeader><CardTitle>{t("contractor.accessTitle", locale)}</CardTitle></CardHeader>
+          <ul className="flex flex-col divide-y divide-sand-100">
+            {accessEnds.map((a) => (
+              <li key={a.farmId} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-2 first:pt-0 last:pb-0">
+                <span className="min-w-0 break-words font-medium text-sand-900">{a.name}</span>
+                <span className={cn("text-sm", a.left <= 1 ? "font-semibold text-status-overdue" : "text-sand-600")}>
+                  {t("contractor.accessEnds", locale)
+                    .replace("{date}", () => dateTime(a.until, locale))
+                    .replace("{left}", () =>
+                      a.left === 1 ? t("access.oneDayLeft", locale) : t("access.nDaysLeft", locale).replace("{n}", String(a.left)),
+                    )}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-sm text-sand-500">{t("contractor.accessHint", locale)}</p>
+        </Card>
+      ) : null}
+
       <div className="flex flex-col gap-1">
         <StatGrid columns={tileColumns}>{tiles}</StatGrid>
         <ul className="flex flex-wrap items-center gap-x-5 text-sm">
@@ -602,16 +644,6 @@ export default async function ContractorDashboardPage({
         </div>
       )}
 
-      {/* A contractor let in by one farmer has seen what this does. Worth one quiet card. */}
-      {plan === "portal" ? (
-        <Card>
-          <CardHeader><CardTitle>{t("contractor.partnerTitle", locale).replaceAll("{app}", () => APP_NAME)}</CardTitle></CardHeader>
-          <p className="text-sm text-sand-600">{t("contractor.partnerBody", locale)}</p>
-          <Link href="/become-a-partner" className={`mt-3 ${buttonVariants({ variant: "secondary", size: "sm" })}`}>
-            {t("contractor.partnerCta", locale)}
-          </Link>
-        </Card>
-      ) : null}
     </PageContainer>
   );
 }

@@ -1,9 +1,19 @@
 import { t, type Lang } from "@/lib/i18n";
+import { dateTime } from "@/lib/format";
+import {
+  ACCESS_DAY_CHOICES,
+  ACCESS_NO_END,
+  CONTRACTOR_MAX_DAYS,
+  DEFAULT_ACCESS_DAYS,
+  daysLeft,
+} from "@/lib/partner-access";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Field } from "@/components/ui/field";
+import { Select } from "@/components/ui/select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
-import { setPartnerAccess, revokePartnerAccess } from "@/app/(app)/partners/actions";
+import { setPartnerAccess, setPartnerAccessUntil, revokePartnerAccess } from "@/app/(app)/partners/actions";
 
 export type PartnerAccess = {
   workshop_id: string;
@@ -13,6 +23,10 @@ export type PartnerAccess = {
   see_service_history: boolean;
   see_costs: boolean;
   see_team: boolean;
+  /** When access ends; null is no end (only an approved FLEETWISE partner can have that). */
+  access_until: string | null;
+  /** Rapid Rise has approved this business as a FLEETWISE partner. */
+  approved: boolean;
 };
 
 /** The four grants, in the order the dialog asks about them. */
@@ -117,7 +131,7 @@ export function PartnerAccessDialog({
  * a contractor with no jobs yet would open an empty page. The farmer sees it and can untick.
  */
 export function PartnerInviteGrants({ locale, idPrefix }: { locale: Lang; idPrefix: string }) {
-  const none = { workshop_id: "", farm_id: "", name: "", see_all_vehicles: true, see_service_history: false, see_costs: false, see_team: false };
+  const none = { workshop_id: "", farm_id: "", name: "", see_all_vehicles: true, see_service_history: false, see_costs: false, see_team: false, access_until: null, approved: false };
   return (
     <>
       {grantsOf(none).map((g) => (
@@ -131,6 +145,107 @@ export function PartnerInviteGrants({ locale, idPrefix }: { locale: Lang; idPref
         />
       ))}
     </>
+  );
+}
+
+/**
+ * "How long" as a choice of days, or no end. The hint says the rule the database keeps: a
+ * contractor without a FLEETWISE partner account gets at most seven days at a time. When the
+ * contractor is known to be an approved partner the hint says that instead.
+ */
+export function AccessDurationField({
+  locale,
+  id,
+  approved,
+  defaultDays = DEFAULT_ACCESS_DAYS,
+}: {
+  locale: Lang;
+  id: string;
+  /** true: an approved partner; false: known not to be; undefined: not known yet (a new link). */
+  approved?: boolean;
+  defaultDays?: number | null;
+}) {
+  const hint = approved === true
+    ? t("access.durationHintPartner", locale)
+    : t("access.durationHint", locale).replace("{days}", String(CONTRACTOR_MAX_DAYS));
+  return (
+    <Field label={t("access.duration", locale)} htmlFor={id} hint={hint}>
+      <Select id={id} name="access_days" defaultValue={defaultDays == null ? ACCESS_NO_END : String(defaultDays)}>
+        {ACCESS_DAY_CHOICES.map((d) => (
+          <option key={d} value={String(d)} disabled={approved === false && d > CONTRACTOR_MAX_DAYS}>
+            {(d === 1 ? t("access.oneDay", locale) : t("access.nDays", locale).replace("{n}", String(d)))}
+          </option>
+        ))}
+        <option value={ACCESS_NO_END} disabled={approved === false}>
+          {t("access.noEnd", locale)}
+        </option>
+      </Select>
+    </Field>
+  );
+}
+
+/** One line under the grants: when access ends, or that it does not. */
+export function PartnerAccessEnd({
+  access,
+  locale,
+  className,
+}: {
+  access: PartnerAccess;
+  locale: Lang;
+  className?: string;
+}) {
+  const left = daysLeft(access.access_until);
+  return (
+    <p className={className ?? "text-sm text-sand-600"}>
+      {access.access_until == null
+        ? t("access.endsNever", locale)
+        : t("access.endsOn", locale)
+            .replace("{date}", () => dateTime(access.access_until, locale))
+            .replace("{left}", () =>
+              left === 1 ? t("access.oneDayLeft", locale) : t("access.nDaysLeft", locale).replace("{n}", String(left ?? 0)),
+            )}
+    </p>
+  );
+}
+
+/** "How long they have access", as a row in the partner's ActionMenu. Also how to renew. */
+export function PartnerAccessDurationDialog({
+  access,
+  locale,
+  closeLabel,
+  cancelLabel,
+}: {
+  access: PartnerAccess;
+  locale: Lang;
+  closeLabel: string;
+  cancelLabel: string;
+}) {
+  return (
+    <DialogForm
+      triggerLook="menuItem"
+      trigger={t("access.changeDuration", locale)}
+      title={t("access.changeDurationFor", locale).replace("{name}", () => access.name)}
+      description={t("access.changeDurationHint", locale)}
+      closeLabel={closeLabel}
+      size="md"
+    >
+      <form action={setPartnerAccessUntil}>
+        <input type="hidden" name="workshop_id" value={access.workshop_id} />
+        <input type="hidden" name="farm_id" value={access.farm_id} />
+        <PartnerAccessEnd access={access} locale={locale} className="mb-3 text-sm text-sand-600" />
+        <DialogFields columns={1}>
+          <AccessDurationField
+            locale={locale}
+            id={`dur_${access.workshop_id}`}
+            approved={access.approved}
+            defaultDays={access.approved && access.access_until == null ? null : DEFAULT_ACCESS_DAYS}
+          />
+        </DialogFields>
+        <DialogActions cancelLabel={cancelLabel}>
+          <SubmitButton variant="primary">{t("access.saveDuration", locale)}</SubmitButton>
+        </DialogActions>
+      </form>
+    </DialogForm>
   );
 }
 

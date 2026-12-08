@@ -2728,7 +2728,8 @@
     "copyMessage": "Kopieer die boodskap",
     "linkWaiting": "Skakel gemaak, nog nie gebruik nie. Verval {date}.",
     "linkUsedBy": "Skakel gebruik deur {email} op {date}.",
-    "sendLoginHint": "Ons e-pos 'n aanmeldskakel aan {name}, na die adres op hul aanmelding."
+    "sendLoginHint": "Ons e-pos 'n aanmeldskakel aan {name}, na die adres op hul aanmelding.",
+    "fleetwisePartner": "FLEETWISE-vennoot"
   },
   "checklistField": {
     "checkbox": "Merkblokkie",
@@ -2980,7 +2981,13 @@
     "analyticsOwed": "Verskuldig",
     "partnerTitle": "Word 'n {app}-vennoot",
     "partnerBody": "Vennote kan hul kwotasies, fakture en boeke ook hier doen, en met al hul kliënte op een plek werk. Terme word met elke besigheid ooreengekom.",
-    "partnerCta": "Vra oor 'n vennootskap"
+    "partnerCta": "Vra oor 'n vennootskap",
+    "accessTitle": "Waar jy toegang het",
+    "accessEnds": "Eindig {date} ({left})",
+    "accessHint": "Elke kliënt besluit hoe lank jy toegang het. Vra hulle vir meer dae as jy dit nodig het.",
+    "tempTitle": "Tydelike kontrakteur-aanmelding.",
+    "tempBody": "Elke kliënt kan jou tot {days} dae op 'n slag gee. As 'n {app}-vennoot hou jy toegang so lank as wat 'n kliënt toelaat, en doen jy jou kwotasies, fakture, boeke en al jou kliënte hier.",
+    "tempCta": "Word 'n vennoot"
   },
   "inbox": {
     "title": "Aktiwiteit-inmandjie",
@@ -3900,7 +3907,22 @@
     "titleFor": "Wat {name} kan sien",
     "summaryNone": "Sien net die voertuie waaraan hulle vir jou werk.",
     "summaryExtra": "Sien ook: {list}",
-    "disconnectedFlash": "Ontkoppel. Hulle kan nie meer hierdie {{org}} sien nie."
+    "disconnectedFlash": "Ontkoppel. Hulle kan nie meer hierdie {{org}} sien nie.",
+    "duration": "Hoe lank hulle toegang het",
+    "durationHint": "'n Kontrakteur sonder 'n FLEETWISE-vennootrekening kry hoogstens {days} dae op 'n slag. Jy kan hulle enige tyd meer dae gee.",
+    "durationHintPartner": "'n Goedgekeurde FLEETWISE-vennoot kan toegang hou totdat jy dit beëindig, byvoorbeeld om die toerusting wat hulle versorg dop te hou.",
+    "oneDay": "1 dag",
+    "nDays": "{n} dae",
+    "noEnd": "Totdat ek dit beëindig",
+    "endsNever": "Toegang het geen einddatum nie. Dit bly totdat jy dit beëindig.",
+    "endsOn": "Toegang eindig {date} ({left}).",
+    "oneDayLeft": "1 dag oor",
+    "nDaysLeft": "{n} dae oor",
+    "changeDuration": "Verander hoe lank",
+    "changeDurationFor": "Hoe lank {name} toegang het",
+    "changeDurationHint": "Getel van nou af. Kies enige tyd weer om meer dae te gee.",
+    "saveDuration": "Stoor",
+    "savedDuration": "Gestoor. Hul toegang eindig nou op die tyd wat gewys word."
   },
   "correct": {
     "title": "Is iets hier verkeerd?",
@@ -5628,6 +5650,7 @@
     "partnerNameNeeded": "Tik die kontrakteur se naam in.",
     "partnerConnected": "Hierdie kontrakteur is reeds gekoppel. Maak hul aksies oop om vir hulle 'n aanmeldskakel te e-pos.",
     "partnerNoLogin": "Hierdie kontrakteur het nog nie 'n aanmelding nie. Ontkoppel hulle en stuur dan 'n nuwe toegangskakel.",
+    "partnerNotConnected": "Hierdie kontrakteur is nie meer gekoppel nie. Stuur vir hulle 'n nuwe toegangskakel om weer te koppel.",
     "applicationMissing": "Daardie versoek kon nie gevind word nie, of dit is reeds goedgekeur.",
     "applicationEmailTaken": "Daardie adres behoort reeds aan 'n {{org}}- of personeelaanmelding. Vra hulle vir 'n ander adres.",
     "applicationFailed": "Die rekening kon nie gemaak word nie. Niks is goedgekeur nie. Probeer asseblief weer.",

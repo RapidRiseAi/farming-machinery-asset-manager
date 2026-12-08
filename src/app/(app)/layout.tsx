@@ -48,6 +48,8 @@ import { CommandPalette, SearchButton, type CommandAction } from "@/components/u
 import { WarmRoutes } from "@/components/offline/warm-routes";
 import { NativeSession } from "@/components/native/native-shell";
 import { SupportBanner } from "@/components/support-banner";
+import { TemporaryLoginBanner } from "@/components/partners/temporary-login-banner";
+import { isApprovedPartner } from "@/lib/partner-standing";
 import { SiteSwitcher, SiteSwitcherChip } from "@/components/ui/site-switcher";
 import { LanguageSwitcher } from "@/components/ui/language-switcher";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
@@ -188,6 +190,9 @@ export default async function AppLayout({
   const booksAllowed = isWorkshop
     ? (await checkWorkshopEntitlement("financials", profile)).allowed
     : false;
+  // A contractor let in by a farm, not (yet) an approved FLEETWISE partner: every page they
+  // open says so and offers the way in (20261208150000).
+  const temporaryContractor = isWorkshop && !(await isApprovedPartner(profile));
 
   // Multi-site switcher (F7): only for farm roles that can reach more than one farm.
   // Contractors (workshop) and rr_admin get [] from accessibleFarms and no switcher.
@@ -943,6 +948,7 @@ export default async function AppLayout({
           className="mx-auto w-full max-w-screen-2xl flex-1 px-4 pb-28 pt-6 focus:outline-none sm:px-6 lg:px-10 lg:pb-12 lg:pt-8"
         >
           <Tour steps={tourFor(profile.role)} locale={locale} homePath={homeHref} userId={profile.id} />
+          {temporaryContractor ? <TemporaryLoginBanner locale={locale} /> : null}
         {children}
         </main>
       </div>

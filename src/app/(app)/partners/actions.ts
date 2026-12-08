@@ -9,6 +9,7 @@ import { farmPermissionState } from "@/lib/permissions";
 import { mintSignIn, sendContractorSignIn } from "@/lib/email/partner-access";
 import { siteUrl } from "@/lib/env";
 import { inviteExpiry, inviteUrl, newInviteSecrets } from "@/lib/partner-invites";
+import { accessUntilFrom, parseAccessDays } from "@/lib/partner-access";
 import { setPartnerLink, clearPartnerLink } from "@/lib/partner-link";
 import { partnerMatchKey } from "@/lib/partner-match";
 import { runOnce } from "@/lib/request-claim";
@@ -201,6 +202,10 @@ export async function createPartnerInvite(formData: FormData) {
       const { farmId, profile } = await requireConnectionManager();
       const origin = siteUrl();
       if (!origin) redirect("/partners?linkerror=1");
+      // How long they keep access once they claim it. The database caps a contractor that is
+      // not an approved FLEETWISE partner at seven days whatever is chosen here.
+      const accessDays = parseAccessDays(formData.get("access_days"));
+      if (accessDays === "bad") redirect("/partners?error=bad-request");
 
       const rls = await createClient();
       let partnerId = String(formData.get("id") ?? "");
@@ -277,6 +282,7 @@ export async function createPartnerInvite(formData: FormData) {
         token_hash: secrets.tokenHash,
         code_hash: secrets.codeHash,
         ...grantsFrom(formData),
+        access_days: accessDays,
         expires_at: inviteExpiry(),
         created_by: profile.id,
       });
@@ -425,11 +431,13 @@ export async function approveLinkRequest(formData: FormData) {
   const { farmId } = await requireConnectionManager();
   const workshopId = String(formData.get("workshop_id") ?? "");
   if (!workshopId) redirect("/partners?error=missing");
+  const accessDays = parseAccessDays(formData.get("access_days"));
+  if (accessDays === "bad") redirect("/partners?error=bad-request");
 
   const supabase = await createClient();
   const { error } = await supabase
     .from("workshop_links")
-    .update({ status: "active" })
+    .update({ status: "active", access_until: accessUntilFrom(accessDays) })
     .eq("workshop_id", workshopId)
     .eq("farm_id", farmId)
     .eq("status", "pending");
@@ -526,6 +534,36 @@ export async function setPartnerAccess(formData: FormData) {
   revalidatePath("/partners");
   // `saved=access`: `access` alone is not a result word the Flash clears.
   redirect("/partners?saved=access");
+}
+
+/**
+ * How long a connected contractor keeps access, from now. Renewing is the same action: a
+ * contractor without a FLEETWISE partner account can be given seven days again at any time.
+ * The database shortens a longer choice for them (`app.workshop_link_cap_access`), and the
+ * row then states the real end, so this never promises more than was given.
+ */
+export async function setPartnerAccessUntil(formData: FormData) {
+  const { farmId } = await requireConnectionManager();
+  const workshopId = String(formData.get("workshop_id") ?? "");
+  if (!workshopId) redirect("/partners?error=missing");
+  const accessDays = parseAccessDays(formData.get("access_days"));
+  if (accessDays === "bad") redirect("/partners?error=bad-request");
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("workshop_links")
+    .update({ access_until: accessUntilFrom(accessDays) })
+    .eq("workshop_id", workshopId)
+    .eq("farm_id", farmId)
+    .eq("status", "active")
+    .is("deleted_at", null)
+    .select("id");
+  if (error) redirect(`/partners?error=${errorCode(error, "app/partners/actions:setPartnerAccessUntil")}`);
+  // Ended (or disconnected) in the meantime: say so rather than "saved".
+  if (!data || data.length === 0) redirect("/partners?error=partner-not-connected");
+
+  revalidatePath("/partners");
+  redirect("/partners?saved=access-until");
 }
 
 /** Disconnect a contractor. The link is revoked, so access stops immediately. */
