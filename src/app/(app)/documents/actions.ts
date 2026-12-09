@@ -10,7 +10,7 @@ import type { Role } from "@/lib/auth";
 import { parseRandsToCents, exVatCents } from "@/lib/money";
 import { percentToBps } from "@/lib/format";
 import { brandingFrom, snapshotOf } from "@/lib/branding";
-import { defaultDueDate, type DocKind, type DocLineKind } from "@/lib/partner-docs";
+import { defaultDueDate, dueAfterIssueChange, type DocKind, type DocLineKind } from "@/lib/partner-docs";
 import { runOnce } from "@/lib/request-claim";
 import { errorCode } from "@/lib/action-errors";
 
@@ -102,6 +102,7 @@ type DocRow = {
   corrects_document_id: string | null;
   bill_to_name: string | null;
   bill_to_email: string | null;
+  issue_date: string;
   due_date: string | null;
   subject: string | null;
   workshop_id: string;
@@ -113,6 +114,7 @@ type DocRow = {
   amount_paid_cents: number;
   vat_rate_bps: number;
   machine_id: string | null;
+  partner_client_vehicle_id: string | null;
   work_request_id: string | null;
 };
 
@@ -148,8 +150,8 @@ async function loadDoc(
     .from("partner_documents")
     .select(
       "id, farm_id, partner_client_id, corrects_document_id, workshop_id, kind, status, source, " +
-      "number, total_cents, amount_paid_cents, vat_rate_bps, machine_id, work_request_id, subject, due_date, " +
-      "bill_to_name, bill_to_email",
+      "number, total_cents, amount_paid_cents, vat_rate_bps, machine_id, partner_client_vehicle_id, work_request_id, " +
+      "subject, issue_date, due_date, bill_to_name, bill_to_email",
     )
     .eq("id", id)
     .is("deleted_at", null)
@@ -283,6 +285,17 @@ export async function createDocument(formData: FormData) {
         if (request.status === "closed") redirect(`/work/${requestId}?error=locked`);
       }
 
+      // Which of the client's own vehicles the work is for (20261209130000). Only a vehicle
+      // of THIS client, still on their record; the database refuses any other, and asking
+      // first turns that refusal into a clear answer instead of a failed save.
+      const vehicleId = recipient.partner_client_id ? s(formData, "partner_client_vehicle_id") : null;
+      if (vehicleId) {
+        const { data: vehicle, error: vehicleError } = await supabase.from("partner_client_vehicles").select("id")
+          .eq("id", vehicleId).eq("client_id", recipient.partner_client_id!).is("deleted_at", null).maybeSingle();
+        if (vehicleError) redirect(`/documents?error=${errorCode(vehicleError, "app/documents/actions:createDocument")}`);
+        if (!vehicle) redirect("/documents?error=forbidden");
+      }
+
       const bill = billToFields(formData);
       // A one-time customer has nothing to seed from, so the name has to be typed.
       if (!recipient.farm_id && !recipient.partner_client_id && !bill.bill_to_name) {
@@ -304,6 +317,7 @@ export async function createDocument(formData: FormData) {
           ...bill,
           workshop_id: profile.workshop_id,
           machine_id: machineId,
+          partner_client_vehicle_id: vehicleId,
           work_request_id: requestId,
           kind,
           status: "draft",
@@ -414,13 +428,27 @@ export async function updateDocument(formData: FormData) {
   if (!doc) redirect("/documents?error=not-found");
   if (doc.status !== "draft") redirect(`/documents/${id}?error=locked`);
 
+  // The client's vehicle, when the form offered the choice: one of this client's, or none.
+  let vehicle: { partner_client_vehicle_id: string | null } | Record<string, never> = {};
+  if (formData.has("partner_client_vehicle_id") && doc.partner_client_id) {
+    const vehicleId = s(formData, "partner_client_vehicle_id");
+    if (vehicleId) {
+      const { data: found, error: vehicleError } = await supabase.from("partner_client_vehicles").select("id")
+        .eq("id", vehicleId).eq("client_id", doc.partner_client_id).maybeSingle();
+      if (vehicleError) redirect(`/documents/${id}?error=${errorCode(vehicleError, "app/documents/actions:updateDocument")}`);
+      if (!found) redirect(`/documents/${id}?error=forbidden`);
+    }
+    vehicle = { partner_client_vehicle_id: vehicleId };
+  }
+
   const discount = parseRandsToCents(String(formData.get("discount") ?? ""));
   const { error } = await supabase
     .from("partner_documents")
     .update({
+      ...vehicle,
       subject: s(formData, "subject"),
       issue_date: s(formData, "issue_date") ?? undefined,
-      due_date: s(formData, "due_date"),
+      due_date: dueAfterIssueChange(doc.issue_date, s(formData, "issue_date"), doc.due_date, s(formData, "due_date")),
       discount_cents: discount ?? 0,
       notes: s(formData, "notes"),
       terms: s(formData, "terms"),
@@ -552,6 +580,7 @@ export async function convertQuoteToInvoice(formData: FormData) {
           partner_client_id: doc.partner_client_id,
           workshop_id: doc.workshop_id,
           machine_id: doc.machine_id,
+          partner_client_vehicle_id: doc.partner_client_vehicle_id,
           work_request_id: doc.work_request_id,
           quote_id: doc.id,
           kind: "invoice",
@@ -679,6 +708,7 @@ export async function billQuoteStage(formData: FormData) {
           partner_client_id: quote.partner_client_id,
           workshop_id: quote.workshop_id,
           machine_id: quote.machine_id,
+          partner_client_vehicle_id: quote.partner_client_vehicle_id,
           work_request_id: quote.work_request_id,
           quote_id: quote.id,
           kind: "invoice",
@@ -959,7 +989,7 @@ async function createNote(formData: FormData, noteKind: "credit_note" | "debit_n
       const { data: full, error: fullError } = await supabase
         .from("partner_documents")
         .select(
-          "farm_id, partner_client_id, machine_id, terms, vat_rate_bps, subject, " +
+          "farm_id, partner_client_id, machine_id, partner_client_vehicle_id, terms, vat_rate_bps, subject, " +
           "bill_to_name, bill_to_contact, bill_to_email, bill_to_phone, bill_to_address, " +
           "bill_to_vat_number, bill_to_reg_number, bill_to_reference",
         )

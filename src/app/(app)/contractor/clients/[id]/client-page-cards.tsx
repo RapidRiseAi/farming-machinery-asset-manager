@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { t, type Lang } from "@/lib/i18n";
 import { dateTime, shortDate } from "@/lib/format";
 import { waHref, mailtoHref } from "@/lib/contact";
@@ -189,6 +190,17 @@ export function ClientMessagesCard({ locale, clientId, messages }: { locale: Lan
                   <input type="hidden" name="client_id" value={clientId} />
                   <input type="hidden" name="message_id" value={m.id} />
                   <input type="hidden" name="handled" value={m.handled_at ? "0" : "1"} />
+                  {/* The document the client named, one tap away (9 Dec 2026): "I have paid
+                      INV-0003" used to leave the partner to go and find INV-0003 to record it. */}
+                  {m.document_id && m.documentNumber && !m.handled_at ? (
+                    <Link
+                      href={`/documents/${m.document_id}?from=${encodeURIComponent(`/contractor/clients/${clientId}`)}`}
+                      className={buttonVariants({ variant: m.kind === "payment" ? "primary" : "secondary", size: "sm" })}
+                    >
+                      {t(m.kind === "payment" ? "clientPage.recordPaymentOn" : "clientPage.openDocument", locale)
+                        .replace("{number}", m.documentNumber)}
+                    </Link>
+                  ) : null}
                   {m.handled_at ? (
                     <>
                       <span className="text-sm text-sand-500">{t("clientPage.dealtWithOn", locale).replace("{date}", shortDate(m.handled_at, locale))}</span>

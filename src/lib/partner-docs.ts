@@ -264,6 +264,22 @@ export function outstandingCents(
   return Math.max(0, doc.total_cents - (doc.amount_paid_cents || 0) - creditedCents);
 }
 
+/**
+ * The due date a draft keeps when its issue date is changed (9 Dec 2026). A due date the
+ * partner left as it was moves with the issue date, so 30 days' terms stay 30 days: an
+ * invoice backdated three weeks used to keep the due date worked out from the day it was
+ * typed. A due date the partner changed in the same edit is theirs and is kept.
+ * Dates are "YYYY-MM-DD"; null when there is no due date to keep.
+ */
+export function dueAfterIssueChange(
+  oldIssue: string, newIssue: string | null, oldDue: string | null, newDue: string | null,
+): string | null {
+  if (!newIssue || newIssue === oldIssue || !newDue || newDue !== oldDue) return newDue;
+  const shift = Date.parse(`${newIssue}T00:00:00Z`) - Date.parse(`${oldIssue}T00:00:00Z`);
+  if (!Number.isFinite(shift)) return newDue;
+  return new Date(Date.parse(`${newDue}T00:00:00Z`) + shift).toISOString().slice(0, 10);
+}
+
 /** Default due date: today + the partner's terms (invoice) or validity (quote) window. */
 export function defaultDueDate(kind: DocKind, from: Date, quoteValidityDays: number, invoiceTermsDays: number): string {
   const days = kind === "quote" ? quoteValidityDays : invoiceTermsDays;

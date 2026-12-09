@@ -134,7 +134,7 @@ export function CorrectionPanel({
             <input type="hidden" name="document_id" value={doc.id} />
             <p className="text-sm font-medium text-sand-900">{t("correct.undercharged", locale)}</p>
             <p className="-mt-2 text-sm text-sand-600">{t("correct.underchargedHint", locale)}</p>
-            <Field label={t("correct.reason", locale)} hint={t("correct.reasonHint", locale)} htmlFor="debit-reason">
+            <Field label={t("correct.reason", locale)} hint={t("correct.debitReasonHint", locale)} htmlFor="debit-reason">
               <Input id="debit-reason" name="reason" maxLength={200} />
             </Field>
             <SubmitButton variant="secondary" className="self-start">{t("correct.startDebit", locale)}</SubmitButton>

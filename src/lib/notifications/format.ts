@@ -273,6 +273,11 @@ export function formatNotification(
       });
     // A client wrote from their page with the partner (20261208170000).
     case "client_message_partner":
+      // "I have paid" from a link is the client's word, not money received: say so, so
+      // nobody reads the notice as a payment and skips checking the bank (9 Dec 2026).
+      if (p.kind === "payment") {
+        return fill("notifications.tplClientSaysPaid", locale, { client: String(p.client ?? "") });
+      }
       return fill("notifications.tplClientMessagePartner", locale, {
         client: String(p.client ?? ""),
         kind: p.kind ? t(`clientMessageKind.${p.kind}`, locale).toLowerCase() : "",

@@ -239,3 +239,13 @@ test("partner notices from 9 Dec 2026 read in both languages and open the right 
   assert.equal(notificationUrl("contractor_asked", { workshop_id: "w-1" }), "/partners");
   assert.equal(notificationUrl("payment_recorded_partner", { document_id: "d-1" }), "/documents/d-1");
 });
+
+test("a client saying they paid is worded as their word, not as money received", () => {
+  for (const lang of LANGS) {
+    const said = formatNotification("client_message_partner", { client: "Swartland Vervoer", kind: "payment", client_id: "c-1" }, lang);
+    const asked = formatNotification("client_message_partner", { client: "Swartland Vervoer", kind: "question", client_id: "c-1" }, lang);
+    assert.ok(said.includes("Swartland Vervoer") && said !== asked, `payment in ${lang}: ${said}`);
+    assert.ok(!/sent you a payment|vir jou 'n betaling/i.test(said), `a claim must not read as a payment sent in ${lang}: ${said}`);
+    for (const text of [said, asked]) assert.ok(!/{[a-z_]+}/.test(text), `unfilled in ${lang}: ${text}`);
+  }
+});
