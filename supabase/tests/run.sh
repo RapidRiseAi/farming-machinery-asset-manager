@@ -359,6 +359,8 @@ echo "==> running job card from quote tests (a work request's job card starts wi
 pg "$DB" < "$ROOT/supabase/tests/job_card_starts_with_quote_lines.sql"
 echo "==> running reminder tests (an invoice settled by a credit note is not chased; the amount said is what is owed)"
 pg "$DB" < "$ROOT/supabase/tests/reminders_count_notes.sql"
+echo "==> running own job lines tests (a contractor reads the lines of its own job cards, and nothing more)"
+pg "$DB" < "$ROOT/supabase/tests/contractor_reads_own_job_lines.sql"
 echo "==> running app version tests (the service key only, Rapid Rise sets it, versions and link checked)"
 pg "$DB" < "$ROOT/supabase/tests/native_app_releases.sql"
 echo "==> running final isolation tests (catalogue: row security, anon, read policies, pinned search paths; people against the new tables; switched-off sessions; scenarios 37 and 38)"
