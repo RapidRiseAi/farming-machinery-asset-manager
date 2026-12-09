@@ -6779,3 +6779,76 @@ the person to join. Each step below was released and checked on the live site be
   Checked after: `git fsck` clean, both worktrees and origin at the expected commits, the
   files being written whole, no temporary env file left, production Ready, every cron run
   succeeded.
+
+## 9 December 2026: a test partner run like a business, and what it found
+
+The founder asked for a populated test PARTNER, like the Rivierplaas test farm, to see whether
+partners connect properly and whether the product handles a contractor's customers the way a
+CRM would. Built through the live screens and kept for the founder.
+
+- **The account:** "Agri Trek Malmesbury (test)", workshop `de000000-0000-4000-8000-0000000ab001`,
+  `is_test`, books plan, login `therandomneon+demo-partner@gmail.com` (the Rivierplaas
+  password). Made the way approveApplication makes a partner (admin createUser plus a fenced
+  insert); everything after through the app: letterhead and bank details, asked Rivierplaas to
+  connect, approved, a work request, a quote accepted by the farm, a job card, an invoice
+  paid; four customers NOT on FLEETWISE (Swartland Vervoer, De Hoek Wynkelder, Riebeek Olywe,
+  Kobus Fourie) with contacts, terms, credit limits and vehicles; an overdue invoice, a
+  part-paid one, a paid contract invoice, a cash walk-in, open quotes.
+- **Released `366f704`** (migration `20261209090000`): a partner could not quote or invoice
+  anyone not on FLEETWISE. Since `20260908112728`, `app.partner_doc_visible` refused every
+  document with no farm, to the partner who wrote it; the G2 tests made those documents as
+  the superuser, so three months went by unseen. New suite `partner_documents_farmless_rls.sql`
+  works as each person concerned with row security on.
+- **Released `c52e35c`** (migrations `20261209100000`, `110000`, `120000`; CI `48239307164`;
+  Vercel `1c81jkd2t` Ready; error log empty). A client record now shows what the customer
+  owes, what was billed and paid, every quote and invoice and the jobs; client search (name,
+  trading name, contact, email, phone digits); the dashboard lists every kind of work by
+  default and offers the client's contacts; the partner is told when a farm accepts, declines
+  or records a payment in the app (it was told only through the emailed link); a farm's own
+  listing of a partner binds to that partner on connect, and the partner is told when a farm
+  asks to connect (`contractor_asked`); one notice per event and none about your own tap; a
+  Service kind of work; "Invoice from this quote" on the work page; the document screen shows
+  the billing details the PDF prints; fuel alert wording when the meter barely moved; a job
+  done with no costs does not say R0,00; "less R0,00" no longer prints as "-R0,00". Measured
+  live: Swartland's page showed R20 470,00 owed and both documents; the dashboard listed the
+  farm's contacts; Rivierplaas's own "Agri Trek Malmesbury" partners row was bound by the
+  backfill.
+- **Released `a80899b`** (migration `20261209130000`, six constraints validated on production; CI
+  `48242844353`; Vercel `4kdf7jjk7` Ready; error log empty): a quote or
+  invoice names one of the client's own vehicles (the test quotes had carried it as typed
+  text, "Truck 1 (Volvo FH): brakes"). The key is (vehicle, client), so another client's
+  vehicle is refused, and a vehicle needs a client. Every table pointing at a client record
+  now points at (client, workshop): nothing had tied a client id to the partner using it, and
+  the 0410 addressee trigger copies the client's details onto the document (no production row
+  crossed; checked first). The vehicle shows on the new-document form, a draft, the document,
+  the PDF and the customer's link, and carries across convert, stage invoices and notes; the
+  client page shows each vehicle's document count and latest date. From the walk-through:
+  a client's "I have paid" is worded as their word ("check your bank first") with a "Record
+  the payment on INV-x" button on the message; the client page says "Overdue since"; a credit
+  note says "Send the credit note" and "Total credited"; the debit note hint names the debit
+  note; a due date left alone moves with a backdated issue date.
+- **Released `e63e4ee`** (no migration; CI `48243881623`): a draft line has Change beside Remove
+  (a credit note starts as a copy of every invoice line, and trimming it was remove and
+  re-add); cashflow says "1 expected movement".
+- **Measured live after `a80899b`:** from Swartland's page at 360px, New document opened on
+  Swartland with its three vehicles offered; QTE-0004 made for the bakkie showed "For which
+  vehicle: Bakkie (Ranger) · CK 34567" and the vehicle in the bill-to block; moved to Truck 1
+  through the draft's details (the database row says Truck 1, and Truck 1 on the client page
+  reads "On 1 document, 09 Dec 2026"); Swartland's payment message offers "Record the payment
+  on INV-0003"; the earlier alert now reads "Swartland Vervoer says they have paid. Check your
+  bank before you record it." (alerts are worded when shown, so old ones changed too).
+- **Walked through live:** Kobus declined his quote from the /d link with a reason, and the
+  partner's alert carried it; a Swartland client page link (90 days), opened with no login at
+  360px, sent a payment claim and a question (two alerts, both in the inbox card); a credit
+  note CN-0001 on De Hoek's part-paid invoice, trimmed to one hour of labour, took the owed
+  figure from R3 210,00 to R2 462,50 and billed from R6 210,00 to R5 462,50.
+- **Gates:** typecheck, ESLint on changed files, unit tests (1365 at the end), i18n keys,
+  dashes, security inventory, every SQL suite on PGlite (119); mutation tests on the vehicle
+  migration 6/6 caught. A release probe (`20261209110000`) cast a missing function with
+  `::regprocedure` and errored instead of answering "not applied"; now `to_regprocedure`.
+- **Not done, and why:** the electrician joining by /join (needs the emailed sign-in link from
+  a test inbox; the flow was live-checked 8 Dec); a job card copying the quote's lines (F17);
+  the number burned when an insert fails after the number is allocated; name versus
+  trading name on lists (F9); a recurring schedule naming
+  a client vehicle; the client page's invoice row shows its own balance, not net of credit
+  notes. Supabase Pro and the Sentry alerts are the founder's.
