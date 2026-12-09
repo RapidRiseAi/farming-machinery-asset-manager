@@ -77,11 +77,25 @@ export default async function SchedulePage({
           .eq("id", schedule.last_document_id)
           .is("deleted_at", null)
       : Promise.resolve({ data: [], error: null }),
+    // The client's vehicles, so the schedule can name the one it bills for (20261209190000).
+    schedule.partner_client_id
+      ? supabase
+          .from("partner_client_vehicles")
+          .select("id, name, reg_no, deleted_at")
+          .eq("client_id", schedule.partner_client_id)
+          .order("name")
+      : Promise.resolve({ data: [], error: null }),
   ]);
   // The lines are what each invoice bills, and the raised document is the proof the schedule
   // works: a failed read of either is the error screen, not "no lines" or "never raised".
   mustAll(results, "recurring:detail-parts");
-  const [{ data: lineData }, { data: raisedData }] = results;
+  const [{ data: lineData }, { data: raisedData }, { data: vehicleData }] = results;
+  type Vehicle = { id: string; name: string; reg_no: string | null; deleted_at: string | null };
+  const clientVehicles = (vehicleData ?? []) as Vehicle[];
+  // Offer the vehicles still on the client's record, and keep the one the schedule names.
+  const vehicleChoices = clientVehicles.filter((v) => !v.deleted_at || v.id === schedule.partner_client_vehicle_id);
+  const namedVehicle = clientVehicles.find((v) => v.id === schedule.partner_client_vehicle_id) ?? null;
+  const vehicleLabel = (v: Vehicle) => (v.reg_no ? `${v.name} · ${v.reg_no}` : v.name);
 
   const lines = (lineData ?? []) as ScheduleLine[];
   const netCents = scheduleNetCents(lines);
@@ -189,6 +203,14 @@ export default async function SchedulePage({
                   </SelectField>
                   <TextField name="next_issue_date" type="date" label={t("recurring.nextIssue", locale)} defaultValue={schedule.next_issue_date} />
                   <TextField name="ends_on" type="date" label={t("recurring.endsOn", locale)} defaultValue={schedule.ends_on ?? ""} />
+                  {schedule.partner_client_id ? (
+                    <SelectField name="partner_client_vehicle_id" label={t("doc.forVehicle", locale)} defaultValue={schedule.partner_client_vehicle_id ?? ""}>
+                      <option value="">{t("doc.noVehicle", locale)}</option>
+                      {vehicleChoices.map((v) => (
+                        <option key={v.id} value={v.id}>{vehicleLabel(v)}</option>
+                      ))}
+                    </SelectField>
+                  ) : null}
                   <TextareaField name="notes" rows={2} label={t("recurring.notes", locale)} defaultValue={schedule.notes ?? ""} />
                   <Checkbox
                     name="auto_send"
@@ -220,6 +242,13 @@ export default async function SchedulePage({
             muted={!schedule.ends_on}
           />
           <Fact label={t("recurring.autoSend", locale)} value={t(schedule.auto_send ? "common.yes" : "common.no", locale)} />
+          {schedule.partner_client_id ? (
+            <Fact
+              label={t("doc.forVehicle", locale)}
+              value={namedVehicle ? vehicleLabel(namedVehicle) : t("doc.noVehicle", locale)}
+              muted={!namedVehicle}
+            />
+          ) : null}
         </FactList>
       </Card>
 

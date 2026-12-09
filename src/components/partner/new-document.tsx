@@ -45,7 +45,7 @@ export async function NewDocument({
       .is("deleted_at", null),
     supabase
       .from("partner_clients")
-      .select("id, name, farm_id")
+      .select("id, name, trading_name, farm_id")
       .is("deleted_at", null)
       .order("name"),
     // Each client's own vehicles, so a quote can say which one it is for (20261209130000).
@@ -72,9 +72,15 @@ export async function NewDocument({
   // farmer sees the document and it books into their costs. Offered here as well, it made a
   // second, farmless invoice the farm never saw (found on the live test partner, 9 Dec 2026).
   const linkedFarms = new Set(farms.map((f) => f.id));
-  const clients: Recipient[] = ((clientData ?? []) as { id: string; name: string; farm_id: string | null }[])
+  // The registered name beside the one the partner uses, when they differ (F9), so the right
+  // business is picked: "Swartland Vervoer (Swartland Vervoer (Edms) Bpk)" reads oddly, so the
+  // trading name follows a dot instead.
+  const clients: Recipient[] = ((clientData ?? []) as { id: string; name: string; trading_name: string | null; farm_id: string | null }[])
     .filter((c) => !c.farm_id || !linkedFarms.has(c.farm_id))
-    .map((c) => ({ id: c.id, name: c.name }));
+    .map((c) => ({
+      id: c.id,
+      name: c.trading_name && c.trading_name.trim() !== c.name.trim() ? `${c.name} · ${c.trading_name}` : c.name,
+    }));
   const vehicles = (vehicleData ?? []) as (ClientVehicle & { client_id: string })[];
   const vehiclesByClient: Record<string, ClientVehicle[]> = {};
   for (const v of vehicles) (vehiclesByClient[v.client_id] ??= []).push({ id: v.id, name: v.name, reg_no: v.reg_no });

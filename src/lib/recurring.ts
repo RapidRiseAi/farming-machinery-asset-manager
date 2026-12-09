@@ -14,6 +14,8 @@ export type Schedule = {
   workshop_id: string;
   farm_id: string | null;
   partner_client_id: string | null;
+  /** The client vehicle each raised invoice names (20261209190000). */
+  partner_client_vehicle_id: string | null;
   bill_to_name: string | null;
   name: string;
   subject: string | null;

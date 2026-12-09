@@ -90,3 +90,14 @@ test("a draft has no number until it is sent, and says so", () => {
   assert.equal(shownNumber("DRAFT-x", "No number yet"), "No number yet");
   assert.equal(shownNumber("QTE-0004", "No number yet"), "QTE-0004");
 });
+
+test("an invoice settled by a credit note is Paid, and the client's total is not reduced twice", () => {
+  // R1 000 paid R400 and credited R600 (now Paid, 20261209180000), plus a second open R1 000.
+  const settled = doc("invoice", "paid", 100000, 40000);
+  const other = doc("invoice", "sent", 100000);
+  const credit = doc("credit_note", "sent", 60000);
+  assert.equal(customerMoney([settled, credit, other]).owedCents, 100000);
+  assert.equal(customerMoney([settled, credit]).owedCents, 0);
+  // Paid in full the ordinary way still owes nothing.
+  assert.equal(customerMoney([doc("invoice", "paid", 100000, 100000), other]).owedCents, 100000);
+});

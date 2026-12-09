@@ -240,7 +240,10 @@ export function correctionsFor(doc: Pick<PartnerDocument, "kind" | "status">): C
 export function customerMoney(
   docs: Pick<PartnerDocument, "kind" | "status" | "total_cents" | "amount_paid_cents">[],
 ): { owedCents: number; billedCents: number; paidCents: number } {
-  const open = docs.filter((d) => d.kind === "invoice" && (d.status === "sent" || d.status === "part_paid"));
+  // Paid invoices are counted too: one settled by a payment AND a credit note is Paid
+  // (20261209180000) yet still has total less paid outstanding, which its credit note (in
+  // `noted`) cancels. Leaving it out would take that credit off the client's OTHER invoices.
+  const open = docs.filter((d) => d.kind === "invoice" && (d.status === "sent" || d.status === "part_paid" || d.status === "paid"));
   const noted = docs
     .filter((d) => isNote(d.kind) && d.status !== "draft" && d.status !== "void")
     .reduce((sum, d) => sum + ledgerSign(d.kind) * d.total_cents, 0);
