@@ -190,13 +190,30 @@ async function resolveRecipient(
     if (!clientId) return null;
     const { data, error } = await supabase
       .from("partner_clients")
-      .select("id")
+      .select("id, farm_id")
       .eq("id", clientId)
       .eq("workshop_id", workshopId)
       .is("deleted_at", null)
       .maybeSingle();
     if (error) redirect(`/documents?error=${errorCode(error, "app/documents/actions:resolveRecipient")}`);
-    return data ? { farm_id: null, partner_client_id: clientId } : null;
+    if (!data) return null;
+    // A client whose farm is connected right now is that farm: billed through the link, so
+    // the farmer sees the document and it books into their costs. A farmless copy would be
+    // an invoice the customer never receives in FLEETWISE.
+    const farmId = (data as { farm_id: string | null }).farm_id;
+    if (farmId) {
+      const { data: link, error: linkError } = await supabase
+        .from("workshop_links")
+        .select("farm_id")
+        .eq("workshop_id", workshopId)
+        .eq("farm_id", farmId)
+        .eq("status", "active")
+        .is("deleted_at", null)
+        .maybeSingle();
+      if (linkError) redirect(`/documents?error=${errorCode(linkError, "app/documents/actions:resolveRecipient:link")}`);
+      if (link) return { farm_id: farmId, partner_client_id: null };
+    }
+    return { farm_id: null, partner_client_id: clientId };
   }
 
   // A one-time customer. Nothing to verify, there is no record; the name on the

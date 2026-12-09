@@ -36,7 +36,7 @@ export async function NewDocument({ locale, canBuild }: { locale: Lang; canBuild
       .is("deleted_at", null),
     supabase
       .from("partner_clients")
-      .select("id, name")
+      .select("id, name, farm_id")
       .is("deleted_at", null)
       .order("name"),
   ]);
@@ -53,10 +53,13 @@ export async function NewDocument({ locale, canBuild }: { locale: Lang; canBuild
     .filter((f): f is { id: string; name: string } => !!f)
     .sort((a, b) => a.name.localeCompare(b.name));
 
-  const clients: Recipient[] = ((clientData ?? []) as { id: string; name: string }[]).map((c) => ({
-    id: c.id,
-    name: c.name,
-  }));
+  // A client whose farm is connected is billed AS that farm, from the list above, so the
+  // farmer sees the document and it books into their costs. Offered here as well, it made a
+  // second, farmless invoice the farm never saw (found on the live test partner, 9 Dec 2026).
+  const linkedFarms = new Set(farms.map((f) => f.id));
+  const clients: Recipient[] = ((clientData ?? []) as { id: string; name: string; farm_id: string | null }[])
+    .filter((c) => !c.farm_id || !linkedFarms.has(c.farm_id))
+    .map((c) => ({ id: c.id, name: c.name }));
 
   return (
     <NewDocumentForm action={createDocument} farms={farms} clients={clients} locale={locale} />

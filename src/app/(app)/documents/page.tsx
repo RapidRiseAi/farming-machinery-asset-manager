@@ -56,6 +56,7 @@ type Row = {
   farm_id: string | null;
   workshop_id: string;
   machine_id: string | null;
+  bill_to_name: string | null;
 };
 
 export default async function DocumentsPage({
@@ -76,7 +77,7 @@ export default async function DocumentsPage({
 
   let query = supabase
     .from("partner_documents")
-    .select("id, kind, status, number, subject, issue_date, due_date, total_cents, amount_paid_cents, farm_id, workshop_id, machine_id")
+    .select("id, kind, status, number, subject, issue_date, due_date, total_cents, amount_paid_cents, farm_id, workshop_id, machine_id, bill_to_name")
     .is("deleted_at", null)
     .order("issue_date", { ascending: false })
     .limit(200);
@@ -201,7 +202,9 @@ export default async function DocumentsPage({
   const fromList = listQuery ? `?from=${encodeURIComponent(`/documents?${listQuery}`)}` : "";
 
   function DocRow({ r }: { r: Row }) {
-    const other = isPartner ? (r.farm_id ? farmName.get(r.farm_id) : undefined) : shopName.get(r.workshop_id);
+    // Who it is for. A client-book customer or a walk-in has no farm, and showed no name at
+    // all, so a partner's list read as invoices to nobody.
+    const other = isPartner ? (r.farm_id ? farmName.get(r.farm_id) : undefined) ?? r.bill_to_name ?? undefined : shopName.get(r.workshop_id);
     const due = r.kind === "invoice" ? balanceDueCents(r) : r.total_cents;
     return (
       <li>
