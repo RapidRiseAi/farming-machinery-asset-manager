@@ -31,7 +31,7 @@ import { TrashIcon, DownloadIcon, PlusIcon } from "@/components/ui/icons";
 import { Fact, FactList } from "@/components/ui/facts";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
 import {
-  addDocumentLine, removeDocumentLine, updateDocument, sendDocument,
+  addDocumentLine, removeDocumentLine, updateDocumentLine, updateDocument, sendDocument,
   convertQuoteToInvoice, acceptDocument, declineDocument, recordPayment,
   removePayment, deleteDraft, recordRefund,
 } from "../actions";
@@ -409,6 +409,7 @@ export default async function DocumentPage({
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
                   <p className="font-medium tabular-nums text-sand-900">{rands(l.line_total_cents)}</p>
+                  {editable ? <EditLineDialog docId={doc.id} line={l} locale={locale} /> : null}
                   {editable ? (
                     <ConfirmDialog
                       action={removeDocumentLine}
@@ -464,6 +465,8 @@ export default async function DocumentPage({
                     <Td className={`${cell} text-right font-medium tabular-nums text-sand-900`}>{rands(l.line_total_cents)}</Td>
                     {editable ? (
                       <Td className="text-right">
+                        <span className="inline-flex items-center justify-end gap-1">
+                        <EditLineDialog docId={doc.id} line={l} locale={locale} />
                         <ConfirmDialog
                           action={removeDocumentLine}
                           triggerLabel={t("common.remove", locale)}
@@ -479,6 +482,7 @@ export default async function DocumentPage({
                           <input type="hidden" name="document_id" value={doc.id} />
                           <input type="hidden" name="line_id" value={l.id ?? ""} />
                         </ConfirmDialog>
+                        </span>
                       </Td>
                     ) : null}
                   </Tr>
@@ -976,5 +980,50 @@ export default async function DocumentPage({
         </Card>
       ) : null}
     </PageContainer>
+  );
+}
+
+/** Change one line of a draft: the same fields as adding one, filled in. */
+function EditLineDialog({ docId, line, locale }: { docId: string; line: DocLine; locale: Lang }) {
+  return (
+    <DialogForm
+      trigger={t("common.edit", locale)}
+      triggerVariant="ghost"
+      triggerSize="sm"
+      title={t("doc.editLine", locale)}
+      description={line.description}
+      closeLabel={t("ui.close", locale)}
+      size="md"
+    >
+      <form action={updateDocumentLine}>
+        <input type="hidden" name="document_id" value={docId} />
+        <input type="hidden" name="line_id" value={line.id ?? ""} />
+        <DialogFields columns={1}>
+          <TextField name="description" label={t("doc.lineDescription", locale)} defaultValue={line.description} required />
+          <SelectField name="kind" label={t("doc.lineKind", locale)} defaultValue={line.kind}>
+            <option value="part">{t("lineKind.part", locale)}</option>
+            <option value="labour">{t("lineKind.labour", locale)}</option>
+            <option value="other">{t("lineKind.other", locale)}</option>
+          </SelectField>
+          <TextField name="part_no" label={t("doc.linePartNo", locale)} defaultValue={line.part_no ?? ""} />
+          <TextField name="qty" type="number" step="0.01" min="0" label={t("doc.lineQty", locale)} defaultValue={String(line.qty)} />
+          <TextField
+            name="unit_price"
+            inputMode="decimal"
+            label={t("doc.lineUnitRands", locale)}
+            hint={t("doc.lineExVatHint", locale)}
+            defaultValue={(line.unit_price_cents / 100).toFixed(2)}
+            required
+          />
+          <label className="flex items-center gap-3 text-sm text-sand-700">
+            <input type="checkbox" name="incl_vat" className="h-5 w-5 rounded border-sand-300 text-brand-ink" />
+            {t("doc.priceInclVat", locale)}
+          </label>
+        </DialogFields>
+        <DialogActions cancelLabel={t("common.cancel", locale)}>
+          <SubmitButton variant="primary">{t("common.save", locale)}</SubmitButton>
+        </DialogActions>
+      </form>
+    </DialogForm>
   );
 }
