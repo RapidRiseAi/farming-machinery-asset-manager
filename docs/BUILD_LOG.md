@@ -6918,3 +6918,16 @@ CRM would. Built through the live screens and kept for the founder.
   `see_costs`; the views are regenerated column for column. Suite
   `contractor_reads_own_job_lines.sql`, 4 of 5 mutations caught (the fifth, the anon revoke, is
   equivalent: anon has no usage on schema `app`).
+- **A document is numbered when it is sent** (`20261209170000`, the founder's choice): a built
+  quote, invoice or note took its number when its draft was created, so a deleted draft or a
+  failed save left a gap (the test partner has no INV-0002). A draft now carries `DRAFT-<id>`,
+  shown as "No number yet"; the step that takes it out of draft (anything but draft or
+  cancelled) takes the next number in the same transaction, so a failed send gives it back.
+  Issued at insert, numbered at insert; a number the caller passes is kept (an older build
+  during a release, the suites); received documents keep their printed number; drafts that
+  already hold a number keep it. The recurring run leaves its draft unnumbered and its notice
+  names the real number once sent (edited in place, keeping its South African clock). Screens,
+  the PDF ("Draft, numbered when sent", file `invoice-draft.pdf`) and the notice say so. Suite
+  `numbers_when_sent.sql`, 5 of 5 mutations caught.
+- **The partner admin counted the test partner**: `/admin/partners` now shows a Test badge and
+  leaves test partners out of its totals, as `/admin/farms` does.

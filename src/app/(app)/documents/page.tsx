@@ -7,7 +7,7 @@ import { t } from "@/lib/i18n";
 import { rands } from "@/lib/money";
 import { shortDate } from "@/lib/format";
 import { workshopPlanAllows } from "@/lib/contractor-plan";
-import { awaitsCustomer, balanceDueCents, customerMoney, type DocKind, type DocStatus } from "@/lib/partner-docs";
+import { awaitsCustomer, balanceDueCents, customerMoney, type DocKind, type DocStatus, shownNumber } from "@/lib/partner-docs";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Stat, StatGrid } from "@/components/ui/stat";
@@ -213,7 +213,7 @@ export default async function DocumentsPage({
             <Badge tone={r.kind === "invoice" ? "brand" : "neutral"}>
               {t(`doc.kind${KIND_KEY[r.kind]}`, locale)}
             </Badge>
-            <span className="font-mono text-sm font-medium tabular-nums text-sand-700">{r.number}</span>
+            <span className="font-mono text-sm font-medium tabular-nums text-sand-700">{shownNumber(r.number, t("doc.unnumberedShort", locale))}</span>
             <DocStatusBadge value={r.status} locale={locale} />
             <span className="ml-auto text-base font-semibold tabular-nums text-sand-900">{rands(due)}</span>
           </div>

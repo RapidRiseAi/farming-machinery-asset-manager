@@ -8,6 +8,7 @@ import { t } from "@/lib/i18n";
 import { rands } from "@/lib/money";
 import { dateTime, enumLabel, num, shortDate } from "@/lib/format";
 import { gigabytes } from "@/lib/storage-allowance";
+import { isUnnumbered } from "@/lib/partner-docs";
 
 export type NotePayload = Record<string, unknown>;
 
@@ -258,6 +259,11 @@ export function formatNotification(
     // A standing invoice was raised overnight (G8). A draft nobody knows about is the
     // same as no invoice at all, so the schedule tells the partner it fired.
     case "recurring_raised":
+      // A schedule that does not send itself raises a DRAFT, which has no number until it is
+      // sent (20261209170000): say "a draft invoice", not its placeholder.
+      if (isUnnumbered(typeof p.number === "string" ? p.number : null)) {
+        return fill("notifications.tplRecurringRaisedDraft", locale, { schedule: String(p.schedule ?? "") });
+      }
       return fill("notifications.tplRecurringRaised", locale, {
         schedule: String(p.schedule ?? ""), number: String(p.number ?? ""),
       });

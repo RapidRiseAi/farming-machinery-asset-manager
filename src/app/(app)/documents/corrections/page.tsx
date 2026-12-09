@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { shownNumber } from "@/lib/partner-docs";
 import { redirect } from "next/navigation";
 import { requireProfile } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -126,7 +127,7 @@ export default async function CorrectionsPage() {
                           href={`/documents/${r.document_id}`}
                           className="focus-ring rounded font-medium text-brand-ink underline-offset-2 hover:underline"
                         >
-                          {doc.number}
+                          {shownNumber(doc.number, t("doc.unnumberedShort", locale))}
                         </Link>
                       ) : (
                         <span className="font-medium text-sand-700">{t("corrections.unknownDoc", locale)}</span>

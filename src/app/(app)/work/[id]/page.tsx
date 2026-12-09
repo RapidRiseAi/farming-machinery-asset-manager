@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { shownNumber } from "@/lib/partner-docs";
 import type { ReactNode } from "react";
 import { errorMessage } from "@/lib/errors";
 import { Photo } from "@/components/ui/photo";
@@ -341,7 +342,7 @@ export default async function WorkRequestDetailPage({
               {documents.map((doc) => (
                 <li key={doc.id}>
                   <Link href={`/documents/${doc.id}`} className="focus-ring flex min-h-[48px] items-center justify-between gap-3 rounded-lg border border-sand-200 px-3 text-sm hover:bg-sand-50">
-                    <span>{doc.number} · {t(`docStatus.${doc.status}`, locale)}</span>
+                    <span>{shownNumber(doc.number, t("doc.unnumberedShort", locale))} · {t(`docStatus.${doc.status}`, locale)}</span>
                     <span className="font-semibold tabular-nums">{rands(doc.total_cents)}</span>
                   </Link>
                 </li>

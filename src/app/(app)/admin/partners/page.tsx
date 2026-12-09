@@ -48,6 +48,7 @@ type Row = {
   area: string | null;
   created_at: string;
   partner_approved_at: string | null;
+  is_test: boolean;
 };
 
 type Application = {
@@ -233,7 +234,7 @@ export default async function AdminPartnersPage({
   const results = await Promise.all([
     readAll(() => supabase
       .from("workshops")
-      .select("id, name, trading_name, kind, plan, area, created_at, partner_approved_at")
+      .select("id, name, trading_name, kind, plan, area, created_at, partner_approved_at, is_test")
       .is("deleted_at", null)
       .order("created_at", { ascending: false })),
     readAll<Activity>(() => supabase.rpc("admin_partner_activity"), { key: "workshop_id" }),
@@ -254,7 +255,10 @@ export default async function AdminPartnersPage({
   const clientsBy = new Map(activity.map((a) => [a.workshop_id, a.active_clients]));
   const docsBy = new Map(activity.map((a) => [a.workshop_id, a.documents]));
 
-  const onBooks = partners.filter((p) => p.plan === "books").length;
+  // A test partner (the founder's Agri Trek, 9 Dec 2026) is listed with a Test badge and left out
+  // of every total, as /admin/farms does for test farms.
+  const real = partners.filter((p) => !p.is_test);
+  const onBooks = real.filter((p) => p.plan === "books").length;
   // No price is never shown as a zero: "R0,00 a month" reads as a decision somebody made,
   // and this console is where the product gets quoted from.
   const priceOf = (plan: string) =>
@@ -267,7 +271,7 @@ export default async function AdminPartnersPage({
   };
   const planName = (plan: string) =>
     isWorkshopPlan(plan) ? t(workshopPlanNameKey(plan), "en") : plan;
-  const priced = partners.filter((p) => priceOf(p.plan) != null);
+  const priced = real.filter((p) => priceOf(p.plan) != null);
   const indicativeMonthly = priced.reduce((sum, p) => sum + (priceOf(p.plan) ?? 0), 0);
 
   return (
@@ -299,7 +303,7 @@ export default async function AdminPartnersPage({
       ) : null}
 
       <StatGrid columns={3}>
-        <Stat label="Partners" value={num(partners.length)} size="md" />
+        <Stat label="Partners" value={num(real.length)} size="md" />
         <Stat label="On Books" value={num(onBooks)} size="md" />
         <Stat
           label="Indicative a month"
@@ -331,6 +335,7 @@ export default async function AdminPartnersPage({
                   <Tr key={p.id}>
                     <Td>
                       <span className="font-medium text-sand-900">{name}</span>
+                      {p.is_test ? <Badge className="ml-2" title="A test business: left out of the totals">Test</Badge> : null}
                       {p.area ? <span className="block text-xs text-sand-500">{p.area}</span> : null}
                       <span className="mt-0.5 block">
                         {p.partner_approved_at ? (

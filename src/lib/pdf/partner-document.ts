@@ -6,7 +6,7 @@ import { resolveLayout, pdfRowGap } from "@/lib/doc-layout";
 import { vatPercent } from "@/lib/format";
 import { brandingFrom, brandingOf, type Branding } from "@/lib/branding";
 import { brandingLogoBytes } from "@/lib/partner-media";
-import { balanceDueCents, type DocKind } from "@/lib/partner-docs";
+import { balanceDueCents, isUnnumbered, shownNumber, type DocKind } from "@/lib/partner-docs";
 
 /**
  * A quote, invoice or credit note as a PDF on the partner's letterhead.
@@ -90,7 +90,8 @@ export function documentLabel(kind: DocKind): string {
 }
 
 export function documentFilename(doc: Pick<PdfDocRow, "kind" | "number">): string {
-  return `${documentLabel(doc.kind).replace(/\s+/g, "-").toLowerCase()}-${doc.number}.pdf`;
+  // A draft has no number yet (20261209170000): its file says draft, not the placeholder.
+  return `${documentLabel(doc.kind).replace(/\s+/g, "-").toLowerCase()}-${isUnnumbered(doc.number) ? "draft" : doc.number}.pdf`;
 }
 
 export async function buildDocumentPdf(ctx: PdfContext): Promise<{ bytes: Uint8Array; brand: Branding }> {
@@ -115,7 +116,8 @@ export async function buildDocumentPdf(ctx: PdfContext): Promise<{ bytes: Uint8A
   const isDebit = doc.kind === "debit_note";
   const isNoteKind = isCredit || isDebit;
 
-  const pdf = await Pdf.create(`${label} ${doc.number}`, {
+  const numberShown = shownNumber(doc.number, "Draft, numbered when sent");
+  const pdf = await Pdf.create(`${label} ${numberShown}`, {
     name: brand.name,
     primary: brand.brand_primary,
     logo,
@@ -164,7 +166,7 @@ export async function buildDocumentPdf(ctx: PdfContext): Promise<{ bytes: Uint8A
   if (doc.subject) pdf.kv("Subject", doc.subject);
 
   pdf.heading("Details");
-  pdf.kv(`${label} number`, doc.number);
+  pdf.kv(`${label} number`, numberShown);
   pdf.kv("Issued", doc.issue_date);
   if (doc.bill_to_reference) pdf.kv("Your reference", doc.bill_to_reference);
   if (doc.due_date && !isNoteKind) pdf.kv(isInvoice ? "Due by" : "Valid until", doc.due_date);
@@ -236,7 +238,7 @@ export async function buildDocumentPdf(ctx: PdfContext): Promise<{ bytes: Uint8A
     if (brand.bank_account_number) pdf.kv("Account number", brand.bank_account_number);
     if (brand.bank_branch_code) pdf.kv("Branch code", brand.bank_branch_code);
     if (brand.bank_account_type) pdf.kv("Account type", brand.bank_account_type);
-    pdf.kv("Reference", doc.number);
+    pdf.kv("Reference", numberShown);
   }
 
   if (layout.show_thanks && layout.thanks_text) {

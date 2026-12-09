@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { customerMoney, dueAfterIssueChange, invoiceInCreditCents, invoiceOwedCents, type DocKind, type DocStatus } from "./partner-docs";
+import { customerMoney, dueAfterIssueChange, invoiceInCreditCents, invoiceOwedCents, isUnnumbered, shownNumber, type DocKind, type DocStatus } from "./partner-docs";
 
 const doc = (kind: DocKind, status: DocStatus, total: number, paid = 0) => ({
   kind, status, total_cents: total, amount_paid_cents: paid,
@@ -78,4 +78,15 @@ test("paid in full and then credited leaves the customer in credit", () => {
   assert.equal(invoiceInCreditCents(doc("invoice", "part_paid", 621000, 300000), [doc("credit_note", "sent", 74750)]), 0);
   // Overpaid with no notes at all is still in credit.
   assert.equal(invoiceInCreditCents(doc("invoice", "paid", 1000, 1500)), 500);
+});
+
+test("a draft has no number until it is sent, and says so", () => {
+  assert.equal(isUnnumbered("DRAFT-ca500000-0000-4000-8000-000000000001"), true);
+  assert.equal(isUnnumbered(null), true);
+  assert.equal(isUnnumbered(""), true);
+  assert.equal(isUnnumbered("INV-0007"), false);
+  // A printed supplier number that happens to start differently is a number.
+  assert.equal(isUnnumbered("DR-2201"), false);
+  assert.equal(shownNumber("DRAFT-x", "No number yet"), "No number yet");
+  assert.equal(shownNumber("QTE-0004", "No number yet"), "QTE-0004");
 });

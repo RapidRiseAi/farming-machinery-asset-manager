@@ -361,6 +361,8 @@ echo "==> running reminder tests (an invoice settled by a credit note is not cha
 pg "$DB" < "$ROOT/supabase/tests/reminders_count_notes.sql"
 echo "==> running own job lines tests (a contractor reads the lines of its own job cards, and nothing more)"
 pg "$DB" < "$ROOT/supabase/tests/contractor_reads_own_job_lines.sql"
+echo "==> running numbering tests (a document is numbered when it is sent; no gaps)"
+pg "$DB" < "$ROOT/supabase/tests/numbers_when_sent.sql"
 echo "==> running app version tests (the service key only, Rapid Rise sets it, versions and link checked)"
 pg "$DB" < "$ROOT/supabase/tests/native_app_releases.sql"
 echo "==> running final isolation tests (catalogue: row security, anon, read policies, pinned search paths; people against the new tables; switched-off sessions; scenarios 37 and 38)"
