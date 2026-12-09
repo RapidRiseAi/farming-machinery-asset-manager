@@ -74,7 +74,13 @@ Supabase auth shim, applies every migration in order, then runs the RLS isolatio
 
 ## Current state
 
-**Release update, 2026-12-09 (afternoon):** production is `b978d59` (CI `48280754549` green),
+**Release update, 2026-12-09 (evening):** production is `884305c` (CI `48289630095` green), every
+migration through `20261209190000` applied: documents numbered when sent (no gaps), payments and
+credit notes settle an invoice, trading names on client lists, schedules name a client vehicle,
+test partners left out of the partner admin totals. Details: `docs/BUILD_LOG.md`, "9 December 2026
+(late morning)".
+
+**Release update, 2026-12-09 (afternoon):** production was `b978d59` (CI `48280754549` green),
 every migration through `20261209160000` applied: a stale screen reloads itself after a release,
 a work request's job card starts with the accepted quote's lines and its contractor can read
 them (`app.own_job_card`), an invoice says what is owed after credit and debit notes, and
