@@ -399,6 +399,50 @@ export async function addDocumentLine(formData: FormData) {
   );
 }
 
+/**
+ * Change a line on a draft (9 Dec 2026). A line could only be removed and typed again, so
+ * trimming a credit note (which starts as a copy of every line on the invoice) to the hour
+ * that was really over-charged took a remove and an add per line. Same rules as adding one:
+ * a draft only, the price typed the way the partner quotes it and stored ex-VAT.
+ */
+export async function updateDocumentLine(formData: FormData) {
+  await requireRole(["workshop"]);
+  const id = String(formData.get("document_id") ?? "");
+  const lineId = String(formData.get("line_id") ?? "");
+  const supabase = await createClient();
+  const doc = await loadDoc(supabase, id);
+  if (!doc) redirect("/documents?error=not-found");
+  if (doc.status !== "draft") redirect(`/documents/${id}?error=locked`);
+
+  const kindRaw = String(formData.get("kind") ?? "part");
+  const kind: DocLineKind = kindRaw === "labour" || kindRaw === "other" ? kindRaw : "part";
+  const description = String(formData.get("description") ?? "").trim();
+  if (!description) redirect(`/documents/${id}?error=need-description`);
+  const qty = Number.parseFloat(String(formData.get("qty") ?? "1"));
+  const priceCents = parseRandsToCents(String(formData.get("unit_price") ?? ""));
+  if (priceCents == null) redirect(`/documents/${id}?error=bad-request`);
+  const inclVat = formData.get("incl_vat") != null;
+
+  const { data, error } = await supabase
+    .from("partner_document_lines")
+    .update({
+      kind,
+      description,
+      part_no: s(formData, "part_no"),
+      qty: Number.isFinite(qty) && qty >= 0 ? qty : 1,
+      unit_price_cents: inclVat ? exVatCents(priceCents, doc.vat_rate_bps) : priceCents,
+    })
+    .eq("id", lineId)
+    .eq("document_id", id)
+    .is("deleted_at", null)
+    .select("id");
+  if (error) redirect(`/documents/${id}?error=${errorCode(error, "app/documents/actions:updateDocumentLine")}`);
+  if (!data?.length) redirect(`/documents/${id}?error=not-found`);
+
+  revalidatePath(`/documents/${id}`);
+  redirect(`/documents/${id}?saved=1`);
+}
+
 export async function removeDocumentLine(formData: FormData) {
   const profile = await requireRole(["workshop"]);
   const id = String(formData.get("document_id") ?? "");

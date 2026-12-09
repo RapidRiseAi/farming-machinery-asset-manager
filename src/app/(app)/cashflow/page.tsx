@@ -214,7 +214,7 @@ export default async function CashflowPage({
         ) : (
           <>
             <p className="mb-3 text-sm text-sand-600">
-              {t("cash.movementsLead", locale)
+              {t(items.length === 1 ? "cash.movementLeadOne" : "cash.movementsLead", locale)
                 .replace("{count}", String(items.length))
                 .replace("{date}", shortDate(new Date(), locale))}
             </p>
