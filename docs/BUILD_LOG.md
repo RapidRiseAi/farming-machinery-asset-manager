@@ -6902,3 +6902,19 @@ CRM would. Built through the live screens and kept for the founder.
   South African clock. Suite `reminders_count_notes.sql`, 4 of 4 mutations caught. Still open: an
   invoice settled by payment plus a credit note keeps the status "Part paid" (the payment rollup
   in 0423 counts payments only), so it can sit in the "waiting" lists while owing nothing.
+- **Released `525bd94`** (migrations `20261209140000` and `20261209150000` applied, probes true;
+  CI `48276851461`; Vercel `mdk9abovr` Ready; error log empty). Measured live at 390px: De Hoek's
+  INV-0004 reads Paid -R3 000,00, Credit notes -R747,50, Still owed R2 462,50, and its client-page
+  row R2 462,50. F17 proven on production inside a rolled-back transaction (Rivierplaas, JD 6155M,
+  a three-line quote from Agri Trek accepted and converted): the card started with the three
+  lines in order, R3 325,00 as quoted; nothing left behind.
+- **A contractor reads the lines of its own job cards** (`20261209160000`). That same check found
+  the partner could read none of the copied lines. 0400 gated job-card lines on the farm's
+  per-link `see_costs` (off by default, "what the farm paid anyone else"), and 20260927160340
+  made an outside card the contractor's to write: so a contractor typed lines onto its own card
+  and they vanished from its screen. `app.own_job_card(card)` (the caller is on the card's
+  assigned contractor team, `app.job_card_worker`) now opens that card's lines, their amounts
+  and the card's totals; any other card (another contractor's, the farm's own job) stays behind
+  `see_costs`; the views are regenerated column for column. Suite
+  `contractor_reads_own_job_lines.sql`, 4 of 5 mutations caught (the fifth, the anon revoke, is
+  equivalent: anon has no usage on schema `app`).

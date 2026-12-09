@@ -42,6 +42,7 @@ const PROBES = {
   // The watchdog's live sign-in probe and its alert emails.
   // Draws priced from their tank, a draw's reading as a reading, SAST days in farm functions.
   "20261208220000": "select to_regprocedure('app.workshop_link_connected()') is not null and exists (select 1 from pg_trigger where tgname = 'workshop_links_connected' and tgrelid = 'public.workshop_links'::regclass)",
+  "20261209160000": "select coalesce(obj_description(to_regprocedure('app.own_job_card(uuid)'), 'pg_proc') like '%20261209160000%', false) and exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'job_card_lines' and policyname = 'job_card_lines_sel' and qual like '%own_job_card%')",
   "20261209150000": "select coalesce(obj_description(to_regprocedure('app.enqueue_document_reminders()'), 'pg_proc') like '%20261209150000%', false)",
   "20261209140000": "select coalesce(obj_description(to_regprocedure('public.convert_work_request_to_job_card(uuid)'), 'pg_proc') like '%20261209140000%', false)",
   "20261209130000": "select exists (select 1 from pg_constraint where conname = 'partner_documents_client_vehicle_of_client' and conrelid = 'public.partner_documents'::regclass) and exists (select 1 from pg_constraint where conname = 'partner_client_vehicles_client_same_workshop' and conrelid = 'public.partner_client_vehicles'::regclass)",
