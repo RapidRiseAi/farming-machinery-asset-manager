@@ -12,6 +12,9 @@ export type Recipient = { id: string; name: string };
 
 type Kind = "farm" | "client" | "oneoff";
 
+/** A customer the form starts on, when it is opened from that customer's own page. */
+export type Preset = { kind: "farm" | "client"; id: string };
+
 /**
  * Start a document, for whichever of the three kinds of customer this is.
  *
@@ -30,18 +33,23 @@ export function NewDocumentForm({
   farms,
   clients,
   locale,
+  preset,
 }: {
   action: (formData: FormData) => void | Promise<void>;
   farms: Recipient[];
   clients: Recipient[];
   locale: Lang;
+  preset?: Preset;
 }) {
   const available: Kind[] = [
     ...(farms.length > 0 ? (["farm"] as const) : []),
     ...(clients.length > 0 ? (["client"] as const) : []),
     "oneoff",
   ];
-  const [kind, setKind] = useState<Kind>(available[0]);
+  // A preset counts only if that customer is in its list (a farm whose access ended is
+  // not), so the form never opens on a choice it cannot offer.
+  const usable = preset && (preset.kind === "farm" ? farms : clients).some((r) => r.id === preset.id) ? preset : undefined;
+  const [kind, setKind] = useState<Kind>(usable?.kind ?? available[0]);
   const oneoff = kind === "oneoff";
 
   /*
@@ -80,7 +88,7 @@ export function NewDocumentForm({
             </SelectField>
 
             {kind === "farm" ? (
-              <SelectField name="farm_id" label={t("doc.newCustomer", locale)} required>
+              <SelectField name="farm_id" label={t("doc.newCustomer", locale)} required defaultValue={usable?.kind === "farm" ? usable.id : undefined}>
                 {farms.map((f) => (
                   <option key={f.id} value={f.id}>{f.name}</option>
                 ))}
@@ -88,7 +96,7 @@ export function NewDocumentForm({
             ) : null}
 
             {kind === "client" ? (
-              <SelectField name="partner_client_id" label={t("doc.newCustomer", locale)} required>
+              <SelectField name="partner_client_id" label={t("doc.newCustomer", locale)} required defaultValue={usable?.kind === "client" ? usable.id : undefined}>
                 {clients.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}

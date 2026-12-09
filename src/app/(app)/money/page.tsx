@@ -5,7 +5,7 @@ import { UpgradeNotice } from "@/components/entitlement/upgrade-notice";
 import { createClient } from "@/lib/supabase/server";
 import { mustAll } from "@/lib/supabase/must";
 import { t } from "@/lib/i18n";
-import { rands } from "@/lib/money";
+import { rands, lessRands } from "@/lib/money";
 import { shortDate } from "@/lib/format";
 import {
   moneyPeriods, ageingTotal, seriouslyOverdue, ratePercent, EMPTY_PL, EMPTY_CONVERSION,
@@ -150,12 +150,12 @@ export default async function MoneyPage({
           {pl.bad_debt_ex_cents > 0 ? (
             <>
               <dt className="text-sand-600">{t("money.badDebt", locale)}</dt>
-              <dd className="text-right tabular-nums text-status-warn">−{rands(pl.bad_debt_ex_cents)}</dd>
+              <dd className="text-right tabular-nums text-status-warn">{lessRands(pl.bad_debt_ex_cents)}</dd>
             </>
           ) : null}
 
           <dt className="text-sand-600">{t("money.costs", locale)}</dt>
-          <dd className="text-right tabular-nums text-sand-900">−{rands(pl.cost_cents)}</dd>
+          <dd className="text-right tabular-nums text-sand-900">{lessRands(pl.cost_cents)}</dd>
 
           {pl.blocked_vat_cents > 0 ? (
             <>

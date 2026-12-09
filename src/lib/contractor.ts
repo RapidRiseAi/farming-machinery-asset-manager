@@ -30,18 +30,18 @@ export type ContractorView = {
   taglineKey: string;
 };
 
-const ALL_KINDS: WorkKind[] = ["repair", "quote", "inspection", "parts", "other"];
+const ALL_KINDS: WorkKind[] = ["repair", "service", "quote", "inspection", "parts", "other"];
 
 const CONTRACTOR_VIEWS: Record<ContractorKind, ContractorView> = {
   mechanic: {
     kind: "mechanic",
-    focusKinds: ["repair", "inspection"],
+    focusKinds: ["repair", "service", "inspection"],
     showParts: true,
     taglineKey: "contractor.tagline.mechanic",
   },
   auto_electrician: {
     kind: "auto_electrician",
-    focusKinds: ["repair", "inspection"],
+    focusKinds: ["repair", "service", "inspection"],
     showParts: true,
     taglineKey: "contractor.tagline.auto_electrician",
   },
@@ -59,7 +59,7 @@ const CONTRACTOR_VIEWS: Record<ContractorKind, ContractorView> = {
   },
   tyre: {
     kind: "tyre",
-    focusKinds: ["repair", "parts"],
+    focusKinds: ["repair", "service", "parts"],
     showParts: true,
     taglineKey: "contractor.tagline.tyre",
   },

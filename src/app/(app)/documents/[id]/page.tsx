@@ -318,6 +318,17 @@ export default async function DocumentPage({
               {layout.bill_to_label ?? t("doc.billTo", locale)}
             </p>
             <p className="font-medium text-sand-900">{doc.bill_to_name || farm?.name}</p>
+            {/* The rest of what the PDF prints (9 Dec 2026). The screen showed the name only,
+                so the VAT number a tax invoice must carry could be checked only by opening
+                the PDF, and a wrong one went out unseen. */}
+            {doc.bill_to_contact ? <p className="text-sand-600">{doc.bill_to_contact}</p> : null}
+            {doc.bill_to_address ? <p className="whitespace-pre-line text-sand-600">{doc.bill_to_address}</p> : null}
+            {doc.bill_to_vat_number ? (
+              <p className="text-sand-600">{t("doc.vatNumberShort", locale)} {doc.bill_to_vat_number}</p>
+            ) : null}
+            {doc.bill_to_reg_number ? (
+              <p className="text-sand-600">{t("doc.regNumberShort", locale)} {doc.bill_to_reg_number}</p>
+            ) : null}
             {layout.show_vehicle && machine ? (
               <p className="text-sand-600">
                 {machine.name}
@@ -329,6 +340,12 @@ export default async function DocumentPage({
           <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm sm:text-right">
             <dt className="text-sand-500">{t("doc.issued", locale)}</dt>
             <dd className="tabular-nums text-sand-800">{shortDate(doc.issue_date, locale)}</dd>
+            {doc.bill_to_reference ? (
+              <>
+                <dt className="text-sand-500">{t("doc.orderNumberShort", locale)}</dt>
+                <dd className="break-all text-sand-800">{doc.bill_to_reference}</dd>
+              </>
+            ) : null}
             {doc.due_date ? (
               <>
                 <dt className="text-sand-500">{t(doc.kind === "quote" ? "doc.validUntil" : "doc.dueBy", locale)}</dt>

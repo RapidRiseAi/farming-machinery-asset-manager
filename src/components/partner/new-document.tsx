@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { type Lang } from "@/lib/i18n";
 import { createDocument } from "@/app/(app)/documents/actions";
-import { NewDocumentForm, type Recipient } from "./new-document-form";
+import { NewDocumentForm, type Preset, type Recipient } from "./new-document-form";
 import { mustAll } from "@/lib/supabase/must";
 
 /**
@@ -24,7 +24,16 @@ import { mustAll } from "@/lib/supabase/must";
  * itself is a client component because which fields you need depends on which kind of
  * customer you picked, and showing all of them at once is how a form stops being read.
  */
-export async function NewDocument({ locale, canBuild }: { locale: Lang; canBuild: boolean }) {
+export async function NewDocument({
+  locale,
+  canBuild,
+  preset,
+}: {
+  locale: Lang;
+  canBuild: boolean;
+  /** Opened from one customer's page: start on them (a client page, 9 Dec 2026). */
+  preset?: Preset;
+}) {
   if (!canBuild) return null;
 
   const supabase = await createClient();
@@ -62,6 +71,6 @@ export async function NewDocument({ locale, canBuild }: { locale: Lang; canBuild
     .map((c) => ({ id: c.id, name: c.name }));
 
   return (
-    <NewDocumentForm action={createDocument} farms={farms} clients={clients} locale={locale} />
+    <NewDocumentForm action={createDocument} farms={farms} clients={clients} locale={locale} preset={preset} />
   );
 }

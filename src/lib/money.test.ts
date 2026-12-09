@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseRandsToCents } from "./money";
+import { lessRands, parseRandsToCents, rands } from "./money";
 
 test("a decimal comma is a decimal, never a thousands separator", () => {
   assert.equal(parseRandsToCents("250,00"), 25_000);
@@ -37,4 +37,10 @@ test("blank, ambiguous or not a sum is refused", () => {
   assert.equal(parseRandsToCents("abc"), null);
   assert.equal(parseRandsToCents("1.2.3"), null);
   assert.equal(parseRandsToCents("R"), null);
+});
+
+test("lessRands: a minus sign only when there is something to take off", () => {
+  assert.equal(lessRands(0), rands(0));
+  assert.equal(lessRands(null), rands(0));
+  assert.equal(lessRands(150000), "−" + rands(150000));
 });

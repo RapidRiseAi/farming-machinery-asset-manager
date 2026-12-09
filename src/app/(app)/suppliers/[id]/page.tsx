@@ -6,7 +6,7 @@ import { requireProfile, currentWorkshop, checkWorkshopEntitlement } from "@/lib
 import { UpgradeNotice } from "@/components/entitlement/upgrade-notice";
 import { createClient } from "@/lib/supabase/server";
 import { t } from "@/lib/i18n";
-import { rands } from "@/lib/money";
+import { rands, lessRands } from "@/lib/money";
 import { shortDate } from "@/lib/format";
 import { readSupplierStatement } from "@/lib/statement-read";
 import {
@@ -353,7 +353,7 @@ export default async function SupplierAccountPage({
               <dt className="text-sand-600">{t("supplierStatement.billed", locale)}</dt>
               <dd className="text-right tabular-nums text-sand-900">{rands(totals.billedCents)}</dd>
               <dt className="text-sand-600">{t("supplierStatement.paidOff", locale)}</dt>
-              <dd className="text-right tabular-nums text-sand-900">−{rands(totals.paidCents)}</dd>
+              <dd className="text-right tabular-nums text-sand-900">{lessRands(totals.paidCents)}</dd>
               <dt className="pt-1 font-semibold text-sand-900">{t("supplierStatement.closing", locale)}</dt>
               <dd className="pt-1 text-right font-semibold tabular-nums text-sand-900">
                 {rands(totals.closingCents)}

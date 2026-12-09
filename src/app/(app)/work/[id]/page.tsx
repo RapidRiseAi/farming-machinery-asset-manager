@@ -16,7 +16,7 @@ import { WorkRequestMedia } from "@/components/work-request-media";
 import { UploadDocument } from "@/components/partner/upload-document";
 import { IntakeAcknowledgement } from "@/components/jobcards/intake-acknowledgement";
 import { canConvertWorkRequest, canRecordWorkAmount, workTransitions } from "@/lib/work-lifecycle";
-import { createDocument } from "../../documents/actions";
+import { createDocument, convertQuoteToInvoice } from "../../documents/actions";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Field } from "@/components/ui/field";
@@ -149,6 +149,12 @@ export default async function WorkRequestDetailPage({
     ...(canQuote && !documents.some((doc) => doc.kind === "quote") ? ["quote" as const] : []),
     ...(canInvoice && !documents.some((doc) => doc.kind === "invoice") ? ["invoice" as const] : []),
   ];
+  // The accepted quote becomes the invoice, lines and all, with one tap. The work page
+  // offered a blank invoice instead, so the partner retyped every line of a quote the
+  // customer had already said yes to (found on the live test partner, 9 Dec 2026).
+  const acceptedQuote = canInvoice && canBuildDocuments
+    ? documents.find((doc) => doc.kind === "quote" && doc.status === "accepted") ?? null
+    : null;
   const canCreateDocument = canBuildDocuments && (canQuote || canInvoice)
     && !documents.some((doc) => doc.kind === (canInvoice ? "invoice" : "quote") && !["declined", "cancelled", "expired"].includes(doc.status));
   const canFileSupplied = !!wr.workshop_id && (canApprove || isProvider) && ["requested", "viewed", "quoted", "completed", "invoiced"].includes(wr.status);
@@ -194,7 +200,16 @@ export default async function WorkRequestDetailPage({
   // The ways to put a quote or invoice on this request, the preferred one first.
   type Look = "button" | "menuItem";
   const moneyActions: ((look: Look) => ReactNode)[] = [
-    ...(canCreateDocument ? [(look: Look) => (
+    ...(canCreateDocument && acceptedQuote ? [(look: Look) => (
+      <form key="convert" action={convertQuoteToInvoice}>
+        <RequestIdInput action="documents:convert" />
+        <input type="hidden" name="document_id" value={acceptedQuote.id} />
+        <SubmitButton variant="secondary" size="sm" look={look}>
+          {t("work.invoiceFromQuote", locale).replace("{number}", acceptedQuote.number)}
+        </SubmitButton>
+      </form>
+    )] : []),
+    ...(canCreateDocument && !acceptedQuote ? [(look: Look) => (
       <form key="create" action={createDocument}>
         <RequestIdInput action="documents:create" />
         <input type="hidden" name="farm_id" value={wr.farm_id} />

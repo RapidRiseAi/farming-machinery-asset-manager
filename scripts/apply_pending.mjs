@@ -42,6 +42,9 @@ const PROBES = {
   // The watchdog's live sign-in probe and its alert emails.
   // Draws priced from their tank, a draw's reading as a reading, SAST days in farm functions.
   "20261208220000": "select to_regprocedure('app.workshop_link_connected()') is not null and exists (select 1 from pg_trigger where tgname = 'workshop_links_connected' and tgrelid = 'public.workshop_links'::regclass)",
+  "20261209120000": "select exists (select 1 from pg_enum e join pg_type t on t.oid = e.enumtypid where t.typname = 'work_request_kind' and e.enumlabel = 'service')",
+  "20261209110000": "select obj_description('app.notify_farm_others(uuid,text,jsonb)'::regprocedure, 'pg_proc') like '%20261209110000%'",
+  "20261209100000": "select exists (select 1 from pg_trigger where tgname = 'workshop_links_requested' and tgrelid = 'public.workshop_links'::regclass)",
   "20261209090000": "select obj_description('app.partner_doc_visible(uuid,uuid)'::regprocedure, 'pg_proc') like '%20261209090000%'",
   "20261208230000": "select to_regprocedure('public.partner_ask_more_time(uuid)') is not null and to_regprocedure('app.workshop_link_more_time_settled()') is not null and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'workshop_links' and column_name = 'more_time_asked_at') and exists (select 1 from pg_trigger where tgname = 'workshop_links_zz_more_time_settled' and tgrelid = 'public.workshop_links'::regclass)",
   "20261208210000": "select to_regprocedure('app.workshop_link_access_ended()') is not null and to_regprocedure('app.workshop_link_access_warning()') is not null and exists (select 1 from pg_attribute where attrelid = 'public.workshop_links'::regclass and attname = 'access_warned_at' and not attisdropped)",

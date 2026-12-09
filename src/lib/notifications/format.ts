@@ -78,14 +78,33 @@ export function formatNotification(
         // The enum in words ("Stopped"), never the stored value ("stopped").
         urgency: p.urgency ? enumLabel("urgency", String(p.urgency), locale) : "",
       });
+    // A job card with nothing costed on it (a contractor's job, billed on their invoice)
+    // read "job completed, R0,00", which looks like free work (9 Dec 2026).
     case "job_completed":
-      return fill("notifications.tplJobCompleted", locale, { machine: m, total: rands(p.total_cents as number) });
-    case "fuel_anomaly":
+      return Number(p.total_cents) > 0
+        ? fill("notifications.tplJobCompleted", locale, { machine: m, total: rands(p.total_cents as number) })
+        : fill("notifications.tplJobCompletedNoTotal", locale, { machine: m });
+    case "fuel_anomaly": {
+      // A fill where the meter barely moved since the last one is not "134 757% over usual"
+      // (what the test farm's owner read, 9 Dec 2026): it is a lot of fuel for almost no
+      // work, or a wrong reading. Past five times the usual, say what actually happened.
+      const litres = Number(p.litres);
+      const perUnit = Number(p.consumption);
+      const moved = litres > 0 && perUnit > 0 ? litres / perUnit : NaN;
+      if (Number(p.delta_pct) >= 400 && Number.isFinite(moved)) {
+        const n = moved < 10 ? amount(Math.round(moved * 10) / 10) : amount(Math.round(moved));
+        return fill("notifications.tplFuelAnomalyBarelyMoved", locale, {
+          machine: m,
+          litres: amount(p.litres),
+          moved: fill(p.unit === "hours" ? "notifications.fuelMovedHours" : "notifications.fuelMovedKm", locale, { n }),
+        });
+      }
       return fill("notifications.tplFuelAnomaly", locale, {
         machine: m,
         litres: amount(p.litres),
         delta: amount(p.delta_pct),
       });
+    }
     case "low_stock":
       return fill("notifications.tplLowStock", locale, {
         part: String(p.part_no ?? p.description ?? ""),
@@ -183,6 +202,9 @@ export function formatNotification(
       if (p.ran_out === true) return fill("notifications.tplAccessRanOutPartner", locale, { customer: String(p.customer ?? "") });
       return fill("notifications.tplAccessEndedPartner", locale, { customer: String(p.customer ?? "") });
     // A contractor used the business's access link (20261208220000).
+    // A contractor asked to connect (20261209100000); the business approves on /partners.
+    case "contractor_asked":
+      return fill("notifications.tplContractorAsked", locale, { contractor: String(p.contractor ?? "") });
     case "contractor_connected":
       if (!p.access_until) return fill("notifications.tplContractorConnectedNoEnd", locale, { contractor: String(p.contractor ?? "") });
       return fill("notifications.tplContractorConnected", locale, {
@@ -254,6 +276,12 @@ export function formatNotification(
       return fill("notifications.tplClientMessagePartner", locale, {
         client: String(p.client ?? ""),
         kind: p.kind ? t(`clientMessageKind.${p.kind}`, locale).toLowerCase() : "",
+      });
+    // The farm recorded a payment in the app (9 Dec 2026): a fact from a signed-in
+    // customer, not a claim from a link, so it is worded as one.
+    case "payment_recorded_partner":
+      return fill("notifications.tplPaymentRecordedPartner", locale, {
+        number: String(p.number ?? ""), by: String(p.by ?? ""), amount: rands(p.amount as number),
       });
     case "payment_claimed_partner":
       return fill("notifications.tplPaymentClaimedPartner", locale, {
@@ -483,7 +511,7 @@ export function notificationTitle(template: string, locale: Lang): string {
           ? "clientMessage"
         : template.startsWith("access_")
           ? "access"
-        : template === "contractor_connected" || template === "contractor_more_time"
+        : template === "contractor_connected" || template === "contractor_more_time" || template === "contractor_asked"
           ? "partners"
         : template.startsWith("fault_")
           ? "fault"
@@ -519,7 +547,7 @@ export function notificationUrl(template: string, payload: NotePayload): string 
   if (template.startsWith("fault_")) return "/faults";
   // Where the contractor's customers and how long each one lasts are listed.
   if (template.startsWith("access_")) return "/contractor";
-  if (template === "contractor_connected" || template === "contractor_more_time") return "/partners";
+  if (template === "contractor_connected" || template === "contractor_more_time" || template === "contractor_asked") return "/partners";
   if ((template === "job_completed" || template === "job_assigned") && p.job_card_id) return `/jobcards/${p.job_card_id}`;
   // Work-request activity + quote/invoice reminders deep-link to the request itself.
   if (
