@@ -6780,6 +6780,7 @@
     "checkPage": "Kyk na die bladsy",
     "updatedTitle": "FLEETWISE is opgedateer terwyl hierdie skerm oop was",
     "updatedBody": "Wat jy pas gestuur het, het dus nie deurgegaan nie, en niks is gestoor nie. Laai die skerm weer en voer dit dan weer in.",
+    "updatedLoadBody": "Die skerm wat jy oopgemaak het, hoort by die nuwe weergawe, dus kon hierdie een dit nie wys nie. Dit laai self weer; as dit nie doen nie, tik Laai weer. Niks het verlore gegaan nie.",
     "downTitle": "FLEETWISE is tydelik onbeskikbaar",
     "downBody": "Iets aan ons kant antwoord nie. Jou data is veilig, en die stelsel herbegin homself; dit duur gewoonlik 'n paar minute. Probeer binnekort weer."
   },

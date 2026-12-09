@@ -6780,6 +6780,7 @@
     "checkPage": "Check the page",
     "updatedTitle": "FLEETWISE was updated while this screen was open",
     "updatedBody": "So what you just sent did not go through, and nothing was saved. Reload the screen, then enter it again.",
+    "updatedLoadBody": "The screen you opened belongs to the new version, so this one could not show it. It reloads by itself; if it does not, tap Reload. Nothing was lost.",
     "downTitle": "FLEETWISE is down for a moment",
     "downBody": "Something on our side is not answering. Your data is safe, and the system restarts itself; this usually takes a few minutes. Try again shortly."
   },

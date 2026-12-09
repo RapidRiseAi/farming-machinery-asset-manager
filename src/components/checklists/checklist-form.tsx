@@ -11,7 +11,7 @@ import { ratingMax, isChecklistValueEmpty, type ChecklistFieldType } from "@/lib
 import { CloseIcon, PlusIcon, ChevronUpIcon, CheckIcon } from "@/components/ui/icons";
 import { canQueueOffline, canReachServer, queueMutation } from "@/lib/offline/capture";
 import { reportClientError } from "@/lib/client-report";
-import { asError } from "@/lib/single-flight";
+import { asError, isNavigationSignal } from "@/lib/single-flight";
 import { newRequestId } from "@/lib/request-id";
 import {
   createChecklistInstance,
@@ -236,6 +236,9 @@ export function ChecklistForm({
       }
       router.refresh();
     } catch (failure) {
+      // Saved: the action redirects to the new inspection, and Next rejects the awaited call
+      // with that redirect after it has already moved the router there. Not a failure.
+      if (isNavigationSignal(failure)) return;
       // Not queued here: the save may have landed before the answer was lost, and the queue
       // would not know it for the same inspection. The form keeps every answer to send again.
       if (await canReachServer()) reportClientError(asError(failure), "checklists:save");
