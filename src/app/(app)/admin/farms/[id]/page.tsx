@@ -164,6 +164,12 @@ export default async function ClientPage({
               </Select>
             </Field>
           ) : null}
+          <Field label={t("adminHome.visitMode", locale)} htmlFor="visit-mode" hint={t("adminHome.visitModeHint", locale)}>
+            <Select id="visit-mode" name="mode" defaultValue="look">
+              <option value="look">{t("adminHome.visitModeLook", locale)}</option>
+              <option value="help">{t("adminHome.visitModeHelp", locale)}</option>
+            </Select>
+          </Field>
           <Field label={t("adminHome.visitReason", locale)} htmlFor="visit-reason" hint={t("adminHome.visitReasonHint", locale)}>
             <Textarea id="visit-reason" name="reason" rows={3} maxLength={300} />
           </Field>

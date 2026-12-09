@@ -12,7 +12,7 @@ import { exitSupportMode } from "@/app/(app)/admin/farms/[id]/actions";
  * so it can never claim a mode that isn't real, which was the original defect in
  * reverse.
  */
-export function SupportBanner({ farmName, locale }: { farmName: string; locale: Lang }) {
+export function SupportBanner({ farmName, locale, mode = "help" }: { farmName: string; locale: Lang; mode?: "look" | "help" }) {
   return (
     <div
       role="status"
@@ -23,7 +23,7 @@ export function SupportBanner({ farmName, locale }: { farmName: string; locale: 
         <span className="min-w-0">
           <span className="font-semibold">{t("admin.supportModeTitle", locale)}</span>{" "}
           <span className="text-callout-warn-ink">
-            {t("admin.supportModeBody", locale).replace("{farm}", farmName)}
+            {t(mode === "look" ? "admin.supportModeLookBody" : "admin.supportModeBody", locale).replace("{farm}", farmName)}
           </span>
         </span>
       </p>

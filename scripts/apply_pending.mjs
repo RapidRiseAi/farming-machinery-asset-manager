@@ -42,6 +42,8 @@ const PROBES = {
   // The watchdog's live sign-in probe and its alert emails.
   // Draws priced from their tank, a draw's reading as a reading, SAST days in farm functions.
   "20261208220000": "select to_regprocedure('app.workshop_link_connected()') is not null and exists (select 1 from pg_trigger where tgname = 'workshop_links_connected' and tgrelid = 'public.workshop_links'::regclass)",
+  "20261209260000": "select to_regprocedure('public.log_admin_partner_view(uuid)') is not null",
+  "20261209250000": "select to_regprocedure('public.support_visit_mode(uuid)') is not null and to_regprocedure('public.support_visit_start(uuid,text,uuid,text)') is not null",
   "20261209240000": "select to_regprocedure('public.admin_security_people()') is not null",
   "20261209230000": "select to_regclass('public.announcements') is not null and to_regprocedure('public.send_announcement(text,text,text,text)') is not null",
   "20261209220000": "select to_regprocedure('public.admin_system_health()') is not null",
@@ -246,7 +248,10 @@ const PROBES = {
   "20261028100600": "select to_regclass('public.support_ticket_messages') is not null",
   "20261028100700":
     "select to_regclass('public.support_visits') is not null" +
-    " and to_regprocedure('public.support_visit_start(uuid,text,uuid)') is not null",
+    // 20261209250000 replaced the three-argument start with a four-argument one (the mode):
+    // either proves this migration ran; re-running it would bring back the old one beside the new.
+    " and (to_regprocedure('public.support_visit_start(uuid,text,uuid)') is not null" +
+    " or to_regprocedure('public.support_visit_start(uuid,text,uuid,text)') is not null)",
   "20261028100800": "select to_regprocedure('app.notify_rr_support(uuid,text,jsonb)') is not null",
   "20261028100900": "select to_regprocedure('public.reply_to_help_request(uuid,text)') is not null",
   "20261028100950":

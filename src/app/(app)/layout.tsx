@@ -198,6 +198,11 @@ export default async function AppLayout({
   // Contractors (workshop) and rr_admin get [] from accessibleFarms and no switcher.
   // Support mode (S10): when an RR admin has pinned a farm, say so on every screen.
   const supporting = await supportFarm(profile);
+  // Look-only or helping (20261209250000), for the banner; help if it cannot be read.
+  const supportMode: "look" | "help" = supporting
+    ? await createClient().then((c) => c.rpc("support_visit_mode", { p_farm: supporting.id }))
+        .then(({ data }) => (data === "look" ? "look" : "help"), () => "help" as const)
+    : "help";
   const farms = await accessibleFarms(profile);
   const currentFarm = isAdmin
     ? (await currentFarmId(profile)) ?? ""
@@ -798,7 +803,7 @@ export default async function AppLayout({
       </a>
       <WarmRoutes paths={warmPaths} contextKey={`${profile.id}:${currentFarm || profile.farm_id || ""}`} />
       <NativeSession ownerId={profile.id} />
-      {supporting ? <SupportBanner farmName={supporting.name} locale={locale} /> : null}
+      {supporting ? <SupportBanner farmName={supporting.name} locale={locale} mode={supportMode} /> : null}
 
       {/* ---- Desktop sidebar (>=1024px) ---- */}
       {/* `pt-safe pb-safe`: an Android tablet wide enough for the sidebar draws under its

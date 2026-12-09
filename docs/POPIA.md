@@ -15,6 +15,19 @@ implement. Companion docs: [`SECURITY.md`](SECURITY.md) (security posture) and
 > reason and is recorded with who, when and for how long (`support_visits`, 2026-10-28),
 > which the farm's owner sees in Settings; changes made inside are attributed to the named
 > admin. Individual page views and reads on the /admin screens are not logged one by one.
+>
+> **View as customer (9 December 2026, founder decision).** A support visit is now either
+> *look only* (the default; the database refuses every change by that admin to that farm,
+> through `app.stopped_farm_ids(true)` and `app.require_open_farm`, migration
+> `20261209250000`) or *help with changes* (attributed as before). A visit lasts at most an
+> hour (the support cookie); one nobody ended reads as ended at that hour in the owner's
+> list, which now also says whether the visit looked or helped. A partner business has no
+> support mode; Rapid Rise views it through the read-only `/admin/partners/[id]`, and each
+> opening is written to `audit_log` (`admin_partner_view`, `20261209260000`) with the admin,
+> the moment and, when known, place and device. Purposes, stated in the privacy notice
+> ("When Rapid Rise staff see your records", `src/lib/legal.ts`, version 2026-12-09): a
+> help request, setting up or moving an account, keeping the service safe, or a legal duty.
+> Only two-step Rapid Rise accounts can do any of it. The wording still needs a lawyer's read.
 
 ---
 

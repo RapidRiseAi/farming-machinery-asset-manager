@@ -11,6 +11,7 @@ type Visit = {
   reason: string;
   admin_name: string | null;
   about_case: boolean;
+  mode?: string | null;
 };
 
 /**
@@ -43,6 +44,8 @@ export async function SupportVisits({ farmId, locale }: { farmId: string; locale
                   ? ` · ${t("support.visitEnded", locale).replace("{when}", dateTime(v.ended_at, locale))}`
                   : ` · ${t("support.visitOngoing", locale)}`}
                 {v.about_case ? ` · ${t("support.visitAboutCase", locale)}` : ""}
+                {/* Looked only, or helped with changes (20261209250000). */}
+                {` · ${t(v.mode === "look" ? "support.visitLooked" : "support.visitHelped", locale)}`}
               </span>
             </li>
           ))}
