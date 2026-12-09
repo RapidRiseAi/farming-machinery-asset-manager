@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { customerMoney, dueAfterIssueChange, type DocKind, type DocStatus } from "./partner-docs";
+import { customerMoney, dueAfterIssueChange, invoiceInCreditCents, invoiceOwedCents, type DocKind, type DocStatus } from "./partner-docs";
 
 const doc = (kind: DocKind, status: DocStatus, total: number, paid = 0) => ({
   kind, status, total_cents: total, amount_paid_cents: paid,
@@ -52,4 +52,30 @@ test("a due date left alone moves with a changed issue date; one the partner cha
   assert.equal(dueAfterIssueChange("2026-12-09", "2026-11-18", null, null), null);
   // A due date cleared in the same edit stays cleared.
   assert.equal(dueAfterIssueChange("2026-12-09", "2026-11-18", "2027-01-08", null), null);
+});
+
+test("one invoice's owed figure takes off its credit notes and adds its debit notes", () => {
+  // De Hoek INV-0004 on 9 Dec 2026: R6 210,00, R3 000,00 paid, CN-0001 R747,50.
+  const inv = doc("invoice", "part_paid", 621000, 300000);
+  assert.equal(invoiceOwedCents(inv), 321000);
+  assert.equal(invoiceOwedCents(inv, [doc("credit_note", "sent", 74750)]), 246250);
+  // The client's total says the same.
+  assert.equal(customerMoney([inv, doc("credit_note", "sent", 74750)]).owedCents, 246250);
+  // A debit note adds; a draft, void or cancelled note does not count either way.
+  assert.equal(invoiceOwedCents(inv, [doc("debit_note", "sent", 10000)]), 331000);
+  assert.equal(invoiceOwedCents(inv, [doc("credit_note", "draft", 74750), doc("debit_note", "void", 5000), doc("credit_note", "cancelled", 1000)]), 321000);
+  // Never below nothing; written off is owed by nobody; a quote is its own total.
+  assert.equal(invoiceOwedCents(inv, [doc("credit_note", "sent", 400000)]), 0);
+  assert.equal(invoiceOwedCents(doc("invoice", "written_off", 621000, 100000)), 0);
+  assert.equal(invoiceOwedCents(doc("quote", "sent", 50000)), 50000);
+});
+
+test("paid in full and then credited leaves the customer in credit", () => {
+  const paid = doc("invoice", "paid", 621000, 621000);
+  assert.equal(invoiceOwedCents(paid, [doc("credit_note", "sent", 74750)]), 0);
+  assert.equal(invoiceInCreditCents(paid, [doc("credit_note", "sent", 74750)]), 74750);
+  assert.equal(invoiceInCreditCents(paid, [doc("credit_note", "sent", 74750), doc("debit_note", "sent", 74750)]), 0);
+  assert.equal(invoiceInCreditCents(doc("invoice", "part_paid", 621000, 300000), [doc("credit_note", "sent", 74750)]), 0);
+  // Overpaid with no notes at all is still in credit.
+  assert.equal(invoiceInCreditCents(doc("invoice", "paid", 1000, 1500)), 500);
 });

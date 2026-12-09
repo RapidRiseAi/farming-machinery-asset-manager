@@ -253,6 +253,47 @@ export function customerMoney(
   return { owedCents, billedCents, paidCents };
 }
 
+/** A note raised against an invoice, as far as what is owed is concerned. */
+export type InvoiceNote = Pick<PartnerDocument, "kind" | "status" | "total_cents">;
+
+/** A note that counts: issued, and not stood down. A draft has not left the partner's hands. */
+function noteCounts(note: InvoiceNote): boolean {
+  return note.status !== "draft" && note.status !== "void" && note.status !== "cancelled";
+}
+
+/**
+ * What the customer still owes on ONE invoice: its total, plus its debit notes, less what was
+ * paid and its credit notes. The same sum the database ages (app.partner_ageing) and the
+ * client's "owed" figure adds up (customerMoney), so an invoice row, the invoice's own page
+ * and the client's total agree. Before this the row and the page showed total less paid, so
+ * De Hoek's INV-0004 read R3 210,00 due beside a client total of R2 462,50 once CN-0001
+ * credited R747,50 (9 Dec 2026). Written off is owed by nobody. Never negative.
+ */
+export function invoiceOwedCents(
+  doc: Pick<PartnerDocument, "kind" | "status" | "total_cents" | "amount_paid_cents">,
+  notes: InvoiceNote[] = [],
+): number {
+  if (doc.kind !== "invoice") return balanceDueCents(doc);
+  if (doc.status === "written_off") return 0;
+  const counted = notes.filter(noteCounts);
+  const debited = counted.filter((n) => n.kind === "debit_note").reduce((s, n) => s + n.total_cents, 0);
+  const credited = counted.filter((n) => n.kind === "credit_note").reduce((s, n) => s + n.total_cents, 0);
+  return Math.max(0, doc.total_cents + debited - (doc.amount_paid_cents || 0) - credited);
+}
+
+/** Paid beyond what the invoice now asks, usually a credit note issued after payment: money
+ *  the partner holds for the customer (to refund or carry). Never negative. */
+export function invoiceInCreditCents(
+  doc: Pick<PartnerDocument, "kind" | "total_cents" | "amount_paid_cents">,
+  notes: InvoiceNote[] = [],
+): number {
+  if (doc.kind !== "invoice") return 0;
+  const counted = notes.filter(noteCounts);
+  const debited = counted.filter((n) => n.kind === "debit_note").reduce((s, n) => s + n.total_cents, 0);
+  const credited = counted.filter((n) => n.kind === "credit_note").reduce((s, n) => s + n.total_cents, 0);
+  return Math.max(0, (doc.amount_paid_cents || 0) + credited - doc.total_cents - debited);
+}
+
 /** What is still owed once payments AND credit notes are taken off. Never negative. */
 export function outstandingCents(
   doc: Pick<PartnerDocument, "total_cents" | "amount_paid_cents" | "kind" | "status">,

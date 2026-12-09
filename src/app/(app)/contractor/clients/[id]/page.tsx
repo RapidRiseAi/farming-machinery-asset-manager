@@ -30,7 +30,7 @@ import { Disclosure } from "@/components/ui/disclosure";
 import { DocStatus as DocStatusBadge, WorkStatus } from "@/components/ui/status";
 import { NewDocument } from "@/components/partner/new-document";
 import { workshopPlanAllows } from "@/lib/contractor-plan";
-import { balanceDueCents, customerMoney, type DocKind, type DocStatus } from "@/lib/partner-docs";
+import { customerMoney, invoiceOwedCents, type DocKind, type DocStatus } from "@/lib/partner-docs";
 import { workKindLabel, type WorkKind, type WorkStatus as WorkStatusValue } from "@/lib/work";
 import {
   ClientMessagesCard, ClientPageLinkCard, VehicleStatusBadge, VehicleStatusDialog,
@@ -73,7 +73,7 @@ type MessageRow = Omit<ClientMessage, "fileUrl" | "vehicleName" | "documentNumbe
 type DocRow = {
   id: string; kind: DocKind; status: DocStatus; number: string; subject: string | null;
   issue_date: string; due_date: string | null; total_cents: number; amount_paid_cents: number;
-  partner_client_vehicle_id: string | null;
+  partner_client_vehicle_id: string | null; corrects_document_id: string | null;
 };
 
 type JobRow = { id: string; kind: WorkKind; status: WorkStatusValue; title: string | null; created_at: string };
@@ -144,7 +144,7 @@ export default async function PartnerClientPage({
     (() => {
       const q = supabase
         .from("partner_documents")
-        .select("id, kind, status, number, subject, issue_date, due_date, total_cents, amount_paid_cents, partner_client_vehicle_id")
+        .select("id, kind, status, number, subject, issue_date, due_date, total_cents, amount_paid_cents, partner_client_vehicle_id, corrects_document_id")
         .eq("workshop_id", profile.workshop_id ?? "")
         .is("deleted_at", null)
         .order("issue_date", { ascending: false })
@@ -175,6 +175,11 @@ export default async function PartnerClientPage({
     { data: docData }, { data: jobData }, { data: msgData },
   ] = results;
   const docs = (docData ?? []) as DocRow[];
+  // The notes raised against each invoice, so its row says what is owed on it now.
+  const notesFor = new Map<string, DocRow[]>();
+  for (const d of docs) {
+    if (d.corrects_document_id) notesFor.set(d.corrects_document_id, [...(notesFor.get(d.corrects_document_id) ?? []), d]);
+  }
   const jobs = (jobData ?? []) as JobRow[];
   const money = customerMoney(docs);
   const { plan } = await currentWorkshop(profile);
@@ -384,12 +389,12 @@ export default async function PartnerClientPage({
         ) : (
           <div className="mt-3 flex flex-col gap-2">
             <ul className="flex flex-col gap-2">
-              {docs.slice(0, SHOW_FIRST).map((d) => <ClientDocRow key={d.id} d={d} locale={locale} from={fromHere} vehicle={d.partner_client_vehicle_id ? vehicleName.get(d.partner_client_vehicle_id) : undefined} />)}
+              {docs.slice(0, SHOW_FIRST).map((d) => <ClientDocRow key={d.id} d={d} notes={notesFor.get(d.id)} locale={locale} from={fromHere} vehicle={d.partner_client_vehicle_id ? vehicleName.get(d.partner_client_vehicle_id) : undefined} />)}
             </ul>
             {docs.length > SHOW_FIRST ? (
               <Disclosure summary={t("clients.olderDocs", locale).replace("{n}", String(docs.length - SHOW_FIRST))}>
                 <ul className="flex flex-col gap-2">
-                  {docs.slice(SHOW_FIRST).map((d) => <ClientDocRow key={d.id} d={d} locale={locale} from={fromHere} vehicle={d.partner_client_vehicle_id ? vehicleName.get(d.partner_client_vehicle_id) : undefined} />)}
+                  {docs.slice(SHOW_FIRST).map((d) => <ClientDocRow key={d.id} d={d} notes={notesFor.get(d.id)} locale={locale} from={fromHere} vehicle={d.partner_client_vehicle_id ? vehicleName.get(d.partner_client_vehicle_id) : undefined} />)}
                 </ul>
               </Disclosure>
             ) : null}
@@ -672,10 +677,12 @@ export default async function PartnerClientPage({
 }
 
 /** One quote, invoice or note on a client's page; opens the document and comes back here. */
-function ClientDocRow({ d, locale, from, vehicle }: {
-  d: DocRow; locale: Awaited<ReturnType<typeof requireProfile>>["lang"]; from: string; vehicle?: string;
+function ClientDocRow({ d, notes, locale, from, vehicle }: {
+  d: DocRow; notes?: DocRow[]; locale: Awaited<ReturnType<typeof requireProfile>>["lang"]; from: string; vehicle?: string;
 }) {
-  const due = d.kind === "invoice" ? balanceDueCents(d) : d.total_cents;
+  // An invoice shows what is owed on it now, its credit and debit notes counted, the same as
+  // its own page and the client's total (invoiceOwedCents).
+  const due = d.kind === "invoice" ? invoiceOwedCents(d, notes) : d.total_cents;
   return (
     <li>
       <Link

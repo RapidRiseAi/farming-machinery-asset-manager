@@ -17,7 +17,7 @@ import { workshopPlanAllows } from "@/lib/contractor-plan";
 import { brandingFrom, brandingOf, onBrand } from "@/lib/branding";
 import { signedBrandingUrl, signedDocUrl } from "@/lib/partner-media";
 import { resolveLayout, documentTitle, cellPadding } from "@/lib/doc-layout";
-import { balanceDueCents, outstandingCents, isEditable, type BillTo, type DocKind, type DocStatus, type DocSource, type DocLine } from "@/lib/partner-docs";
+import { invoiceInCreditCents, invoiceOwedCents, outstandingCents, isEditable, type BillTo, type DocKind, type DocStatus, type DocSource, type DocLine } from "@/lib/partner-docs";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, TextField, TextareaField, SelectField } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -163,7 +163,7 @@ export default async function DocumentPage({
       // sees theirs.
       supabase
         .from("partner_documents")
-        .select("id, number, total_cents, status")
+        .select("id, kind, number, total_cents, status")
         .eq("corrects_document_id", id)
         .is("deleted_at", null)
         .order("issue_date"),
@@ -200,7 +200,10 @@ export default async function DocumentPage({
     ?? null;
   // A draft may name any vehicle still on the client's record, and keeps the one it names.
   const vehicleChoices = clientVehicles.filter((v) => !v.deleted_at || v.id === doc.partner_client_vehicle_id);
-  const creditNotes = (creditData ?? []) as CreditNoteRef[];
+  // Every note raised against this invoice. Debit notes came in this list too (0418) and were
+  // shown and summed as credits; they are told apart now.
+  const notes = (creditData ?? []) as (CreditNoteRef & { kind: DocKind })[];
+  const creditNotes: CreditNoteRef[] = notes.filter((n) => n.kind === "credit_note");
   const emailHistory = (emailData ?? []) as EmailAttempt[];
 
   // Name the editor where we can. One extra query, only when there is history to show.
@@ -249,13 +252,15 @@ export default async function DocumentPage({
   // One filled button per screen, and which one follows the job: on a built draft with
   // no lines yet, adding the first line is the next step; once it has lines, sending is.
   const needsLines = doc.source !== "uploaded" && lines.length === 0;
-  const balance = balanceDueCents(doc);
+  // What is owed on this invoice now: payments, credit notes and debit notes all counted, the
+  // same figure as its row on the client's page and the client's total (9 Dec 2026).
+  const balance = invoiceOwedCents(doc, notes);
   /** Paid MORE than the invoice, usually because a credit note landed after payment. */
-  const inCreditCents = Math.max(0, (doc.amount_paid_cents || 0) - doc.total_cents);
+  const inCreditCents = invoiceInCreditCents(doc, notes);
   // Credit notes that actually count: a draft has not been issued and a void one stood down.
-  const creditedCents = creditNotes
-    .filter((c) => c.status !== "draft" && c.status !== "void")
-    .reduce((s, c) => s + c.total_cents, 0);
+  const issued = (n: { status: DocStatus }) => n.status !== "draft" && n.status !== "void" && n.status !== "cancelled";
+  const creditedCents = creditNotes.filter(issued).reduce((s, c) => s + c.total_cents, 0);
+  const debitedCents = notes.filter((n) => n.kind === "debit_note" && issued(n)).reduce((s, n) => s + n.total_cents, 0);
   const primary = brand.brand_primary ?? "#00572c";
   const vatRegistered = doc.vat_rate_bps > 0;
   const kindLabel = documentTitle(doc.kind, layout, locale, vatRegistered);
@@ -527,12 +532,36 @@ export default async function DocumentPage({
             <dd className="mt-1 border-t border-sand-200 pt-1 text-right text-lg font-bold tabular-nums text-sand-900">
               {rands(doc.total_cents)}
             </dd>
-            {doc.kind === "invoice" && doc.amount_paid_cents > 0 ? (
+            {/* The sum behind "Still owed", line by line: debit notes add, payments and credit
+                notes take off (invoiceOwedCents). */}
+            {doc.kind === "invoice" && (doc.amount_paid_cents > 0 || creditedCents > 0 || debitedCents > 0) ? (
               <>
-                <dt className="text-sand-500">{t("doc.paidSoFar", locale)}</dt>
-                <dd className="text-right tabular-nums text-status-ok">−{rands(doc.amount_paid_cents)}</dd>
+                {debitedCents > 0 ? (
+                  <>
+                    <dt className="text-sand-500">{t("doc.debitNotesAdd", locale)}</dt>
+                    <dd className="text-right tabular-nums text-sand-800">+{rands(debitedCents)}</dd>
+                  </>
+                ) : null}
+                {doc.amount_paid_cents > 0 ? (
+                  <>
+                    <dt className="text-sand-500">{t("doc.paidSoFar", locale)}</dt>
+                    <dd className="text-right tabular-nums text-status-ok">−{rands(doc.amount_paid_cents)}</dd>
+                  </>
+                ) : null}
+                {creditedCents > 0 ? (
+                  <>
+                    <dt className="text-sand-500">{t("doc.creditNotesLess", locale)}</dt>
+                    <dd className="text-right tabular-nums text-status-ok">−{rands(creditedCents)}</dd>
+                  </>
+                ) : null}
                 <dt className="font-semibold text-sand-900">{t("doc.balanceDue", locale)}</dt>
                 <dd className="text-right font-bold tabular-nums text-sand-900">{rands(balance)}</dd>
+                {inCreditCents > 0 ? (
+                  <>
+                    <dt className="text-sand-500">{t("doc.inCreditNow", locale)}</dt>
+                    <dd className="text-right tabular-nums text-sand-800">{rands(inCreditCents)}</dd>
+                  </>
+                ) : null}
               </>
             ) : null}
           </dl>
