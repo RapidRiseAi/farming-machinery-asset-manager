@@ -217,13 +217,24 @@ export default async function AppLayout({
     : null;
   // A feature in testing appears only where Rapid Rise has turned it on (/admin/features).
   const mapOn = !isWorkshop && !isAdmin && (await mapsAvailable(currentFarm, profile));
-  const [alertsUnread, inboxDecisions, supportWaiting] = await Promise.all([
+  const [alertsUnread, inboxDecisions, supportWaiting, ideasWaiting] = await Promise.all([
     countInboxUnread(countsClient, profile.id),
     canUseInbox ? countInboxDecisions(countsClient, currentFarm) : Promise.resolve(0),
     // Real support cases waiting on Rapid Rise, for the Support row's badge. Zero for
     // anyone else, and zero rather than a broken shell if the count cannot be read.
     isAdmin
       ? countsClient.rpc("support_badge").then(({ data }) => Number(data ?? 0), () => 0)
+      : Promise.resolve(0),
+    // Real ideas and app problems nobody has answered yet, for the Ideas row's badge.
+    isAdmin
+      ? Promise.resolve(
+          countsClient
+            .from("feedback_items")
+            .select("id", { count: "exact", head: true })
+            .eq("status", "received")
+            .eq("is_test", false)
+            .is("deleted_at", null),
+        ).then(({ count }) => Number(count ?? 0), () => 0)
       : Promise.resolve(0),
   ]);
   const permissionState = await farmPermissionState(profile, currentFarm || null);
@@ -327,6 +338,10 @@ export default async function AppLayout({
   // A question straight to us, with the context already attached. Beside settings, which
   // is where somebody goes when they are looking for a way out of a problem.
   const help: NavItemData = { href: "/help", label: t("nav.help", locale), icon: "info" };
+  // Ideas and app problems for Rapid Rise (20261209200000), beside help: everyone, drivers too.
+  const ideas: NavItemData = { href: "/ideas", label: t("nav.ideas", locale), icon: "chat" };
+  // Every announcement Rapid Rise sent (20261209230000), for anyone who missed the notice.
+  const whatsNew: NavItemData = { href: "/whats-new", label: t("nav.whatsNew", locale), icon: "bell" };
   // Tyres sit with parts: both are consumables bought, fitted and worn out, and a farm
   // looking for one is in the same frame of mind as a farm looking for the other.
   const tyres: NavItemData = { href: "/tyres", label: t("nav.tyres", locale), icon: "tyre" };
@@ -371,13 +386,16 @@ export default async function AppLayout({
   const admin: NavItemData = { href: "/admin/farms", label: t("adminHome.navClients", locale), icon: "admin" };
   const adminDriverIntegrations: NavItemData = { href: "/admin/driver-integrations", label: t("adminHome.navDriverIntegrations", locale), icon: "pin" };
   const adminPartners: NavItemData = { href: "/admin/partners", label: t("nav.adminPartners", locale), icon: "partners" };
+  const adminSecurity: NavItemData = { href: "/admin/security", label: t("adminSecurity.title", locale), icon: "lock" };
+  const adminAnnouncements: NavItemData = { href: "/admin/announcements", label: t("adminAnnounce.title", locale), icon: "send" };
+  const adminIdeas: NavItemData = { href: "/admin/ideas", label: t("adminIdeas.title", locale), icon: "chat", badge: ideasWaiting || undefined };
   const adminFeatures: NavItemData = { href: "/admin/features", label: t("nav.adminFeatures", locale), icon: "settings" };
   const adminEquipmentReviews: NavItemData = { href: "/admin/equipment-reviews", label: t("nav.adminEquipmentReviews", locale), icon: "settings" };
   const adminRetention: NavItemData = { href: "/admin/retention", label: t("nav.adminRetention", locale), icon: "settings" };
   const adminUsage: NavItemData = { href: "/admin/usage", label: t("nav.adminUsage", locale), icon: "receipt" };
   const adminTemplates: NavItemData = { href: "/admin/templates", label: t("nav.adminTemplates", locale), icon: "documents" };
   const adminAppVersion: NavItemData = { href: "/admin/app-version", label: t("nav.adminAppVersion", locale), icon: "settings" };
-  const rapidRiseItems: NavItemData[] = [adminOverview, adminSupport, admin, adminBilling, adminAi, adminPartners, adminFeatures, adminEquipmentReviews, adminRetention, adminUsage, adminTemplates, adminDriverIntegrations, adminAppVersion];
+  const rapidRiseItems: NavItemData[] = [adminOverview, adminSupport, adminIdeas, adminAnnouncements, admin, adminBilling, adminAi, adminPartners, adminFeatures, adminEquipmentReviews, adminRetention, adminUsage, adminTemplates, adminDriverIntegrations, adminAppVersion, adminSecurity];
   // Reached from the account menu and the palette, not listed in the sidebar: the menu
   // on the row that names you is where people look for their own account.
   const yourAccount: NavItemData = { href: "/account", label: t("nav.account", locale), icon: "settings" };
@@ -416,7 +434,7 @@ export default async function AppLayout({
     unread count; the row stays reachable from the command palette.
   */
   // Contractors too since 20261028100900: they ask about their own business or a linked farm.
-  const helpGroup = { key: "help", label: t("nav.groupHelp", locale), items: [help, install] };
+  const helpGroup = { key: "help", label: t("nav.groupHelp", locale), items: [help, ideas, whatsNew, install] };
   const chatItems: NavItemData[] = !isWorkshop && currentFarm && await featureOn("general_chat",currentFarm)
     ? [{href:"/chat",label:t("chat.title",locale),icon:"chat"}] : [];
   const allGroups: { key: string; label: string; items: NavItemData[] }[] = (isOperator

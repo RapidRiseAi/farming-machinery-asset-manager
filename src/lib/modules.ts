@@ -65,7 +65,8 @@ export function simpleDriverMode(settings: Record<string, unknown> | null | unde
 }
 
 /** What a driver in simple mode keeps in their menus. */
-const SIMPLE_DRIVER_HREFS = ["/driver", "/help", "/install"] as const;
+// "/ideas" since 20261209200000: a driver's idea about the app is worth as much as anyone's.
+const SIMPLE_DRIVER_HREFS = ["/driver", "/help", "/ideas", "/whats-new", "/install"] as const;
 
 /**
  * The menu destinations this farm has chosen to leave out, for this person. Rapid Rise

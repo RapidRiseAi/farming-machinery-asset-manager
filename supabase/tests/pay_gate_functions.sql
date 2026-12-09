@@ -193,6 +193,9 @@ declare
     -- help
     'open_help_request', 'reply_to_help_request', 'my_help_request', 'my_help_requests',
     'my_farm_support_visits', 'support_contact',
+    -- telling Rapid Rise what is not working, as a stopped business can still ask for help
+    -- (20261209200000)
+    'send_feedback',
     -- Rapid Rise staff
     'admin_client', 'admin_set_user_active', 'ai_admin_month', 'configure_driver_connection',
     'link_driver_device', 'log_admin_farm_access', 'support_add_note', 'support_assign',
@@ -200,6 +203,9 @@ declare
     'support_open_for_customer', 'support_overview', 'support_queue', 'support_reply',
     'support_set_status', 'support_staff', 'support_ticket', 'support_update_settings',
     'support_visit_end', 'support_visit_start', 'decide_asset_classification_review',
+    -- the admin's ideas, announcements, figures and security view (9 Dec 2026), Rapid Rise only
+    'decide_feedback', 'send_announcement', 'admin_people_signins', 'admin_platform_people',
+    'admin_system_health', 'admin_security_people',
     -- a contractor's own books
     'next_document_number', 'revise_document', 'write_off_document', 'run_recurring_invoice',
     'run_recurring_expense', 'update_document_layout',

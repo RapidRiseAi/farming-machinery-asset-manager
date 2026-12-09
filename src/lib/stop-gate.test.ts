@@ -42,6 +42,7 @@ const OPEN_ON_PURPOSE: Record<string, string> = {
   "app/(app)/billing/actions.ts":
     "billing itself: paying, the card, cancelling (setCancellation refuses a paused farm) and slot and plan changes (the engine refuses them while paused)",
   "app/(app)/help/actions.ts": "a paused farm can still ask Rapid Rise for help",
+  "app/(app)/ideas/actions.ts": "a paused account can still tell Rapid Rise what is not working, as it can ask for help",
   "app/(app)/account/actions.ts": "the person's own account (language, password), not farm data",
   "app/(app)/notifications/actions.ts": "the person's own notifications",
   "app/(app)/admin/ai/actions.ts": "Rapid Rise only (requireRrAdmin)",

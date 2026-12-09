@@ -7,6 +7,8 @@ import { must, mustAll } from "@/lib/supabase/must";
 import { errorMessage } from "@/lib/errors";
 import { t } from "@/lib/i18n";
 import { dateTime, num } from "@/lib/format";
+import { rands } from "@/lib/money";
+import { businessNumbers, type BizInvoice, type BizPayment } from "@/lib/admin/business";
 import { supportAlertAddress } from "@/lib/support/emails";
 import {
   CLIENT_STATES,
@@ -42,10 +44,14 @@ type SupportOverview = {
   }[];
 };
 type FarmRow = { id: string; name: string; status: string; is_test: boolean; created_at: string; deleted_at: string | null };
-type SubRow = { farm_id: string; status: string; created_at: string };
+type SubRow = { farm_id: string; status: string; created_at: string; cancelled_at: string | null; trial_ends_on: string | null };
 type CronRow = { route: string; last_ok: boolean | null; failures_7d: number; last_finished_at: string | null };
 type AiEvent = { id: string; kind: string; created_at: string };
-type Activity = { farm_id: string; last_activity: string | null };
+type Activity = { farm_id: string; last_activity: string | null; last_seen?: string | null };
+/** FLEETWISE's own records of trouble (public.admin_system_health, 20261209220000). */
+type SystemHealth = { restarts_30d: number; last_restart: string | null; not_armed_30d: number; token_faults_30d: number; last_token_fault: string | null };
+/** The platform's people, real accounts only (public.admin_platform_people, 20261209210000). */
+type PlatformPeople = { people: number; signed_in_1d: number; signed_in_7d: number; signed_in_30d: number; active_7d: number; new_30d: number };
 
 type Attention = { key: string; href: string; text: string; tone: "danger" | "warning" | "info"; tag: string };
 
@@ -78,22 +84,48 @@ export default async function AdminOverviewPage({
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
 
   const overviewData = must(await supabase.rpc("support_overview", { p_include_test: withTest }), "admin-overview:support");
+  const peopleData = must(await supabase.rpc("admin_platform_people"), "admin-overview:people");
+  const people = ((peopleData as PlatformPeople[] | null) ?? [])[0] ?? null;
+  const healthData = must(await supabase.rpc("admin_system_health"), "admin-overview:health");
+  const health = ((healthData as SystemHealth[] | null) ?? [])[0] ?? null;
+  const restartedToday = !!health?.last_restart && now.getTime() - Date.parse(health.last_restart) < 86_400_000;
   const support = overviewData as SupportOverview;
 
   const results = await Promise.all([
     readAll<FarmRow>(() => supabase.from("farms").select("id, name, status, is_test, created_at, deleted_at").order("name")),
-    readAll<SubRow>(() => supabase.from("billing_subscriptions").select("farm_id, status, created_at").is("deleted_at", null).order("created_at")),
+    readAll<SubRow>(() => supabase.from("billing_subscriptions").select("farm_id, status, created_at, cancelled_at, trial_ends_on").is("deleted_at", null).order("created_at")),
     readAll<Activity>(() => supabase.rpc("admin_farm_activity", { p_month_start: monthStart }), { key: "farm_id" }),
     supabase.rpc("cron_health"),
     supabase.from("ai_health_events").select("id, kind, created_at").is("resolved_at", null).order("created_at", { ascending: false }).limit(50),
+    // The business at a glance (9 Dec 2026): open invoices, and payments since last month began.
+    readAll<BizInvoice>(() => supabase.from("billing_invoices").select("farm_id, status, total_incl_cents, amount_paid_cents").eq("status", "open").is("deleted_at", null).order("issued_on")),
+    readAll<BizPayment>(() => supabase.from("billing_payments").select("farm_id, amount_incl_cents, paid_at").is("deleted_at", null)
+      .gte("paid_at", new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString()).order("paid_at")),
+    supabase.from("partner_applications").select("id", { count: "exact", head: true }).in("status", ["new", "talking"]),
+    // Ideas and app problems nobody has answered yet (20261209200000).
+    supabase.from("feedback_items").select("id, kind, title, is_test, created_at").eq("status", "received").is("deleted_at", null)
+      .order("created_at", { ascending: false }).limit(200),
   ]);
   // A failed read would show "all clear" on the one screen meant to say what is not.
   mustAll(results, "admin-overview:reads");
   const farms = (results[0].data as FarmRow[] | null) ?? [];
   const subs = (results[1].data as SubRow[] | null) ?? [];
-  const activity = new Map(((results[2].data as Activity[] | null) ?? []).map((a) => [a.farm_id, a.last_activity]));
+  // Quiet means no change of ANY kind (last_seen, 20261209210000), not only no job card or fault.
+  const activity = new Map(((results[2].data as Activity[] | null) ?? []).map((a) => [a.farm_id, a.last_seen ?? a.last_activity]));
   const cron = (results[3].data as CronRow[] | null) ?? [];
   const aiEvents = (results[4].data as AiEvent[] | null) ?? [];
+  const biz = businessNumbers({
+    farms,
+    subs,
+    invoices: (results[5].data as BizInvoice[] | null) ?? [],
+    payments: (results[6].data as BizPayment[] | null) ?? [],
+    now,
+    includeTest: withTest,
+  });
+  const partnerRequests = results[7].count ?? 0;
+  const newIdeas = ((results[8].data as { id: string; kind: string; title: string; is_test: boolean; created_at: string }[] | null) ?? [])
+    .filter((i) => withTest || !i.is_test);
+  const newProblems = newIdeas.filter((i) => i.kind === "problem");
 
   const counts = countClientStates(farms, subs, withTest);
   const latest = latestSubscriptions(subs);
@@ -113,6 +145,24 @@ export default async function AdminOverviewPage({
       tone: (a.overdue ? "danger" : "warning") as Attention["tone"],
       tag: t(a.overdue ? "support.due.overdue" : a.unanswered ? "adminHome.tagUnanswered" : "support.due.today", locale),
     })),
+    // Someone says the app is not working: as urgent as a support case.
+    ...newProblems.slice(0, 5).map((i) => ({
+      key: `idea-${i.id}`,
+      href: `/admin/ideas?show=new#idea-${i.id}`,
+      text: t("adminHome.ideaProblem", locale).replace("{title}", i.title),
+      tone: "warning" as const,
+      tag: t("adminHome.tagIdeas", locale),
+    })),
+    // The API was restarted in the last day: say so at the top, with when.
+    ...(restartedToday && health?.last_restart
+      ? [{
+          key: "restart",
+          href: "/admin",
+          text: t("adminHome.restartedToday", locale).replace("{when}", dateTime(health.last_restart, locale)),
+          tone: "danger" as const,
+          tag: t("adminHome.tagHealth", locale),
+        }]
+      : []),
     ...cronProblems.map((c) => ({
       key: `cron-${c.route}`,
       href: "/admin/billing",
@@ -186,6 +236,13 @@ export default async function AdminOverviewPage({
           />
           <Stat label={t("adminHome.tilePrivacy", locale)} value={num(support.privacy)} href="/admin/support?kind=privacy_request" />
           <Stat label={t("adminHome.tileExports", locale)} value={num(support.exports)} href="/admin/support?kind=export_request" />
+          <Stat
+            label={t("adminHome.tileIdeas", locale)}
+            value={num(newIdeas.length)}
+            tone={newProblems.length ? "due" : newIdeas.length ? "brand" : "default"}
+            delta={newProblems.length ? t("adminHome.ideasProblems", locale).replace("{n}", num(newProblems.length)) : undefined}
+            href={withTest ? "/admin/ideas?show=new&test=1" : "/admin/ideas?show=new"}
+          />
         </StatGrid>
       </section>
 
@@ -202,6 +259,35 @@ export default async function AdminOverviewPage({
             />
           ))}
           <Stat label={t("adminHome.tileQuiet", locale)} value={num(quiet.length)} tone={quiet.length ? "due" : "default"} href="/admin/farms" />
+        </StatGrid>
+      </section>
+
+      <section className="flex flex-col gap-3" aria-labelledby="overview-business">
+        <h2 id="overview-business" className="section-mark text-lg font-bold tracking-tight text-ink">{t("adminHome.businessTitle", locale)}</h2>
+        <StatGrid columns={4}>
+          <Stat
+            label={t("adminHome.tileCollected", locale)}
+            value={rands(biz.collectedThisMonthCents)}
+            delta={t("adminHome.collectedLast", locale).replace("{amount}", rands(biz.collectedLastMonthCents))}
+            href="/admin/billing"
+          />
+          <Stat
+            label={t("adminHome.tileOwed", locale)}
+            value={rands(biz.owedCents)}
+            tone={biz.owedCents ? "due" : "default"}
+            delta={biz.openInvoices ? t("adminHome.owedInvoices", locale).replace("{n}", num(biz.openInvoices)) : undefined}
+            href="/admin/billing"
+          />
+          <Stat label={t("adminHome.tileNewThisMonth", locale)} value={num(biz.newThisMonth)} tone={biz.newThisMonth ? "ok" : "default"} href="/admin/farms" />
+          <Stat label={t("adminHome.tileCancelledThisMonth", locale)} value={num(biz.cancelledThisMonth)} tone={biz.cancelledThisMonth ? "overdue" : "default"} href="/admin/billing" />
+          <Stat label={t("adminHome.tileTrialsEnding", locale)} value={num(biz.trialsEndingThisWeek)} tone={biz.trialsEndingThisWeek ? "due" : "default"} href="/admin/billing" />
+          <Stat label={t("adminHome.tilePartnerRequests", locale)} value={num(partnerRequests)} tone={partnerRequests ? "brand" : "default"} href="/admin/partners" />
+        </StatGrid>
+      </section>
+
+      <section className="flex flex-col gap-3" aria-labelledby="overview-health">
+        <h2 id="overview-health" className="section-mark text-lg font-bold tracking-tight text-ink">{t("adminHome.healthTitle", locale)}</h2>
+        <StatGrid columns={4}>
           <Stat
             label={t("adminHome.tileCron", locale)}
             value={cronProblems.length ? num(cronProblems.length) : t("adminHome.allRunning", locale)}
@@ -216,8 +302,44 @@ export default async function AdminOverviewPage({
             tone={aiEvents.length ? "due" : "ok"}
             href="/admin/ai"
           />
+          {health ? (
+            <>
+              <Stat
+                label={t("adminHome.tileRestarts", locale)}
+                value={num(health.restarts_30d)}
+                tone={restartedToday ? "overdue" : health.restarts_30d ? "due" : "ok"}
+                delta={health.last_restart ? t("adminHome.lastAt", locale).replace("{when}", dateTime(health.last_restart, locale)) : undefined}
+              />
+              <Stat
+                label={t("adminHome.tileTokenFaults", locale)}
+                value={num(health.token_faults_30d)}
+                tone={health.token_faults_30d ? "due" : "ok"}
+                delta={health.last_token_fault ? t("adminHome.lastAt", locale).replace("{when}", dateTime(health.last_token_fault, locale)) : undefined}
+              />
+            </>
+          ) : null}
         </StatGrid>
+        <p className="text-xs text-sand-500">
+          {t("adminHome.healthNote", locale)}{" "}
+          <a className="text-brand-ink underline" href="https://dashboard.uptimerobot.com/monitors" target="_blank" rel="noreferrer">UptimeRobot</a>
+          {" · "}
+          <a className="text-brand-ink underline" href="https://rapid-rise-ai.sentry.io/issues/" target="_blank" rel="noreferrer">Sentry</a>
+        </p>
       </section>
+
+      {people ? (
+        <section className="flex flex-col gap-3" aria-labelledby="overview-people">
+          <h2 id="overview-people" className="section-mark text-lg font-bold tracking-tight text-ink">{t("adminHome.platformPeopleTitle", locale)}</h2>
+          <StatGrid columns={4}>
+            <Stat label={t("adminHome.tilePeople", locale)} value={num(people.people)} delta={people.new_30d ? t("adminHome.peopleNew", locale).replace("{n}", num(people.new_30d)) : undefined} />
+            <Stat label={t("adminHome.tileSignedInToday", locale)} value={num(people.signed_in_1d)} />
+            <Stat label={t("adminHome.tileSignedInWeek", locale)} value={num(people.signed_in_7d)} />
+            <Stat label={t("adminHome.tileSignedInMonth", locale)} value={num(people.signed_in_30d)} />
+            <Stat label={t("adminHome.tileActiveWeek", locale)} value={num(people.active_7d)} tone={people.active_7d ? "ok" : "default"} />
+          </StatGrid>
+          <p className="text-xs text-sand-500">{t("adminHome.peopleNote", locale)}</p>
+        </section>
+      ) : null}
 
       <Card flush>
         <div className="p-4 pb-0 sm:p-5 sm:pb-0">

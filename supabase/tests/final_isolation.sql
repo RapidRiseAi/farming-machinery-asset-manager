@@ -42,7 +42,9 @@ do $$ declare v text; begin
        -- which features exist and whether each is released: names only, no business data
        ('feature_flags', 'feature_flags_sel'),
        -- delegates to driving_sessions, whose own policy applies to the caller
-       ('driving_events', 'driving_events_read'));
+       ('driving_events', 'driving_events_read'),
+       -- product news (20261209230000): the same for every signed-in person, no business data
+       ('announcements', 'announcements_sel'));
   perform pg_temp.assert(v is null, format('[1] read policies that name no access helper: %s', v));
 
   -- Callable functions that run as their owner have a pinned search_path (scripts/security_inventory.mjs reads them all).

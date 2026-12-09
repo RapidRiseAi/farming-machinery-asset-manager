@@ -143,3 +143,43 @@ export async function emailSupportReply(input: {
     return { sent: false, reason: err instanceof Error ? err.message : "send-threw" };
   }
 }
+
+/**
+ * To Rapid Rise when someone sends an idea or reports an app problem (20261209200000): the
+ * kind, the one-line title and who it is from, with a link to the inbox. Like a help request,
+ * never the details themselves, which are read on the admin page behind two-step. The same
+ * address as the support alerts; the in-app alert reaches every real admin regardless. A test
+ * account's idea sends nothing. Never throws.
+ */
+export async function alertIdeasInbox(input: {
+  id: string;
+  kind: "problem" | "improvement" | "feature";
+  title: string;
+  who: string;
+  isTest: boolean;
+}): Promise<MailOutcome> {
+  if (input.isTest) return { sent: false, reason: "test-idea" };
+  const to = supportAlertAddress();
+  if (!to) return { sent: false, reason: "no-alert-address" };
+  if (!emailConfigured()) return { sent: false, reason: "email-not-configured" };
+  const origin = siteUrl();
+  const link = origin ? `${origin}/admin/ideas` : "/admin/ideas";
+  const L: Locale = "en";
+  const kind = t(`ideas.kindShort.${input.kind}`, L);
+  const subject = `[FLEETWISE ${kind.toLowerCase()}] ${input.who}: ${input.title}`;
+  const lines = [`${kind} from ${input.who}:`, "", input.title, "", "Read it and answer in the admin:", link];
+  try {
+    const result = await sendEmail({
+      scope: "platform",
+      to,
+      from: from(),
+      subject: subject.slice(0, 180),
+      text: lines.join("\n"),
+      html: lines.map((l) => (l === link ? `<p><a href="${escapeHtml(link)}">${escapeHtml(link)}</a></p>` : `<p>${escapeHtml(l)}</p>`)).join("\n"),
+      idempotencyKey: `idea-new-${input.id}`,
+    });
+    return result.ok ? { sent: true } : { sent: false, reason: result.error };
+  } catch (err) {
+    return { sent: false, reason: err instanceof Error ? err.message : "send-threw" };
+  }
+}
