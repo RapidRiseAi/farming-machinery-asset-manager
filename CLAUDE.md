@@ -74,7 +74,14 @@ Supabase auth shim, applies every migration in order, then runs the RLS isolatio
 
 ## Current state
 
-**Release update, 2026-12-08:** production is `de35645` (CI `48139453912` green), every
+**Release update, 2026-12-09:** production is `e63e4ee` (CI `48243881623` green), every
+migration through `20261209130000` applied: partner documents for customers not on FLEETWISE,
+the partner's client book as a CRM (money, documents, jobs, search, vehicles on documents, a
+client belongs to one partner), partner notices, draft lines editable. A populated test partner
+(Agri Trek Malmesbury, `therandomneon+demo-partner`) stays beside the Rivierplaas test farm.
+Details: `docs/BUILD_LOG.md`, "9 December 2026".
+
+**Release update, 2026-12-08:** production was `de35645` (CI `48139453912` green), every
 migration through `20261208230000` applied: partner access that ends, client view pages,
 suggested FLEETWISE partners, the partner notices and "Ask for more time". Details and what
 was measured live: `docs/BUILD_LOG.md`, "8 December 2026 (afternoon)". The paragraphs below
