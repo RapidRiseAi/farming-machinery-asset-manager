@@ -21,6 +21,16 @@
  */
 const THIN_GAP = " ";
 
+/**
+ * An amount on a "less" line of a statement or summary ("Received", "What it cost you"):
+ * shown with a minus sign when there is something to take off, and as plain R0,00 when
+ * there is not. "−R0,00" read like a bug on every new partner's statement (9 Dec 2026).
+ */
+export function lessRands(cents: number | null | undefined): string {
+  const c = Math.round(cents ?? 0);
+  return c > 0 ? `−${rands(c)}` : rands(c);
+}
+
 export function rands(cents: number | null | undefined): string {
   const c = Math.round(cents ?? 0);
   const negative = c < 0;

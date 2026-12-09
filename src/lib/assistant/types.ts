@@ -47,7 +47,7 @@ export type AssistantLocalReadRequest =
   | {
       kind: "work_requests";
       machineQuery: string;
-      requestKind?: "repair" | "quote" | "inspection" | "parts" | "other";
+      requestKind?: "repair" | "service" | "quote" | "inspection" | "parts" | "other";
       view: "active" | "all";
       status?: "requested" | "viewed" | "quoted" | "accepted" | "in_progress" | "completed" | "invoiced" | "closed";
     }

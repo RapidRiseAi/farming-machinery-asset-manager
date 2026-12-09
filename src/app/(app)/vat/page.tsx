@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { readAll } from "@/lib/supabase/read-all";
 import { mustAll } from "@/lib/supabase/must";
 import { t } from "@/lib/i18n";
-import { rands } from "@/lib/money";
+import { rands, lessRands } from "@/lib/money";
 import { shortDate } from "@/lib/format";
 import {
   vatPeriods, currentVatPeriod, vatIsPayable, EMPTY_VAT_RETURN,
@@ -201,7 +201,7 @@ export default async function VatPage({
               {vat.credits_ex_cents > 0 ? (
                 <>
                   <dt className="text-sand-600">{t("vat.creditsIssued", locale)}</dt>
-                  <dd className="text-right tabular-nums text-sand-900">−{rands(vat.credits_ex_cents)}</dd>
+                  <dd className="text-right tabular-nums text-sand-900">{lessRands(vat.credits_ex_cents)}</dd>
                 </>
               ) : null}
               <dt className="font-medium text-sand-800">{t("vat.outputVat", locale)}</dt>
@@ -210,7 +210,7 @@ export default async function VatPage({
               <dt className="mt-2 text-sand-600">{t("vat.purchases", locale)}</dt>
               <dd className="mt-2 text-right tabular-nums text-sand-900">{rands(vat.input_ex_cents)}</dd>
               <dt className="font-medium text-sand-800">{t("vat.inputVat", locale)}</dt>
-              <dd className="text-right font-medium tabular-nums text-sand-900">−{rands(vat.input_vat_cents)}</dd>
+              <dd className="text-right font-medium tabular-nums text-sand-900">{lessRands(vat.input_vat_cents)}</dd>
               {vat.blocked_vat_cents > 0 ? (
                 <>
                   <dt className="text-sand-600">{t("vat.blockedVat", locale)}</dt>

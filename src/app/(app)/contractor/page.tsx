@@ -46,7 +46,8 @@ type WorkRequest = {
 };
 type Machine = { id: string; name: string; type: string };
 type Farm = { id: string; name: string };
-type FarmUser = { id: string; name: string; farm_id: string; role: string; phone: string | null; email: string | null };
+/** The partner's own record of a connected farm: where its quick-contact comes from. */
+type BookEntry = { id: string; farm_id: string; phone: string | null; whatsapp: string | null; email: string | null };
 type PartnerDoc = {
   id: string; kind: "quote" | "invoice" | "credit_note" | "debit_note"; status: string;
   farm_id: string | null; partner_client_id: string | null; bill_to_name: string | null;
@@ -191,8 +192,11 @@ export default async function ContractorDashboardPage({
   const results = await Promise.all([
     readByIds(machineIds, (chunk) => supabase.from("machines").select("id, name, type").in("id", chunk)),
     readByIds(farmIds, (chunk) => supabase.from("farms").select("id, name").in("id", chunk)),
+    // The quick-contact comes from the partner's OWN client record of each farm. It read the
+    // farm's owners and managers from `users`, which RLS rightly never shows a partner, so
+    // every client said "No contact details" (found on the live test partner, 9 Dec 2026).
     readByIds(farmIds, (chunk) =>
-      supabase.from("users").select("id, name, farm_id, role, phone, email").in("farm_id", chunk).in("role", ["owner", "manager"]).is("deleted_at", null),
+      supabase.from("partner_clients").select("id, farm_id, phone, whatsapp, email").in("farm_id", chunk).is("deleted_at", null),
     ),
     // Real money, from the documents that carry it. The analytics used to sum
     // `work_requests.invoice_amount_cents`, the field from before documents existed -
@@ -207,17 +211,13 @@ export default async function ContractorDashboardPage({
   ]);
   // A failed read showed "Owed to you R0" and "No contact details" for every client.
   mustAll(results, "contractor:dashboard");
-  const [{ data: msData }, { data: fmData }, { data: usData }, { data: docData }] = results;
+  const [{ data: msData }, { data: fmData }, { data: bookData }, { data: docData }] = results;
   const docs = (docData as PartnerDoc[] | null) ?? [];
   const machineById = new Map(((msData as Machine[] | null) ?? []).map((m) => [m.id, m]));
   const farmById = new Map(((fmData as Farm[] | null) ?? []).map((f) => [f.id, f]));
-  const farmUsers = (usData as FarmUser[] | null) ?? [];
-  // One quick-contact per farm (prefer the owner over a manager).
-  const contactByFarm = new Map<string, FarmUser>();
-  for (const u of farmUsers) {
-    const cur = contactByFarm.get(u.farm_id);
-    if (!cur || (u.role === "owner" && cur.role !== "owner")) contactByFarm.set(u.farm_id, u);
-  }
+  // One quick-contact per farm, from the client book (one record per farm in practice).
+  const contactByFarm = new Map<string, BookEntry>();
+  for (const b of (bookData as BookEntry[] | null) ?? []) if (!contactByFarm.has(b.farm_id)) contactByFarm.set(b.farm_id, b);
 
   // == KPIs over the whole assigned set (not the filtered view) ======
   const openReqs = all.filter((r) => r.status !== "closed");
@@ -225,19 +225,22 @@ export default async function ContractorDashboardPage({
   const kpiInProgress = all.filter((r) => r.status === "accepted" || r.status === "in_progress").length;
   const kpiToInvoice = all.filter((r) => r.status === "completed").length;
 
-  // == Filters. Default KIND = the contractor's focus kinds (tailored per `kind`);
-  // "all" shows every type; a specific value narrows to it. Status / farm / sort too.
+  // == Filters. Default KIND = every type of work sent to this partner; "focus" narrows
+  // to the contractor's usual kinds (tailored per `kind`); a specific value narrows to it.
+  // Focus used to be the default, and a mechanic never saw an "Other" request the farm had
+  // sent them directly (found on the live test partner, 9 Dec 2026): a request addressed to
+  // you is never hidden unless you ask. "all" still means every type, for old links.
   // The URL params are the ones the old submit-to-filter form wrote, so every link into
   // this screen (the tiles, the client list) keeps working.
-  const kindParam = sp.kind; // undefined = focus default, "all" = no kind filter, else a kind
+  const kindParam = sp.kind; // undefined or "all" = every type, "focus" = usual work, else a kind
   const statusParam = sp.status && isWorkStatus(sp.status) ? sp.status : "";
   const farmParam = sp.farm && farmById.has(sp.farm) ? sp.farm : "";
   const sortParam = sp.sort === "updated" ? "updated" : "priority";
 
   const focusSet = new Set<string>(view.focusKinds);
   let rows = all;
-  if (kindParam === undefined) rows = rows.filter((r) => focusSet.has(r.kind));
-  else if (kindParam !== "all" && isWorkKind(kindParam)) rows = rows.filter((r) => r.kind === kindParam);
+  if (kindParam === "focus") rows = rows.filter((r) => focusSet.has(r.kind));
+  else if (kindParam && isWorkKind(kindParam)) rows = rows.filter((r) => r.kind === kindParam);
   if (statusParam) rows = rows.filter((r) => r.status === statusParam);
   if (farmParam) rows = rows.filter((r) => r.farm_id === farmParam);
 
@@ -270,10 +273,10 @@ export default async function ContractorDashboardPage({
     {
       paramName: "kind",
       label: t("filters.type", locale),
-      current: kindParam && (kindParam === "all" || isWorkKind(kindParam)) ? kindParam : "",
+      current: kindParam && (kindParam === "focus" || isWorkKind(kindParam)) ? kindParam : "",
       options: [
-        { value: "", label: t("contractor.focus", locale) },
-        { value: "all", label: t("contractor.allTypes", locale) },
+        { value: "", label: t("contractor.allTypes", locale) },
+        { value: "focus", label: t("contractor.focus", locale) },
         ...WORK_KINDS.map((k) => ({ value: k, label: workKindLabel(k, locale) })),
       ],
     },
@@ -377,7 +380,7 @@ export default async function ContractorDashboardPage({
       value={num(kpiNew, 0)}
       tone={kpiNew > 0 ? "brand" : "default"}
       icon={<WorkIcon />}
-      href={`${PATH}?kind=all&status=requested`}
+      href={`${PATH}?status=requested`}
     />,
   ];
   if (kpiToInvoice > 0) {
@@ -387,7 +390,7 @@ export default async function ContractorDashboardPage({
         label={t("contractor.kpiToInvoice", locale)}
         value={num(kpiToInvoice, 0)}
         tone="due"
-        href={`${PATH}?kind=all&status=completed`}
+        href={`${PATH}?status=completed`}
       />,
     );
   }
@@ -497,7 +500,7 @@ export default async function ContractorDashboardPage({
             label={t("contractor.kpiInProgress", locale)}
             value={num(kpiInProgress, 0)}
             zero={kpiInProgress === 0}
-            href={kpiInProgress > 0 ? `${PATH}?kind=all&status=in_progress` : undefined}
+            href={kpiInProgress > 0 ? `${PATH}?status=in_progress` : undefined}
           />
           {kpiToInvoice === 0 ? (
             <SummaryItem label={t("contractor.kpiToInvoice", locale)} value={num(0, 0)} zero />
@@ -537,9 +540,9 @@ export default async function ContractorDashboardPage({
                       .replace("{n}", num(rows.length, 0))
                       .replace("{total}", num(all.length, 0))}
                   </span>
-                  {/* "My work" is the default and so has no pill; say what it is showing,
-                      so a request of another type is not mistaken for missing. */}
-                  {kindParam === undefined ? (
+                  {/* Say which types "My work" means, so a request of another type is
+                      not mistaken for missing. */}
+                  {kindParam === "focus" ? (
                     <span>{t("contractor.focusNote", locale).replace("{kinds}", focusLabels)}</span>
                   ) : null}
                 </>
@@ -550,7 +553,7 @@ export default async function ContractorDashboardPage({
               <NoMatches
                 title={t("contractor.noneMatch", locale)}
                 hint={t("contractor.noneMatchHint", locale)}
-                clearHref={`${PATH}?kind=all`}
+                clearHref={PATH}
                 clearLabel={t("contractor.showEverything", locale)}
               />
             ) : (
@@ -622,14 +625,14 @@ export default async function ContractorDashboardPage({
               <ul className="flex flex-col divide-y divide-sand-100">
                 {clientFarms.map((cf) => {
                   const c = contactByFarm.get(cf.fid);
-                  const wa = waHref(c?.phone, t("contact.waPrefill", locale));
+                  const wa = waHref(c?.whatsapp ?? c?.phone, t("contact.waPrefill", locale));
                   const tel = telHref(c?.phone);
                   const mail = mailtoHref(c?.email);
                   return (
                     <li key={cf.fid} className="flex flex-col gap-1.5 py-2.5 first:pt-0 last:pb-0">
                       <div className="flex items-center justify-between gap-2">
                         <Link
-                          href={`${PATH}?kind=all&farm=${encodeURIComponent(cf.fid)}`}
+                          href={`${PATH}?farm=${encodeURIComponent(cf.fid)}`}
                           className="focus-ring inline-flex min-h-[48px] min-w-0 items-center rounded font-medium text-sand-900 hover:text-brand-ink sm:min-h-[36px]"
                         >
                           <span className="truncate">{cf.name}</span>

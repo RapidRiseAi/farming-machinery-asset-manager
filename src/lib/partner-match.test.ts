@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { partnerMatchKey } from "./partner-match";
+import { clientMatches, partnerMatchKey } from "./partner-match";
 
 test("case and spacing in the name do not matter", () => {
   assert.equal(partnerMatchKey("TJ  Service & Repairs ", "0825550134"), partnerMatchKey("tj service & repairs", "0825550134"));
@@ -26,4 +26,21 @@ test("a different number or name is a different partner", () => {
 test("missing phone and name do not throw", () => {
   assert.equal(partnerMatchKey(null, undefined), "|");
   assert.equal(partnerMatchKey("TJ", null), partnerMatchKey("tj", ""));
+});
+
+test("clientMatches: name words in any order, case ignored, and phone digits however written", () => {
+  const c = {
+    name: "Swartland Vervoer", trading_name: "SV Logistics", contact_name: "Pieter Steyn",
+    email: "pieter@swartland.example", phone: "+27 82 555 0134", whatsapp: null,
+  };
+  assert.equal(clientMatches(c, ""), true);
+  assert.equal(clientMatches(c, "vervoer swart"), true);
+  assert.equal(clientMatches(c, "LOGISTICS"), true);
+  assert.equal(clientMatches(c, "steyn"), true);
+  assert.equal(clientMatches(c, "swartland.example"), true);
+  assert.equal(clientMatches(c, "082 555"), true);
+  assert.equal(clientMatches(c, "5550134"), true);
+  assert.equal(clientMatches(c, "hoek"), false);
+  assert.equal(clientMatches(c, "12"), false);
+  assert.equal(clientMatches(c, "999 111"), false);
 });

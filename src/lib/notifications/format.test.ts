@@ -210,3 +210,32 @@ test("a business is told which contractor asks for more time and when access end
   }
   assert.equal(notificationUrl("contractor_more_time", { workshop_id: "w-1" }), "/partners");
 });
+
+test("a fuel fill where the meter barely moved says so, instead of a percentage in the hundred thousands", () => {
+  for (const lang of LANGS) {
+    const odd = formatNotification("fuel_anomaly", { machine_name: "D-Max", unit: "km", litres: 95, consumption: 95, baseline: 0.0704, delta_pct: 134757 }, lang);
+    const hours = formatNotification("fuel_anomaly", { machine_name: "MF 5711", unit: "hours", litres: 310, consumption: 310, baseline: 5.79, delta_pct: 5259 }, lang);
+    const usual = formatNotification("fuel_anomaly", { machine_name: "MF 5711", unit: "hours", litres: 130, consumption: 9.5, baseline: 5.8, delta_pct: 64 }, lang);
+    assert.ok(odd.includes("95") && odd.includes("1 km") && !odd.includes("134"), `barely moved in ${lang}: ${odd}`);
+    assert.ok(hours.includes("310") && hours.includes(t("notifications.fuelMovedHours", lang).replace("{n}", "1")), `hours in ${lang}: ${hours}`);
+    assert.ok(usual.includes("64%"), `an ordinary anomaly keeps its percentage in ${lang}: ${usual}`);
+    for (const text of [odd, hours, usual]) assert.ok(!/{[a-z_]+}/.test(text), `unfilled in ${lang}: ${text}`);
+  }
+});
+
+test("partner notices from 9 Dec 2026 read in both languages and open the right page", () => {
+  for (const lang of LANGS) {
+    const asked = formatNotification("contractor_asked", { contractor: "Agri Trek" }, lang);
+    const paid = formatNotification("payment_recorded_partner", { number: "INV-0007", by: "Jan", amount: 125000, document_id: "d-1" }, lang);
+    const done = formatNotification("job_completed", { machine_name: "JD 6155M", total_cents: 0 }, lang);
+    const costed = formatNotification("job_completed", { machine_name: "JD 6155M", total_cents: 125000 }, lang);
+    assert.ok(asked.includes("Agri Trek"), `asked in ${lang}: ${asked}`);
+    assert.ok(paid.includes("INV-0007") && paid.includes("Jan") && paid.includes("1"), `paid in ${lang}: ${paid}`);
+    assert.ok(done.includes("JD 6155M") && !done.includes("R0"), `a job with no costs on the card says no R0 in ${lang}: ${done}`);
+    assert.ok(costed.includes("R1"), `a costed job keeps its total in ${lang}: ${costed}`);
+    for (const text of [asked, paid, done, costed]) assert.ok(!/{[a-z_]+}/.test(text), `unfilled in ${lang}: ${text}`);
+    assert.equal(notificationTitle("contractor_asked", lang), notificationTitle("contractor_connected", lang));
+  }
+  assert.equal(notificationUrl("contractor_asked", { workshop_id: "w-1" }), "/partners");
+  assert.equal(notificationUrl("payment_recorded_partner", { document_id: "d-1" }), "/documents/d-1");
+});

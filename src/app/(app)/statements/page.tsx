@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { requireProfile, currentWorkshop } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { t } from "@/lib/i18n";
-import { rands } from "@/lib/money";
+import { rands, lessRands } from "@/lib/money";
 import { shortDate } from "@/lib/format";
 import { readPartnerStatement } from "@/lib/statement-read";
 import {
@@ -304,15 +304,15 @@ export default async function StatementsPage({
                   {totals.creditedCents > 0 ? (
                     <>
                       <dt className="text-sand-600">{t("statement.credited", locale)}</dt>
-                      <dd className="text-right tabular-nums text-sand-900">−{rands(totals.creditedCents)}</dd>
+                      <dd className="text-right tabular-nums text-sand-900">{lessRands(totals.creditedCents)}</dd>
                     </>
                   ) : null}
                   <dt className="text-sand-600">{t("statement.received", locale)}</dt>
-                  <dd className="text-right tabular-nums text-sand-900">−{rands(totals.paidCents)}</dd>
+                  <dd className="text-right tabular-nums text-sand-900">{lessRands(totals.paidCents)}</dd>
                   {totals.writtenOffCents > 0 ? (
                     <>
                       <dt className="text-sand-600">{t("statement.writtenOff", locale)}</dt>
-                      <dd className="text-right tabular-nums text-sand-900">−{rands(totals.writtenOffCents)}</dd>
+                      <dd className="text-right tabular-nums text-sand-900">{lessRands(totals.writtenOffCents)}</dd>
                     </>
                   ) : null}
                   <dt className="pt-1 font-semibold text-sand-900">{t("statement.closing", locale)}</dt>

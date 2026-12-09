@@ -209,7 +209,7 @@ export async function listWorkRequests(
   scope: AssistantReadScope,
   input: {
     machine?: string;
-    kind?: "repair" | "quote" | "inspection" | "parts" | "other";
+    kind?: "repair" | "service" | "quote" | "inspection" | "parts" | "other";
     view?: "active" | "all";
     status?: "requested" | "viewed" | "quoted" | "accepted" | "in_progress" | "completed" | "invoiced" | "closed";
     limit?: number;

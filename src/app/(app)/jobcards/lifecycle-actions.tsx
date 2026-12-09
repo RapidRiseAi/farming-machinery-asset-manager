@@ -106,7 +106,7 @@ export function LifecycleActions({
       {queued ? <p role="status" className="text-sm text-status-due">{t("offline.savedOffline", locale)}</p> : null}
       {queueError ? <p role="alert" className="text-sm text-status-overdue">{t("jobcards.workflow.queueFailed", locale)}</p> : null}
 
-      <Modal open={confirm === "complete"} onClose={() => setConfirm(null)} title={t("jobcards.confirmComplete", locale)} closeLabel={t("common.cancel", locale)}>
+      <Modal open={confirm === "complete"} onClose={() => setConfirm(null)} title={t("jobcards.confirmComplete", locale)} closeLabel={t("ui.close", locale)}>
         <p className="text-sm text-sand-600">{t("jobcards.workflow.completeHint", locale)}</p>
         <form action={completeJobCard} onSubmit={onCompleteSubmit} className="mt-4 flex flex-wrap justify-end gap-2">
           <input type="hidden" name="id" value={id} />
@@ -116,7 +116,7 @@ export function LifecycleActions({
           <SubmitButton variant="primary" disabled={blocked}>{t("jobcards.markCompleted", locale)}</SubmitButton>
         </form>
       </Modal>
-      <Modal open={confirm === "approve"} onClose={() => setConfirm(null)} title={t("jobcards.confirmApprove", locale)} closeLabel={t("common.cancel", locale)}>
+      <Modal open={confirm === "approve"} onClose={() => setConfirm(null)} title={t("jobcards.confirmApprove", locale)} closeLabel={t("ui.close", locale)}>
         <p className="text-sm text-sand-600">{t("jobcards.workflow.approveHint", locale)}</p>
         <form action={approveJobCard} className="mt-4 flex flex-wrap justify-end gap-2">
           <input type="hidden" name="id" value={id} />
@@ -125,7 +125,7 @@ export function LifecycleActions({
           <SubmitButton variant="primary">{t("jobcards.approveLock", locale)}</SubmitButton>
         </form>
       </Modal>
-      <Modal open={confirm === "return"} onClose={() => setConfirm(null)} title={t("jobcards.workflow.returnWork", locale)} closeLabel={t("common.cancel", locale)}>
+      <Modal open={confirm === "return"} onClose={() => setConfirm(null)} title={t("jobcards.workflow.returnWork", locale)} closeLabel={t("ui.close", locale)}>
         <form action={returnJobCard} className="flex flex-col gap-4">
           <input type="hidden" name="id" value={id} />
           <input type="hidden" name="updated_at" value={updatedAt} />

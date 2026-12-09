@@ -17,6 +17,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { TextField, TextareaField } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { PlusIcon, PhoneIcon, ChatIcon, MailIcon } from "@/components/ui/icons";
+import { SearchField } from "@/components/ui/search-field";
+import { clientMatches } from "@/lib/partner-match";
 import { createClientRecord } from "./actions";
 
 /**
@@ -38,6 +40,7 @@ type ClientRow = {
   phone: string | null;
   whatsapp: string | null;
   email: string | null;
+  trading_name: string | null;
   farm_id: string | null;
   link_status: string;
   requested_at: string | null;
@@ -47,7 +50,7 @@ type ClientRow = {
 export default async function PartnerClientsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; removed?: string }>;
+  searchParams: Promise<{ error?: string; removed?: string; q?: string }>;
 }) {
   const profile = await requireProfile();
   if (profile.role !== "workshop") redirect(`${homePathFor(profile.role)}?denied=1`);
@@ -58,7 +61,7 @@ export default async function PartnerClientsPage({
   const results = await Promise.all([
     supabase
       .from("partner_clients")
-      .select("id, name, contact_name, phone, whatsapp, email, farm_id, link_status, requested_at, linked_at")
+      .select("id, name, contact_name, phone, whatsapp, email, trading_name, farm_id, link_status, requested_at, linked_at")
       .is("deleted_at", null)
       .order("name"),
     supabase.from("partner_client_vehicles").select("client_id").is("deleted_at", null),
@@ -69,7 +72,11 @@ export default async function PartnerClientsPage({
   mustAll(results, "contractor-clients:list");
   const [{ data: cData }, { data: vData }, { data: linkData }] = results;
 
-  const clients = (cData ?? []) as ClientRow[];
+  const allClients = (cData ?? []) as ClientRow[];
+  // Searched here, not in SQL: a book is hundreds of rows at most, and a phone number has
+  // to match however it was typed (clientMatches).
+  const q = (sp.q ?? "").trim();
+  const clients = q ? allClients.filter((c) => clientMatches(c, q)) : allClients;
   const vehicleCount = new Map<string, number>();
   for (const v of (vData ?? []) as { client_id: string }[]) {
     vehicleCount.set(v.client_id, (vehicleCount.get(v.client_id) ?? 0) + 1);
@@ -86,7 +93,7 @@ export default async function PartnerClientsPage({
   }));
 
   // A farm that connected through the directory, before this partner ever wrote it down.
-  const booked = new Set(clients.map((c) => c.farm_id).filter(Boolean));
+  const booked = new Set(allClients.map((c) => c.farm_id).filter(Boolean));
   const unbookedFarms = links.filter((l) => l.status === "active" && l.farm && !booked.has(l.farm_id));
 
   const linked = clients.filter((c) => c.farm_id);
@@ -146,7 +153,7 @@ export default async function PartnerClientsPage({
       <PageHeader
         title={t("clients.title", locale)}
         lead={t("clients.lead", locale)}
-        meta={clients.length > 0 ? t("clients.countMeta", locale).replace("{n}", num(clients.length, 0)) : undefined}
+        meta={allClients.length > 0 ? t("clients.countMeta", locale).replace("{n}", num(allClients.length, 0)) : undefined}
         infoKey="clients"
         locale={locale}
         actions={
@@ -219,8 +226,22 @@ export default async function PartnerClientsPage({
         </Card>
       ) : null}
 
-      {clients.length === 0 ? (
+      {/* Search sits on the page: it is how a book of a few hundred customers is used. */}
+      {allClients.length > 0 ? (
+        <SearchField
+          label={t("clients.searchLabel", locale)}
+          placeholder={t("clients.searchPlaceholder", locale)}
+          clearLabel={t("common.clearSearch", locale)}
+          defaultValue={q}
+        />
+      ) : null}
+
+      {allClients.length === 0 ? (
         <GetStarted title={t("clients.emptyTitle", locale)} hint={t("clients.emptyBody", locale)} />
+      ) : clients.length === 0 ? (
+        <p className="rounded-xl border border-dashed border-sand-300 px-4 py-6 text-center text-sm text-sand-600">
+          {t("clients.noMatch", locale).replace("{q}", q)}
+        </p>
       ) : (
         <div className="flex flex-col gap-4">
           {linked.length > 0 ? (

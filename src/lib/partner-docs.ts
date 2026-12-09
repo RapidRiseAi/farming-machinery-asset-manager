@@ -228,6 +228,31 @@ export function correctionsFor(doc: Pick<PartnerDocument, "kind" | "status">): C
 }
 
 
+/**
+ * One customer's money, read from their documents (a client page, 9 Dec 2026).
+ *
+ *   owed    what the documents list calls outstanding: the balance on every invoice still
+ *           open, less issued credit notes, plus issued debit notes. Never negative. The
+ *           list and the client page both use this, so the two never disagree.
+ *   billed  issued invoices and debit notes, less credit notes (the cost ledger's rule).
+ *   paid    what has come in against those invoices and debit notes.
+ */
+export function customerMoney(
+  docs: Pick<PartnerDocument, "kind" | "status" | "total_cents" | "amount_paid_cents">[],
+): { owedCents: number; billedCents: number; paidCents: number } {
+  const open = docs.filter((d) => d.kind === "invoice" && (d.status === "sent" || d.status === "part_paid"));
+  const noted = docs
+    .filter((d) => isNote(d.kind) && d.status !== "draft" && d.status !== "void")
+    .reduce((sum, d) => sum + ledgerSign(d.kind) * d.total_cents, 0);
+  const owedCents = Math.max(0, open.reduce((sum, d) => sum + balanceDueCents(d), 0) + noted);
+  const costed = docs.filter(isCosted);
+  const billedCents = costed.reduce((sum, d) => sum + ledgerSign(d.kind) * d.total_cents, 0);
+  const paidCents = costed
+    .filter((d) => ledgerSign(d.kind) > 0)
+    .reduce((sum, d) => sum + (d.amount_paid_cents || 0), 0);
+  return { owedCents, billedCents, paidCents };
+}
+
 /** What is still owed once payments AND credit notes are taken off. Never negative. */
 export function outstandingCents(
   doc: Pick<PartnerDocument, "total_cents" | "amount_paid_cents" | "kind" | "status">,

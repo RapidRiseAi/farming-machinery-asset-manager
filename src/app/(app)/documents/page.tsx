@@ -7,7 +7,7 @@ import { t } from "@/lib/i18n";
 import { rands } from "@/lib/money";
 import { shortDate } from "@/lib/format";
 import { workshopPlanAllows } from "@/lib/contractor-plan";
-import { awaitsCustomer, balanceDueCents, isNote, ledgerSign, type DocKind, type DocStatus } from "@/lib/partner-docs";
+import { awaitsCustomer, balanceDueCents, customerMoney, type DocKind, type DocStatus } from "@/lib/partner-docs";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Stat, StatGrid } from "@/components/ui/stat";
@@ -157,11 +157,8 @@ export default async function DocumentsPage({
   // What is actually outstanding, in money rather than in counts. Credit notes come OFF
   // it, a credit issued but not yet reflected here would have the partner chasing money
   // they have already given back.
-  const openInvoices = rows.filter((r) => r.kind === "invoice" && ["sent", "part_paid"].includes(r.status));
-  const noted = rows
-    .filter((r) => isNote(r.kind) && !["draft", "void"].includes(r.status))
-    .reduce((sum, r) => sum + ledgerSign(r.kind) * r.total_cents, 0);
-  const outstanding = Math.max(0, openInvoices.reduce((sum, r) => sum + balanceDueCents(r), 0) + noted);
+  // One formula with the client page (customerMoney), so the two never disagree.
+  const outstanding = customerMoney(rows).owedCents;
   const openQuotes = rows.filter((r) => r.kind === "quote" && r.status === "sent");
   const quoted = openQuotes.reduce((sum, r) => sum + r.total_cents, 0);
   const drafts = rows.filter((r) => r.status === "draft");

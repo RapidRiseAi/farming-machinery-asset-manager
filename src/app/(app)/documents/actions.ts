@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/service";
 import { captureError } from "@/lib/observability";
 import { requireRole, requireProfile, requireFarmRole, currentWorkshop, checkWorkshopEntitlement } from "@/lib/auth";
 import type { Role } from "@/lib/auth";
@@ -119,6 +120,26 @@ type DocRow = {
  * Load a document through RLS, a caller who cannot see it gets `null`, not an error. A read
  * that FAILED is not "not found": it goes back to the document saying try again.
  */
+/**
+ * Tell the partner what the farm just did with their document (9 Dec 2026). The emailed
+ * link has always told them (/d/[token]); the same answer given inside the app told them
+ * nothing, so a quote accepted on the farm's own screen sat unnoticed until someone looked.
+ * A notice that fails is reported and never undoes the answer it reports.
+ */
+async function tellPartner(
+  doc: Pick<DocRow, "id" | "number" | "workshop_id" | "farm_id">,
+  template: "quote_accepted_partner" | "quote_declined_partner" | "payment_recorded_partner",
+  extra: Record<string, unknown>,
+) {
+  const { error } = await createServiceClient().rpc("notify_workshop_document", {
+    p_workshop: doc.workshop_id,
+    p_farm: doc.farm_id,
+    p_template: template,
+    p_payload: { document_id: doc.id, number: doc.number, ...extra },
+  });
+  if (error) captureError(error, { where: `app/documents/actions:tellPartner:${template}` });
+}
+
 async function loadDoc(
   supabase: Awaited<ReturnType<typeof createClient>>,
   id: string,
@@ -723,6 +744,7 @@ export async function acceptDocument(formData: FormData) {
     .update({ status: "accepted", accepted_at: new Date().toISOString(), updated_at: new Date().toISOString() })
     .eq("id", id).eq("status", "sent").select("id").maybeSingle();
   if (error || !updated) redirect(`/documents/${id}?error=${errorCode(error, "app/documents/actions:acceptDocument", "work-changed")}`);
+  await tellPartner(doc, "quote_accepted_partner", { amount: doc.total_cents, by: profile.name });
   revalidatePath("/documents");
   revalidatePath(`/documents/${id}`);
   if (doc.work_request_id) revalidatePath(`/work/${doc.work_request_id}`);
@@ -750,6 +772,7 @@ export async function declineDocument(formData: FormData) {
     })
     .eq("id", id).eq("status", "sent").select("id").maybeSingle();
   if (error || !updated) redirect(`/documents/${id}?error=${errorCode(error, "app/documents/actions:declineDocument", "work-changed")}`);
+  await tellPartner(doc, "quote_declined_partner", { reason: s(formData, "reason") ?? "" });
   revalidatePath("/documents");
   revalidatePath(`/documents/${id}`);
   if (doc.work_request_id) revalidatePath(`/work/${doc.work_request_id}`);
@@ -797,6 +820,13 @@ export async function recordPayment(formData: FormData) {
       });
 
       if (error) redirect(`/documents/${id}?error=${errorCode(error, "app/documents/actions:recordPayment")}`);
+      // The farm says it paid: the partner hears, so they can look for it in the bank. A
+      // partner recording money they saw land needs no notice about their own act.
+      if (profile.role !== "workshop") {
+        await tellPartner(doc, "payment_recorded_partner", {
+          amount, by: profile.name, reference: s(formData, "reference") ?? "",
+        });
+      }
       revalidatePath(`/documents/${id}`);
       return `/documents/${id}?paid=1`;
     },

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { errorMessage } from "@/lib/errors";
 import { notFound, redirect } from "next/navigation";
-import { requireProfile, homePathFor } from "@/lib/auth";
+import { requireProfile, homePathFor, currentWorkshop } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { must, mustAll } from "@/lib/supabase/must";
 import { t } from "@/lib/i18n";
@@ -25,6 +25,13 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { captureError } from "@/lib/observability";
 import { readFreshClientLink } from "@/lib/client-link-cookie";
 import { ActionMenu } from "@/components/ui/action-menu";
+import { Stat, StatGrid } from "@/components/ui/stat";
+import { Disclosure } from "@/components/ui/disclosure";
+import { DocStatus as DocStatusBadge, WorkStatus } from "@/components/ui/status";
+import { NewDocument } from "@/components/partner/new-document";
+import { workshopPlanAllows } from "@/lib/contractor-plan";
+import { balanceDueCents, customerMoney, type DocKind, type DocStatus } from "@/lib/partner-docs";
+import { workKindLabel, type WorkKind, type WorkStatus as WorkStatusValue } from "@/lib/work";
 import {
   ClientMessagesCard, ClientPageLinkCard, VehicleStatusBadge, VehicleStatusDialog,
   type ClientLinkRow, type ClientMessage,
@@ -62,6 +69,20 @@ type Vehicle = {
 };
 
 type MessageRow = Omit<ClientMessage, "fileUrl" | "vehicleName" | "documentNumber">;
+
+type DocRow = {
+  id: string; kind: DocKind; status: DocStatus; number: string; subject: string | null;
+  issue_date: string; due_date: string | null; total_cents: number; amount_paid_cents: number;
+};
+
+type JobRow = { id: string; kind: WorkKind; status: WorkStatusValue; title: string | null; created_at: string };
+
+/** i18n key suffix per document kind (the same map as the documents list). */
+const KIND_KEY: Record<DocKind, string> = {
+  quote: "Quote", invoice: "Invoice", credit_note: "Credit", debit_note: "Debit",
+};
+/** The newest few show; the rest open under "older" rather than making the page endless. */
+const SHOW_FIRST = 8;
 
 export default async function PartnerClientPage({
   params,
@@ -116,6 +137,29 @@ export default async function PartnerClientPage({
       .gt("expires_at", new Date().toISOString())
       .order("created_at", { ascending: false })
       .limit(1),
+    // Everything this partner has billed or quoted this customer (9 Dec 2026): by the
+    // client record, and once connected, by their farm as well. RLS already limits it to
+    // this workshop's own documents; the workshop filter says so in the query too.
+    (() => {
+      const q = supabase
+        .from("partner_documents")
+        .select("id, kind, status, number, subject, issue_date, due_date, total_cents, amount_paid_cents")
+        .eq("workshop_id", profile.workshop_id ?? "")
+        .is("deleted_at", null)
+        .order("issue_date", { ascending: false })
+        .order("created_at", { ascending: false })
+        .limit(200);
+      return client.farm_id ? q.or(`partner_client_id.eq.${id},farm_id.eq.${client.farm_id}`) : q.eq("partner_client_id", id);
+    })(),
+    client.farm_id
+      ? supabase
+          .from("work_requests")
+          .select("id, kind, status, title, created_at")
+          .eq("farm_id", client.farm_id)
+          .eq("workshop_id", profile.workshop_id ?? "")
+          .order("created_at", { ascending: false })
+          .limit(100)
+      : Promise.resolve({ data: [], error: null }),
     supabase
       .from("partner_client_messages")
       .select("id, kind, body, sender_name, vehicle_id, document_id, file_name, file_path, read_at, handled_at, created_at")
@@ -125,7 +169,17 @@ export default async function PartnerClientPage({
   ]);
   // A failed read showed no vehicles to copy and hid the over-limit warning.
   mustAll(results, "contractor-client:detail");
-  const [{ data: vData }, { data: farmData }, { data: expData }, { data: linkData }, { data: msgData }] = results;
+  const [
+    { data: vData }, { data: farmData }, { data: expData }, { data: linkData },
+    { data: docData }, { data: jobData }, { data: msgData },
+  ] = results;
+  const docs = (docData ?? []) as DocRow[];
+  const jobs = (jobData ?? []) as JobRow[];
+  const money = customerMoney(docs);
+  const { plan } = await currentWorkshop(profile);
+  const canBuild = plan != null && workshopPlanAllows(plan, "build_documents");
+  // A connected customer is billed as their farm (resolveRecipient), so the form starts there.
+  const fromHere = encodeURIComponent(`/contractor/clients/${id}`);
   const link = ((linkData ?? []) as ClientLinkRow[])[0] ?? null;
   const freshUrl = await readFreshClientLink(id);
   const messages = await clientMessages(supabase, id, (msgData ?? []) as MessageRow[], (vData ?? []) as Vehicle[]);
@@ -291,6 +345,70 @@ export default async function PartnerClientPage({
           {/* Said plainly, because the alternative is someone believing an invoice will be
               refused. It will not, see the 0500 header for why that is deliberate. */}
           <p className="mt-2 text-xs text-sand-500">{t("credit.advisory", locale)}</p>
+        </Card>
+      ) : null}
+
+      {/* == Documents and money (9 Dec 2026) ========================
+          A client record that could not say what the customer owes, or list what was
+          quoted and billed to them, was an address book, not a customer record. */}
+      <Card>
+        <CardHeader
+          action={
+            <NewDocument
+              locale={locale}
+              canBuild={canBuild}
+              preset={connected && client.farm_id ? { kind: "farm", id: client.farm_id } : { kind: "client", id: client.id }}
+            />
+          }
+        >
+          <CardTitle>{t("clients.moneyTitle", locale)}</CardTitle>
+        </CardHeader>
+        <StatGrid columns={3}>
+          <Stat size="md" label={t("doc.outstanding", locale)} value={rands(money.owedCents)} tone={money.owedCents > 0 ? "due" : "ok"} />
+          <Stat size="md" label={t("clients.billed", locale)} value={rands(money.billedCents)} />
+          <Stat size="md" label={t("clients.paid", locale)} value={rands(money.paidCents)} />
+        </StatGrid>
+        {docs.length === 0 ? (
+          <p className="mt-3 text-sm text-sand-500">{t("clients.noDocsYet", locale)}</p>
+        ) : (
+          <div className="mt-3 flex flex-col gap-2">
+            <ul className="flex flex-col gap-2">
+              {docs.slice(0, SHOW_FIRST).map((d) => <ClientDocRow key={d.id} d={d} locale={locale} from={fromHere} />)}
+            </ul>
+            {docs.length > SHOW_FIRST ? (
+              <Disclosure summary={t("clients.olderDocs", locale).replace("{n}", String(docs.length - SHOW_FIRST))}>
+                <ul className="flex flex-col gap-2">
+                  {docs.slice(SHOW_FIRST).map((d) => <ClientDocRow key={d.id} d={d} locale={locale} from={fromHere} />)}
+                </ul>
+              </Disclosure>
+            ) : null}
+          </div>
+        )}
+      </Card>
+
+      {connected ? (
+        <Card>
+          <CardHeader><CardTitle>{t("clients.jobsTitle", locale)}</CardTitle></CardHeader>
+          {jobs.length === 0 ? (
+            <p className="text-sm text-sand-500">{t("clients.noJobsYet", locale)}</p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {jobs.slice(0, SHOW_FIRST * 2).map((j) => (
+                <li key={j.id}>
+                  <Link
+                    href={`/work/${j.id}?from=${fromHere}`}
+                    className="focus-ring flex flex-wrap items-center gap-2 rounded-lg border border-sand-200 px-3 py-2 hover:border-brand-300 hover:bg-brand-tint/40"
+                  >
+                    <span className="min-w-0 font-medium text-sand-900">
+                      {workKindLabel(j.kind, locale)}{j.title ? ` · ${j.title}` : ""}
+                    </span>
+                    <WorkStatus value={j.status} locale={locale} />
+                    <span className="ml-auto text-xs text-sand-500">{shortDate(j.created_at, locale)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
       ) : null}
 
@@ -532,6 +650,33 @@ export default async function PartnerClientPage({
         </ConfirmDialog>
       </div>
     </PageContainer>
+  );
+}
+
+/** One quote, invoice or note on a client's page; opens the document and comes back here. */
+function ClientDocRow({ d, locale, from }: { d: DocRow; locale: Awaited<ReturnType<typeof requireProfile>>["lang"]; from: string }) {
+  const due = d.kind === "invoice" ? balanceDueCents(d) : d.total_cents;
+  return (
+    <li>
+      <Link
+        href={`/documents/${d.id}?from=${from}`}
+        className="focus-ring flex flex-col gap-1 rounded-lg border border-sand-200 px-3 py-2 hover:border-brand-300 hover:bg-brand-tint/40"
+      >
+        <span className="flex flex-wrap items-center gap-2">
+          <Badge tone={d.kind === "invoice" ? "brand" : "neutral"}>{t(`doc.kind${KIND_KEY[d.kind]}`, locale)}</Badge>
+          <span className="font-mono text-sm font-medium tabular-nums text-sand-700">{d.number}</span>
+          <DocStatusBadge value={d.status} locale={locale} />
+          <span className="ml-auto font-semibold tabular-nums text-sand-900">{rands(due)}</span>
+        </span>
+        <span className="text-xs text-sand-500">
+          {shortDate(d.issue_date, locale)}
+          {d.subject ? ` · ${d.subject}` : ""}
+          {d.due_date && (d.status === "sent" || d.status === "part_paid")
+            ? ` · ${t(d.kind === "quote" ? "doc.validUntil" : "doc.dueBy", locale)} ${shortDate(d.due_date, locale)}`
+            : ""}
+        </span>
+      </Link>
+    </li>
   );
 }
 

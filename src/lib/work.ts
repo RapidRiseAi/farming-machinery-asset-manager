@@ -6,7 +6,7 @@
  */
 import { t, type Lang } from "@/lib/i18n";
 
-export const WORK_KINDS = ["repair", "quote", "inspection", "parts", "other"] as const;
+export const WORK_KINDS = ["repair", "service", "quote", "inspection", "parts", "other"] as const;
 export const WORK_STATUSES = [
   "requested", "viewed", "quoted", "accepted",
   "in_progress", "completed", "invoiced", "closed",

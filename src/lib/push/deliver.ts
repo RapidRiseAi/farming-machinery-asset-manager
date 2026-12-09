@@ -40,7 +40,7 @@ const FINANCIAL_TEMPLATES = new Set([
   "job_completed", "work_request_quoted", "work_request_invoiced",
   "partner_quote_received", "partner_invoice_received", "quote_awaiting", "invoice_awaiting",
   "invoice_due_soon", "invoice_overdue", "invoice_overdue_partner",
-  "quote_accepted_partner", "payment_claimed_partner",
+  "quote_accepted_partner", "payment_claimed_partner", "payment_recorded_partner",
 ]);
 
 // Push can appear on a shared lock screen, and its recipient may have lost cost
