@@ -23,7 +23,7 @@ import { isUuid } from "@/lib/ids";
  */
 
 const DOC_COLUMNS =
-  "id, farm_id, partner_client_id, workshop_id, machine_id, work_request_id, quote_id, " +
+  "id, farm_id, partner_client_id, workshop_id, machine_id, partner_client_vehicle_id, work_request_id, quote_id, " +
   "corrects_document_id, kind, status, source, number, subject, issue_date, due_date, " +
   "subtotal_cents, discount_cents, vat_cents, total_cents, vat_rate_bps, amount_paid_cents, " +
   "notes, terms, declined_reason, void_reason, voided_at, upload_path, issuer_snapshot, " +
@@ -38,6 +38,7 @@ export type LoadedDocument = PdfContext & {
     partner_client_id: string | null;
     workshop_id: string;
     machine_id: string | null;
+    partner_client_vehicle_id: string | null;
     public_token: string;
     corrects_document_id: string | null;
     viewed_at: string | null;
@@ -72,9 +73,13 @@ export async function loadDocument(
         .is("deleted_at", null)
         .order("sort_order"),
       supabase.from("workshops").select("*").eq("id", doc.workshop_id).maybeSingle(),
+      // The vehicle is a farm's machine for a FLEETWISE customer, or one of the client's own
+      // vehicles from the partner's book (20261209130000); a document names at most one.
       doc.machine_id
         ? supabase.from("machines").select("name, reg_no").eq("id", doc.machine_id).maybeSingle()
-        : Promise.resolve({ data: null, error: null }),
+        : doc.partner_client_vehicle_id
+          ? supabase.from("partner_client_vehicles").select("name, reg_no").eq("id", doc.partner_client_vehicle_id).maybeSingle()
+          : Promise.resolve({ data: null, error: null }),
       doc.corrects_document_id
         ? supabase
             .from("partner_documents")

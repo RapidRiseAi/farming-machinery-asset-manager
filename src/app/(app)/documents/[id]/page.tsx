@@ -56,12 +56,20 @@ import { isUuid } from "@/lib/ids";
  * RLS decides visibility; this page only decides what to offer.
  */
 
+/** What the send button says, per kind (a credit note's used to say "Send the invoice"). */
+const SEND_KEY: Record<DocKind, string> = {
+  quote: "doc.sendQuote",
+  invoice: "doc.sendInvoice",
+  credit_note: "doc.sendCreditNote",
+  debit_note: "doc.sendDebitNote",
+};
+
 type Doc = BillTo & {
   id: string; farm_id: string | null; partner_client_id: string | null;
   corrects_document_id: string | null; void_reason: string | null; revision: number;
   written_off_reason: string | null;
   billing_stage: "deposit" | "progress" | "final" | null; stage_label: string | null;
-  workshop_id: string; machine_id: string | null;
+  workshop_id: string; machine_id: string | null; partner_client_vehicle_id: string | null;
   work_request_id: string | null; quote_id: string | null;
   kind: DocKind; status: DocStatus; source: DocSource; number: string; subject: string | null;
   issue_date: string; due_date: string | null;
@@ -144,6 +152,12 @@ export default async function DocumentPage({
       doc.machine_id
         ? supabase.from("machines").select("id, name, reg_no").eq("id", doc.machine_id).maybeSingle()
         : Promise.resolve({ data: null, error: null }),
+      // The client's own vehicles (20261209130000): the one this document names, and the
+      // choice a draft offers. Only the partner can read a client book; anyone else gets none.
+      doc.partner_client_id
+        ? supabase.from("partner_client_vehicles").select("id, name, reg_no, deleted_at")
+            .eq("client_id", doc.partner_client_id).order("name")
+        : Promise.resolve({ data: null, error: null }),
       // Credit notes raised against this invoice, and what we have emailed. Both read
       // through RLS, so a farmer sees the corrections to their own invoice and a partner
       // sees theirs.
@@ -173,14 +187,19 @@ export default async function DocumentPage({
   mustAll(results, "documents:detail-parts");
   const [
     { data: lineData }, { data: payData }, { data: farmData }, { data: shopData },
-    { data: machineData }, { data: creditData }, { data: emailData }, { data: revisionData },
+    { data: machineData }, { data: clientVehicleData }, { data: creditData }, { data: emailData }, { data: revisionData },
   ] = results;
 
   const lines = (lineData ?? []) as DocLine[];
   const payments = (payData ?? []) as Payment[];
   const farm = farmData as { id: string; name: string } | null;
   const shop = shopData as { id: string; name: string; trading_name: string | null; phone: string | null; whatsapp: string | null; email: string | null } | null;
-  const machine = machineData as { id: string; name: string; reg_no: string | null } | null;
+  const clientVehicles = (clientVehicleData ?? []) as { id: string; name: string; reg_no: string | null; deleted_at: string | null }[];
+  const machine = (machineData as { id: string; name: string; reg_no: string | null } | null)
+    ?? clientVehicles.find((v) => v.id === doc.partner_client_vehicle_id)
+    ?? null;
+  // A draft may name any vehicle still on the client's record, and keeps the one it names.
+  const vehicleChoices = clientVehicles.filter((v) => !v.deleted_at || v.id === doc.partner_client_vehicle_id);
   const creditNotes = (creditData ?? []) as CreditNoteRef[];
   const emailHistory = (emailData ?? []) as EmailAttempt[];
 
@@ -494,7 +513,12 @@ export default async function DocumentPage({
               </>
             ) : null}
             <dt className="mt-1 border-t border-sand-200 pt-1 font-semibold text-sand-900">
-              {layout.total_label ?? t("doc.total", locale)}
+              {/* A note's total is not "to pay": the PDF has always said so, the screen did not. */}
+              {doc.kind === "credit_note"
+                ? t("doc.totalCredited", locale)
+                : doc.kind === "debit_note"
+                  ? t("doc.totalDebited", locale)
+                  : (layout.total_label ?? t("doc.total", locale))}
             </dt>
             <dd className="mt-1 border-t border-sand-200 pt-1 text-right text-lg font-bold tabular-nums text-sand-900">
               {rands(doc.total_cents)}
@@ -604,6 +628,18 @@ export default async function DocumentPage({
                     <input type="hidden" name="document_id" value={doc.id} />
                     <DialogFields columns={1}>
                       <TextField name="subject" label={t("doc.newSubject", locale)} defaultValue={doc.subject ?? ""} />
+                      {vehicleChoices.length > 0 ? (
+                        <SelectField
+                          name="partner_client_vehicle_id"
+                          label={t("doc.forVehicle", locale)}
+                          defaultValue={doc.partner_client_vehicle_id ?? ""}
+                        >
+                          <option value="">{t("doc.noVehicle", locale)}</option>
+                          {vehicleChoices.map((v) => (
+                            <option key={v.id} value={v.id}>{v.reg_no ? `${v.name} · ${v.reg_no}` : v.name}</option>
+                          ))}
+                        </SelectField>
+                      ) : null}
                       <TextField name="issue_date" type="date" label={t("doc.issued", locale)} defaultValue={doc.issue_date} />
                       <TextField
                         name="due_date"
@@ -630,6 +666,13 @@ export default async function DocumentPage({
                 value={doc.subject || t("settings.notSet", locale)}
                 muted={!doc.subject}
               />
+              {vehicleChoices.length > 0 ? (
+                <Fact
+                  label={t("doc.forVehicle", locale)}
+                  value={machine ? [machine.name, machine.reg_no].filter(Boolean).join(" · ") : t("doc.noVehicle", locale)}
+                  muted={!machine}
+                />
+              ) : null}
               <Fact label={t("doc.issued", locale)} value={shortDate(doc.issue_date, locale)} />
               <Fact
                 label={t(doc.kind === "quote" ? "doc.validUntil" : "doc.dueBy", locale)}
@@ -646,7 +689,7 @@ export default async function DocumentPage({
             <form action={sendDocument}>
               <input type="hidden" name="document_id" value={doc.id} />
               <SubmitButton variant={needsLines ? "secondary" : "primary"}>
-                {t(doc.kind === "quote" ? "doc.sendQuote" : "doc.sendInvoice", locale)}
+                {t(SEND_KEY[doc.kind], locale)}
               </SubmitButton>
             </form>
             <ConfirmDialog

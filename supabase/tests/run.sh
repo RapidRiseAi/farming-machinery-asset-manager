@@ -353,6 +353,8 @@ echo "==> running partner connection tests (a business hears a contractor asked;
 pg "$DB" < "$ROOT/supabase/tests/partner_connection_notices.sql"
 echo "==> running notice tests (one event, one notice, never one about your own tap)"
 pg "$DB" < "$ROOT/supabase/tests/notices_without_the_noise.sql"
+echo "==> running client vehicle tests (a document names its own client's vehicle; a client belongs to one partner)"
+pg "$DB" < "$ROOT/supabase/tests/documents_name_a_client_vehicle.sql"
 echo "==> running app version tests (the service key only, Rapid Rise sets it, versions and link checked)"
 pg "$DB" < "$ROOT/supabase/tests/native_app_releases.sql"
 echo "==> running final isolation tests (catalogue: row security, anon, read policies, pinned search paths; people against the new tables; switched-off sessions; scenarios 37 and 38)"

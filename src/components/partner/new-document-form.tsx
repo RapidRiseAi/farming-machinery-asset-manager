@@ -9,11 +9,13 @@ import { DialogActions, DialogFields, DialogForm, DialogSection } from "@/compon
 import { RequestIdInput } from "@/components/ui/request-id-input";
 
 export type Recipient = { id: string; name: string };
+/** One of a client's own vehicles, from the partner's book. */
+export type ClientVehicle = { id: string; name: string; reg_no: string | null };
 
 type Kind = "farm" | "client" | "oneoff";
 
 /** A customer the form starts on, when it is opened from that customer's own page. */
-export type Preset = { kind: "farm" | "client"; id: string };
+export type Preset = { kind: "farm" | "client"; id: string; vehicleId?: string };
 
 /**
  * Start a document, for whichever of the three kinds of customer this is.
@@ -32,12 +34,14 @@ export function NewDocumentForm({
   action,
   farms,
   clients,
+  vehiclesByClient = {},
   locale,
   preset,
 }: {
   action: (formData: FormData) => void | Promise<void>;
   farms: Recipient[];
   clients: Recipient[];
+  vehiclesByClient?: Record<string, ClientVehicle[]>;
   locale: Lang;
   preset?: Preset;
 }) {
@@ -51,6 +55,13 @@ export function NewDocumentForm({
   const usable = preset && (preset.kind === "farm" ? farms : clients).some((r) => r.id === preset.id) ? preset : undefined;
   const [kind, setKind] = useState<Kind>(usable?.kind ?? available[0]);
   const oneoff = kind === "oneoff";
+  // Which client is picked decides which vehicles are offered, so it is state too.
+  const [clientId, setClientId] = useState<string>(
+    usable?.kind === "client" ? usable.id : (clients[0]?.id ?? ""),
+  );
+  const clientVehicles = vehiclesByClient[clientId] ?? [];
+  const presetVehicle = usable?.kind === "client" && usable.id === clientId
+    && clientVehicles.some((v) => v.id === usable.vehicleId) ? usable.vehicleId : "";
 
   /*
     Was a `<details>` whose `<summary>` hand-rolled the primary button in raw classes
@@ -96,9 +107,30 @@ export function NewDocumentForm({
             ) : null}
 
             {kind === "client" ? (
-              <SelectField name="partner_client_id" label={t("doc.newCustomer", locale)} required defaultValue={usable?.kind === "client" ? usable.id : undefined}>
+              <SelectField
+                name="partner_client_id"
+                label={t("doc.newCustomer", locale)}
+                required
+                value={clientId}
+                onChange={(e) => setClientId(e.target.value)}
+              >
                 {clients.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </SelectField>
+            ) : null}
+
+            {/* Keyed by client, so picking another client starts its vehicle choice afresh. */}
+            {kind === "client" && clientVehicles.length > 0 ? (
+              <SelectField
+                key={clientId}
+                name="partner_client_vehicle_id"
+                label={t("doc.forVehicle", locale)}
+                defaultValue={presetVehicle}
+              >
+                <option value="">{t("doc.noVehicle", locale)}</option>
+                {clientVehicles.map((v) => (
+                  <option key={v.id} value={v.id}>{v.reg_no ? `${v.name} · ${v.reg_no}` : v.name}</option>
                 ))}
               </SelectField>
             ) : null}

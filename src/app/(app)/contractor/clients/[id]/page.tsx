@@ -73,6 +73,7 @@ type MessageRow = Omit<ClientMessage, "fileUrl" | "vehicleName" | "documentNumbe
 type DocRow = {
   id: string; kind: DocKind; status: DocStatus; number: string; subject: string | null;
   issue_date: string; due_date: string | null; total_cents: number; amount_paid_cents: number;
+  partner_client_vehicle_id: string | null;
 };
 
 type JobRow = { id: string; kind: WorkKind; status: WorkStatusValue; title: string | null; created_at: string };
@@ -143,7 +144,7 @@ export default async function PartnerClientPage({
     (() => {
       const q = supabase
         .from("partner_documents")
-        .select("id, kind, status, number, subject, issue_date, due_date, total_cents, amount_paid_cents")
+        .select("id, kind, status, number, subject, issue_date, due_date, total_cents, amount_paid_cents, partner_client_vehicle_id")
         .eq("workshop_id", profile.workshop_id ?? "")
         .is("deleted_at", null)
         .order("issue_date", { ascending: false })
@@ -185,6 +186,16 @@ export default async function PartnerClientPage({
   const messages = await clientMessages(supabase, id, (msgData ?? []) as MessageRow[], (vData ?? []) as Vehicle[]);
 
   const vehicles = (vData ?? []) as Vehicle[];
+  const vehicleName = new Map(vehicles.map((v) => [v.id, v.name]));
+  // Each vehicle's own history (20261209130000): how many documents name it, and the latest.
+  // Read from the documents above, newest first, so the first match is the last one.
+  const vehicleDocs = new Map<string, { n: number; last: string }>();
+  for (const d of docs) {
+    if (!d.partner_client_vehicle_id) continue;
+    const seen = vehicleDocs.get(d.partner_client_vehicle_id);
+    if (seen) seen.n += 1;
+    else vehicleDocs.set(d.partner_client_vehicle_id, { n: 1, last: d.issue_date });
+  }
   const farm = farmData as { id: string; name: string } | null;
   const toCopy = vehicles.filter((v) => !v.machine_id).length;
   const connected = !!client.farm_id;
@@ -373,12 +384,12 @@ export default async function PartnerClientPage({
         ) : (
           <div className="mt-3 flex flex-col gap-2">
             <ul className="flex flex-col gap-2">
-              {docs.slice(0, SHOW_FIRST).map((d) => <ClientDocRow key={d.id} d={d} locale={locale} from={fromHere} />)}
+              {docs.slice(0, SHOW_FIRST).map((d) => <ClientDocRow key={d.id} d={d} locale={locale} from={fromHere} vehicle={d.partner_client_vehicle_id ? vehicleName.get(d.partner_client_vehicle_id) : undefined} />)}
             </ul>
             {docs.length > SHOW_FIRST ? (
               <Disclosure summary={t("clients.olderDocs", locale).replace("{n}", String(docs.length - SHOW_FIRST))}>
                 <ul className="flex flex-col gap-2">
-                  {docs.slice(SHOW_FIRST).map((d) => <ClientDocRow key={d.id} d={d} locale={locale} from={fromHere} />)}
+                  {docs.slice(SHOW_FIRST).map((d) => <ClientDocRow key={d.id} d={d} locale={locale} from={fromHere} vehicle={d.partner_client_vehicle_id ? vehicleName.get(d.partner_client_vehicle_id) : undefined} />)}
                 </ul>
               </Disclosure>
             ) : null}
@@ -611,6 +622,13 @@ export default async function PartnerClientPage({
                   </ActionMenu>
                 </span>
                 {v.status_note ? <p className="w-full text-sm text-sand-600">{v.status_note}</p> : null}
+                {vehicleDocs.has(v.id) ? (
+                  <p className="w-full text-xs text-sand-500">
+                    {t(vehicleDocs.get(v.id)!.n === 1 ? "clients.vehicleDocsOne" : "clients.vehicleDocsMany", locale)
+                      .replace("{n}", String(vehicleDocs.get(v.id)!.n))
+                      .replace("{date}", shortDate(vehicleDocs.get(v.id)!.last, locale))}
+                  </p>
+                ) : null}
               </li>
             ))}
           </ul>
@@ -654,7 +672,9 @@ export default async function PartnerClientPage({
 }
 
 /** One quote, invoice or note on a client's page; opens the document and comes back here. */
-function ClientDocRow({ d, locale, from }: { d: DocRow; locale: Awaited<ReturnType<typeof requireProfile>>["lang"]; from: string }) {
+function ClientDocRow({ d, locale, from, vehicle }: {
+  d: DocRow; locale: Awaited<ReturnType<typeof requireProfile>>["lang"]; from: string; vehicle?: string;
+}) {
   const due = d.kind === "invoice" ? balanceDueCents(d) : d.total_cents;
   return (
     <li>
@@ -670,6 +690,7 @@ function ClientDocRow({ d, locale, from }: { d: DocRow; locale: Awaited<ReturnTy
         </span>
         <span className="text-xs text-sand-500">
           {shortDate(d.issue_date, locale)}
+          {vehicle ? ` · ${vehicle}` : ""}
           {d.subject ? ` · ${d.subject}` : ""}
           {d.due_date && (d.status === "sent" || d.status === "part_paid")
             ? ` · ${t(d.kind === "quote" ? "doc.validUntil" : "doc.dueBy", locale)} ${shortDate(d.due_date, locale)}`

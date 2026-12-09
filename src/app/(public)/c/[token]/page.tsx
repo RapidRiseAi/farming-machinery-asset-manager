@@ -6,7 +6,7 @@ import { brandingFrom, onBrand, DEFAULT_BRAND_PRIMARY } from "@/lib/branding";
 import { CLIENT_LINK_TOKEN, CLIENT_MESSAGE_KINDS, CLIENT_UPLOAD_MAX_BYTES, hashClientLinkToken } from "@/lib/client-links";
 import { balanceDueCents } from "@/lib/partner-docs";
 import { rands } from "@/lib/money";
-import { dateTime, shortDate } from "@/lib/format";
+import { dateTime, shortDate, todayLocal } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { deviceLocale } from "@/lib/locale";
 import { captureError } from "@/lib/observability";
@@ -209,7 +209,9 @@ export default async function ClientPage({
                       {d.kind === "quote"
                         ? t("clientView.quoteWaiting", locale)
                         : d.due_date
-                          ? t("clientView.dueBy", locale).replace("{date}", shortDate(d.due_date, locale))
+                          // A date in the past is not "due", it is late (9 Dec 2026).
+                          ? t(d.due_date < todayLocal() ? "clientView.overdueSince" : "clientView.dueBy", locale)
+                              .replace("{date}", shortDate(d.due_date, locale))
                           : shortDate(d.issue_date, locale)}
                       {d.kind === "invoice" && d.payment_claimed_at ? ` · ${t("clientView.paymentTold", locale)}` : ""}
                     </span>

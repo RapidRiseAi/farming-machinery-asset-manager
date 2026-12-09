@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { type Lang } from "@/lib/i18n";
 import { createDocument } from "@/app/(app)/documents/actions";
-import { NewDocumentForm, type Preset, type Recipient } from "./new-document-form";
+import { NewDocumentForm, type ClientVehicle, type Preset, type Recipient } from "./new-document-form";
 import { mustAll } from "@/lib/supabase/must";
 
 /**
@@ -48,11 +48,17 @@ export async function NewDocument({
       .select("id, name, farm_id")
       .is("deleted_at", null)
       .order("name"),
+    // Each client's own vehicles, so a quote can say which one it is for (20261209130000).
+    supabase
+      .from("partner_client_vehicles")
+      .select("id, client_id, name, reg_no")
+      .is("deleted_at", null)
+      .order("name"),
   ]);
   // Who can be billed is chosen from these lists; a failed read must not look like a
   // partner with no customers.
   mustAll(results, "documents:new-recipients");
-  const [{ data: linkData }, { data: clientData }] = results;
+  const [{ data: linkData }, { data: clientData }, { data: vehicleData }] = results;
 
   // PostgREST types an embedded relation as an array even when it is at most one row.
   const farms: Recipient[] = ((linkData ?? []) as unknown as {
@@ -69,8 +75,18 @@ export async function NewDocument({
   const clients: Recipient[] = ((clientData ?? []) as { id: string; name: string; farm_id: string | null }[])
     .filter((c) => !c.farm_id || !linkedFarms.has(c.farm_id))
     .map((c) => ({ id: c.id, name: c.name }));
+  const vehicles = (vehicleData ?? []) as (ClientVehicle & { client_id: string })[];
+  const vehiclesByClient: Record<string, ClientVehicle[]> = {};
+  for (const v of vehicles) (vehiclesByClient[v.client_id] ??= []).push({ id: v.id, name: v.name, reg_no: v.reg_no });
 
   return (
-    <NewDocumentForm action={createDocument} farms={farms} clients={clients} locale={locale} preset={preset} />
+    <NewDocumentForm
+      action={createDocument}
+      farms={farms}
+      clients={clients}
+      vehiclesByClient={vehiclesByClient}
+      locale={locale}
+      preset={preset}
+    />
   );
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { customerMoney, type DocKind, type DocStatus } from "./partner-docs";
+import { customerMoney, dueAfterIssueChange, type DocKind, type DocStatus } from "./partner-docs";
 
 const doc = (kind: DocKind, status: DocStatus, total: number, paid = 0) => ({
   kind, status, total_cents: total, amount_paid_cents: paid,
@@ -37,4 +37,19 @@ test("customerMoney: a credit larger than what is open never shows a negative ba
   const m = customerMoney([doc("invoice", "paid", 10_000, 10_000), doc("credit_note", "sent", 4_000)]);
   assert.equal(m.owedCents, 0);
   assert.equal(m.billedCents, 6_000);
+});
+
+test("a due date left alone moves with a changed issue date; one the partner changed is kept", () => {
+  // Backdated three weeks: 30 days' terms stay 30 days.
+  assert.equal(dueAfterIssueChange("2026-12-09", "2026-11-18", "2027-01-08", "2027-01-08"), "2026-12-18");
+  // Moved across a month end and a year end.
+  assert.equal(dueAfterIssueChange("2026-12-09", "2027-01-05", "2026-12-31", "2026-12-31"), "2027-01-27");
+  // The partner set the due date in the same edit: theirs.
+  assert.equal(dueAfterIssueChange("2026-12-09", "2026-11-18", "2027-01-08", "2026-12-01"), "2026-12-01");
+  // Issue date unchanged, cleared, or no due date: nothing moves.
+  assert.equal(dueAfterIssueChange("2026-12-09", "2026-12-09", "2027-01-08", "2027-01-08"), "2027-01-08");
+  assert.equal(dueAfterIssueChange("2026-12-09", null, "2027-01-08", "2027-01-08"), "2027-01-08");
+  assert.equal(dueAfterIssueChange("2026-12-09", "2026-11-18", null, null), null);
+  // A due date cleared in the same edit stays cleared.
+  assert.equal(dueAfterIssueChange("2026-12-09", "2026-11-18", "2027-01-08", null), null);
 });
