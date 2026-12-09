@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { requireRole } from "@/lib/auth";
 import { errorMessage } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/server";
@@ -334,7 +335,7 @@ export default async function AdminPartnersPage({
                 return (
                   <Tr key={p.id}>
                     <Td>
-                      <span className="font-medium text-sand-900">{name}</span>
+                      <Link href={`/admin/partners/${p.id}`} className="font-medium text-brand-ink hover:underline" title={t("adminPartnerView.view", locale)}>{name}</Link>
                       {p.is_test ? <Badge className="ml-2" title="A test business: left out of the totals">Test</Badge> : null}
                       {p.area ? <span className="block text-xs text-sand-500">{p.area}</span> : null}
                       <span className="mt-0.5 block">

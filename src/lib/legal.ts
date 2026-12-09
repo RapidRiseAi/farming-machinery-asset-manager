@@ -42,7 +42,7 @@
  */
 
 /** The wording currently live. Recorded against every sign-up that accepts it. */
-export const TERMS_VERSION = "2026-11-18";
+export const TERMS_VERSION = "2026-12-09";
 
 export const COMPANY = {
   legalName: "Rapid Rise AI (Pty) Ltd",
@@ -132,6 +132,7 @@ export const TERMS: Clause[] = [
       "Everything you put into FLEETWISE belongs to you. We do not sell it, and we do not use one customer’s data to do anything for another customer.",
       "You can download your records as a file at any time while you use FLEETWISE, and the owner can for 90 days after a cancelled or unpaid account stops. Photos, voice notes and uploaded documents are not in that file, ask us and we will get them to you.",
       "We do not delete a closed account’s records as a matter of routine. If you want them deleted, ask, and we will do it and tell you when it is done.",
+      "Our support staff can see your business's records when you ask us for help, to set your account up, to keep the service safe, or when the law requires it. The privacy notice explains how, and the owner of a business can see each visit.",
     ],
   },
   {
@@ -224,6 +225,16 @@ export const PRIVACY: Clause[] = [
       "Meta's WhatsApp Business Platform, if you choose to connect WhatsApp. It handles your WhatsApp number, messages and delivery information so FLEETWISE can receive your requests and send the notifications or replies you selected.",
       "The push service of your browser's maker (Google, Apple, Mozilla or Microsoft), if you turn on notifications on a device. It delivers them to that device. Each message is encrypted before it leaves us, so the push service carries it without being able to read it.",
       "We do not sell your information, and we do not share it with anybody for advertising.",
+    ],
+  },
+  {
+    heading: "When Rapid Rise staff see your records",
+    body: [
+      "Our support staff can see a business's records, as its people see them, for four reasons only: when someone at the business asks us for help, to set up or move an account, to keep the service safe (for example, looking into an error or misuse), or when the law requires it.",
+      "Each time, the staff member records why (a sentence, or the help request it is about), the visit lasts at most an hour, and everything is logged under their name: when they went in, from where, and when they left. The owner of a farm or company can see every visit, its reason and how long it lasted, in Settings.",
+      "Most visits are look only: the staff member can see but cannot change anything, and the system itself enforces that. When we need to change something for you (fixing a setup, for example), the visit is marked as helping with changes, and each change is recorded under the staff member's name like any other.",
+      "For a partner business we can open a read-only overview of its clients, documents and money, which is recorded under the staff member's name in the same way.",
+      "Only Rapid Rise staff with two-step sign-in can do any of this. We never see your password.",
     ],
   },
   {

@@ -206,6 +206,10 @@ declare
     -- the admin's ideas, announcements, figures and security view (9 Dec 2026), Rapid Rise only
     'decide_feedback', 'send_announcement', 'admin_people_signins', 'admin_platform_people',
     'admin_system_health', 'admin_security_people',
+    -- which kind of support visit this is (20261209250000)
+    'support_visit_mode',
+    -- recording that Rapid Rise viewed a partner business (20261209260000)
+    'log_admin_partner_view',
     -- a contractor's own books
     'next_document_number', 'revise_document', 'write_off_document', 'run_recurring_invoice',
     'run_recurring_expense', 'update_document_layout',

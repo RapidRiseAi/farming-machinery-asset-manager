@@ -518,6 +518,7 @@ const CODE_KEYS: Record<string, string> = {
   "receipt-failed": "errors.receipt",
   // A contractor or an API call aimed at a farm that is suspended, closed or not paid yet.
   "farm-not-active": "errors.farmNotActive",
+  "support-look-only": "errors.supportLookOnly",
   "billing-extend-bad": "errors.billingExtendBad",
   "billing-extend-reason": "errors.billingExtendReason",
   "billing-manual-bad": "errors.billingManualBad",

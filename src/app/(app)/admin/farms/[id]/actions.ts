@@ -97,12 +97,16 @@ export async function impersonateFarm(formData: FormData) {
   const back = ticket ? `/admin/support/${ticket}` : `/admin/farms/${id}`;
   if (!reason && !ticket) redirect(`${back}?error=support-visit-reason`);
   if (reason.length > 300) redirect(`${back}?error=support-visit-reason`);
+  // Look only unless helping was chosen (20261209250000): the database holds a look-only visit
+  // to it, refusing every change this admin tries on this business.
+  const mode = String(formData.get("mode") ?? "look") === "help" ? "help" : "look";
 
   const supabase = await createClient();
   const { error } = await supabase.rpc("support_visit_start", {
     p_farm: id,
     p_reason: reason || null,
     p_ticket: ticket,
+    p_mode: mode,
   });
   if (error) {
     const refusal = supportRefusal(error);

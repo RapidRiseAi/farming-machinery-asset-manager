@@ -42,6 +42,10 @@ export function classifyFailure(error: DbFailure | Error, fallback?: string): Cl
   if (failure.code === "42501" && failure.message === "farm-not-active") {
     return { report: false, code: "farm-not-active" };
   }
+  // Rapid Rise in a look-only support visit (20261209250000): by design, not a fault.
+  if (failure.code === "42501" && failure.message === "support-look-only") {
+    return { report: false, code: "support-look-only" };
+  }
   if (failure.code === "42501") return { report: true, code: "forbidden" };
   return { report: true, code: "try-again" };
 }

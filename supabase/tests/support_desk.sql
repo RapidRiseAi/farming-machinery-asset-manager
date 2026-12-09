@@ -637,7 +637,8 @@ begin
     'public.support_contact()',
     'public.support_update_settings(text,text,text,time,time,time,time,text)',
     'public.support_holiday_set(date,text)', 'public.support_holiday_remove(date)',
-    'public.support_visit_start(uuid,text,uuid)', 'public.support_visit_end(uuid)',
+    -- Look or help since 20261209250000 (a fourth argument, the mode).
+    'public.support_visit_start(uuid,text,uuid,text)', 'public.support_visit_end(uuid)', 'public.support_visit_mode(uuid)',
     'public.my_farm_support_visits(uuid)',
     'public.open_help_request(text,text,jsonb,uuid,text)', 'public.my_help_requests(uuid)',
     'public.my_help_request(uuid)', 'public.reply_to_help_request(uuid,text)',

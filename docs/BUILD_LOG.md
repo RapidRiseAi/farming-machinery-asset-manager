@@ -7013,3 +7013,17 @@ accurate to be fixed, and for the business-operations items in the order recomme
   4.6 s); the partner does not see the owner's; both menus offer Improve FLEETWISE and What's new.
   The admin pages themselves need two-step, so they were not opened by the browser checks: the
   founder's test list covers them.
+
+## 9 December 2026 (night): view as a customer
+
+- **The founder decided on "view as customer".** Support mode for farms already existed
+  (20261028100700). Added (`20261209250000`): a visit is look-only (the app's default) or help;
+  a look-only visit is enforced by the database through the two places every write already
+  passes (`app.stopped_farm_ids(true)`, `app.require_open_farm`), for the hour the support
+  cookie lives; the banner says which; the owner's Settings list says looked or helped, and a
+  visit nobody ended reads as ended at its hour. Suite `support_look_only.sql`, 5 of 5.
+- **A partner business** has no support mode: `/admin/partners/[id]` is a read-only view of it,
+  each opening written to the audit log under the admin's name (`20261209260000`).
+- **POPIA**: the privacy notice gains "When Rapid Rise staff see your records"; the terms say
+  so in a line; `TERMS_VERSION` 2026-12-09 (recorded for new sign-ups; existing customers are
+  not asked again); `docs/POPIA.md` records the decision. Still needs the lawyer's read.
