@@ -1,0 +1,234 @@
+import Link from "next/link";
+
+import { requireRole } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
+import { must, mustAll } from "@/lib/supabase/must";
+import { errorMessage } from "@/lib/errors";
+import { t } from "@/lib/i18n";
+import { dateTime } from "@/lib/format";
+import { IDEA_STATUSES, ideaStatusTone, isOpenIdea, type IdeaRow } from "@/lib/ideas";
+
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Flash } from "@/components/ui/flash";
+import { Fact, FactList } from "@/components/ui/facts";
+import { SelectField, TextareaField } from "@/components/ui/field";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { Disclosure } from "@/components/ui/disclosure";
+import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
+import { PageContainer, PageHeader } from "@/components/ui/page-header";
+import { buttonVariants } from "@/components/ui/button";
+
+import { decideIdea, saveAssessment } from "./actions";
+
+export const dynamic = "force-dynamic";
+
+type AdminIdea = IdeaRow & {
+  user_id: string;
+  farm_id: string | null;
+  workshop_id: string | null;
+  page_path: string | null;
+  app_version: string | null;
+  is_test: boolean;
+};
+
+const SHOWS = ["new", "open", "all"] as const;
+type Show = (typeof SHOWS)[number];
+
+/**
+ * Rapid Rise's inbox of ideas and app problems (20261209200000). Every one, newest first,
+ * with who sent it and from where; answer each with a status and a note the sender reads.
+ * The assessment beside each is Rapid Rise's alone (the on-demand ideas report, or typed).
+ * Test accounts are left out unless asked for, as on the admin home.
+ */
+export default async function AdminIdeasPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ show?: string; test?: string; error?: string; saved?: string }>;
+}) {
+  const profile = await requireRole(["rr_admin"]);
+  const locale = profile.lang;
+  const sp = await searchParams;
+  const show: Show = (SHOWS as readonly string[]).includes(sp.show ?? "") ? (sp.show as Show) : "open";
+  const withTest = sp.test === "1";
+  const supabase = await createClient();
+
+  const data = must(
+    await supabase
+      .from("feedback_items")
+      .select("id, user_id, farm_id, workshop_id, kind, title, body, page_path, app_version, status, reply, created_at, decided_at, is_test")
+      .is("deleted_at", null)
+      .order("created_at", { ascending: false })
+      .limit(500),
+    "admin-ideas:list",
+  );
+  const all = ((data ?? []) as AdminIdea[]).filter((i) => withTest || !i.is_test);
+  const items = all.filter((i) => (show === "all" ? true : show === "new" ? i.status === "received" : isOpenIdea(i.status)));
+
+  // Who sent each, and from which business: read by id, never all users.
+  const userIds = [...new Set(items.map((i) => i.user_id))];
+  const farmIds = [...new Set(items.map((i) => i.farm_id).filter((x): x is string => !!x))];
+  const shopIds = [...new Set(items.map((i) => i.workshop_id).filter((x): x is string => !!x))];
+  const ideaIds = items.map((i) => i.id);
+  const results = await Promise.all([
+    userIds.length ? supabase.from("users").select("id, name, role").in("id", userIds) : Promise.resolve({ data: [], error: null }),
+    farmIds.length ? supabase.from("farms").select("id, name").in("id", farmIds) : Promise.resolve({ data: [], error: null }),
+    shopIds.length ? supabase.from("workshops").select("id, name, trading_name").in("id", shopIds) : Promise.resolve({ data: [], error: null }),
+    ideaIds.length ? supabase.from("feedback_assessments").select("feedback_id, assessment, assessed_at").in("feedback_id", ideaIds) : Promise.resolve({ data: [], error: null }),
+  ]);
+  mustAll(results, "admin-ideas:context");
+  const [{ data: uData }, { data: fData }, { data: wData }, { data: aData }] = results;
+  const userName = new Map(((uData ?? []) as { id: string; name: string; role: string }[]).map((u) => [u.id, u]));
+  const farmName = new Map(((fData ?? []) as { id: string; name: string }[]).map((f) => [f.id, f.name]));
+  const shopName = new Map(((wData ?? []) as { id: string; name: string; trading_name: string | null }[]).map((w) => [w.id, w.trading_name || w.name]));
+  const assessmentOf = new Map(((aData ?? []) as { feedback_id: string; assessment: string; assessed_at: string }[]).map((a) => [a.feedback_id, a]));
+
+  const qs = (next: Partial<{ show: Show; test: boolean }>) => {
+    const p = new URLSearchParams();
+    const s = next.show ?? show;
+    if (s !== "open") p.set("show", s);
+    if (next.test ?? withTest) p.set("test", "1");
+    const q = p.toString();
+    return q ? `/admin/ideas?${q}` : "/admin/ideas";
+  };
+  const back = qs({});
+  const counts = {
+    new: all.filter((i) => i.status === "received").length,
+    open: all.filter((i) => isOpenIdea(i.status)).length,
+    all: all.length,
+  };
+
+  return (
+    <PageContainer size="wide">
+      <PageHeader
+        title={t("adminIdeas.title", locale)}
+        lead={t("adminIdeas.lead", locale)}
+        actions={
+          <Link href={qs({ test: !withTest })} className={buttonVariants({ variant: "secondary" })}>
+            {t(withTest ? "adminIdeas.hideTest" : "adminIdeas.showTest", locale)}
+          </Link>
+        }
+      />
+      <Flash tone="error" message={errorMessage(sp.error, locale)} />
+      <Flash tone="success" message={sp.saved ? t("ui.saved", locale) : undefined} />
+
+      <nav className="flex flex-wrap gap-2" aria-label={t("adminIdeas.title", locale)}>
+        {SHOWS.map((s) => (
+          <Link
+            key={s}
+            href={qs({ show: s })}
+            aria-current={s === show ? "page" : undefined}
+            className={buttonVariants({ variant: s === show ? "primary" : "secondary", size: "sm" })}
+          >
+            {t(s === "new" ? "adminIdeas.filterNew" : s === "open" ? "adminIdeas.filterOpen" : "adminIdeas.filterAll", locale)} ({counts[s]})
+          </Link>
+        ))}
+      </nav>
+
+      {items.length === 0 ? (
+        <Card><p className="text-sm text-sand-600">{t("adminIdeas.empty", locale)}</p></Card>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {items.map((i) => {
+            const who = userName.get(i.user_id);
+            const business = i.farm_id ? farmName.get(i.farm_id) : i.workshop_id ? shopName.get(i.workshop_id) : null;
+            const assessed = assessmentOf.get(i.id);
+            return (
+              <li key={i.id} id={`idea-${i.id}`}>
+                <Card>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge tone={i.kind === "problem" ? "danger" : "neutral"}>{t(`ideas.kindShort.${i.kind}`, locale)}</Badge>
+                    <Badge tone={ideaStatusTone(i.status)}>{t(`ideas.status.${i.status}`, locale)}</Badge>
+                    {i.is_test ? <Badge>Test</Badge> : null}
+                    <span className="ml-auto text-xs text-sand-500">{dateTime(i.created_at, locale)}</span>
+                  </div>
+                  <p className="mt-2 text-base font-semibold text-sand-900">{i.title}</p>
+                  {i.body ? <p className="mt-1 whitespace-pre-line text-sm text-sand-700">{i.body}</p> : null}
+                  <FactList className="mt-3">
+                    <Fact
+                      label={t("adminIdeas.from", locale)}
+                      value={[who?.name ?? "-", business].filter(Boolean).join(" · ")}
+                    />
+                    {i.page_path ? <Fact label={t("adminIdeas.page", locale)} value={i.page_path} /> : null}
+                    {i.reply ? <Fact label={t("ideas.replyLabel", locale)} value={i.reply} /> : null}
+                  </FactList>
+
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <DialogForm
+                      trigger={t("adminIdeas.decide", locale)}
+                      triggerVariant={isOpenIdea(i.status) ? "primary" : "secondary"}
+                      triggerSize="sm"
+                      title={t("adminIdeas.decide", locale)}
+                      description={i.title}
+                      closeLabel={t("ui.close", locale)}
+                      size="md"
+                    >
+                      <form action={decideIdea}>
+                        <input type="hidden" name="id" value={i.id} />
+                        <input type="hidden" name="back" value={back} />
+                        <DialogFields columns={1}>
+                          <SelectField name="status" label={t("adminIdeas.statusLabel", locale)} defaultValue={i.status}>
+                            {IDEA_STATUSES.map((s) => (
+                              <option key={s} value={s}>{t(`ideas.status.${s}`, locale)}</option>
+                            ))}
+                          </SelectField>
+                          <TextareaField
+                            name="reply"
+                            rows={3}
+                            maxLength={2000}
+                            label={t("adminIdeas.replyLabel", locale)}
+                            hint={t("adminIdeas.replyHint", locale)}
+                            defaultValue={i.reply ?? ""}
+                          />
+                        </DialogFields>
+                        <DialogActions cancelLabel={t("common.cancel", locale)}>
+                          <SubmitButton variant="primary">{t("adminIdeas.save", locale)}</SubmitButton>
+                        </DialogActions>
+                      </form>
+                    </DialogForm>
+                    <DialogForm
+                      trigger={t("adminIdeas.assessmentSave", locale)}
+                      triggerVariant="secondary"
+                      triggerSize="sm"
+                      title={t("adminIdeas.assessment", locale)}
+                      description={i.title}
+                      closeLabel={t("ui.close", locale)}
+                      size="lg"
+                    >
+                      <form action={saveAssessment}>
+                        <input type="hidden" name="id" value={i.id} />
+                        <input type="hidden" name="back" value={back} />
+                        <DialogFields columns={1}>
+                          <TextareaField
+                            name="assessment"
+                            rows={8}
+                            maxLength={12000}
+                            label={t("adminIdeas.assessment", locale)}
+                            defaultValue={assessed?.assessment ?? ""}
+                            required
+                          />
+                        </DialogFields>
+                        <DialogActions cancelLabel={t("common.cancel", locale)}>
+                          <SubmitButton variant="primary">{t("adminIdeas.assessmentSave", locale)}</SubmitButton>
+                        </DialogActions>
+                      </form>
+                    </DialogForm>
+                  </div>
+
+                  {/* Read here; changed in its own dialog (a screen shows what is, a button asks). */}
+                  <Disclosure variant="inline" summary={t("adminIdeas.assessment", locale)} className="mt-3">
+                    {assessed ? (
+                      <p className="whitespace-pre-line text-sm text-sand-700">{assessed.assessment}</p>
+                    ) : (
+                      <p className="text-sm text-sand-500">{t("adminIdeas.noAssessment", locale)}</p>
+                    )}
+                  </Disclosure>
+                </Card>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </PageContainer>
+  );
+}

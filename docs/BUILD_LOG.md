@@ -6960,3 +6960,46 @@ CRM would. Built through the live screens and kept for the founder.
   scheduled tasks fired by a private ops repo's issues, merge to approve), the ideas report, more
   automations, and an admin roadmap. Found for the admin: "quiet farms" reads job cards and faults
   only, there are no sign-in statistics on the dashboard, and active users count home farms only.
+
+## 9 December 2026 (evening): ideas and problems, a truthful admin, and running the business from it
+
+The founder chose manual over automatic for the bug fixer and the ideas report (no usage spent
+unless he asks), asked for the ideas and problems feature, for the admin figures that were not
+accurate to be fixed, and for the business-operations items in the order recommended.
+
+- **Ideas and problems** (`20261209200000`): Improve FLEETWISE (`/ideas`, in every menu, drivers in
+  simple mode too): a problem, an improvement or a new feature, in one line and as much detail as
+  they like; the page and app version come along. `public.send_feedback` decides who is sending
+  and which business it is about (a posted farm is kept only when they can reach it), twenty a
+  day per person. Each person reads only their own (not a colleague's, not another farm's). Every
+  real admin gets an in-app alert in the same transaction and an email (title and sender only, as
+  help requests); a test account's alerts nobody. `/admin/ideas`: every one, newest first, who and
+  from where, a status and a note the sender reads (`public.decide_feedback`, told once), and an
+  assessment only Rapid Rise reads (`feedback_assessments`). Suite `ideas_and_problems.sql`, 6 of
+  6 mutations caught; a gap found on the way (new tables grant writes to signed-in users by
+  default) closed.
+- **The admin's figures say what people do** (`20261209210000`): "quiet farms" read job cards and
+  faults only; now `last_seen` (any audited change) decides it. Active people count memberships
+  too. New sign-in figures (`admin_people_signins`, `admin_platform_people`, Rapid Rise only,
+  real accounts only): signed in today, this week, this month, made a change this week, new this
+  month; the farms list shows "signed in (7 days)" and "last seen". Rapid Rise correcting a
+  farm's records is not counted as the farm using it. Suite `admin_activity_truth.sql`, 5 of 5.
+- **The business, on the admin home**: collected this month and last, owed to Rapid Rise, sign-ups
+  and cancellations this month, trials ending this week, partner requests waiting
+  (`lib/admin/business.ts`, South African months, tested).
+- **System health** (`20261209220000`): API restarts and refused sign-in tokens over 30 days from
+  the watchdog's own records (`admin_system_health`), beside the scheduled jobs and AI events, with
+  links to UptimeRobot and Sentry; a restart in the last day is at the top of Needs attention.
+- **Announcements** (`20261209230000`): `/admin/announcements` sends one to everyone, owners and
+  managers, partners, or drivers, in the app; every one stays on What's new (`/whats-new`). A
+  link must be a page on this site; "//host" is refused (found while testing). Suite
+  `announcements.sql`, 4 of 4.
+- **Security** (`20261209240000`, `/admin/security`): every Rapid Rise account with its two-step
+  status and last sign-in (unknown, not an error, where Supabase's factors table is closed), the
+  newest 40 changes made by Rapid Rise accounts, and the test accounts. Suite
+  `admin_security_view.sql`, 2 of 2.
+- **Workers on demand** (`docs/ops/WORKERS.md`, `scripts/ops/ideas_report.mjs`): "run the ideas
+  report" and "check for errors" are steps Claude takes when asked; nothing is scheduled.
+- **Not built, and why**: promotions (the founder decided on 26 October 2026: no public codes,
+  founding deals set on the farm by staff); "view as customer" (needs a POPIA decision first);
+  Sentry and UptimeRobot inside the admin (their own dashboards and emails; links added).

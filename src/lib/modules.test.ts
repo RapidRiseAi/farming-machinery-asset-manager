@@ -8,7 +8,7 @@ import { t } from "@/lib/i18n";
 
 const owner = { isOperator: false, isWorkshop: false, isAdmin: false };
 const driver = { isOperator: true, isWorkshop: false, isAdmin: false };
-const menu = ["/driver", "/machines", "/faults", "/fuel", "/driver/activity", "/help", "/install", "/tyres"];
+const menu = ["/driver", "/machines", "/faults", "/fuel", "/driver/activity", "/help", "/ideas", "/whats-new", "/install", "/tyres"];
 
 test("an account that never touched the setting sees every module but trips", () => {
   assert.deepEqual([...hiddenMenuHrefs(null, owner, menu)], ["/trips"]);
@@ -32,9 +32,9 @@ test("a switched-off module leaves the menus; nothing else does", () => {
   assert.deepEqual([...hidden].sort(), ["/fuel", "/trips", "/tyres"]);
 });
 
-test("simple mode leaves a driver home, help and install, and changes nothing for owners", () => {
+test("simple mode leaves a driver home, help, ideas and install, and changes nothing for owners", () => {
   const hidden = hiddenMenuHrefs({ simple_driver_mode: true }, driver, menu);
-  assert.deepEqual(menu.filter((h) => !hidden.has(h)), ["/driver", "/help", "/install"]);
+  assert.deepEqual(menu.filter((h) => !hidden.has(h)), ["/driver", "/help", "/ideas", "/whats-new", "/install"]);
   assert.deepEqual([...hiddenMenuHrefs({ simple_driver_mode: true }, owner, menu)], ["/trips"]);
 });
 

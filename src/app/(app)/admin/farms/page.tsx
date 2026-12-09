@@ -54,14 +54,18 @@ export default async function AdminFarmsPage({
   const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
   // Counted by the database, one row per farm: counting rows here stopped at the API's
   // thousandth machine, user or job card across the whole platform (20261013090000).
-  type Activity = { farm_id: string; machines: number; active_users: number; jobs_this_month: number; last_activity: string | null };
+  // last_seen (20261209210000) is the last change of ANY kind, not only a job card or fault.
+  type Activity = { farm_id: string; machines: number; active_users: number; jobs_this_month: number; last_activity: string | null; last_seen: string | null };
+  type SignIns = { farm_id: string | null; workshop_id: string | null; people: number; signed_in_7d: number };
   const results = await Promise.all([
     readAll(() => supabase.from("farms").select("id, name, plan, status, created_at, is_test").order("created_at", { ascending: false })),
     readAll<Activity>(() => supabase.rpc("admin_farm_activity", { p_month_start: monthStart }), { key: "farm_id" }),
+    supabase.rpc("admin_people_signins"),
   ]);
   // A failed read showed "No farms yet", or every farm with 0 machines and no activity.
   mustAll(results, "admin-farms:list");
-  const [{ data: fData }, { data: aData }] = results;
+  const [{ data: fData }, { data: aData }, { data: sData }] = results;
+  const signInsBy = new Map(((sData as SignIns[] | null) ?? []).filter((r) => r.farm_id).map((r) => [r.farm_id as string, r]));
   const farms = (fData as FarmRow[] | null) ?? [];
   // Test farms (the click-through farm the automatic checks sign in to) are listed, so they
   // can be opened, but are not customers and stay out of the count (20261014110000).
@@ -73,7 +77,7 @@ export default async function AdminFarmsPage({
   const activeUsersBy = new Map([...activity].map(([id, a]) => [id, a.active_users]));
   const jobsThisMonthBy = new Map([...activity].map(([id, a]) => [id, a.jobs_this_month]));
   const lastActivityBy = new Map(
-    [...activity].flatMap(([id, a]) => (a.last_activity ? [[id, a.last_activity] as const] : [])),
+    [...activity].flatMap(([id, a]) => { const at = a.last_seen ?? a.last_activity; return at ? [[id, at] as const] : []; }),
   );
   const daysAgo = (iso?: string) => (iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 86400000) : null);
 
@@ -169,7 +173,8 @@ export default async function AdminFarmsPage({
                 <Th className="text-right">Machines</Th>
                 <Th className="text-right">Active users</Th>
                 <Th className="text-right">Jobs (mo)</Th>
-                <Th className="text-right">Last activity</Th>
+                <Th className="text-right">Signed in (7 days)</Th>
+                <Th className="text-right">Last seen</Th>
               </Tr>
             </Thead>
             <Tbody>
@@ -189,6 +194,9 @@ export default async function AdminFarmsPage({
                     <Td className="text-right tnum">{num(machinesBy.get(f.id) ?? 0)}</Td>
                     <Td className="text-right tnum">{num(activeUsersBy.get(f.id) ?? 0)}</Td>
                     <Td className="text-right tnum">{num(jobsThisMonthBy.get(f.id) ?? 0)}</Td>
+                    <Td className="text-right tnum">
+                      {signInsBy.get(f.id) ? `${num(signInsBy.get(f.id)!.signed_in_7d)} of ${num(signInsBy.get(f.id)!.people)}` : "-"}
+                    </Td>
                     <Td className={`text-right tnum ${stale ? "font-medium text-status-overdue" : "text-sand-600"}`}>
                       {last ? <DateText value={last} locale="en" format="relative" /> : "-"}
                       {stale ? <span className="block text-xs">Quiet for 2 weeks</span> : null}

@@ -258,6 +258,25 @@ export function formatNotification(
       });
     // A standing invoice was raised overnight (G8). A draft nobody knows about is the
     // same as no invoice at all, so the schedule tells the partner it fired.
+    // Ideas and problems (20261209200000): the sender hears what became of theirs, and
+    // Rapid Rise hears of each new one.
+    case "idea_update": {
+      const status = t(`ideas.status.${String(p.status ?? "received")}`, locale);
+      const reply = typeof p.reply === "string" ? p.reply.trim() : "";
+      return reply
+        ? fill("notifications.tplIdeaUpdateReply", locale, { title: String(p.title ?? ""), status, reply })
+        : fill("notifications.tplIdeaUpdate", locale, { title: String(p.title ?? ""), status });
+    }
+    // Rapid Rise told everyone, or one group, something new (20261209230000).
+    case "announcement": {
+      const title = String(p.title ?? "");
+      const body = typeof p.body === "string" ? p.body.trim() : "";
+      return body ? `${title}: ${body}` : title;
+    }
+    case "idea_new":
+      return fill("notifications.tplIdeaNew", locale, {
+        kind: t(`ideas.kindShort.${String(p.kind ?? "feature")}`, locale), title: String(p.title ?? ""),
+      });
     case "recurring_raised":
       // A schedule that does not send itself raises a DRAFT, which has no number until it is
       // sent (20261209170000): say "a draft invoice", not its placeholder.
@@ -520,6 +539,12 @@ export function notificationTitle(template: string, locale: Lang): string {
           ? "claim"
         : template === "client_message_partner"
           ? "clientMessage"
+        : template === "idea_update"
+          ? "ideas"
+        : template === "announcement"
+          ? "announcement"
+        : template === "idea_new"
+          ? "ideasAdmin"
         : template.startsWith("access_")
           ? "access"
         : template === "contractor_connected" || template === "contractor_more_time" || template === "contractor_asked"
@@ -567,6 +592,12 @@ export function notificationUrl(template: string, payload: NotePayload): string 
   )
     return `/work/${p.work_request_id}`;
   // What a client sent from their page opens that client, where the partner reads it.
+  // An answer to someone's idea opens their list; a new idea opens Rapid Rise's inbox.
+  if (template === "idea_update") return "/ideas";
+  // An announcement opens the page it names (a path on this site only), else What's new.
+  // "//host" is another site to a browser, so the character after the first slash is never one.
+  if (template === "announcement") return typeof p.link === "string" && /^\/([A-Za-z0-9_?=&#-][A-Za-z0-9/_?=&#-]*)?$/.test(p.link) ? p.link : "/whats-new";
+  if (template === "idea_new") return "/admin/ideas";
   if (template === "client_message_partner" && typeof p.client_id === "string" && /^[0-9a-f-]{36}$/i.test(p.client_id))
     return `/contractor/clients/${p.client_id}#client-messages`;
   // Anything that names a document opens that document, the partner-side reminders and

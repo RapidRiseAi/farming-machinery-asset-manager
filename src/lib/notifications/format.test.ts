@@ -259,3 +259,33 @@ test("a recurring draft is announced as a draft, not by its placeholder", () => 
     for (const text of [draft, sent]) assert.ok(!/{[a-z_]+}/.test(text), `unfilled in ${lang}: ${text}`);
   }
 });
+
+test("an answer to someone's idea, and a new idea for Rapid Rise, read whole in both languages", () => {
+  for (const lang of LANGS) {
+    for (const status of ["received", "looking", "planned", "built", "not_now"]) {
+      const bare = formatNotification("idea_update", { title: "Faster fuel page", status }, lang);
+      const said = formatNotification("idea_update", { title: "Faster fuel page", status, reply: "Next week." }, lang);
+      assert.ok(bare.includes("Faster fuel page") && !bare.includes("ideas.status"), `${status} in ${lang}: ${bare}`);
+      assert.ok(said.includes("Next week."), `reply in ${lang}: ${said}`);
+      for (const text of [bare, said]) assert.ok(!/{[a-z_]+}/.test(text), `unfilled in ${lang}: ${text}`);
+    }
+    for (const kind of ["problem", "improvement", "feature"]) {
+      const text = formatNotification("idea_new", { title: "Faster fuel page", kind }, lang);
+      assert.ok(text.includes("Faster fuel page") && !text.includes("ideas.kindShort"), `${kind} in ${lang}: ${text}`);
+    }
+  }
+});
+
+test("an announcement reads as its title and message, and opens only a page on this site", () => {
+  for (const lang of LANGS) {
+    assert.equal(formatNotification("announcement", { title: "Monthly reports", body: "They are here." }, lang), "Monthly reports: They are here.");
+    assert.equal(formatNotification("announcement", { title: "Monthly reports", body: "" }, lang), "Monthly reports");
+  }
+  assert.equal(notificationUrl("announcement", { link: "/reports" }), "/reports");
+  assert.equal(notificationUrl("announcement", { link: "https://evil.example" }), "/whats-new");
+  // "//host" starts with a slash but is another site to a browser.
+  assert.equal(notificationUrl("announcement", { link: "//evil.example" }), "/whats-new");
+  assert.equal(notificationUrl("announcement", { link: "//evilexample" }), "/whats-new");
+  assert.equal(notificationUrl("announcement", { link: "/" }), "/");
+  assert.equal(notificationUrl("announcement", {}), "/whats-new");
+});
