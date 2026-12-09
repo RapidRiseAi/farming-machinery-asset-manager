@@ -74,7 +74,13 @@ Supabase auth shim, applies every migration in order, then runs the RLS isolatio
 
 ## Current state
 
-**Release update, 2026-12-09:** production is `e63e4ee` (CI `48243881623` green), every
+**Release update, 2026-12-09 (afternoon):** production is `b978d59` (CI `48280754549` green),
+every migration through `20261209160000` applied: a stale screen reloads itself after a release,
+a work request's job card starts with the accepted quote's lines and its contractor can read
+them (`app.own_job_card`), an invoice says what is owed after credit and debit notes, and
+reminders count notes. Details: `docs/BUILD_LOG.md`, "9 December 2026 (late morning)".
+
+**Release update, 2026-12-09 (morning):** production was `e63e4ee` (CI `48243881623` green), every
 migration through `20261209130000` applied: partner documents for customers not on FLEETWISE,
 the partner's client book as a CRM (money, documents, jobs, search, vehicles on documents, a
 client belongs to one partner), partner notices, draft lines editable. A populated test partner
