@@ -6852,3 +6852,53 @@ CRM would. Built through the live screens and kept for the founder.
   trading name on lists (F9); a recurring schedule naming
   a client vehicle; the client page's invoice row shows its own balance, not net of credit
   notes. Supabase Pro and the Sentry alerts are the founder's.
+
+## 9 December 2026 (late morning): Sentry set up, its open issues, and the partner follow-ups
+
+- **Sentry alerting is the founder's and is done.** One alert, "New or returning error
+  (production)": project fleet-wise, environment production, triggers a new issue, an issue
+  escalating and a resolved issue regressing, email to the founder, every trigger; the test
+  notification arrived; personal Issue Alerts are on. Of 18 open issues the founder resolved the
+  12 already fixed (the 3 to 4 Dec pool wedge and 7 Dec token clock, the two refused soft deletes,
+  Android `then()`, network blips), so a return of any of them now emails. Six were left open.
+- **Released `e4b9048`** (no migration; CI `48270116261`; Vercel `f15nk3pd7` Ready; error log
+  empty; the new code found in the live `global-error` and `(auth)` error chunks):
+  - FLEET-WISE-G, "Loading chunk 458 failed" (11): a tab or the installed app left open across a
+    release asks for a script only the older build had, and the root boundary said "The app did
+    not start", where Try again asks for the same missing file. Both error screens now recognise a
+    stale build (`lib/stale-build.ts`), reload once by themselves (claimed in sessionStorage for
+    60 s, so it cannot loop; no storage, no automatic reload), and otherwise say FLEETWISE was
+    updated, with Reload. Not reported.
+  - FLEET-WISE-N, "NEXT_REDIRECT" from a checklist save: the checklist and template actions
+    redirect on success, and Next rejects the awaited call with that redirect after moving the
+    router. The forms caught it as a failure (a report, and a flash of "Save failed"). They treat
+    it as navigation now, `reportClientError` never sends a navigation signal, and
+    `/api/observability` drops one from an older build.
+  - FLEET-WISE-P ("Manual driving update refused") was already fixed on 6 Dec 22:04; its events
+    predate it. H and K (`$RS` reading `parentNode` of null) happened on 6 Dec only: resolve, and
+    the alert reports a return. FLEET-WISE-6 ("An error occurred in the Server Components render",
+    21) needs the page and digest from Sentry; the Sentry connector is not authorised here.
+- **F17, a job card made from a work request starts with the accepted quote's lines**
+  (`20261209140000`): the latest accepted quote from the request's contractor; part keeps qty and
+  price, labour becomes hours at a rate, other its flat amount; a discounted line or a quantity
+  finer than two decimals comes across as one unit at the line's total, so each total is exactly
+  what was quoted; order kept (a microsecond apart). Copied only on the contractor's convert: the
+  work on an outside card is the contractor's to write (`app_enforce_jobcard_line_lock` refuses
+  the farm's owner), so an owner's convert makes an empty card, as before, instead of failing.
+  Suite `job_card_starts_with_quote_lines.sql`; 5 of 7 mutations caught, the other 2 equivalent
+  (a removed line is already hidden by its read policy; the total comparison already catches a
+  discount).
+- **An invoice says what is owed on it now** (`invoiceOwedCents`): total plus debit notes, less
+  payments and credit notes, the sum `app.partner_ageing` ages and the client total adds. The
+  client page row and the invoice's own "Still owed" said total less paid, so De Hoek's INV-0004
+  read R3 210,00 beside a client total of R2 462,50 after CN-0001. The invoice's totals now show
+  debit notes, credit notes and any amount in credit, line by line. Found on the way: the
+  invoice page loaded debit notes into its credit note list and the correction panel showed and
+  subtracted them as credits; they are told apart.
+- **An invoice settled by a credit note is not chased** (`20261209150000`): the reminder job
+  (`app.enqueue_document_reminders`) worked out owed as total less paid, so a part-paid invoice
+  credited for the rest was still chased weekly as overdue, for the full unpaid amount, to the farm
+  and the partner. Now the same sum as `invoiceOwedCents` and the ageing; the function keeps its
+  South African clock. Suite `reminders_count_notes.sql`, 4 of 4 mutations caught. Still open: an
+  invoice settled by payment plus a credit note keeps the status "Part paid" (the payment rollup
+  in 0423 counts payments only), so it can sit in the "waiting" lists while owing nothing.
