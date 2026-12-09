@@ -6951,3 +6951,12 @@ CRM would. Built through the live screens and kept for the founder.
   and check as documents; chosen in the schedule's Edit dialog and shown on its page; each raised
   invoice names it unless the vehicle has been removed since. Suite `recurring_names_vehicle.sql`,
   4 of 4 mutations caught.
+- **Released `884305c`** (`20261209180000` and `20261209190000` applied, probes true; CI
+  `48289630095`; Vercel `apyviosun` Ready; error log empty). Measured live as the test partner:
+  inside a rolled-back transaction an R1 150,00 invoice read Part paid after R460,00 and Paid once
+  a credit note covered the rest; De Hoek's INV-0004 stays Part paid (R2 462,50 owed); the client
+  list at 390px shows "Swartland Vervoer (Edms) Bpk" under "Swartland Vervoer".
+- **Advice given, nothing built**: automation on the founder's Claude subscription (cloud
+  scheduled tasks fired by a private ops repo's issues, merge to approve), the ideas report, more
+  automations, and an admin roadmap. Found for the admin: "quiet farms" reads job cards and faults
+  only, there are no sign-in statistics on the dashboard, and active users count home farms only.
