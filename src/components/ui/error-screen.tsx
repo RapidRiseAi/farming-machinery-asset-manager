@@ -9,6 +9,7 @@ import { WarningIcon } from "@/components/ui/icons";
 import { reportClientError } from "@/lib/client-report";
 import { isConnectionFailure } from "@/lib/single-flight";
 import { isOutageDigest } from "@/lib/outage";
+import { claimStaleReload, isStaleBuildError, sessionStore } from "@/lib/stale-build";
 import { t, locales, defaultLocale, type Locale } from "@/lib/i18n";
 
 /**
@@ -48,9 +49,16 @@ export function ErrorScreen({
   // a reload brings the new release (DeployWatch usually reloads before this can happen).
   // `as unknown`: the check is a type guard, and narrowing `error` would leave the rest of this
   // component believing no other error can reach it.
-  const updated: boolean = unstable_isUnrecognizedActionError(error as unknown);
+  const staleLoad = isStaleBuildError(error);
+  const updated: boolean = unstable_isUnrecognizedActionError(error as unknown) || staleLoad;
   // The database is not answering (4 Dec 2026): say so plainly, and that the data is safe.
   const down = isOutageDigest(error.digest);
+
+  // The next screen's file belonged to the build before a release (lib/stale-build.ts):
+  // reload once by itself; the card below stays as the way out if that did not cure it.
+  useEffect(() => {
+    if (staleLoad && claimStaleReload(sessionStore(), Date.now())) window.location.reload();
+  }, [staleLoad]);
 
   useEffect(() => {
     const lang = document.documentElement.lang.slice(0, 2);
@@ -70,7 +78,7 @@ export function ErrorScreen({
       <div data-error-boundary={area} data-error-kind="updated" className="mx-auto flex w-full max-w-lg flex-col gap-4 px-4 py-6">
         <Card>
           <h1 className="text-lg font-bold text-sand-950">{t("appError.updatedTitle", locale)}</h1>
-          <p className="mt-1 text-sm text-sand-600">{t("appError.updatedBody", locale)}</p>
+          <p className="mt-1 text-sm text-sand-600">{t(staleLoad ? "appError.updatedLoadBody" : "appError.updatedBody", locale)}</p>
           <div className="mt-4 flex flex-wrap gap-2">
             <Button type="button" variant="primary" onClick={() => window.location.reload()}>
               {t("appUpdate.reload", locale)}

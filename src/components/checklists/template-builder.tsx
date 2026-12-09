@@ -19,6 +19,7 @@ import {
   PlusIcon, CheckIcon, TrashIcon, ChevronUpIcon, ChevronDownIcon,
 } from "@/components/ui/icons";
 import { saveChecklistTemplate, type TemplatePayload } from "@/app/(app)/checklists/actions";
+import { isNavigationSignal } from "@/lib/single-flight";
 
 type BuilderField = {
   field_type: ChecklistFieldType;
@@ -167,7 +168,10 @@ export function ChecklistTemplateBuilder({
       }
       // On success the action redirects; refresh in case navigation is intercepted.
       router.refresh();
-    } catch {
+    } catch (failure) {
+      // Saved: the action redirects to /checklists, and Next rejects the awaited call with
+      // that redirect after moving the router there. Not "save failed".
+      if (isNavigationSignal(failure)) return;
       setError(t("checklists.saveFailed", locale));
       setSaving(false);
     }

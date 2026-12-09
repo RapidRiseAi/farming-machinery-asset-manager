@@ -42,6 +42,10 @@ export async function POST(req: NextRequest) {
   const where = cap(body.where, 200) ?? "client";
   const digest = cap(body.digest, 100);
 
+  // Next's redirect and not-found signals are navigation, not failure. The browser no longer
+  // sends them (lib/client-report.ts), but a screen still running an older build does.
+  if (digest?.startsWith("NEXT_")) return new NextResponse(null, { status: 204 });
+
   const err = new Error(message);
   err.name = "ClientError";
   if (stack) err.stack = stack;

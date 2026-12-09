@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { reportClientError } from "@/lib/client-report";
 import { isOutageDigest } from "@/lib/outage";
+import { claimStaleReload, isStaleBuildError, sessionStore } from "@/lib/stale-build";
 
 /**
  * The last boundary: an error in the ROOT layout itself.
@@ -30,9 +31,18 @@ export default function GlobalError({
   // PGRST003 for hours): said as an outage, in both languages, with no code to send us. Already
   // reported on the server, so not again from here.
   const down = isOutageDigest(error.digest);
+  // A screen opened before a release asked for a file only the older build had (Sentry
+  // FLEET-WISE-G, "Loading chunk 458 failed", shown here as "The app did not start"): not a
+  // fault, so not reported; it reloads once by itself, and says so if that did not help.
+  // "Try again" cannot cure it (reset() asks for the same missing file); a reload can.
+  const stale = !down && isStaleBuildError(error);
   useEffect(() => {
+    if (stale) {
+      if (claimStaleReload(sessionStore(), Date.now())) window.location.reload();
+      return;
+    }
     if (!down) reportClientError(error, "root-layout");
-  }, [error, down]);
+  }, [error, down, stale]);
 
   return (
     <html lang="en">
@@ -77,6 +87,20 @@ export default function GlobalError({
                 en die stelsel herbegin homself; dit duur gewoonlik &apos;n paar minute. Probeer binnekort weer.
               </p>
             </>
+          ) : stale ? (
+            <>
+              <h1 style={{ margin: ".5rem 0 0", fontSize: "1.35rem", lineHeight: 1.3 }}>
+                FLEETWISE was updated
+              </h1>
+              <p style={{ margin: ".75rem 0 0", color: "#6b6356", fontSize: ".95rem", lineHeight: 1.6 }}>
+                This screen was opened before the update, so it could not load the next one.
+                Nothing was lost. Reload to continue.
+              </p>
+              <p lang="af" style={{ margin: ".75rem 0 0", color: "#6b6356", fontSize: ".95rem", lineHeight: 1.6 }}>
+                FLEETWISE is opgedateer. Hierdie skerm is voor die opdatering oopgemaak, dus kon dit
+                nie die volgende een laai nie. Niks het verlore gegaan nie. Laai weer om voort te gaan.
+              </p>
+            </>
           ) : (
             <>
               <h1 style={{ margin: ".5rem 0 0", fontSize: "1.35rem", lineHeight: 1.3 }}>
@@ -91,7 +115,7 @@ export default function GlobalError({
           <div style={{ marginTop: "1.25rem", display: "flex", gap: ".6rem", flexWrap: "wrap" }}>
             <button
               type="button"
-              onClick={() => reset()}
+              onClick={() => (stale ? window.location.reload() : reset())}
               style={{
                 minHeight: "48px",
                 padding: "0 1.1rem",
@@ -104,7 +128,7 @@ export default function GlobalError({
                 cursor: "pointer",
               }}
             >
-              Try again
+              {stale ? "Reload / Laai weer" : "Try again"}
             </button>
             <a
               href="/home"
@@ -125,7 +149,7 @@ export default function GlobalError({
               Go to my home screen
             </a>
           </div>
-          {error.digest && !down ? (
+          {error.digest && !down && !stale ? (
             <p
               style={{
                 margin: "1.25rem 0 0",
