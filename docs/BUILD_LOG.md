@@ -6931,3 +6931,23 @@ CRM would. Built through the live screens and kept for the founder.
   `numbers_when_sent.sql`, 5 of 5 mutations caught.
 - **The partner admin counted the test partner**: `/admin/partners` now shows a Test badge and
   leaves test partners out of its totals, as `/admin/farms` does.
+- **Released `4f2d1c0`** (`20261209170000` applied, probe true; CI `48286502702`; Vercel
+  `4dvs25l6t` Ready; error log empty). Measured live as the test partner at 390px: a new draft
+  quote reads "No number yet" with "It gets its number when you send it" on its page and in the
+  list (client shown by trading name); sending it, inside a rolled-back transaction, made it
+  QTE-0005 and the counter stayed at 5; the check draft was deleted.
+- **An invoice settled by payments and credit notes is Paid** (`20261209180000`): the payment
+  rollup set status from payments alone and only when a payment changed, so a part-paid invoice
+  credited for the rest stayed "Part paid" in the waiting lists and debtors. One function
+  (`app.settle_partner_invoice`) now decides from payments and issued credit and debit notes, run
+  by payments as before and by a note being issued, voided, re-totalled or removed; a credit
+  note alone is not a payment (Sent, not Part paid); written-off and refund rules unchanged;
+  existing invoices with notes settled once. The client's owed total counts Paid invoices so a
+  credit-settled one is not taken off the client's other invoices. Suite
+  `credit_settles_invoice.sql`, 6 of 6 mutations caught.
+- **F9, the trading name on lists**: the client list shows the registered name under the name the
+  partner uses when they differ, and the new-document client picker shows both.
+- **A recurring invoice names the client's vehicle** (`20261209190000`): same (vehicle, client) key
+  and check as documents; chosen in the schedule's Edit dialog and shown on its page; each raised
+  invoice names it unless the vehicle has been removed since. Suite `recurring_names_vehicle.sql`,
+  4 of 4 mutations caught.

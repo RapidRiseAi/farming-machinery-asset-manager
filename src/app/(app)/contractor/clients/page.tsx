@@ -119,6 +119,11 @@ export default async function PartnerClientsPage({
             {n > 0 ? t("clients.nVehicles", locale).replace("{n}", String(n)) : t("clients.noVehicles", locale)}
           </span>
         </div>
+        {/* The registered name the invoices carry, when it is not the name the partner uses
+            (F9, 9 Dec 2026: "Swartland Vervoer" is billed as "Swartland Vervoer (Edms) Bpk"). */}
+        {c.trading_name && c.trading_name.trim() !== c.name.trim() ? (
+          <p className="-mt-1 text-xs text-sand-500">{c.trading_name}</p>
+        ) : null}
         <p className="text-sm text-sand-600">
           {[c.contact_name, c.phone ?? c.whatsapp, c.email].filter(Boolean).join(" · ") || t("clients.noContact", locale)}
         </p>

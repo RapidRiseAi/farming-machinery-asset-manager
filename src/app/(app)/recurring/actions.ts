@@ -230,6 +230,11 @@ export async function updateSchedule(formData: FormData) {
       next_issue_date: s(formData, "next_issue_date") ?? new Date().toISOString().slice(0, 10),
       ends_on: s(formData, "ends_on"),
       auto_send: formData.get("auto_send") != null,
+      // The client vehicle each invoice names, when the dialog offers it (a schedule for a
+      // client). The database keeps it to one of that client's own vehicles (20261209190000).
+      ...(formData.has("partner_client_vehicle_id")
+        ? { partner_client_vehicle_id: s(formData, "partner_client_vehicle_id") }
+        : {}),
       updated_at: new Date().toISOString(),
     })
     .eq("id", id);
