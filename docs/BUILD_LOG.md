@@ -7003,3 +7003,13 @@ accurate to be fixed, and for the business-operations items in the order recomme
 - **Not built, and why**: promotions (the founder decided on 26 October 2026: no public codes,
   founding deals set on the farm by staff); "view as customer" (needs a POPIA decision first);
   Sentry and UptimeRobot inside the admin (their own dashboards and emails; links added).
+- **Released `9d39505`** (`20261209200000` to `20261209240000` applied, probes true; CI `48352234655`;
+  Vercel `5ck65acmu` Ready; error log empty). Measured on production as the admin, inside a
+  rolled-back transaction: 2 real people, both signed in this week; 1 API restart in 30 days (7 Dec
+  16:19 UTC, the token-clock outage); the founder's account reads two-step set up (Supabase's
+  factors table is readable); all 4 businesses have a last-seen time. In the browser at 390px the
+  test owner sent a problem from `/ideas` (saved as a test idea with its page and version, no
+  admin alert, listed as Received) and the test partner a feature (thank-you and list within
+  4.6 s); the partner does not see the owner's; both menus offer Improve FLEETWISE and What's new.
+  The admin pages themselves need two-step, so they were not opened by the browser checks: the
+  founder's test list covers them.
