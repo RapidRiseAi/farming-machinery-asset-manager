@@ -17,7 +17,7 @@ import { workshopPlanAllows } from "@/lib/contractor-plan";
 import { brandingFrom, brandingOf, onBrand } from "@/lib/branding";
 import { signedBrandingUrl, signedDocUrl } from "@/lib/partner-media";
 import { resolveLayout, documentTitle, cellPadding } from "@/lib/doc-layout";
-import { invoiceInCreditCents, invoiceOwedCents, outstandingCents, isEditable, type BillTo, type DocKind, type DocStatus, type DocSource, type DocLine } from "@/lib/partner-docs";
+import { invoiceInCreditCents, invoiceOwedCents, isUnnumbered, outstandingCents, shownNumber, isEditable, type BillTo, type DocKind, type DocStatus, type DocSource, type DocLine } from "@/lib/partner-docs";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, TextField, TextareaField, SelectField } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -264,6 +264,9 @@ export default async function DocumentPage({
   const primary = brand.brand_primary ?? "#00572c";
   const vatRegistered = doc.vat_rate_bps > 0;
   const kindLabel = documentTitle(doc.kind, layout, locale, vatRegistered);
+  // A built draft has no number yet (20261209170000): it is numbered when sent.
+  const unnumbered = isUnnumbered(doc.number);
+  const numberShown = shownNumber(doc.number, t("doc.unnumberedShort", locale));
   const cell = cellPadding(layout.density);
 
   return (
@@ -271,7 +274,7 @@ export default async function DocumentPage({
       {/* The document below carries its own kind and number, so the screen header is
           left off a printout rather than printed twice above it. */}
       <PageHeader
-        title={`${kindLabel} ${doc.number}`}
+        title={`${kindLabel} ${numberShown}`}
         badge={<DocStatusBadge value={doc.status} locale={locale} size="md" />}
         back={{ href: backHref(sp.from, "/documents"), label: t("doc.title", locale) }}
         className="print:hidden"
@@ -325,7 +328,8 @@ export default async function DocumentPage({
             <p className={`text-xs font-semibold uppercase tracking-wide ${layout.accent_style === "band" ? "opacity-90" : "text-sand-500"}`}>
               {kindLabel}
             </p>
-            <p className="font-mono text-lg font-bold tabular-nums">{doc.number}</p>
+            <p className={unnumbered ? "text-base font-semibold" : "font-mono text-lg font-bold tabular-nums"}>{numberShown}</p>
+            {unnumbered ? <p className="max-w-[16rem] text-xs opacity-80">{t("doc.unnumberedHint", locale)}</p> : null}
             {/* Part of a bigger job: say so on the document itself, or the customer
                 reads a R7 500 invoice for a R15 000 job and rings up confused. */}
             {doc.billing_stage ? (
@@ -580,7 +584,7 @@ export default async function DocumentPage({
                     .join(" · ")}
                 </p>
                 <p className="text-sand-500">
-                  {t("doc.useReference", locale)} <span className="font-mono font-medium text-sand-700">{doc.number}</span>
+                  {t("doc.useReference", locale)} <span className="font-mono font-medium text-sand-700">{numberShown}</span>
                 </p>
               </div>
             ) : null}
@@ -653,7 +657,7 @@ export default async function DocumentPage({
                   triggerVariant="secondary"
                   triggerSize="sm"
                   title={t("doc.details", locale)}
-                  description={doc.number}
+                  description={numberShown}
                   closeLabel={t("ui.close", locale)}
                   size="md"
                 >

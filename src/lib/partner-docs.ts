@@ -328,3 +328,16 @@ export function defaultDueDate(kind: DocKind, from: Date, quoteValidityDays: num
   d.setDate(d.getDate() + Math.max(0, days));
   return d.toISOString().slice(0, 10);
 }
+
+// == Numbers given when sent ==========================================
+
+/** A built draft carries 'DRAFT-' and its id until it is sent; the database numbers it then
+ *  (20261209170000), so a deleted draft or a failed save leaves no gap in the sequence. */
+export function isUnnumbered(number: string | null | undefined): boolean {
+  return !number || number.startsWith("DRAFT-");
+}
+
+/** The number to show: the real one, or the caller's words for "not numbered yet". */
+export function shownNumber(number: string | null | undefined, unnumbered: string): string {
+  return isUnnumbered(number) ? unnumbered : (number as string);
+}

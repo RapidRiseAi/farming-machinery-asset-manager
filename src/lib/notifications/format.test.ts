@@ -249,3 +249,13 @@ test("a client saying they paid is worded as their word, not as money received",
     for (const text of [said, asked]) assert.ok(!/{[a-z_]+}/.test(text), `unfilled in ${lang}: ${text}`);
   }
 });
+
+test("a recurring draft is announced as a draft, not by its placeholder", () => {
+  for (const lang of LANGS) {
+    const draft = formatNotification("recurring_raised", { schedule: "Retainer", number: "DRAFT-ca500000-0000-4000-8000-000000000001" }, lang);
+    const sent = formatNotification("recurring_raised", { schedule: "Retainer", number: "INV-0004" }, lang);
+    assert.ok(draft.includes("Retainer") && !draft.includes("DRAFT-"), `draft in ${lang}: ${draft}`);
+    assert.ok(sent.includes("INV-0004"), `sent in ${lang}: ${sent}`);
+    for (const text of [draft, sent]) assert.ok(!/{[a-z_]+}/.test(text), `unfilled in ${lang}: ${text}`);
+  }
+});

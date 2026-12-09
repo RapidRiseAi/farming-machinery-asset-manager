@@ -30,7 +30,7 @@ import { Disclosure } from "@/components/ui/disclosure";
 import { DocStatus as DocStatusBadge, WorkStatus } from "@/components/ui/status";
 import { NewDocument } from "@/components/partner/new-document";
 import { workshopPlanAllows } from "@/lib/contractor-plan";
-import { customerMoney, invoiceOwedCents, type DocKind, type DocStatus } from "@/lib/partner-docs";
+import { customerMoney, invoiceOwedCents, type DocKind, type DocStatus, shownNumber } from "@/lib/partner-docs";
 import { workKindLabel, type WorkKind, type WorkStatus as WorkStatusValue } from "@/lib/work";
 import {
   ClientMessagesCard, ClientPageLinkCard, VehicleStatusBadge, VehicleStatusDialog,
@@ -691,7 +691,7 @@ function ClientDocRow({ d, notes, locale, from, vehicle }: {
       >
         <span className="flex flex-wrap items-center gap-2">
           <Badge tone={d.kind === "invoice" ? "brand" : "neutral"}>{t(`doc.kind${KIND_KEY[d.kind]}`, locale)}</Badge>
-          <span className="font-mono text-sm font-medium tabular-nums text-sand-700">{d.number}</span>
+          <span className="font-mono text-sm font-medium tabular-nums text-sand-700">{shownNumber(d.number, t("doc.unnumberedShort", locale))}</span>
           <DocStatusBadge value={d.status} locale={locale} />
           <span className="ml-auto font-semibold tabular-nums text-sand-900">{rands(due)}</span>
         </span>

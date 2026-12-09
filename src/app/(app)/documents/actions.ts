@@ -163,9 +163,9 @@ async function loadDoc(
 // == Create ===================================================================
 
 /**
- * Start a new quote or invoice. The number is allocated by `app.next_document_number`
- * (0380), which increments the partner's own counter under a row lock, so two staff
- * pressing "New invoice" at the same second get INV-0007 and INV-0008, never two 0007s.
+ * Start a new quote or invoice. It is created as a draft WITHOUT a number: the database
+ * numbers it when it is sent (20261209170000, app.next_document_number under a row lock, in
+ * the same transaction as the send), so a deleted draft or a failed save leaves no gap.
  */
 /**
  * Who this document is for (0410). Exactly one of three, and the third is the point:
@@ -302,11 +302,6 @@ export async function createDocument(formData: FormData) {
         redirect("/documents?error=missing-name");
       }
 
-      const { data: numData, error: numErr } = await supabase.rpc("next_document_number", {
-        p_workshop: profile.workshop_id,
-        p_kind: kind,
-      });
-      if (numErr) redirect(`/documents?error=${errorCode(numErr, "app/documents/actions:createDocument")}`);
 
       const termsDays = await termsDaysFor(supabase, profile.workshop_id, kind, recipient, branding, "/documents");
 
@@ -322,7 +317,6 @@ export async function createDocument(formData: FormData) {
           kind,
           status: "draft",
           source: "built",
-          number: String(numData),
           subject: s(formData, "subject"),
           issue_date: new Date().toISOString().slice(0, 10),
           due_date: defaultDueDate(kind, new Date(), termsDays, termsDays),
@@ -588,11 +582,6 @@ export async function convertQuoteToInvoice(formData: FormData) {
       const { workshop } = await currentWorkshop(profile);
       const branding = brandingFrom(workshop);
 
-      const { data: numData, error: numErr } = await supabase.rpc("next_document_number", {
-        p_workshop: doc.workshop_id,
-        p_kind: "invoice",
-      });
-      if (numErr) redirect(`/documents/${id}?error=${errorCode(numErr, "app/documents/actions:convertQuoteToInvoice")}`);
 
       const { data: full, error: fullError } = await supabase
         .from("partner_documents")
@@ -630,7 +619,6 @@ export async function convertQuoteToInvoice(formData: FormData) {
           kind: "invoice",
           status: "draft",
           source: "built",
-          number: String(numData),
           subject: src.subject ?? null,
           notes: src.notes ?? null,
           terms: src.terms ?? branding.terms,
@@ -730,11 +718,6 @@ export async function billQuoteStage(formData: FormData) {
       const { workshop } = await currentWorkshop(profile);
       const branding = brandingFrom(workshop);
 
-      const { data: numData, error: numErr } = await supabase.rpc("next_document_number", {
-        p_workshop: quote.workshop_id,
-        p_kind: "invoice",
-      });
-      if (numErr) redirect(`/documents/${quoteId}?error=${errorCode(numErr, "app/documents/actions:billQuoteStage")}`);
 
       const label = s(formData, "stage_label");
       const stageTermsDays = await termsDaysFor(
@@ -760,7 +743,6 @@ export async function billQuoteStage(formData: FormData) {
           source: "built",
           billing_stage: stage,
           stage_label: label,
-          number: String(numData),
           subject: quote.subject,
           terms: branding.terms,
           vat_rate_bps: rateBps,
@@ -781,7 +763,7 @@ export async function billQuoteStage(formData: FormData) {
         document_id: invoiceId,
         sort_order: 0,
         kind: "other",
-        description: label || quote.subject || String(numData),
+        description: label || quote.subject || quote.number,
         qty: 1,
         unit_price_cents: exVatCents(inclCents, rateBps),
         discount_cents: 0,
@@ -1024,11 +1006,6 @@ async function createNote(formData: FormData, noteKind: "credit_note" | "debit_n
       if (!invoice || invoice.kind !== "invoice") redirect("/documents?error=not-found");
       if (invoice.status === "draft") redirect(`/documents/${id}?error=not-issued`);
 
-      const { data: numData, error: numErr } = await supabase.rpc("next_document_number", {
-        p_workshop: profile.workshop_id,
-        p_kind: noteKind,
-      });
-      if (numErr) redirect(`/documents/${id}?error=${errorCode(numErr, "app/documents/actions:createNote")}`);
 
       const { data: full, error: fullError } = await supabase
         .from("partner_documents")
@@ -1053,7 +1030,6 @@ async function createNote(formData: FormData, noteKind: "credit_note" | "debit_n
           kind: noteKind,
           status: "draft",
           source: "built",
-          number: String(numData),
           subject: String(formData.get("reason") ?? "").trim() || `Correction to ${invoice.number}`,
           issue_date: new Date().toISOString().slice(0, 10),
           due_date: null,

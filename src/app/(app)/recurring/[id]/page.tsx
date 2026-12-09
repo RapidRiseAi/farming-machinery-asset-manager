@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { shownNumber } from "@/lib/partner-docs";
 import { errorMessage } from "@/lib/errors";
 import { notFound, redirect } from "next/navigation";
 import { requireProfile, currentWorkshop } from "@/lib/auth";
@@ -280,7 +281,7 @@ export default async function SchedulePage({
             {raised.map((d) => (
               <li key={d.id} className="flex flex-wrap items-center gap-2 py-2">
                 <Link href={`/documents/${d.id}`} className="focus-ring rounded font-medium text-brand-ink underline-offset-2 hover:underline">
-                  {d.number}
+                  {shownNumber(d.number, t("doc.unnumberedShort", locale))}
                 </Link>
                 <span className="text-sand-500">{shortDate(d.issue_date, locale)}</span>
                 <span className="ml-auto tabular-nums text-sand-900">{rands(d.total_cents)}</span>

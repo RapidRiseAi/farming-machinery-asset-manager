@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { rands } from "@/lib/money";
-import { correctionsFor, type DocKind, type DocStatus } from "@/lib/partner-docs";
+import { correctionsFor, type DocKind, type DocStatus, shownNumber } from "@/lib/partner-docs";
 import { voidDocument, createCreditNote, createDebitNote, writeOffDocument } from "@/app/(app)/documents/actions";
 import { RequestIdInput } from "@/components/ui/request-id-input";
 
@@ -94,7 +94,7 @@ export function CorrectionPanel({
             {credits.map((c) => (
               <li key={c.id} className="flex items-center justify-between gap-3">
                 <a className="focus-ring rounded text-brand-ink underline-offset-2 hover:underline" href={`/documents/${c.id}`}>
-                  {c.number}
+                  {shownNumber(c.number, t("doc.unnumberedShort", locale))}
                 </a>
                 <span className="tabular-nums text-sand-700">
                   −{rands(c.total_cents)}
