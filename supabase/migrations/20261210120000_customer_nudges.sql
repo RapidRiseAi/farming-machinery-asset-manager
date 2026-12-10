@@ -53,6 +53,11 @@ grant select on public.farm_nudges to authenticated;
 grant all on public.farm_nudges to service_role;
 -- Rapid Rise reads it; nobody writes it but the nightly function.
 create policy farm_nudges_sel on public.farm_nudges for select to authenticated using (app.is_rr_admin());
+-- Rapid Rise's own record, never a customer's, so a business's payment state has no say in it.
+insert into app.pay_gate_rules (table_name, rule, reason) values
+  ('farm_nudges', 'open', 'Rapid Rise''s record of the tips it sent; no customer reads it, stopped or not')
+on conflict (table_name) do update set rule = excluded.rule, reason = excluded.reason;
+select app.pay_gate_apply('farm_nudges');
 
 -- == The four switches, in testing ===============================================
 insert into public.feature_flags (key, note) values
