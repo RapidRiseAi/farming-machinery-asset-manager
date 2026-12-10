@@ -74,7 +74,12 @@ Supabase auth shim, applies every migration in order, then runs the RLS isolatio
 
 ## Current state
 
-**Release update, 2026-12-10:** production is `f7007387` (CI `48501592674` green), every
+**Release update, 2026-12-10 (evening):** production is `c5e20113` (CI `48596914566` green), every
+migration through `20261210130000` applied: Tips from FLEETWISE (customer nudges, four kinds, each a
+feature flag `nudge_<kind>` still in testing; `/admin/nudges`) and alerts delivered every minute
+(pg_cron `fleetwise-notify-minute`, on). Details: `docs/BUILD_LOG.md`, "10 December 2026 (evening)".
+
+**Release update, 2026-12-10:** production was `f7007387` (CI `48501592674` green), every
 migration through `20261210100000` applied: view as a customer (look-only support visits, a
 read-only partner view, the privacy notice says so), filling in a checklist from Checklists and
 the driver home, a screenshot with an idea, and referrals (`/r/<code>`, `/refer`, 10% off one
