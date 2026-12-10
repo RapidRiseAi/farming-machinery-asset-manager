@@ -66,6 +66,8 @@ export type BillingReceiptData = {
   serviceLines: { description: string; qty: number; totalInclCents: number }[] | null;
   /** What came off the plan, VAT-inclusive, and the deal's name. */
   discount: { cents: number; label: string | null } | null;
+  /** A referral reward taken off this bill (20261210100000), VAT-inclusive cents. */
+  referralCents?: number;
   /**
    * AI and voice use on this invoice (20261010090000), VAT-inclusive, with the months it
    * covers and who used it, frozen when the invoice was raised. Per-person amounts are the
@@ -243,6 +245,9 @@ export async function buildBillingReceiptPdf(d: BillingReceiptData): Promise<Uin
   }
   if (d.discount) {
     rows.push([d.discount.label || t("billingReceipt.discount", L), "", "", `-${rands(d.discount.cents)}`]);
+  }
+  if (d.referralCents && d.referralCents > 0) {
+    rows.push([t("billingReceipt.referralReward", L), "", "", `-${rands(d.referralCents)}`]);
   }
   if (d.aiUsage) {
     rows.push([

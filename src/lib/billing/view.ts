@@ -32,6 +32,7 @@
 import type { StatusLook } from "@/components/ui/badge";
 import { exVatCents, vatOfInclCents } from "@/lib/money";
 import { billableAssetCount } from "@/lib/billing/pricing";
+import { referralDiscountCents } from "@/lib/referrals";
 
 // == The safe column lists ====================================================
 
@@ -335,7 +336,9 @@ export type Estimate =
       discountCents: number;
       /** What to call it on screen, "Founding Farmer", or null when there is none. */
       discountLabel: string | null;
-      /** gross − discount, VAT-inclusive cents. The figure that is charged. */
+      /** A referral reward waiting for this bill (20261210100000), VAT-inclusive cents; 0 when none. */
+      referralCents: number;
+      /** gross − discount − referral, VAT-inclusive cents. The figure that is charged. */
       totalInclCents: number;
       /** 0 while Rapid Rise is not VAT-registered. */
       vatRateBps: number;
@@ -475,6 +478,7 @@ export function estimateNextCharge({
   subscription,
   on,
   equipmentInUse = 0,
+  referralCreditBps = null,
 }: {
   price: PriceRow | null;
   assetCount: number;
@@ -485,6 +489,11 @@ export function estimateNextCharge({
   subscription?: SubscriptionDiscount | null;
   /** The day the charge falls on; a deal that has ended by then does not apply. */
   on?: string;
+  /**
+   * A referral credit waiting for the next regular bill (its percent_bps), or none. The bill
+   * takes the oldest free one (20261210100000); the screen passes that one.
+   */
+  referralCreditBps?: number | null;
 }): Estimate {
   if (!price) return { kind: "unpriced" };
   const unit = price.per_vehicle_monthly_incl_cents;
@@ -504,7 +513,8 @@ export function estimateNextCharge({
   const equipmentCents = equipmentCharged * equipmentUnit;
   const gross = space * billed + equipmentCents;
   const discount = subscriptionDiscountCents(subscription ?? null, gross, on);
-  const total = gross - discount;
+  const referral = referralCreditBps ? referralDiscountCents(gross, discount, referralCreditBps) : 0;
+  const total = gross - discount - referral;
   // While `billing_settings.vat_registered` is false a DB trigger pins every invoice's
   // rate to zero, so showing the catalogue rate here would contradict the document that
   // actually gets raised. One boolean, and the whole VAT presentation follows it.
@@ -521,6 +531,7 @@ export function estimateNextCharge({
     discountLabel: discount > 0
       ? (subscription?.discount_label ?? subscription?.discount_code ?? null)
       : null,
+    referralCents: referral,
     totalInclCents: total,
     vatRateBps: rate,
     subtotalExVatCents: exVatCents(total, rate),

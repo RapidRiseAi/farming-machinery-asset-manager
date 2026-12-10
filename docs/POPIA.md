@@ -376,6 +376,7 @@ the content security policy for a dormant customer-invoice path and is not switc
 | `fw_partner_link` | A contractor's new link and code, path `/partners` | 10 minutes | `lib/partner-link.ts` |
 | `fw_join_sent` | Email typed on a contractor's join page, path `/join/<token>` | 15 minutes | `join/[token]/actions.ts` |
 | `fw_support_farm` | Rapid Rise support mode only | 1 hour, deleted on sign-out | `admin/farms/[id]/actions.ts` |
+| `fw_ref` | Whose referral link brought a visitor (20261210100000); the referrer is told a business joined and paid, never which | 90 days, deleted at sign-up | `app/r/[code]/route.ts`, `signup/actions.ts` |
 
 Cloudflare Turnstile, when on, may set or read its own storage; that is Cloudflare's, under
 its terms.

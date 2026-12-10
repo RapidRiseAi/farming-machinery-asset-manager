@@ -104,7 +104,7 @@ import { ChangeReview, PendingChanges } from "@/components/billing/change-review
 import { DownloadLink } from "@/components/ui/download-link";
 import { downloadLabels } from "@/lib/interaction-labels";
 import { PendingGroup } from "@/components/ui/pending-guard";
-import { must, mustAll } from "@/lib/supabase/must";
+import { must, mustAll, soft } from "@/lib/supabase/must";
 
 export const dynamic = "force-dynamic";
 
@@ -349,6 +349,21 @@ export default async function BillingPage({
   // invoice is raised (`app.billing_discount_cents`), and `view.test.ts` pins the two
   // together: a screen and the engine disagreeing about a price is the mistake that quoted
   // a production farm R0,00 against a real R750,00 invoice.
+  // A referral reward waiting (20261210100000): the oldest free credit is what the next regular
+  // bill takes, so the estimate shows it. Read as the owner (referral_credits_sel); a failed
+  // read shows the bill without it rather than a smaller figure than will be charged.
+  const waitingReferral = sub
+    ? ((soft(
+        await supabase
+          .from("referral_credits")
+          .select("percent_bps")
+          .eq("farm_id", sub.farm_id)
+          .is("invoice_id", null)
+          .order("created_at")
+          .limit(1),
+        "billing:referral-credit",
+      ) as { percent_bps: number }[] | null) ?? [])[0] ?? null
+    : null;
   const estimate = estimateNextCharge({
     price,
     assetCount: unitsBilled,
@@ -356,6 +371,7 @@ export default async function BillingPage({
     subscription: sub,
     equipmentInUse,
     on: sub?.next_billing_on ?? undefined,
+    referralCreditBps: waitingReferral?.percent_bps ?? null,
   });
   const next = nextChargeState(sub, estimate);
   const notice = accountNotice(sub);
@@ -998,6 +1014,17 @@ export default async function BillingPage({
                   </dt>
                   <dd className="tabular-nums text-callout-ok-ink text-right">
                     −{rands(estimate.discountCents)}
+                  </dd>
+                </>
+              ) : null}
+
+              {/* A referral reward (20261210100000): 10% off this bill for a business that
+                  signed up through their link and paid. The bill raises the same line. */}
+              {estimate.referralCents > 0 ? (
+                <>
+                  <dt className="text-callout-ok-ink">{t("billing.referralReward", locale)}</dt>
+                  <dd className="tabular-nums text-callout-ok-ink text-right">
+                    −{rands(estimate.referralCents)}
                   </dd>
                 </>
               ) : null}

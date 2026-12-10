@@ -347,6 +347,8 @@ export default async function AppLayout({
   const ideas: NavItemData = { href: "/ideas", label: t("nav.ideas", locale), icon: "chat" };
   // Every announcement Rapid Rise sent (20261209230000), for anyone who missed the notice.
   const whatsNew: NavItemData = { href: "/whats-new", label: t("nav.whatsNew", locale), icon: "bell" };
+  // A business's own referral link (20261210100000): owners and managers, and partners.
+  const refer: NavItemData = { href: "/refer", label: t("nav.refer", locale), icon: "percent" };
   // Tyres sit with parts: both are consumables bought, fitted and worn out, and a farm
   // looking for one is in the same frame of mind as a farm looking for the other.
   const tyres: NavItemData = { href: "/tyres", label: t("nav.tyres", locale), icon: "tyre" };
@@ -393,6 +395,7 @@ export default async function AppLayout({
   const adminPartners: NavItemData = { href: "/admin/partners", label: t("nav.adminPartners", locale), icon: "partners" };
   const adminSecurity: NavItemData = { href: "/admin/security", label: t("adminSecurity.title", locale), icon: "lock" };
   const adminAnnouncements: NavItemData = { href: "/admin/announcements", label: t("adminAnnounce.title", locale), icon: "send" };
+  const adminReferrals: NavItemData = { href: "/admin/referrals", label: t("nav.adminReferrals", locale), icon: "percent" };
   const adminIdeas: NavItemData = { href: "/admin/ideas", label: t("adminIdeas.title", locale), icon: "chat", badge: ideasWaiting || undefined };
   const adminFeatures: NavItemData = { href: "/admin/features", label: t("nav.adminFeatures", locale), icon: "settings" };
   const adminEquipmentReviews: NavItemData = { href: "/admin/equipment-reviews", label: t("nav.adminEquipmentReviews", locale), icon: "settings" };
@@ -400,7 +403,7 @@ export default async function AppLayout({
   const adminUsage: NavItemData = { href: "/admin/usage", label: t("nav.adminUsage", locale), icon: "receipt" };
   const adminTemplates: NavItemData = { href: "/admin/templates", label: t("nav.adminTemplates", locale), icon: "documents" };
   const adminAppVersion: NavItemData = { href: "/admin/app-version", label: t("nav.adminAppVersion", locale), icon: "settings" };
-  const rapidRiseItems: NavItemData[] = [adminOverview, adminSupport, adminIdeas, adminAnnouncements, admin, adminBilling, adminAi, adminPartners, adminFeatures, adminEquipmentReviews, adminRetention, adminUsage, adminTemplates, adminDriverIntegrations, adminAppVersion, adminSecurity];
+  const rapidRiseItems: NavItemData[] = [adminOverview, adminSupport, adminIdeas, adminAnnouncements, adminReferrals, admin, adminBilling, adminAi, adminPartners, adminFeatures, adminEquipmentReviews, adminRetention, adminUsage, adminTemplates, adminDriverIntegrations, adminAppVersion, adminSecurity];
   // Reached from the account menu and the palette, not listed in the sidebar: the menu
   // on the row that names you is where people look for their own account.
   const yourAccount: NavItemData = { href: "/account", label: t("nav.account", locale), icon: "settings" };
@@ -455,7 +458,7 @@ export default async function AppLayout({
           { key: "sales", label: t("nav.groupSales", locale), items: [contractor, clients, work, documents, statements, recurring, corrections] },
           { key: "books", label: t("nav.groupBooks", locale), items: booksItems },
           { key: "workshop", label: t("nav.groupWorkshop", locale), items: [machines, jobcards, faults, checklists, parts] },
-          { key: "business", label: t("nav.groupBusiness", locale), items: [partnerSettings] },
+          { key: "business", label: t("nav.groupBusiness", locale), items: [partnerSettings, refer] },
           helpGroup,
         ]
       : [
@@ -496,6 +499,7 @@ export default async function AppLayout({
               ...(canPartners ? [partners] : []),
               ...(isManagerPlus ? [settings] : []),
               ...(isOwner || isAdmin ? [billing, aiUsage] : []),
+              ...(isManagerPlus ? [refer] : []),
               ...(apiTokensAllowed ? [apiTokens] : []),
             ],
           },
