@@ -137,6 +137,9 @@ export const LIMITS = {
   /** A client page (/c, 20261208170000) has no account, so no upload intent: its file rides the form. */
   clientPageUploadMaxBytes: entry(4 * MB, "bytes", "provider", true,
     "A client's file from their page passes one server action, under Vercel's 4.5 MB body with room for the form; photos are shrunk in the browser first."),
+  /** A screenshot with an idea or problem (20261210090000) rides the same kind of form. */
+  ideaScreenshotMaxBytes: entry(4 * MB, "bytes", "provider", true,
+    "A screenshot sent with an idea passes one server action, under Vercel's 4.5 MB body with room for the form; photos are shrunk in the browser first."),
 
   // == Assistant: the quick in-request AI hearing of a short clip =====================
   /** 60 s of 16 kHz mono 16-bit WAV is 1.92 MB; longer speech goes through the command-audio job. */
@@ -249,6 +252,7 @@ export const FUNCTION_BODY_MAX_BYTES = LIMITS.functionBodyMaxBytes.value;
 export const LEGACY_MULTIPART_MAX_BYTES = LIMITS.legacyMultipartMaxBytes.value;
 export const SERVER_ACTION_BODY_MAX_BYTES = LIMITS.serverActionBodyMaxBytes.value;
 export const CLIENT_PAGE_UPLOAD_MAX_BYTES = LIMITS.clientPageUploadMaxBytes.value;
+export const IDEA_SCREENSHOT_MAX_BYTES = LIMITS.ideaScreenshotMaxBytes.value;
 export const HEARING_CLIP_MAX_BYTES = LIMITS.hearingClipMaxBytes.value;
 export const LIVE_DICTATION_MAX_MS = LIMITS.liveDictationMaxMs.value;
 export const INSTANT_CLIP_MAX_MS = LIMITS.instantClipMaxMs.value;

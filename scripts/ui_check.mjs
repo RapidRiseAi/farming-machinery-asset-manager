@@ -271,7 +271,7 @@ const MOBILE_ROUTES = [
   "/expenses", "/recurring-expenses", "/recurring", "/vat", "/accounting",
   "/statements", "/banking", "/banking/import", "/cashflow", "/reports",
   "/reports/assets", "/reports/schedules", "/calendar", "/checklists",
-  "/checklists/new", "/documents", "/documents/corrections", "/work",
+  "/checklists/new", "/checklists/fill", "/documents", "/documents/corrections", "/work",
   "/account", "/notifications", "/help", "/inbox", "/billing", "/install",
   "/assistant", "/onboarding", "/queue", "/closed", "/home", "/offline",
   // Final development (B2 chat, B3 trips and maps, B5 imports and custom fields).

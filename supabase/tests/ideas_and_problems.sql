@@ -137,5 +137,68 @@ do $$ declare ok boolean := false; begin
 end $$;
 reset role;
 
+-- (h) A screenshot (20261210090000): only a file in the sender's own folder, filed with the idea.
+do $$ begin
+  -- One send_feedback, so a six-argument call (the build already live) has one candidate.
+  if (select count(*) from pg_proc where proname = 'send_feedback' and pronamespace = 'public'::regnamespace) <> 1 then
+    raise exception 'CD FAIL: send_feedback has an overload beside it';
+  end if;
+end $$;
+set role authenticated;
+select public._cd_login('cd100000-0000-4000-8000-000000000002');
+select public.send_feedback('problem', 'CD with a picture', 'see it', '/fuel', null, null,
+  'ideas/cd100000-0000-4000-8000-000000000002/0f0e0d0c-0b0a-4908-8706-050403020100.png');
+do $$ declare ok boolean; v_path text; begin
+  if (select screenshot_path from public.feedback_items where title = 'CD with a picture')
+     is distinct from 'ideas/cd100000-0000-4000-8000-000000000002/0f0e0d0c-0b0a-4908-8706-050403020100.png' then
+    raise exception 'CD FAIL: the screenshot was not filed with the idea';
+  end if;
+  -- Someone else's folder, a path that climbs out, a type that is not a picture, a bare name.
+  foreach v_path in array array[
+    'ideas/cd100000-0000-4000-8000-000000000003/0f0e0d0c-0b0a-4908-8706-050403020100.png',
+    'ideas/cd100000-0000-4000-8000-000000000002/../cd100000-0000-4000-8000-000000000003/0f0e0d0c-0b0a-4908-8706-050403020100.png',
+    'ideas/cd100000-0000-4000-8000-000000000002/0f0e0d0c-0b0a-4908-8706-050403020100.html',
+    'partner-docs/cd100000-0000-4000-8000-000000000002/0f0e0d0c-0b0a-4908-8706-050403020100.png',
+    'picture.png'
+  ] loop
+    ok := false;
+    begin perform public.send_feedback('problem', 'CD stolen picture', '', null, null, null, v_path);
+    exception when invalid_parameter_value then ok := true; end;
+    if not ok then raise exception 'CD FAIL: send_feedback filed the screenshot path %', v_path; end if;
+  end loop;
+  if exists (select 1 from public.feedback_items where title = 'CD stolen picture') then
+    raise exception 'CD FAIL: a refused screenshot left an idea behind';
+  end if;
+  -- No picture is still fine, and an empty one is no picture.
+  perform public.send_feedback('feature', 'CD no picture', '', null, null, null, '');
+  if (select screenshot_path from public.feedback_items where title = 'CD no picture') is not null then
+    raise exception 'CD FAIL: an empty screenshot was stored as a path';
+  end if;
+end $$;
+-- Another person never reads the path (the row is theirs alone).
+select public._cd_login('cd100000-0000-4000-8000-000000000003');
+do $$ begin
+  if exists (select 1 from public.feedback_items where screenshot_path is not null) then
+    raise exception 'CD FAIL: another farm read a screenshot path';
+  end if;
+end $$;
+reset role;
+-- The column refuses a bad path even from a writer that skips send_feedback.
+do $$ declare ok boolean := false; begin
+  begin
+    update public.feedback_items set screenshot_path = 'ideas/x/y.png' where title = 'CD no picture';
+  exception when check_violation then ok := true; end;
+  if not ok then raise exception 'CD FAIL: the column took a path of the wrong shape'; end if;
+end $$;
+-- The bucket is private, for pictures only (where storage exists).
+do $$ declare ok boolean; begin
+  -- Dynamic: PL/pgSQL plans a whole condition, so a missing storage schema (PGlite) must not be named in it.
+  if to_regclass('storage.buckets') is not null then
+    execute $q$select exists (select 1 from storage.buckets where id = 'feedback' and not public
+                 and allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp'])$q$ into ok;
+    if not ok then raise exception 'CD FAIL: the feedback bucket is missing, public, or takes more than pictures'; end if;
+  end if;
+end $$;
+
 rollback;
 \echo 'ideas_and_problems: PASS'

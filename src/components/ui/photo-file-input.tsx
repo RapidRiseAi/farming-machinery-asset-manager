@@ -5,9 +5,10 @@ import { compressImage } from "@/lib/image-compress";
 import { Input } from "@/components/ui/input";
 
 /**
- * The client page's file field. A phone photo is often 3 to 8 MB and the page sends its file
- * through one server action (no account, so no direct upload), under Vercel's 4.5 MB body
- * limit. So a photo is made smaller here, the moment it is chosen, and put back in the field
+ * A file field for a form that sends its file through one server action: the client page
+ * (no account, so no direct upload) and, since 10 December 2026, a screenshot with an idea
+ * (`accept` narrows it to pictures there). A phone photo is often 3 to 8 MB and the action
+ * body must stay under Vercel's 4.5 MB limit. So a photo is made smaller here, the moment it is chosen, and put back in the field
  * as a JPEG: 2000 px on the long edge is plenty to read a licence disc or a slip. A PDF, or a
  * photo the browser cannot read, is sent as it is and the server says if it is too big.
  *
@@ -18,18 +19,20 @@ import { Input } from "@/components/ui/input";
  */
 type Hold = "none" | "preparing" | "too-big";
 
-export function ClientFileInput({
+export function PhotoFileInput({
   id,
   name,
   maxBytes,
   tooBigLabel,
   preparingLabel,
+  accept = "image/jpeg,image/png,image/webp,application/pdf",
 }: {
   id: string;
   name: string;
   maxBytes: number;
   tooBigLabel: string;
   preparingLabel: string;
+  accept?: string;
 }) {
   const [hold, setHold] = useState<Hold>("none");
   // The submit listener reads these at the moment of sending, without subscribing again.
@@ -89,7 +92,7 @@ export function ClientFileInput({
         id={id}
         name={name}
         type="file"
-        accept="image/jpeg,image/png,image/webp,application/pdf"
+        accept={accept}
         onChange={onChange}
         data-needs-js=""
       />

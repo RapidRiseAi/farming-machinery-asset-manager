@@ -4,7 +4,8 @@ import { must } from "@/lib/supabase/must";
 import { errorMessage } from "@/lib/errors";
 import { t } from "@/lib/i18n";
 import { shortDate } from "@/lib/format";
-import { IDEA_KINDS, ideaStatusTone, type IdeaRow } from "@/lib/ideas";
+import { IDEA_KINDS, IDEA_SCREENSHOT_MAX_BYTES, ideaStatusTone, type IdeaRow } from "@/lib/ideas";
+import { signScreenshots } from "@/lib/ideas-server";
 
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
@@ -17,6 +18,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { RequestIdInput } from "@/components/ui/request-id-input";
+import { PhotoFileInput } from "@/components/ui/photo-file-input";
 
 import { sendIdea } from "./actions";
 
@@ -42,7 +44,7 @@ export default async function IdeasPage({
   const data = must(
     await supabase
       .from("feedback_items")
-      .select("id, kind, title, body, status, reply, created_at, decided_at")
+      .select("id, kind, title, body, status, reply, created_at, decided_at, screenshot_path")
       .eq("user_id", profile.id)
       .is("deleted_at", null)
       .order("created_at", { ascending: false })
@@ -50,6 +52,8 @@ export default async function IdeasPage({
     "ideas:list",
   );
   const items = (data ?? []) as IdeaRow[];
+  // Only their own rows are read above (feedback_items_sel), so every path here is theirs.
+  const shotUrls = await signScreenshots(items.map((i) => i.screenshot_path));
   const defaultKind = (IDEA_KINDS as readonly string[]).includes(sp.kind ?? "") ? sp.kind : "problem";
 
   const sendDialog = (
@@ -77,6 +81,17 @@ export default async function IdeasPage({
           </Field>
           <Field label={t("ideas.bodyLabel", locale)} htmlFor="idea-body" hint={t("ideas.bodyHint", locale)}>
             <Textarea id="idea-body" name="body" rows={5} maxLength={4000} />
+          </Field>
+          {/* A picture of the screen (20261210090000): the founder looked for this first. */}
+          <Field label={t("ideas.screenshotLabel", locale)} htmlFor="idea-screenshot" hint={t("ideas.screenshotHint", locale)}>
+            <PhotoFileInput
+              id="idea-screenshot"
+              name="screenshot"
+              accept="image/jpeg,image/png,image/webp"
+              maxBytes={IDEA_SCREENSHOT_MAX_BYTES}
+              tooBigLabel={t("ideas.screenshotTooBig", locale)}
+              preparingLabel={t("ideas.screenshotPreparing", locale)}
+            />
           </Field>
         </DialogFields>
         <DialogActions cancelLabel={t("common.cancel", locale)}>
@@ -112,6 +127,16 @@ export default async function IdeasPage({
                 </div>
                 <p className="mt-2 font-medium text-sand-900">{i.title}</p>
                 {i.body ? <p className="mt-1 whitespace-pre-line text-sm text-sand-700">{i.body}</p> : null}
+                {i.screenshot_path && shotUrls.get(i.screenshot_path) ? (
+                  <a
+                    href={shotUrls.get(i.screenshot_path)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="focus-ring mt-2 inline-flex min-h-[44px] items-center text-sm font-medium text-brand-ink underline"
+                  >
+                    {t("ideas.screenshotView", locale)}
+                  </a>
+                ) : null}
                 {i.reply ? (
                   <div className="mt-2 rounded-lg bg-brand-tint/50 px-3 py-2 text-sm text-sand-800">
                     <span className="font-semibold">{t("ideas.replyLabel", locale)}:</span> {i.reply}

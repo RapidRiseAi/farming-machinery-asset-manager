@@ -17,11 +17,12 @@ import { FaultStatus } from "@/components/ui/status";
 import { ReportFaultDialog } from "@/components/report-fault-dialog";
 import { mustAll, soft } from "@/lib/supabase/must";
 import {
-  MachinesIcon, FaultsIcon, FuelIcon, JobCardsIcon, SignOutIcon, ChevronRightIcon, CheckIcon, WorkIcon } from "@/components/ui/icons";
+  MachinesIcon, FaultsIcon, FuelIcon, JobCardsIcon, SignOutIcon, ChevronRightIcon, CheckIcon, WorkIcon, ChecklistIcon } from "@/components/ui/icons";
 
 type MachineRow = {
   id: string;
   name: string;
+  type: string | null;
   location: string | null;
   primary_attachment_id: string | null;
   meter_type: string | null;
@@ -87,7 +88,7 @@ export default async function DriverHomePage({
 
   let machinesQ = supabase
     .from("machines")
-    .select("id, name, location, primary_attachment_id, meter_type, current_reading, current_reading_date")
+    .select("id, name, type, location, primary_attachment_id, meter_type, current_reading, current_reading_date")
     .is("deleted_at", null)
     .not("status", "in", "(retired,sold)")
     .order("name");
@@ -156,6 +157,23 @@ export default async function DriverHomePage({
   const fuelAllowed = (await checkEntitlement("fuel", profile)).allowed && moduleOn(farmSettings, "fuel");
   const activityOn = moduleOn(farmSettings, "driver_activity");
 
+  // A checklist button on a card only when there is a checklist for that kind of vehicle
+  // (10 December 2026): otherwise it would open a page that says there is none. Templates
+  // for "any type" fit every card. A failed read just leaves the button off.
+  const checklistTypes = new Set<string>();
+  let checklistAnyType = false;
+  if (moduleOn(farmSettings, "checklists") && shown.length > 0) {
+    const tpl = soft(
+      await supabase.from("checklist_templates").select("machine_type").is("deleted_at", null).limit(500),
+      "driver:checklist-templates",
+    ) as { machine_type: string | null }[] | null;
+    for (const r of tpl ?? []) {
+      if (r.machine_type == null) checklistAnyType = true;
+      else checklistTypes.add(r.machine_type);
+    }
+  }
+  const hasChecklist = (m: MachineRow) => checklistAnyType || (!!m.type && checklistTypes.has(m.type));
+
   const sastHour = new Date(Date.now() + 2 * 3_600_000).getUTCHours();
   const firstName = profile.name.trim().split(/\s+/)[0] || profile.name;
   const greeting = t(sastHour < 12 ? "driver.greeting" : "driver.greetingPm", locale).replace("{name}", firstName);
@@ -208,6 +226,8 @@ export default async function DriverHomePage({
               // One machine with a picture gets it large; with no picture, the compact row
               // (an empty 16:9 placeholder was most of the first screen on a phone).
               const bigPhoto = single && photoByMachine.has(m.id);
+              const checklist = hasChecklist(m);
+              const actions = 1 + (metered ? 1 : 0) + (checklist ? 1 : 0);
               return (
                 <li key={m.id} className="overflow-hidden rounded-2xl border border-sand-200 bg-surface">
                   {/* alt="" is right here: the machine's name is the next line of the
@@ -243,7 +263,7 @@ export default async function DriverHomePage({
                       ) : null}
                     </div>
                   </div>
-                  <div className={`grid gap-2 border-t border-sand-100 p-3 ${metered ? "grid-cols-2" : "grid-cols-1"}`}>
+                  <div className={`grid gap-2 border-t border-sand-100 p-3 ${actions > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
                     <ReportFaultDialog
                       machines={[{ id: m.id, name: m.name }]}
                       redirectTo="/driver"
@@ -260,6 +280,19 @@ export default async function DriverHomePage({
                       >
                         <JobCardsIcon aria-hidden />
                         {m.meter_type === "km" ? t("driver.actKm", locale) : t("driver.actHours", locale)}
+                      </Link>
+                    ) : null}
+                    {checklist ? (
+                      <Link
+                        href={`/machines/${m.id}/checklists/new`}
+                        className={buttonVariants({
+                          variant: "secondary",
+                          fullWidth: true,
+                          className: actions === 3 ? "col-span-2 gap-2" : "gap-2",
+                        })}
+                      >
+                        <ChecklistIcon aria-hidden />
+                        {t("driver.actChecklist", locale)}
                       </Link>
                     ) : null}
                   </div>
