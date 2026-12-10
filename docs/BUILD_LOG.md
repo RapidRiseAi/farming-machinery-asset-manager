@@ -7205,3 +7205,11 @@ The founder said yes to the customer nudges explained on 9 and 10 December.
 - Corrections to the marketing report given this afternoon: post 10's "see which parts upcoming
   services need" IS built (the stock shortfall panel on /parts, 0503), and the content security
   policy is enforced, no longer report-only as the 12 November audit found.
+- **Released `c5e20113`** (lane `40310122`; `20261210120000` and `20261210130000` applied, probes
+  true; CI `48596914566`; Vercel `mcna0sqf2` Ready; error log empty). `fleetwise-notify-minute`
+  switched on after the deploy: its first call answered 200. The four tip kinds stay IN TESTING
+  for every real business; all four were turned on by name for the test farm Rivierplaas, which
+  was sent "Next step: Print & stick QR codes": queued 16:58 UTC, emailed to its test inbox at
+  16:59:01, no push. Were they released tonight, both real businesses would get "set up service
+  plans" (one vehicle, no plan each). Signed out, `/admin/nudges` redirects to `/login`; a forged
+  tips link shows "This link does not work" and its one-click POST answers 400.
