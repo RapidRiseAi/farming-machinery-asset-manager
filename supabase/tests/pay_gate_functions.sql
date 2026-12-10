@@ -200,6 +200,7 @@ declare
     -- (20261210100000)
     'my_referral_link',
     -- Rapid Rise staff
+    'admin_customer_costs',
     'admin_client', 'admin_set_user_active', 'ai_admin_month', 'configure_driver_connection',
     'link_driver_device', 'log_admin_farm_access', 'support_add_note', 'support_assign',
     'support_badge', 'support_holiday_remove', 'support_holiday_set', 'support_mark_emailed',

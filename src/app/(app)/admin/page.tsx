@@ -10,6 +10,8 @@ import { dateTime, num } from "@/lib/format";
 import { rands } from "@/lib/money";
 import { businessNumbers, type BizInvoice, type BizPayment } from "@/lib/admin/business";
 import { supportAlertAddress } from "@/lib/support/emails";
+import { liveVersion, readMonitors } from "@/lib/admin/monitors";
+import { loadEconomics } from "@/lib/admin/economics-load";
 import {
   CLIENT_STATES,
   clientState,
@@ -90,6 +92,12 @@ export default async function AdminOverviewPage({
   const health = ((healthData as SystemHealth[] | null) ?? [])[0] ?? null;
   const restartedToday = !!health?.last_restart && now.getTime() - Date.parse(health.last_restart) < 86_400_000;
   const support = overviewData as SupportOverview;
+  // Sentry and UptimeRobot (read-only keys, when the founder has added them) and the money per
+  // customer (10 December 2026), alongside the reads below.
+  const [monitors, econ] = await Promise.all([readMonitors(now), loadEconomics(supabase, now, withTest)]);
+  const { sentry, uptime } = monitors;
+  const version = liveVersion();
+  const trialRate = econ.trialsEnded ? Math.round((econ.trialsPaid / econ.trialsEnded) * 100) : null;
 
   const results = await Promise.all([
     readAll<FarmRow>(() => supabase.from("farms").select("id, name, status, is_test, created_at, deleted_at").order("name")),
@@ -153,6 +161,25 @@ export default async function AdminOverviewPage({
       tone: "warning" as const,
       tag: t("adminHome.tagIdeas", locale),
     })),
+    // A monitor says the site is down, or Sentry saw new errors today (10 December 2026).
+    ...(uptime.state === "ok"
+      ? uptime.monitors.filter((m) => !m.up && !m.paused).map((m) => ({
+          key: `down-${m.name}`,
+          href: "https://dashboard.uptimerobot.com/monitors",
+          text: t("adminHome.monitorDown", locale).replace("{name}", m.name),
+          tone: "danger" as const,
+          tag: t("adminHome.tagHealth", locale),
+        }))
+      : []),
+    ...(sentry.state === "ok" && sentry.new24h > 0
+      ? [{
+          key: "sentry-new",
+          href: "https://rapid-rise-ai.sentry.io/issues/",
+          text: t("adminHome.sentryNew", locale).replace("{n}", num(sentry.new24h)),
+          tone: "warning" as const,
+          tag: t("adminHome.tagHealth", locale),
+        }]
+      : []),
     // The API was restarted in the last day: say so at the top, with when.
     ...(restartedToday && health?.last_restart
       ? [{
@@ -266,6 +293,18 @@ export default async function AdminOverviewPage({
         <h2 id="overview-business" className="section-mark text-lg font-bold tracking-tight text-ink">{t("adminHome.businessTitle", locale)}</h2>
         <StatGrid columns={4}>
           <Stat
+            label={t("adminHome.tileMrr", locale)}
+            value={rands(econ.mrrCents)}
+            delta={t("adminHome.mrrPaying", locale).replace("{n}", num(econ.payingCustomers))}
+            href={withTest ? "/admin/economics?test=1" : "/admin/economics"}
+          />
+          <Stat
+            label={t("adminHome.tileTrialToPaid", locale)}
+            value={trialRate == null ? "-" : `${trialRate}%`}
+            delta={t("adminHome.trialToPaidOf", locale).replace("{paid}", num(econ.trialsPaid)).replace("{ended}", num(econ.trialsEnded))}
+            href={withTest ? "/admin/economics?test=1" : "/admin/economics"}
+          />
+          <Stat
             label={t("adminHome.tileCollected", locale)}
             value={rands(biz.collectedThisMonthCents)}
             delta={t("adminHome.collectedLast", locale).replace("{amount}", rands(biz.collectedLastMonthCents))}
@@ -302,6 +341,40 @@ export default async function AdminOverviewPage({
             tone={aiEvents.length ? "due" : "ok"}
             href="/admin/ai"
           />
+          <Stat
+            label={t("adminHome.tileUptime", locale)}
+            value={uptime.state === "ok" && uptime.worst30d != null
+              ? `${uptime.worst30d.toFixed(2)}%`
+              : t(uptime.state === "off" ? "adminHome.notConnected" : "adminHome.cannotRead", locale)}
+            valueKind={uptime.state === "ok" && uptime.worst30d != null ? "number" : "text"}
+            tone={uptime.state !== "ok" ? "default" : uptime.down ? "overdue" : (uptime.worst30d ?? 100) < 99.5 ? "due" : "ok"}
+            delta={
+              uptime.state === "off"
+                ? t("adminHome.connectUptime", locale)
+                : uptime.state === "ok" && uptime.down
+                  ? t("adminHome.monitorsDown", locale).replace("{n}", num(uptime.down))
+                  : uptime.state === "ok" && uptime.worst7d != null
+                    ? t("adminHome.uptime7", locale).replace("{p}", uptime.worst7d.toFixed(2))
+                    : undefined
+            }
+          />
+          <Stat
+            label={t("adminHome.tileErrors", locale)}
+            value={sentry.state === "ok"
+              ? `${num(sentry.open)}${sentry.capped ? "+" : ""}`
+              : t(sentry.state === "off" ? "adminHome.notConnected" : "adminHome.cannotRead", locale)}
+            valueKind={sentry.state === "ok" ? "number" : "text"}
+            tone={sentry.state !== "ok" ? "default" : sentry.new24h ? "due" : sentry.open ? "default" : "ok"}
+            delta={
+              sentry.state === "off"
+                ? t("adminHome.connectSentry", locale)
+                : sentry.state === "ok" && sentry.new24h
+                  ? t("adminHome.sentryNewShort", locale).replace("{n}", num(sentry.new24h))
+                  : undefined
+            }
+            href={sentry.state === "ok" ? "https://rapid-rise-ai.sentry.io/issues/" : undefined}
+          />
+          <Stat label={t("adminHome.tileVersion", locale)} value={version.date ?? "-"} valueKind="text" delta={version.commit ?? undefined} />
           {health ? (
             <>
               <Stat

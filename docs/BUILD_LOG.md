@@ -7090,3 +7090,46 @@ Two things the founder found on the live site.
   discount, and a business referring itself counted. Sweeps pass with it: pay gate (and
   `my_referral_link` open, as reading your own link changes nothing), isolation, test fence,
   billing lockdown, deploy compatibility.
+- **Released `f7007387`** (lane `46755be0`; `20261210100000` applied, probe true; CI `48501592674`;
+  Vercel `lxy3ymo3v` Ready; error log empty). Live at 390px: the test owner's `/refer` shows
+  `/r/rivierplaas-boerdery-2d08` with QR and WhatsApp and the menu has Refer a business; a
+  signed-out visitor through it lands on `/signup` with `fw_ref` (httpOnly, 90 days) and Opened
+  went from 0 to 1; a malformed code lands on `/signup` without a new cookie; the test partner's
+  link is `/r/agri-trek-malmesbury-fb95` with the partner note; `/billing` renders; inside a
+  rolled-back transaction on production, `record_referral` for the referrer's own farm is void
+  ("the same business"). Not exercised live: a new business signing up and paying (it would
+  create a real business); the suite proves the reward.
+
+## 10 December 2026 (afternoon): the admin items owed
+
+What the founder approved on 9 December and was still owed, built:
+
+- **Sentry and UptimeRobot on the admin home**, ready for the read-only keys the founder will add
+  in Vercel himself: `SENTRY_READ_TOKEN` (org `rapid-rise-ai`, EU region `de.sentry.io`; override
+  with `SENTRY_ORG`, `SENTRY_API_BASE`) and `UPTIMEROBOT_READ_KEY`. System health gains Uptime
+  (30 days, the worst monitor, 7 days under it, down now), Open errors (unresolved, new since
+  yesterday) and Live version (build date and commit). Without a key the tile says Not connected
+  and which variable to add; a refused key or a timeout (4 s) says Could not be read, never a
+  healthy zero. A monitor down and new Sentry errors join Needs attention. Server-only
+  (`lib/admin/monitors.ts`); parsers tested against the providers' shapes.
+- **Customers and margin** (`/admin/economics`, and two tiles on the admin home): monthly
+  recurring revenue (each paying customer's latest regular bill without AI use and storage, a
+  year's bill as a twelfth), trial to paid, and per customer billed and paid this month against
+  the direct cost (`lib/admin/economics.ts`, tested). The direct cost is what the providers
+  charged Rapid Rise for that customer's AI, voice and messages at each call's own rate, through
+  `admin_customer_costs` (`20261210110000`, Rapid Rise only; a farm's own OpenAI key costs us
+  nothing). Suite `admin_customer_costs.sql` (prefix 3a); mutation (count own-key calls) caught.
+  Hosting, the database and email are shared and not split; the page says so.
+- **A health score per business** on `/admin/farms` (`lib/admin/farm-health.ts`, tested): out of
+  100, less for suspended, no vehicles, quiet 7, 14 or 30 days or never used, nobody signed in
+  this week, one person only, no job cards this month; Healthy, Watch or At risk with the
+  biggest reason under it and the rest on hover.
+- **The partner network** (`/admin/partners/network`, linked from `/admin/partners`): each partner
+  with the businesses it works for (active, waiting, with any end date), its documents in 90
+  days, and the businesses with no partner yet (`lib/admin/partner-network.ts`, tested).
+- **Workers on demand** (`docs/ops/WORKERS.md` 3 to 8): morning summary and Monday report
+  (`scripts/ops/business_summary.mjs`, read-only, run once against production: 0 sign-ups, 0
+  payments, 1 API restart and 4 open AI events in the last 7 days), release check, dependency
+  review, support reply drafts (never sent by Claude), backup test.
+- Afrikaans: "kliënt" with its diaeresis in the new strings and in the referral admin lead
+  (the file's spelling).
