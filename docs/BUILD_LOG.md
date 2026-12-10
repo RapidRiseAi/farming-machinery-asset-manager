@@ -7133,3 +7133,39 @@ What the founder approved on 9 December and was still owed, built:
   review, support reply drafts (never sent by Claude), backup test.
 - Afrikaans: "kliënt" with its diaeresis in the new strings and in the referral admin lead
   (the file's spelling).
+- **Released `ae90515a`** (lane `4c69d891`; `20261210110000` applied, probe true; CI `48507750246`;
+  Vercel `rdtvllphl` Ready; error log empty). Before release, every read the new admin pages make
+  ran on production as the real Rapid Rise admin with two-step inside a rolled-back transaction:
+  all ok (`admin_customer_costs` after it was applied; a farm owner refused, 42501). Signed out,
+  `/admin`, `/admin/economics`, `/admin/partners/network` and `/admin/farms` redirect to `/login`.
+  The admin pages need two-step, so no browser opened them: the founder's to look at.
+
+## 10 December 2026 (late afternoon): the pre-launch audits
+
+The three audits the 11 November run left unfinished (`docs/LAUNCH_CHECKLIST.md`).
+
+- **Database functions any signed-in person can call** (`docs/audits/2026-12-10-security-definer-functions.md`):
+  140 SECURITY DEFINER functions in `public` on PRODUCTION, none callable by `anon`. Every one
+  checks its caller (Rapid Rise only with two-step, membership or role on the business it acts
+  on, or the caller's own rows); those taking a business and a record tie the record to that
+  business. No change needed. Found on the way: `app.require_open_farm` reads like an access check
+  but is the payment gate (true for a caller with no access), and `app.whatsapp_scope` is true for
+  any call not from WhatsApp; 26 functions rely on domain helpers instead, each read. New suite
+  `definer_guard_sweep.sql` fails on a callable definer function whose body names no recognised
+  check; mutation (an unguarded function in a throwaway migration) caught. CLAUDE.md rule added.
+- **What the Android WebView needs** (`docs/ANDROID.md`): camera and files, microphone, location,
+  downloads and printing (the app's own plugin since 1.2.0), links and the online flag are handled.
+  Open: native push (Firebase, the founder's decision), App Links (`assetlinks.json` needs the Play
+  signing key), real-phone tests. The "downloads untested" line is superseded.
+- **"Not yet" in the docs against the code**: the 12 September status checklist's "What's left"
+  had shipped almost entirely; a note supersedes it (kept as written). SECURITY.md's "from where
+  is not on the audit trail" is superseded by 0510. The B7 follow-ups (export in memory, accounting
+  sums in the page) were already done (20261120110000, 20261119140000). The app's own wording
+  promises nothing it does not do, beyond staff chat, which says it is not yet available.
+- **The marketing posts** (founder, 26 images): checked claim by claim against the code and
+  production settings and reported to the founder. Not true for customers today: reading a
+  photographed document, questions about manuals, WhatsApp photos, voice notes and documents
+  (feature flags off; `whatsapp_links` empty), staff chat (1 business), following the route (map in
+  testing, no tracking provider); the AI has made no call on production in 30 days (open
+  `gateway_auth` and `low_credit` events from October). Every post's website button is empty, and
+  the advertised WhatsApp number is not in `/admin/support/settings` (phone and WhatsApp null).

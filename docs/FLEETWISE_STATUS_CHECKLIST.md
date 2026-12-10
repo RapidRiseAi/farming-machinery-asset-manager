@@ -175,6 +175,8 @@ These were introduced by `FLEETWISE_VOICE_WHATSAPP_BILLING_SPEC.md` and are **no
 
 ## C. What's left (grouped)
 
+> **Superseded on 10 December 2026** (pre-launch audit, "not yet" items against the code). Of the list below, these have shipped and are on production: service kits and the parts catalogue (`service_kits`, `/parts`), multi-site and per-role visibility (`farms.billed_through`, `multi_site` on Complete), POPIA export and erasure (`export_personal_data`, `erase_personal_data`), Sentry (`SENTRY_DSN` set, alerts on), budgets and budget against actual, utilisation and downtime, the AARTO fine workflow, scheduled reports (`/reports/schedules`), QR re-issue, the language switcher, "from where" on the audit trail (0510), the Android app (Capacitor, 1.2.1, test builds; Play publishing waits on the account), and the billing engine (built and running; switching Paystack to its live key is the founder's step). Still open: WhatsApp (text pilot switched on, never run on a real phone; decided for after launch), the voice assistant on a real phone and a paid AI Gateway, DebiCheck (later by decision), and the load test (needs a staging project). The rest of this section is the 12 September picture, kept as it was.
+
 ### Base product, remaining (no providers needed), DO THESE FIRST
 1. **Service kits + parts catalogue** (FR-5.1 P0, 5.2/5.3 P1), *not yet scheduled; the biggest open P0.*
 2. **F7, Multi-site + per-role visibility** (FR-1.5, 2.3, 8.1, 11.3-full)

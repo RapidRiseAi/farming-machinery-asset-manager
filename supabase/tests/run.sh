@@ -387,6 +387,8 @@ echo "==> running customer cost tests (each customer's provider cost at its own 
 pg "$DB" < "$ROOT/supabase/tests/admin_customer_costs.sql"
 echo "==> running app version tests (the service key only, Rapid Rise sets it, versions and link checked)"
 pg "$DB" < "$ROOT/supabase/tests/native_app_releases.sql"
+echo "==> running definer guard sweep (every callable SECURITY DEFINER function checks its caller)"
+pg "$DB" < "$ROOT/supabase/tests/definer_guard_sweep.sql"
 echo "==> running final isolation tests (catalogue: row security, anon, read policies, pinned search paths; people against the new tables; switched-off sessions; scenarios 37 and 38)"
 pg "$DB" < "$ROOT/supabase/tests/final_isolation.sql"
 echo "==> OK"

@@ -213,7 +213,7 @@ Order: correctness and security first, then load, then product.
       account again on 2026-10-27, neither is set (nor `AI_ALERT_EMAIL`,
       `SUPPORT_WEBHOOK_URL`, `AI_KEY_SECRET`), so every report reaches only Vercel's log
       stream.
-- [ ] **Follow-ups from B7:** the farm export is one in-memory JSON response (a very large
+- [x] **Follow-ups from B7:** (DONE, checked 2026-12-10: the JSON export streams, and the complete export is a job of numbered ZIP parts, 20261120110000; the accounting totals are summed in SQL, 20261119140000.) The farm export is one in-memory JSON response (a very large
       farm could pass a function's response limit: stream it or split it); the accounting
       summary sums journal lines in the page (move it into SQL). (The five SQL suites CI's
       `run.sh` skipped run there since 2026-10-27.)
@@ -374,9 +374,10 @@ the app.
       up": the three repository secrets in `docs/BACKUP.md` 2.3 are not set. Until they are,
       uploaded photos and documents have no copy outside Supabase.
 - [ ] **Still to audit before launch** (the 11 November audit run was cut short by usage
-      limits): the 85 SECURITY DEFINER functions any signed-in person can call, each read for
-      its own membership check; what an Android WebView will need (web push, deep links,
-      camera, geolocation); the few remaining "not yet" items in the docs against the code.
+      limits): DONE 2026-12-10, the SECURITY DEFINER functions any signed-in person can call
+      (140 on production, each checks its caller; `docs/audits/2026-12-10-security-definer-functions.md`,
+      kept by `definer_guard_sweep.sql`); DONE 2026-12-10, what an Android WebView will need (docs/ANDROID.md "Audit of what the WebView needs": open only native push, App Links after the Play account, real-phone tests) (web push, deep links,
+      camera, geolocation); DONE 2026-12-10, the few remaining "not yet" items in the docs against the code (the status checklist and SECURITY.md carry notes that supersede the stale lines; the app's own wording promises nothing it does not do, beyond staff chat, which says it is not yet available).
 
 ### Founder decisions (2026-10-13)
 

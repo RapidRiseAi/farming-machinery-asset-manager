@@ -606,7 +606,7 @@ phones and the combined A2 lifecycle. Local evidence and remaining limitations a
 - Assistant turns have an atomic per-user database limit and Speech-token requests have
   a bounded per-instance limit. A product-wide distributed WAF/rate-limit policy beyond
   Vercel/Supabase defaults is not yet custom-built.
-- "From where" (IP/device) is not yet on the audit trail (FR-1.4 partial).
+- "From where" (IP/device) is not yet on the audit trail (FR-1.4 partial). (Superseded: `0510_accounting_export_and_audit_location.sql` records the request IP and user agent with each change.)
 - The **public API is application-enforced, not policy-enforced** (§5b). Its correctness
   rests on every route going through `apiSelect` rather than on the database refusing. Treat
   any query under `src/app/api/v1/**` that bypasses the chokepoint as a defect.
