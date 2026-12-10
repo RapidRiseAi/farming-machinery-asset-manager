@@ -9,6 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getVapidConfig, sendWebPush } from "./webpush";
 import { validateWebPushSubscription } from "./subscription-validation";
 import { formatNotification, notificationTitle, notificationUrl } from "@/lib/notifications/format";
+import { isNudgeTemplate } from "@/lib/nudges";
 import type { Locale, Lang } from "@/lib/i18n";
 
 type NotifRow = {
@@ -141,7 +142,8 @@ export async function deliverPush(
       continue;
     }
     const user = n.user_id ? users.get(n.user_id) : undefined;
-    const subs = user?.notify_push ? subsByUser.get(user.id) ?? [] : [];
+    // Tips from FLEETWISE are in the app and by email only, never a buzz in the pocket.
+    const subs = user?.notify_push && !isNudgeTemplate(n.template) ? subsByUser.get(user.id) ?? [] : [];
     let terminal = true;
     const acknowledged = new Set(n.delivered_subscription_ids ?? []);
     for (const sub of subs) {

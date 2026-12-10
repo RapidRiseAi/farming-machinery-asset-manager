@@ -199,8 +199,10 @@ declare
     -- reading your own referral link changes nothing, and a stopped business may still share it
     -- (20261210100000)
     'my_referral_link',
+    -- a person turning their own tips from FLEETWISE on or off (20261210120000)
+    'set_nudge_pref',
     -- Rapid Rise staff
-    'admin_customer_costs',
+    'admin_customer_costs', 'admin_nudge_preview',
     'admin_client', 'admin_set_user_active', 'ai_admin_month', 'configure_driver_connection',
     'link_driver_device', 'log_admin_farm_access', 'support_add_note', 'support_assign',
     'support_badge', 'support_holiday_remove', 'support_holiday_set', 'support_mark_emailed',

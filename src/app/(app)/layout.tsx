@@ -397,6 +397,7 @@ export default async function AppLayout({
   const adminAnnouncements: NavItemData = { href: "/admin/announcements", label: t("adminAnnounce.title", locale), icon: "send" };
   const adminEconomics: NavItemData = { href: "/admin/economics", label: t("nav.adminEconomics", locale), icon: "trending" };
   const adminReferrals: NavItemData = { href: "/admin/referrals", label: t("nav.adminReferrals", locale), icon: "percent" };
+  const adminNudges: NavItemData = { href: "/admin/nudges", label: t("nav.adminNudges", locale), icon: "send" };
   const adminIdeas: NavItemData = { href: "/admin/ideas", label: t("adminIdeas.title", locale), icon: "chat", badge: ideasWaiting || undefined };
   const adminFeatures: NavItemData = { href: "/admin/features", label: t("nav.adminFeatures", locale), icon: "settings" };
   const adminEquipmentReviews: NavItemData = { href: "/admin/equipment-reviews", label: t("nav.adminEquipmentReviews", locale), icon: "settings" };
@@ -404,7 +405,7 @@ export default async function AppLayout({
   const adminUsage: NavItemData = { href: "/admin/usage", label: t("nav.adminUsage", locale), icon: "receipt" };
   const adminTemplates: NavItemData = { href: "/admin/templates", label: t("nav.adminTemplates", locale), icon: "documents" };
   const adminAppVersion: NavItemData = { href: "/admin/app-version", label: t("nav.adminAppVersion", locale), icon: "settings" };
-  const rapidRiseItems: NavItemData[] = [adminOverview, adminSupport, adminIdeas, adminAnnouncements, adminReferrals, admin, adminBilling, adminEconomics, adminAi, adminPartners, adminFeatures, adminEquipmentReviews, adminRetention, adminUsage, adminTemplates, adminDriverIntegrations, adminAppVersion, adminSecurity];
+  const rapidRiseItems: NavItemData[] = [adminOverview, adminSupport, adminIdeas, adminAnnouncements, adminNudges, adminReferrals, admin, adminBilling, adminEconomics, adminAi, adminPartners, adminFeatures, adminEquipmentReviews, adminRetention, adminUsage, adminTemplates, adminDriverIntegrations, adminAppVersion, adminSecurity];
   // Reached from the account menu and the palette, not listed in the sidebar: the menu
   // on the row that names you is where people look for their own account.
   const yourAccount: NavItemData = { href: "/account", label: t("nav.account", locale), icon: "settings" };

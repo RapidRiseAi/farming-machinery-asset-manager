@@ -15,6 +15,10 @@ import "server-only";
  * already honoured upstream, `deliver_after` is set at enqueue, and the claim will not
  * pick a row up before it.
  *
+ * TIPS FROM FLEETWISE (customer nudges, 20261210120000) follow `users.notify_nudges` instead of
+ * `notify_email`: they exist for the owner who has stopped opening the app, so they are emailed
+ * unless that person turned tips off, and their footer link stops tips only.
+ *
  * WHAT IT WILL NOT PUT IN AN EMAIL
  * Money. An alert about a completed job or an invoice carries amounts, an inbox is not the
  * authenticated app, and the recipient may have lost cost access since it was queued. Those
@@ -29,6 +33,7 @@ import { unsubscribeHeaders, unsubscribeLinks } from "@/lib/email/unsubscribe";
 import { formatNotification, notificationTitle, notificationUrl } from "@/lib/notifications/format";
 import { t, type Lang, type Locale } from "@/lib/i18n";
 import { APP_NAME, siteUrl } from "@/lib/env";
+import { isNudgeTemplate } from "@/lib/nudges";
 
 type NotifRow = {
   id: string;
@@ -37,7 +42,9 @@ type NotifRow = {
   template: string;
   payload: Record<string, unknown> | null;
 };
-type UserRow = { id: string; notify_email: boolean; language: Locale; email: string | null; name: string | null };
+type UserRow = {
+  id: string; notify_email: boolean; notify_nudges: boolean; language: Locale; email: string | null; name: string | null;
+};
 
 export type EmailDeliverResult = {
   ok: boolean;
@@ -127,7 +134,7 @@ export async function deliverNotificationEmail(
   let machineNames: Map<string, string>;
   try {
     const [usersRes, machinesRes] = await Promise.all([
-      supabase.from("users").select("id, notify_email, language, email, name")
+      supabase.from("users").select("id, notify_email, notify_nudges, language, email, name")
         .is("deleted_at", null).eq("active", true).in("id", userIds),
       machineIds.length
         ? supabase.from("machines").select("id, name").in("id", machineIds)
@@ -161,7 +168,8 @@ export async function deliverNotificationEmail(
       await finish(n, true);
       continue;
     }
-    if (!user || !user.notify_email || !address) {
+    const tip = isNudgeTemplate(n.template);
+    if (!user || !(tip ? user.notify_nudges : user.notify_email) || !address) {
       result.skippedRows++;
       await finish(n, true);
       continue;
@@ -175,15 +183,15 @@ export async function deliverNotificationEmail(
       ? t("notifyEmail.financialBody", locale)
       : formatNotification(n.template, n.payload ?? {}, locale, machineName);
     const openLabel = t("notifyEmail.open", locale);
-    const why = t("notifyEmail.why", locale);
+    const why = t(tip ? "notifyEmail.whyNudge" : "notifyEmail.why", locale);
     // No NEXT_PUBLIC_SITE_URL means no honest absolute link. The alert still goes; a
     // half-built URL in somebody's inbox would be worse than none.
     const base = siteUrl();
     const link = base ? `${base}${notificationUrl(n.template, n.payload ?? {})}` : null;
     // One click to stop these, signed for this person (lib/email/unsubscribe.ts): a footer
     // link to a page that asks first, and the headers a mail app's own button posts to.
-    const off = base ? unsubscribeLinks(base, user.id) : null;
-    const offLabel = t("notifyEmail.unsubscribe", locale);
+    const off = base ? unsubscribeLinks(base, user.id, tip ? "tips" : "alerts") : null;
+    const offLabel = t(tip ? "notifyEmail.unsubscribeNudge" : "notifyEmail.unsubscribe", locale);
 
     const text = [
       title, "", body, ...(link ? ["", `${openLabel}: ${link}`] : []), "", why,

@@ -1359,6 +1359,9 @@ declare
     'billing_latest_period_invoice','billing_latest_period_paid',
     -- 20261105100000: Rapid Rise opens a quoted customer's subscription and first invoice.
     'admin_open_subscription',
+    -- 20261210120000: who is due a tip tonight reads a trial's end date. Granted to nobody, reached
+    -- through app.enqueue_customer_nudges (the nightly wrapper) and Rapid Rise's preview.
+    'customer_nudge_candidates',
     -- Support tickets (20260912160000). `support_ticket_evidence` reads five billing
     -- tables and builds an object that LEAVES THE BUILDING, it is posted to the support
     -- dashboard, so it is the most sensitive function in this list. Granted to nobody at

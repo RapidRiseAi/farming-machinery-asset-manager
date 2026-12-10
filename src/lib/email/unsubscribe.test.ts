@@ -142,3 +142,18 @@ test("switching off writes notify_email = false for that person only, and report
   assert.deepEqual(writes, [{ table: "users", values: { notify_email: false }, column: "id", value: ALICE }]);
   assert.deepEqual(await turnOffAlertEmails(client({ message: "down" }), ALICE), { ok: false });
 });
+
+test("a tips link is its own kind: signed for tips, carried as k=tips, useless for alerts", () => {
+  withEnv({ SUPABASE_SERVICE_ROLE_KEY: SERVICE_KEY }, () => {
+    const tips = unsubscribeSignature(ALICE, "tips") as string;
+    assert.ok(tips);
+    assert.notEqual(tips, unsubscribeSignature(ALICE));
+    assert.equal(verifyUnsubscribe(ALICE, tips, "tips"), true);
+    assert.equal(verifyUnsubscribe(ALICE, tips), false);
+    assert.equal(verifyUnsubscribe(ALICE, unsubscribeSignature(ALICE), "tips"), false);
+    const links = unsubscribeLinks("https://app.fleetwise.test", ALICE, "tips");
+    assert.match(links?.page ?? "", /&k=tips$/);
+    assert.match(links?.oneClick ?? "", /&k=tips$/);
+    assert.doesNotMatch(unsubscribeLinks("https://app.fleetwise.test", ALICE)?.page ?? "", /k=/);
+  });
+});

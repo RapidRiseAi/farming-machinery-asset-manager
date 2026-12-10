@@ -40,6 +40,7 @@ import {
  *                                         interest and lease costs booked (idempotent)
  *  12c. cron_enqueue_asset_finance_reminders, instalments and contract dates coming up
  *  13. cron_enqueue_weekly_digest        , Monday to Wednesday, once a week per business (Africa/Johannesburg)
+ *  13b. cron_enqueue_customer_nudges    , Tips from FLEETWISE to owners, at most one a week (20261210120000)
  *  14. scheduled report delivery         , emailed report schedules now due (0506)
  *  15. push delivery                     , Web Push for the freshly-queued rows (F6)
  *  16. email delivery                    , the same alerts by email, for whoever asked
@@ -198,6 +199,10 @@ export async function GET(request: Request) {
   } else {
     steps["weekly_digest"] = "skipped (not Monday to Wednesday SAST)";
   }
+
+  // Tips from FLEETWISE (20261210120000): at most one a week per business, to its owners, for
+  // the kinds Rapid Rise has switched on (/admin/features). Before delivery, so they go tonight.
+  await run("customer_nudges", "cron_enqueue_customer_nudges");
 
   // Claim, build and email report periods after the night's recalculations and recurring
   // entries, so every attachment reflects the same final state a person sees in /reports.

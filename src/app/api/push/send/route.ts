@@ -20,11 +20,15 @@ const BUDGET_MS = 40_000;
  * remains (src/lib/notifications/drain-delivery.ts). One pass a run was 25 a minute at most.
  */
 async function handle(request: Request) {
-  const secret = process.env.CRON_SECRET;
   const authHeader = request.headers.get("authorization");
   // Constant-time, as on every other scheduled route: a plain comparison stops at the first wrong
   // byte, so the time a refusal takes says how much of a guessed token was right (A6).
-  if (!bearerMatches(authHeader, secret)) {
+  // The database's every-minute scheduler (20261210130000) calls with the secret it already holds
+  // for the WhatsApp worker, so it is accepted here as well as CRON_SECRET; both are checked, so
+  // the time taken does not say which one was nearly right.
+  const byCron = bearerMatches(authHeader, process.env.CRON_SECRET);
+  const byScheduler = bearerMatches(authHeader, process.env.WHATSAPP_CRON_SECRET);
+  if (!byCron && !byScheduler) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
   const supabase = createServiceClient();

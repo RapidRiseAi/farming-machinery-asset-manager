@@ -93,6 +93,7 @@ type AccountRow = {
   notify_inapp: boolean | null;
   notify_push: boolean | null;
   notify_email: boolean | null;
+  notify_nudges: boolean | null;
   quiet_hours_start: number | null;
   quiet_hours_end: number | null;
 };
@@ -119,7 +120,7 @@ export default async function AccountPage({
   const [accountRes, farmRes, { plan }, store] = await Promise.all([
     supabase
       .from("users")
-      .select("email_verified_at, notify_inapp, notify_push, notify_email, quiet_hours_start, quiet_hours_end")
+      .select("email_verified_at, notify_inapp, notify_push, notify_email, notify_nudges, quiet_hours_start, quiet_hours_end")
       .eq("id", profile.id)
       .maybeSingle(),
     profile.farm_id
@@ -137,9 +138,11 @@ export default async function AccountPage({
     inapp: row?.notify_inapp ?? true,
     push: row?.notify_push ?? true,
     email: row?.notify_email ?? false,
+    nudges: row?.notify_nudges ?? true,
     quietStart: row?.quiet_hours_start ?? null,
     quietEnd: row?.quiet_hours_end ?? null,
   };
+  const isOwner = profile.role === "owner";
   const farm = ((farmData as { settings: Record<string, unknown> | null } | null)?.settings ?? {}) as Record<
     string,
     unknown
@@ -495,6 +498,19 @@ export default async function AccountPage({
                       label={t("prefs.email", locale)}
                       hint={t("prefs.emailHint", locale)}
                     />
+                    {/* Tips from FLEETWISE go to owners only (20261210120000). */}
+                    {isOwner ? (
+                      <>
+                        <input type="hidden" name="nudges_shown" value="1" />
+                        <Checkbox
+                          id="notify_nudges"
+                          name="notify_nudges"
+                          defaultChecked={prefs.nudges}
+                          label={t("prefs.nudges", locale)}
+                          hint={t("prefs.nudgesHint", locale)}
+                        />
+                      </>
+                    ) : null}
                   </fieldset>
                   <fieldset className="flex flex-col gap-2">
                     <legend className="text-sm font-semibold text-sand-800">{t("prefs.quietHours", locale)}</legend>
@@ -520,6 +536,7 @@ export default async function AccountPage({
           <Fact label={t("account.inApp", locale)} value={onOff(prefs.inapp)} muted={!prefs.inapp} />
           <Fact label={t("account.push", locale)} value={onOff(prefs.push)} muted={!prefs.push} />
           <Fact label={t("account.email", locale)} value={onOff(prefs.email)} muted={!prefs.email} />
+          {isOwner ? <Fact label={t("account.tips", locale)} value={onOff(prefs.nudges)} muted={!prefs.nudges} /> : null}
           <Fact
             label={t("prefs.quietHours", locale)}
             value={
