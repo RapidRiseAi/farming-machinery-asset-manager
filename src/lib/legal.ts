@@ -42,7 +42,7 @@
  */
 
 /** The wording currently live. Recorded against every sign-up that accepts it. */
-export const TERMS_VERSION = "2026-12-09";
+export const TERMS_VERSION = "2026-12-10";
 
 export const COMPANY = {
   legalName: "Rapid Rise AI (Pty) Ltd",
@@ -89,6 +89,7 @@ export const TERMS: Clause[] = [
       "Paid AI help, voice and paid WhatsApp messages share one monthly limit for your whole business, across all its sites, and your owner chooses it under Settings, AI and voice. Until a limit is chosen nothing paid runs, and a limit of R0 means no paid help. Owners can also set a lower limit for each person. Owners are told when 80% of the limit is used and when it is reached; at the limit paid help pauses until the next month or until the limit is raised, and everything else keeps working. The month starts at midnight South African time on the 1st, for monthly and yearly plans alike. Until you have paid us for the first time a lower starting cap applies.",
       "Once your owner has accepted it, WhatsApp messages that Meta charges us for are charged at what they cost us plus a markup, within the same monthly limit. Messages Meta does not charge for cost nothing.",
       "The files you attach share one storage allowance for your whole business: at least 2 GB, plus 100 MB for each full space and 25 MB for each equipment space. Extra storage is R49 a month for each 10 GB, charged monthly also with yearly plans, and only after your owner accepts it or switches on automatic extra storage with a monthly limit. When storage is full, new attachments pause and everything else keeps working; nothing is deleted. Viewing and downloading your files is not charged.",
+      "If a business signs up through your referral link (Refer a business) and pays its first bill, you get 10% off one of your regular bills. Each such business earns one reward; rewards are used one per bill, oldest first, on the plan price after any discount you already have, and never on AI use, WhatsApp messages or storage. A business referring itself or its own people, or a test account, does not count. A partner business keeps its rewards until FLEETWISE bills it.",
       "You pay by card through Paystack. Your card details go to Paystack and never reach our servers; we keep only the last four digits and the card’s expiry, so you can tell which card is on file.",
       "The subscription renews automatically at the end of each period, for the same plan and the same number of vehicle slots, until you cancel. We email a receipt for every payment.",
     ],
@@ -261,6 +262,7 @@ export const PRIVACY: Clause[] = [
       "Supabase's sign-in cookies (their names start with sb- and contain auth-token) keep you signed in, and are removed when you sign out.",
       "fw_farm remembers which business you are working in, until you sign out. fw_lang remembers the language you chose, and fw_start and fw_tabs your start page and the shortcuts in your phone's bottom bar; those three are kept for a year.",
       "fw_qr_name remembers, on that phone and only on a vehicle's QR code pages, the name a person typed when reporting from it, for a year. Leaving the name empty forgets it.",
+      "fw_ref remembers, for 90 days, whose referral link brought you to FLEETWISE, so that signing up through it can be counted for them; it goes when you sign up. They are told that a business joined and whether it paid, never which business.",
       "Two last only minutes: fw_partner_link (ten minutes) holds a contractor's new access link so it can be shown once, and fw_join_sent (fifteen minutes) holds the email address typed on a contractor's join page, so only that person sees where the sign-in link went. fw_support_farm is used only by Rapid Rise's staff, for up to an hour, while they support a business.",
       "Your browser's own storage, on that device only, keeps your theme and text size, which menu groups are open, the filters and views you last used, the guided tour's progress, drafts you have not saved yet, copies of pages for use without signal, and anything captured offline that is waiting to be sent, including a voice note recorded offline, for seven days at most.",
     ],

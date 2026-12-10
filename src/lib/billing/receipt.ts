@@ -104,6 +104,7 @@ type InvoiceRow = {
   kind: string;
   discount_cents: number;
   discount_label: string | null;
+  referral_discount_cents: number | null;
   ai_usage_ex_vat_cents: number;
   ai_usage_incl_cents: number;
   ai_usage_from: string | null;
@@ -159,7 +160,7 @@ export async function loadReceipt(
         "id, farm_id, invoice_ref, period_start, period_end, plan, asset_count, " +
           "unit_price_incl_cents, months_charged, subtotal_ex_vat_cents, vat_cents, " +
           "total_incl_cents, vat_rate_bps, seller_snapshot, bill_to_snapshot, " +
-          "due_on, amount_paid_cents, kind, discount_cents, discount_label, " +
+          "due_on, amount_paid_cents, kind, discount_cents, discount_label, referral_discount_cents, " +
           "ai_usage_ex_vat_cents, ai_usage_incl_cents, ai_usage_from, ai_usage_to, ai_usage_people",
       )
       .eq("id", invoiceId)
@@ -257,6 +258,7 @@ export async function loadReceipt(
     discount: Number(inv.discount_cents) > 0
       ? { cents: Number(inv.discount_cents), label: str(inv.discount_label) }
       : null,
+    referralCents: Number(inv.referral_discount_cents ?? 0),
     aiUsage: Number(inv.ai_usage_incl_cents) > 0 && inv.ai_usage_from && inv.ai_usage_to
       ? {
           inclCents: Number(inv.ai_usage_incl_cents),

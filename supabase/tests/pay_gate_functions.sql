@@ -196,6 +196,9 @@ declare
     -- telling Rapid Rise what is not working, as a stopped business can still ask for help
     -- (20261209200000)
     'send_feedback',
+    -- reading your own referral link changes nothing, and a stopped business may still share it
+    -- (20261210100000)
+    'my_referral_link',
     -- Rapid Rise staff
     'admin_client', 'admin_set_user_active', 'ai_admin_month', 'configure_driver_connection',
     'link_driver_device', 'log_admin_farm_access', 'support_add_note', 'support_assign',

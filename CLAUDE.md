@@ -74,7 +74,12 @@ Supabase auth shim, applies every migration in order, then runs the RLS isolatio
 
 ## Current state
 
-**Release update, 2026-12-09 (night):** production is `9d39505` (CI `48352234655` green), every
+**Release update, 2026-12-10:** production is `4a408e46` (CI `48498033607` green), every
+migration through `20261210090000` applied: view as a customer (look-only support visits, a
+read-only partner view, the privacy notice says so), filling in a checklist from Checklists and
+the driver home, and a screenshot with an idea. Details: `docs/BUILD_LOG.md`, "10 December 2026".
+
+**Release update, 2026-12-09 (night):** production was `9d39505` (CI `48352234655` green), every
 migration through `20261209240000` applied: ideas and problems (`/ideas`, `/admin/ideas`), truthful
 admin activity and sign-in figures, the business and system health on the admin home,
 announcements (`/admin/announcements`, `/whats-new`), `/admin/security`; workers run only when the

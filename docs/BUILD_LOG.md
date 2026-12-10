@@ -7054,3 +7054,39 @@ Two things the founder found on the live site.
   `ideas_and_problems.sql` section (h); mutation (drop the own-folder check) caught.
 - **Referrals** (the founder's yes of 9 Dec) are built in the database but held back from this
   release; their migration is renumbered after this one.
+- **Released `4a408e46`** (lane `551109c1`; `20261210090000` applied, probe true; CI
+  `48498033607`; Vercel `6404xd9p7` Ready; error log empty). Live at 390px: `/checklists` shows
+  Fill in a checklist, Fill in on the 4 templates with fields, and Recently filled in; the picker
+  lists 13 vehicles (3 for "Daily pre-use inspection", one type) and opens the form; the test
+  driver's home has 4 cards and 3 Checklist buttons (one vehicle has no fitting template); the test
+  owner sent "Test from Claude: idea with a screenshot" with a 68 244-byte PNG, listed with View
+  screenshot, and the signed link returned 200 image/png with the same bytes. Nothing wider than
+  the phone.
+
+## 10 December 2026: referrals
+
+- **The founder's yes of 9 December**: "a link, just like I have for my RapidRise AI referral
+  program ... any customer who signs up should be able to refer us ... to save 10% on their next
+  bill". Built (`20261210100000`):
+  - every business has one link, `/r/<code>`, made the first time it is asked for
+    (`my_referral_link`): a farm's owners and managers share their billing root's, a partner's
+    people the partner's;
+  - opening it counts the visit (`referral_open`, service role) and sets `fw_ref` for 90 days;
+    signing up within that time records the new business against the link (`record_referral`,
+    service role), void when it is the referrer itself, its own people, or a test account;
+  - the reward is earned when the new business pays its first bill (a trigger on
+    `billing_payments`), not at sign-up: one credit of 10% off one regular bill, taken in
+    `app.billing_derive_invoice_totals` after the standing discount, never off AI use or storage,
+    frozen with the issued bill, given back if the bill is voided; a partner keeps its credits
+    until partners are billed;
+  - the referrer sees that a business joined and whether it paid, never which (`/refer`: link,
+    copy, WhatsApp, email, QR, counts, rules); Rapid Rise sees everything (`/admin/referrals`);
+  - `/billing` shows a waiting reward on the next charge (`estimateNextCharge` mirrors the SQL by
+    name, `referralDiscountCents`, pinned to the suite's R1 000 / R200 / R80 / R720 case), and the
+    bill PDF has a Referral reward row;
+  - the terms say so under What it costs; the privacy notice and `docs/POPIA.md` name `fw_ref`;
+    `TERMS_VERSION` 2026-12-10 (recorded for new sign-ups).
+- Suite `referrals.sql` (prefixes d5, d6); mutations caught: the reward taken before the standing
+  discount, and a business referring itself counted. Sweeps pass with it: pay gate (and
+  `my_referral_link` open, as reading your own link changes nothing), isolation, test fence,
+  billing lockdown, deploy compatibility.

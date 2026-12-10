@@ -1,6 +1,6 @@
 "use server";
 
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { PLANS, BILLING_PERIODS, billedSlots, perVehiclePeriodCents, type Plan } from "@/lib/entitlements";
@@ -14,6 +14,7 @@ import { deviceLocale } from "@/lib/locale";
 import { TERMS_VERSION } from "@/lib/legal";
 import { captureError } from "@/lib/observability";
 import { checkTurnstile } from "@/lib/security/turnstile";
+import { REFERRAL_COOKIE, referralCode } from "@/lib/referrals";
 import type { BillingPeriod } from "@/lib/entitlements";
 
 // The most full spaces somebody may buy on the public form (decision 39): more is a capacity
@@ -218,6 +219,18 @@ export async function signUp(formData: FormData): Promise<void> {
     ? { error: ownerError }
     : await svc.from("farms").update({ company_type: companyType }).eq("id", (owner as { farm_id: string }).farm_id);
   if (typeError) captureError(typeError, { where: "signup:company-type", extra: { userId } });
+
+  // Came through a referral link (20261210100000)? Record it against the new business. The
+  // database decides whether it counts (not a test account, not the referrer itself); a
+  // failure is reported and never stands in the way of the sign-up.
+  const jar = await cookies();
+  const ref = referralCode(jar.get(REFERRAL_COOKIE)?.value);
+  const newFarm = ownerError ? null : ((owner as { farm_id: string | null } | null)?.farm_id ?? null);
+  if (ref && newFarm) {
+    const { error: refError } = await svc.rpc("record_referral", { p_code: ref, p_farm: newFarm });
+    if (refError) captureError(refError, { where: "signup:referral", extra: { userId } });
+  }
+  if (jar.get(REFERRAL_COOKIE)) jar.delete(REFERRAL_COOKIE);
 
   // What they agreed to, and when. Written after the farm exists because the user row is
   // created by `billing_create_pending_signup`, and deliberately NOT backfilled onto
