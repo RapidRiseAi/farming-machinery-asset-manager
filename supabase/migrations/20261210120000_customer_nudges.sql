@@ -178,8 +178,9 @@ language sql stable security definer set search_path = public, pg_temp as $$
      and (p_any_switch or app.nudge_on(e.id, e.kind))
    order by e.id, e.rank;
 $$;
-revoke execute on function app.customer_nudge_candidates(boolean) from public, anon, authenticated;
-grant execute on function app.customer_nudge_candidates(boolean) to service_role;
+-- It reads billing_subscriptions (the trial), so it sits under billing_subscription.sql's lockdown:
+-- executable by nobody, reached only through enqueue_customer_nudges and admin_nudge_preview.
+revoke execute on function app.customer_nudge_candidates(boolean) from public, anon, authenticated, service_role;
 
 -- == Sending them (the nightly run) ================================================
 -- Returns how many businesses were nudged. One business at a time under a lock, so two runs that
