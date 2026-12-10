@@ -21,6 +21,9 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PlusIcon } from "@/components/ui/icons";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { num } from "@/lib/format";
+import { farmHealth, type HealthLevel } from "@/lib/admin/farm-health";
+
+const HEALTH_TONE: Record<HealthLevel, "ok" | "warning" | "danger"> = { healthy: "ok", watch: "warning", risk: "danger" };
 
 type FarmRow = { id: string; name: string; plan: string; status: string; created_at: string; is_test: boolean };
 
@@ -175,6 +178,7 @@ export default async function AdminFarmsPage({
                 <Th className="text-right">Jobs (mo)</Th>
                 <Th className="text-right">Signed in (7 days)</Th>
                 <Th className="text-right">Last seen</Th>
+                <Th>{t("adminHealth.title", locale)}</Th>
               </Tr>
             </Thead>
             <Tbody>
@@ -183,6 +187,16 @@ export default async function AdminFarmsPage({
                 const d = daysAgo(last);
                 const stale = d != null && d >= 14;
                 const look = statusLook(f.status);
+                const signIns = signInsBy.get(f.id);
+                const health = farmHealth({
+                  status: f.status,
+                  machines: machinesBy.get(f.id) ?? 0,
+                  people: signIns?.people ?? 0,
+                  signedIn7d: signIns?.signed_in_7d ?? 0,
+                  jobsThisMonth: jobsThisMonthBy.get(f.id) ?? 0,
+                  daysQuiet: d,
+                });
+                const why = health ? health.reasons.map((r) => t(`adminHealth.reason.${r}`, locale)) : [];
                 return (
                   <Tr key={f.id}>
                     <Td className="font-medium">
@@ -200,6 +214,16 @@ export default async function AdminFarmsPage({
                     <Td className={`text-right tnum ${stale ? "font-medium text-status-overdue" : "text-sand-600"}`}>
                       {last ? <DateText value={last} locale="en" format="relative" /> : "-"}
                       {stale ? <span className="block text-xs">Quiet for 2 weeks</span> : null}
+                    </Td>
+                    <Td title={why.join("; ") || undefined}>
+                      {health ? (
+                        <>
+                          <Badge tone={HEALTH_TONE[health.level]}>{`${t(`adminHealth.level.${health.level}`, locale)} ${health.score}`}</Badge>
+                          {why[0] ? <span className="block text-xs text-sand-500">{why[0]}</span> : null}
+                        </>
+                      ) : (
+                        "-"
+                      )}
                     </Td>
                   </Tr>
                 );

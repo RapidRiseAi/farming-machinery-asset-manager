@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { buttonVariants } from "@/components/ui/button";
 import { requireRole } from "@/lib/auth";
 import { errorMessage } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/server";
@@ -280,6 +281,11 @@ export default async function AdminPartnersPage({
       <PageHeader
         title="Partners"
         lead="Which product each partner is on. Changing it records the product; nothing here charges anyone."
+        actions={
+          <Link href="/admin/partners/network" className={buttonVariants({ variant: "secondary" })}>
+            {t("adminNetwork.title", locale)}
+          </Link>
+        }
       />
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
       <Flash tone="success" message={sp.saved ? t("ui.saved", locale) : undefined} />
