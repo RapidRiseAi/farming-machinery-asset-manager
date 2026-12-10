@@ -20,7 +20,7 @@ import { Flash } from "@/components/ui/flash";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { JoinPromo } from "@/components/join-promo";
 import { sendFromClientPage } from "./actions";
-import { ClientFileInput } from "./file-input";
+import { PhotoFileInput } from "@/components/ui/photo-file-input";
 import { MB } from "@/lib/limits";
 
 const UPLOAD_SIZE = `${CLIENT_UPLOAD_MAX_BYTES / MB} MB`;
@@ -261,7 +261,7 @@ export default async function ClientPage({
             <Textarea id="body" name="body" rows={4} maxLength={4000} />
           </Field>
           <Field label={t("clientView.file", locale)} hint={t("clientView.fileHint", locale).replace("{size}", UPLOAD_SIZE)} htmlFor="file">
-            <ClientFileInput id="file" name="file" maxBytes={CLIENT_UPLOAD_MAX_BYTES} tooBigLabel={t("clientView.badFile", locale).replace("{size}", UPLOAD_SIZE)} preparingLabel={t("clientView.preparingPhoto", locale)} />
+            <PhotoFileInput id="file" name="file" maxBytes={CLIENT_UPLOAD_MAX_BYTES} tooBigLabel={t("clientView.badFile", locale).replace("{size}", UPLOAD_SIZE)} preparingLabel={t("clientView.preparingPhoto", locale)} />
           </Field>
           <Field label={t("clientView.yourName", locale)} htmlFor="sender_name">
             <Input id="sender_name" name="sender_name" maxLength={120} autoComplete="name" />

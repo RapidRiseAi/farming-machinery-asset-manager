@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { errorMessage } from "@/lib/errors";
-import { requireProfile } from "@/lib/auth";
+import { currentFarmId, requireProfile } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { must } from "@/lib/supabase/must";
 import { t } from "@/lib/i18n";
@@ -14,7 +14,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { buttonVariants } from "@/components/ui/button";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { menuItemClass } from "@/components/ui/menu-item";
-import { CopyIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
+import { ChecklistIcon, CopyIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { deleteChecklistTemplate, duplicateChecklistTemplate } from "./actions";
 import { num, relativeDate } from "@/lib/format";
@@ -29,7 +29,22 @@ type TemplateRow = {
   checklist_template_fields: { id: string }[] | null;
 };
 
+type RecentRow = {
+  id: string;
+  machine_id: string;
+  template_name: string;
+  status: string;
+  completed_at: string | null;
+  created_at: string;
+  machines: { name: string } | { name: string }[] | null;
+};
+
 type SP = { error?: string; saved?: string };
+
+function machineName(r: RecentRow): string {
+  const m = Array.isArray(r.machines) ? r.machines[0] : r.machines;
+  return m?.name ?? "-";
+}
 
 export default async function ChecklistsPage({ searchParams }: { searchParams: Promise<SP> }) {
   const profile = await requireProfile();
@@ -38,16 +53,32 @@ export default async function ChecklistsPage({ searchParams }: { searchParams: P
   const canManageFarm = ["owner", "manager", "mechanic"].includes(profile.role);
   const isAdmin = profile.role === "rr_admin";
   const canCreate = canManageFarm || isAdmin;
+  // Filling one in is for the people who check the vehicles (the same roles as
+  // /machines/[id]/checklists/new). It used to be reachable only from a machine's own page,
+  // and the founder could not find it from here (10 December 2026).
+  const canFill = ["owner", "manager", "mechanic", "workshop", "operator"].includes(profile.role);
 
   const supabase = await createClient();
-  // A failed read would say "no templates yet".
-  const data = must(await supabase
-    .from("checklist_templates")
-    .select("id, farm_id, name, description, machine_type, updated_at, checklist_template_fields!checklist_template_fields_template_fk(id)")
+  const farmId = canFill && profile.role !== "workshop" ? await currentFarmId(profile) : null;
+  let recentQ = supabase
+    .from("checklist_instances")
+    .select("id, machine_id, template_name, status, completed_at, created_at, machines!checklist_instances_machine_fk(name)")
     .is("deleted_at", null)
-    .is("checklist_template_fields.deleted_at", null)
-    .order("name"), "checklists:templates");
-  const templates = (data as TemplateRow[] | null) ?? [];
+    .order("created_at", { ascending: false })
+    .limit(8);
+  if (farmId) recentQ = recentQ.eq("farm_id", farmId);
+  // A failed read would say "no templates yet" (and hide what was filled in).
+  const [tplRes, recentRes] = await Promise.all([
+    supabase
+      .from("checklist_templates")
+      .select("id, farm_id, name, description, machine_type, updated_at, checklist_template_fields!checklist_template_fields_template_fk(id)")
+      .is("deleted_at", null)
+      .is("checklist_template_fields.deleted_at", null)
+      .order("name"),
+    canFill ? recentQ : Promise.resolve({ data: [], error: null }),
+  ]);
+  const templates = (must(tplRes, "checklists:templates") as TemplateRow[] | null) ?? [];
+  const recent = (must(recentRes, "checklists:recent") as RecentRow[] | null) ?? [];
 
   // A global row is editable only by RR admin; a farm row by that farm's crew (RLS also enforces).
   const canEditRow = (tpl: TemplateRow) => (tpl.farm_id == null ? isAdmin : canManageFarm);
@@ -64,17 +95,59 @@ export default async function ChecklistsPage({ searchParams }: { searchParams: P
         infoKey="checklists"
         locale={locale}
         actions={
-          canCreate ? (
-            <Link href="/checklists/new" className={buttonVariants({ variant: "primary" })}>
-              <PlusIcon className="text-lg" />
-              {t("checklists.newTemplate", locale)}
-            </Link>
+          canFill || canCreate ? (
+            <>
+              {canFill ? (
+                <Link href="/checklists/fill" className={buttonVariants({ variant: "primary" })}>
+                  <ChecklistIcon className="text-lg" />
+                  {t("checklists.fillButton", locale)}
+                </Link>
+              ) : null}
+              {canCreate ? (
+                <Link href="/checklists/new" className={buttonVariants({ variant: canFill ? "secondary" : "primary" })}>
+                  <PlusIcon className="text-lg" />
+                  {t("checklists.newTemplate", locale)}
+                </Link>
+              ) : null}
+            </>
           ) : undefined
         }
       />
 
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
       <Flash tone="success" message={sp.saved ? t("ui.saved", locale) : undefined} />
+
+      {recent.length > 0 ? (
+        <section aria-labelledby="checklists-recent" data-span="full">
+          <h2 id="checklists-recent" className="section-mark text-lg font-bold tracking-tight text-ink">
+            {t("checklists.recentTitle", locale)}
+          </h2>
+          <ul className="mt-3 flex flex-col divide-y divide-sand-100 rounded-2xl border border-sand-200 bg-surface px-4">
+            {recent.map((r) => (
+              <li key={r.id}>
+                <Link
+                  href={`/machines/${r.machine_id}/checklists/${r.id}`}
+                  className="focus-ring flex min-h-[56px] items-center gap-3 rounded py-2.5"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium text-sand-900">{r.template_name}</span>
+                    <span className="block truncate text-sm text-sand-500">
+                      {machineName(r)} · {relativeDate(r.completed_at ?? r.created_at, locale)}
+                    </span>
+                  </span>
+                  <Badge tone={r.status === "draft" ? "warning" : "ok"}>
+                    {r.status === "draft" ? t("checklists.statusDraft", locale) : t("checklists.statusCompleted", locale)}
+                  </Badge>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {canFill && recent.length > 0 && templates.length > 0 ? (
+        <h2 className="section-mark text-lg font-bold tracking-tight text-ink">{t("checklists.templatesTitle", locale)}</h2>
+      ) : null}
 
       {templates.length === 0 ? (
         <Card>
@@ -118,6 +191,15 @@ export default async function ChecklistsPage({ searchParams }: { searchParams: P
                       {t("checklists.fieldCount", locale).replace("{n}", num(fieldCount))} ·{" "}
                       {t("checklists.updated", locale)} {relativeDate(tpl.updated_at, locale)}
                     </p>
+                    {canFill && fieldCount > 0 ? (
+                      <Link
+                        href={`/checklists/fill?template=${tpl.id}`}
+                        className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-3" })}
+                      >
+                        <ChecklistIcon />
+                        {t("checklists.fillIn", locale)}
+                      </Link>
+                    ) : null}
                   </div>
                   {/* Every action on this template behind one button, titled with it.
                       These were three loose buttons, one of them 32px tall. */}

@@ -7,9 +7,11 @@ import { errorMessage } from "@/lib/errors";
 import { t } from "@/lib/i18n";
 import { dateTime } from "@/lib/format";
 import { IDEA_STATUSES, ideaStatusTone, isOpenIdea, type IdeaRow } from "@/lib/ideas";
+import { signScreenshots } from "@/lib/ideas-server";
 
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Photo } from "@/components/ui/photo";
 import { Flash } from "@/components/ui/flash";
 import { Fact, FactList } from "@/components/ui/facts";
 import { SelectField, TextareaField } from "@/components/ui/field";
@@ -56,7 +58,7 @@ export default async function AdminIdeasPage({
   const data = must(
     await supabase
       .from("feedback_items")
-      .select("id, user_id, farm_id, workshop_id, kind, title, body, page_path, app_version, status, reply, created_at, decided_at, is_test")
+      .select("id, user_id, farm_id, workshop_id, kind, title, body, page_path, app_version, status, reply, created_at, decided_at, is_test, screenshot_path")
       .is("deleted_at", null)
       .order("created_at", { ascending: false })
       .limit(500),
@@ -70,6 +72,8 @@ export default async function AdminIdeasPage({
   const farmIds = [...new Set(items.map((i) => i.farm_id).filter((x): x is string => !!x))];
   const shopIds = [...new Set(items.map((i) => i.workshop_id).filter((x): x is string => !!x))];
   const ideaIds = items.map((i) => i.id);
+  // The sender's screenshot, signed for an hour (20261210090000).
+  const shotUrls = await signScreenshots(items.map((i) => i.screenshot_path));
   const results = await Promise.all([
     userIds.length ? supabase.from("users").select("id, name, role").in("id", userIds) : Promise.resolve({ data: [], error: null }),
     farmIds.length ? supabase.from("farms").select("id, name").in("id", farmIds) : Promise.resolve({ data: [], error: null }),
@@ -144,6 +148,22 @@ export default async function AdminIdeasPage({
                   </div>
                   <p className="mt-2 text-base font-semibold text-sand-900">{i.title}</p>
                   {i.body ? <p className="mt-1 whitespace-pre-line text-sm text-sand-700">{i.body}</p> : null}
+                  {i.screenshot_path && shotUrls.get(i.screenshot_path) ? (
+                    <a
+                      href={shotUrls.get(i.screenshot_path)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="focus-ring mt-3 block w-full max-w-md overflow-hidden rounded-xl border border-sand-200"
+                    >
+                      <Photo
+                        src={shotUrls.get(i.screenshot_path)}
+                        alt={t("ideas.screenshotView", locale)}
+                        size="detail"
+                        className="aspect-[16/10] w-full"
+                        imgClassName="h-full w-full object-contain"
+                      />
+                    </a>
+                  ) : null}
                   <FactList className="mt-3">
                     <Fact
                       label={t("adminIdeas.from", locale)}

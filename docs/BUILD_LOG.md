@@ -7027,3 +7027,30 @@ accurate to be fixed, and for the business-operations items in the order recomme
 - **POPIA**: the privacy notice gains "When Rapid Rise staff see your records"; the terms say
   so in a line; `TERMS_VERSION` 2026-12-09 (recorded for new sign-ups; existing customers are
   not asked again); `docs/POPIA.md` records the decision. Still needs the lawyer's read.
+
+## 10 December 2026: filling in a checklist, and a screenshot with an idea
+
+Two things the founder found on the live site.
+
+- **"I can only create and edit checklists, I can't find how to fill one in."** Filling one in
+  lived only on a machine's own page and its QR sticker; Checklists listed templates. Now:
+  `/checklists` leads with **Fill in a checklist** (New template beside it), every template with
+  fields has **Fill in**, and **Recently filled in** lists the last eight with their vehicle and
+  state. `/checklists/fill` picks the vehicle (only that type, for a template of one type), then
+  opens the existing form with the template chosen. A driver's card on `/driver` has a
+  **Checklist** button when the checklists module is on and a template fits that vehicle's type
+  (a type-less template fits every one); otherwise no button, rather than one that leads to
+  "there is none". No new tables or policies: the same roles and RLS as the per-machine form.
+- **"There is no attach screenshot option"** on Share an idea or problem. Added
+  (`20261210090000`): one optional picture (JPEG, PNG or WebP, up to 4 MB; a phone photo is made
+  smaller in the browser first, the same field as the client page, now
+  `components/ui/photo-file-input.tsx`). The server checks what the file IS from its first bytes,
+  stores it in a new private bucket `feedback` under `ideas/<sender>/<random>.ext` with the
+  service role, and passes the path to `send_feedback`, which refuses any path outside the
+  sender's own folder and files idea and picture together; a refused send removes the file. The
+  sender sees "View screenshot" under their idea, Rapid Rise sees it in the inbox, both through
+  one-hour signed links. `send_feedback` gained a last argument with a default, replacing the old
+  one in the same transaction, so the live build's six-argument call still resolves. Suite
+  `ideas_and_problems.sql` section (h); mutation (drop the own-folder check) caught.
+- **Referrals** (the founder's yes of 9 Dec) are built in the database but held back from this
+  release; their migration is renumbered after this one.

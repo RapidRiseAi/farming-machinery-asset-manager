@@ -437,6 +437,7 @@ const CODE_KEYS: Record<string, string> = {
   "help-failed": "errors.helpFailed",
   "idea-need-title": "errors.ideaNeedTitle",
   "idea-too-many": "errors.ideaTooMany",
+  "idea-bad-screenshot": "errors.ideaBadScreenshot",
   "idea-failed": "errors.ideaFailed",
   "announce-failed": "errors.announceFailed",
   // The support desk (20261028100900 to 20261028101300, lib/support/refusals.ts).
