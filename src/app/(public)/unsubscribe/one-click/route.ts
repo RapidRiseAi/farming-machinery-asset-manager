@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { turnOffAlertEmails, verifyUnsubscribe } from "@/lib/email/unsubscribe";
+import { turnOff, unsubscribeKind, verifyUnsubscribe, type UnsubscribeKind } from "@/lib/email/unsubscribe";
 import { captureError } from "@/lib/observability";
 import { createServiceClient } from "@/lib/supabase/service";
 
@@ -17,17 +17,21 @@ import { createServiceClient } from "@/lib/supabase/service";
  */
 export const dynamic = "force-dynamic";
 
-function params(request: NextRequest): { userId: string; signature: string } {
+function params(request: NextRequest): { userId: string; signature: string; kind: UnsubscribeKind } {
   const url = new URL(request.url);
-  return { userId: url.searchParams.get("u") ?? "", signature: url.searchParams.get("s") ?? "" };
+  return {
+    userId: url.searchParams.get("u") ?? "",
+    signature: url.searchParams.get("s") ?? "",
+    kind: unsubscribeKind(url.searchParams.get("k")),
+  };
 }
 
 export async function POST(request: NextRequest) {
-  const { userId, signature } = params(request);
-  if (!verifyUnsubscribe(userId, signature)) return new NextResponse(null, { status: 400 });
-  const result = await turnOffAlertEmails(createServiceClient(), userId);
+  const { userId, signature, kind } = params(request);
+  if (!verifyUnsubscribe(userId, signature, kind)) return new NextResponse(null, { status: 400 });
+  const result = await turnOff(kind)(createServiceClient(), userId);
   if (!result.ok) {
-    captureError(new Error("unsubscribe: alert emails not switched off"), { where: "unsubscribe:one-click" });
+    captureError(new Error(`unsubscribe: ${kind} not switched off`), { where: "unsubscribe:one-click" });
     // Worth trying again: the provider may retry, and nothing was changed.
     return new NextResponse(null, { status: 503 });
   }
@@ -35,9 +39,10 @@ export async function POST(request: NextRequest) {
 }
 
 export function GET(request: NextRequest) {
-  const { userId, signature } = params(request);
+  const { userId, signature, kind } = params(request);
   const page = new URL("/unsubscribe", request.url);
   if (userId) page.searchParams.set("u", userId);
   if (signature) page.searchParams.set("s", signature);
+  if (kind === "tips") page.searchParams.set("k", "tips");
   return NextResponse.redirect(page, 303);
 }

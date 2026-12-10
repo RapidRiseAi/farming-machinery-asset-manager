@@ -35,7 +35,7 @@ type SentMail = { to: string; subject: string; text: string; html: string; heade
 
 function fixture(opts: {
   notes?: Note[];
-  user?: { notify_email: boolean; email: string | null };
+  user?: { notify_email: boolean; email: string | null; notify_nudges?: boolean };
   send?: () => { ok: boolean; error?: string };
   userId?: string;
   language?: string;
@@ -44,6 +44,7 @@ function fixture(opts: {
   const user = {
     id: opts.userId ?? "user-1",
     notify_email: opts.user?.notify_email ?? true,
+    notify_nudges: opts.user?.notify_nudges ?? true,
     language: opts.language ?? "en",
     email: opts.user === undefined ? "farmer@example.test" : opts.user.email,
     name: "Farmer",
@@ -282,5 +283,41 @@ test("with no site address there is no half-built way out, and the alert still g
     assert.equal(sent.length, 1);
     assert.equal(sent[0].headers, null);
     assert.doesNotMatch(sent[0].text, /unsubscribe/);
+  });
+});
+
+// Tips from FLEETWISE (20261210120000): they follow the tips switch, not the alert-email one,
+// and their way out stops tips only.
+test("a tip reaches an owner who never asked for alert emails, with its own way out", async () => {
+  const id = "a1b2c3d4-0000-4000-9000-00000000000a";
+  await withMail(async (sent) => {
+    const { client } = fixture({
+      userId: id,
+      user: { notify_email: false, email: "owner@example.test", notify_nudges: true },
+      notes: [note({ user_id: id, template: "nudge_setup", payload: { step: "step2" } })],
+    });
+    const result = await deliverNotificationEmail(client);
+    assert.equal(result.sent, 1);
+    const mail = sent[0];
+    assert.equal(mail.subject, "Next step in setting up");
+    assert.match(mail.text, /Set up service plans/);
+    assert.ok(mail.text.includes("/machines?service=none"), mail.text);
+    const tips = unsubscribeLinks("https://app.fleetwise.test", id, "tips");
+    assert.ok(tips);
+    assert.ok(mail.text.includes(`Stop these tips: ${tips.page}`), mail.text);
+    assert.deepEqual(mail.headers?.["List-Unsubscribe"], `<${tips.oneClick}>`);
+  });
+});
+
+test("a tip to someone who turned tips off is done with, not sent, whatever their alert emails", async () => {
+  await withMail(async (sent) => {
+    const { client, finished } = fixture({
+      user: { notify_email: true, email: "owner@example.test", notify_nudges: false },
+      notes: [note({ template: "nudge_quiet", payload: { days: 20 } })],
+    });
+    const result = await deliverNotificationEmail(client);
+    assert.equal(sent.length, 0);
+    assert.equal(result.skippedRows, 1);
+    assert.equal(finished[0].terminal, true);
   });
 });

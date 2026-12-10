@@ -89,6 +89,12 @@ export async function setNotificationPrefs(formData: FormData) {
     p_quiet_end: quietEnd,
   });
   if (error) redirect("/account?error=save-failed#alerts");
+  // Tips from FLEETWISE (20261210120000): only an owner's form shows the box, so only then is
+  // its absence a "no".
+  if (formData.get("nudges_shown") === "1") {
+    const tips = await supabase.rpc("set_nudge_pref", { p_on: formData.get("notify_nudges") === "on" });
+    if (tips.error) redirect("/account?error=save-failed#alerts");
+  }
   revalidatePath("/account");
   revalidatePath("/notifications");
   redirect("/account?saved=alerts#alerts");

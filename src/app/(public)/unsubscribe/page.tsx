@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { verifyUnsubscribe } from "@/lib/email/unsubscribe";
+import { unsubscribeKind, verifyUnsubscribe } from "@/lib/email/unsubscribe";
 import { errorMessage } from "@/lib/errors";
 import { t, type Lang } from "@/lib/i18n";
 import { deviceLocale, isLocale } from "@/lib/locale";
@@ -30,10 +30,13 @@ export const metadata: Metadata = {
 export default async function UnsubscribePage({
   searchParams,
 }: {
-  searchParams: Promise<{ u?: string; s?: string; done?: string; error?: string }>;
+  searchParams: Promise<{ u?: string; s?: string; k?: string; done?: string; error?: string }>;
 }) {
   const sp = await searchParams;
-  const valid = verifyUnsubscribe(sp.u, sp.s);
+  // "tips" is the link in a Tip from FLEETWISE (20261210120000); anything else is an alert email's.
+  const kind = unsubscribeKind(sp.k);
+  const tips = kind === "tips";
+  const valid = verifyUnsubscribe(sp.u, sp.s, kind);
 
   // The person's own language when the link is theirs, the device's otherwise. A failed read
   // only costs the language, so it is reported and the device's is used.
@@ -69,24 +72,25 @@ export default async function UnsubscribePage({
             <>
               {mark(false)}
               <h1 className={heading}>{t("unsubscribe.invalidTitle", locale)}</h1>
-              <p className="mt-2 text-sand-700">{t("unsubscribe.invalidBody", locale)}</p>
+              <p className="mt-2 text-sand-700">{t(tips ? "unsubscribe.tipsInvalidBody" : "unsubscribe.invalidBody", locale)}</p>
             </>
           ) : done ? (
             <>
               {mark(true)}
-              <h1 className={heading}>{t("unsubscribe.doneTitle", locale)}</h1>
-              <p className="mt-2 text-sand-700">{t("unsubscribe.doneBody", locale)}</p>
+              <h1 className={heading}>{t(tips ? "unsubscribe.tipsDoneTitle" : "unsubscribe.doneTitle", locale)}</h1>
+              <p className="mt-2 text-sand-700">{t(tips ? "unsubscribe.tipsDoneBody" : "unsubscribe.doneBody", locale)}</p>
             </>
           ) : (
             <>
-              <h1 className={heading}>{t("unsubscribe.title", locale)}</h1>
-              <p className="mt-2 text-sand-700">{t("unsubscribe.body", locale)}</p>
+              <h1 className={heading}>{t(tips ? "unsubscribe.tipsTitle" : "unsubscribe.title", locale)}</h1>
+              <p className="mt-2 text-sand-700">{t(tips ? "unsubscribe.tipsBody" : "unsubscribe.body", locale)}</p>
               <Flash tone="error" message={errorMessage(sp.error, locale)} className="mt-5" />
               <form action={confirmUnsubscribe} className="mt-6">
                 <input type="hidden" name="u" value={sp.u} />
                 <input type="hidden" name="s" value={sp.s} />
-                <SubmitButton size="lg" fullWidth pendingText={t("unsubscribe.pending", locale)}>
-                  {t("unsubscribe.button", locale)}
+                {tips ? <input type="hidden" name="k" value="tips" /> : null}
+                <SubmitButton size="lg" fullWidth pendingText={t(tips ? "unsubscribe.tipsPending" : "unsubscribe.pending", locale)}>
+                  {t(tips ? "unsubscribe.tipsButton" : "unsubscribe.button", locale)}
                 </SubmitButton>
               </form>
             </>

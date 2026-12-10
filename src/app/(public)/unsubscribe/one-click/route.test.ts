@@ -93,3 +93,38 @@ test("opening the address in a browser goes to the page that asks first", async 
     assert.equal(calls.length, 0);
   });
 });
+
+// Tips from FLEETWISE (20261210120000) carry their own link: it stops tips only, and neither
+// kind's signature works for the other.
+const tipsClick = (u: string, s: string | null) =>
+  new NextRequest(`https://app.fleetwise.test/unsubscribe/one-click?u=${u}${s === null ? "" : `&s=${s}`}&k=tips`, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: "List-Unsubscribe=One-Click",
+  });
+
+test("a tips link switches that person's tips off, and nothing else", async () => {
+  await withDatabase(async (calls) => {
+    const response = await POST(tipsClick(ALICE, unsubscribeSignature(ALICE, "tips")));
+    assert.equal(response.status, 200);
+    assert.equal(calls.length, 1);
+    assert.deepEqual(JSON.parse(calls[0].body), { notify_nudges: false });
+  });
+});
+
+test("an alerts signature cannot stop tips, and a tips signature cannot stop alerts", async () => {
+  await withDatabase(async (calls) => {
+    assert.equal((await POST(tipsClick(ALICE, unsubscribeSignature(ALICE)))).status, 400);
+    assert.equal((await POST(oneClick(ALICE, unsubscribeSignature(ALICE, "tips")))).status, 400);
+    assert.equal(calls.length, 0);
+  });
+});
+
+test("opening a tips link in a browser keeps it a tips link", async () => {
+  await withDatabase(async () => {
+    const s = unsubscribeSignature(ALICE, "tips") as string;
+    const response = GET(new NextRequest(`https://app.fleetwise.test/unsubscribe/one-click?u=${ALICE}&s=${s}&k=tips`));
+    const to = new URL(response.headers.get("location") ?? "");
+    assert.equal(to.searchParams.get("k"), "tips");
+  });
+});

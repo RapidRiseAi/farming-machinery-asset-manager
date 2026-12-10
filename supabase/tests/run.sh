@@ -385,6 +385,8 @@ echo "==> running referral tests (a link per business, a sign-up recorded, 10% o
 pg "$DB" < "$ROOT/supabase/tests/referrals.sql"
 echo "==> running customer cost tests (each customer's provider cost at its own rate, for Rapid Rise only)"
 pg "$DB" < "$ROOT/supabase/tests/admin_customer_costs.sql"
+echo "==> running customer nudge tests (tips to owners, one a week, each once, switched per kind, test businesses fenced)"
+pg "$DB" < "$ROOT/supabase/tests/customer_nudges.sql"
 echo "==> running app version tests (the service key only, Rapid Rise sets it, versions and link checked)"
 pg "$DB" < "$ROOT/supabase/tests/native_app_releases.sql"
 echo "==> running definer guard sweep (every callable SECURITY DEFINER function checks its caller)"

@@ -9,6 +9,7 @@ import { rands } from "@/lib/money";
 import { dateTime, enumLabel, num, shortDate } from "@/lib/format";
 import { gigabytes } from "@/lib/storage-allowance";
 import { isUnnumbered } from "@/lib/partner-docs";
+import { isNudgeFeature, isNudgeTemplate, isSetupStep, nudgeKindOf, nudgeUrl } from "@/lib/nudges";
 
 export type NotePayload = Record<string, unknown>;
 
@@ -66,6 +67,20 @@ export function formatNotification(
       return fill(Number(p.count ?? 0) === 1 ? "notifications.tplStaleMeterOne" : "notifications.tplStaleMeter", locale, {
         count: num(Number(p.count ?? 0), 0),
       });
+    // Tips from FLEETWISE (20261210120000), to owners: a trial ending, the next set-up step,
+    // gone quiet, a part of the plan never used.
+    case "nudge_trial_ending":
+      return fill("notifications.tplNudgeTrialEnding", locale, { date: day(p.ends_on, locale) });
+    case "nudge_setup":
+      return fill("notifications.tplNudgeSetup", locale, {
+        step: t(`onboarding.${isSetupStep(p.step) ? p.step : "step1"}Title`, locale),
+      });
+    case "nudge_quiet":
+      return typeof p.days === "number" && p.days > 0
+        ? fill("notifications.tplNudgeQuiet", locale, { days: num(p.days, 0) })
+        : t("notifications.tplNudgeQuietNever", locale);
+    case "nudge_unused_feature":
+      return t(`notifications.${NUDGE_FEATURE_KEY[isNudgeFeature(p.feature) ? p.feature : "fuel"]}`, locale);
     case "weekly_digest":
       return fill("notifications.tplWeeklyDigest", locale, {
         overdue: String(p.overdue_count ?? 0),
@@ -508,6 +523,14 @@ export function formatNotification(
   }
 }
 
+/** Each feature a tip may name, and its sentence. */
+const NUDGE_FEATURE_KEY = { fuel: "tplNudgeFuel", checklists: "tplNudgeChecklists", trips: "tplNudgeTrips" } as const;
+
+/** Each tip's own title, which is also its email's subject. */
+const NUDGE_TITLE_KEY = {
+  trial_ending: "nudgeTrial", setup: "nudgeSetup", quiet: "nudgeQuiet", unused_feature: "nudgeUnused",
+} as const;
+
 /** The support desk's alerts (20261028100800). */
 const SUPPORT_TEMPLATES = new Set(["support_request_new", "support_customer_reply", "support_request_due", "support_reply"]);
 
@@ -521,6 +544,8 @@ function financeParty(value: unknown, locale: Lang): string {
 export function notificationTitle(template: string, locale: Lang): string {
   // The support desk's own alerts (not the older dispute chase, support_ticket_due).
   if (SUPPORT_TEMPLATES.has(template)) return t("support.pushTitle", locale);
+  const nudge = nudgeKindOf(template);
+  if (nudge) return t(`pushTitle.${NUDGE_TITLE_KEY[nudge]}`, locale);
   // Finance and contract reminders have a title of their own. Their templates never start
   // with payment_, which routes to the documents family below.
   if (template.startsWith("finance_") || template.startsWith("contract_")) return t("assetFinance.pushTitle", locale);
@@ -579,6 +604,7 @@ export function notificationTitle(template: string, locale: Lang): string {
 /** Deep link a notification click should open (best-effort; falls back to the alert centre). */
 export function notificationUrl(template: string, payload: NotePayload): string {
   const p = payload ?? {};
+  if (isNudgeTemplate(template)) return nudgeUrl(template, p);
   if (template === "staff_chat") return typeof p.href === "string" && /^\/chat\/[0-9a-f-]{36}$/i.test(p.href) ? p.href : "/chat";
   if (template.startsWith("fault_")) return "/faults";
   // Where the contractor's customers and how long each one lasts are listed.

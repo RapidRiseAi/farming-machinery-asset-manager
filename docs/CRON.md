@@ -58,6 +58,13 @@ service-role Supabase client (trusted server code, bypasses RLS) and calls, in o
     first (20261119100000: a rerun does not send it twice, a missed Monday catches up on
     Tuesday). A business that is pending, suspended or closed gets none. Delivery and its
     retries are the notification drain's (leased claims, five-minute backoff).
+13b. `cron_enqueue_customer_nudges` → Tips from FLEETWISE (20261210120000): at most one a week
+    per open business, to its owners, in the app and by email (never push). Kinds: trial ending
+    in three days, the next set-up step (days 3 to 60), nothing recorded for 14 days, and a plan
+    feature switched on and never used (diesel, checklists, trips; from day 21, only while the
+    business is in use). Each kind is a feature flag `nudge_<kind>` on `/admin/features`; a test
+    business gets one only when the kind is turned on for it by name. `farm_nudges` records each
+    one; `/admin/nudges` previews tonight's and lists what went.
 14. **Scheduled report delivery** (`runDueReportSchedules`), renders and emails any report
     schedule now due (0506). A TypeScript step rather than an RPC, because it renders the
     report and sends mail; it runs AFTER the database steps so every attachment reflects the
@@ -119,7 +126,13 @@ the farm's day starts, and the Monday digest lands before the 06:00 morning read
 Daytime delivery requires a frequent external scheduler calling `GET` or `POST
 /api/push/send` with the same bearer secret, ideally every minute (cron-job.org is free).
 Vercel Hobby refuses sub-daily schedules, so the checked-in Vercel schedule stays daily until
-Vercel Pro. Each call drains push and email for up to 40 seconds (`more: true` in its
+Vercel Pro. **Since 20261210130000 the database is that scheduler**: pg_cron job
+`fleetwise-notify-minute` calls `/api/push/send` every minute through pg_net, with the Vault URL
+of the WhatsApp worker (its path swapped) and the WhatsApp worker's bearer, which the route
+accepts beside `CRON_SECRET`. The migration creates it switched off; after the deploy, switch it
+on with `select cron.alter_job((select jobid from cron.job where jobname = 'fleetwise-notify-minute'), active := true)`
+and check `net._http_response` answers 200. Until then a fault report averaged 14.6 hours to
+reach a phone or inbox (production, the 14 days to 10 December 2026). Each call drains push and email for up to 40 seconds (`more: true` in its
 response means a channel was still full when time ran out). Monitor its response for
 `ok: false` (HTTP 503) and `deferred` counts, and point the uptime monitor at
 `/api/health`. Functions run on fluid compute with a 300-second default limit (read from

@@ -7169,3 +7169,39 @@ The three audits the 11 November run left unfinished (`docs/LAUNCH_CHECKLIST.md`
   testing, no tracking provider); the AI has made no call on production in 30 days (open
   `gateway_auth` and `low_credit` events from October). Every post's website button is empty, and
   the advertised WhatsApp number is not in `/admin/support/settings` (phone and WhatsApp null).
+
+## 10 December 2026 (evening): customer nudges, and alerts every minute
+
+The founder said yes to the customer nudges explained on 9 and 10 December.
+
+- **Tips from FLEETWISE** (`20261210120000`, suite `customer_nudges.sql`, prefix 3b). Four kinds,
+  sent by the nightly run to a business's OWNERS, in the app and by email, never push: the free
+  trial ends within three days (once per trial); the first open step of /onboarding's list, days 3
+  to 60 (once per step); nothing recorded by a person for 14 days, Rapid Rise's own changes and the
+  system's not counted (once per quiet stretch); diesel, checklists or trips in the plan, switched
+  on and never used, from day 21 and only while the business is in use (once per feature in 90
+  days). At most one a week per business; open businesses only (`farm_billing_gate = 'ok'`).
+  `farm_nudges` records each one (Rapid Rise reads it). Each kind is a feature flag `nudge_<kind>`
+  on `/admin/features`, created IN TESTING; a test business gets one only when a kind is turned on
+  for it by name. `/admin/nudges`: the four kinds with a worked example each, who would get one
+  tonight (`admin_nudge_preview`, Rapid Rise with two-step), and what was sent.
+- The person's switch: `users.notify_nudges` (default on), "Tips from FLEETWISE" in Your account for
+  owners (`set_nudge_pref`), and in every tip email a signed "Stop these tips" link and one-click
+  header of its own kind (`lib/email/unsubscribe.ts`: a tips signature cannot stop alerts nor the
+  other way round). Tip emails follow `notify_nudges`, not `notify_email`: they exist for the owner
+  who stopped opening the app. Privacy notice ("Why we hold it", Resend line) and POPIA.md §2 say so.
+- Gates: suite PASS on PGlite; 12 mutations (weekly limit, managers too, Rapid Rise counted as
+  activity, test fence, feature tips to a quiet business, no plan check, repeats, set_nudge_pref
+  without sign-in, preview open, 30-day threshold, module switch ignored, step order) all caught,
+  migration restored byte for byte. TS: `nudges.test.ts` pins the kinds, the set-up steps and the
+  trip companies to the SQL and checks every sentence and title in both languages; email delivery
+  and unsubscribe tests for the tips kind.
+- **Alerts every minute** (`20261210130000`). Push and alert email left only in the nightly run:
+  over the 14 days before, a fault report took 14.6 hours on average to reach a phone or inbox (18
+  at worst) and a completed job up to 23. pg_cron job `fleetwise-notify-minute` now calls
+  `/api/push/send` every minute with the WhatsApp worker's Vault URL and bearer (answered 200 every
+  minute for the WhatsApp job); the route accepts that bearer beside `CRON_SECRET`
+  (`route.test.ts`). Created switched off and switched on after the deploy (docs/CRON.md).
+- Corrections to the marketing report given this afternoon: post 10's "see which parts upcoming
+  services need" IS built (the stock shortfall panel on /parts, 0503), and the content security
+  policy is enforced, no longer report-only as the 12 November audit found.

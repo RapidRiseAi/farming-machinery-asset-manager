@@ -188,6 +188,8 @@ lives in [`docs/FLEETWISE_STATUS_CHECKLIST.md`](docs/FLEETWISE_STATUS_CHECKLIST.
   `SUPPORT_WEBHOOK_URL` and `SUPPORT_WEBHOOK_SECRET`. Push and notification email need an
   external scheduler calling `/api/push/send` every minute with the cron bearer secret
   (docs/CRON.md): none is set up, so they go out only in the nightly pass (at most 25).
+  Superseded 2026-12-10: the database calls it every minute (pg_cron `fleetwise-notify-minute`,
+  `20261210130000`); `SENTRY_DSN` has been set since November.
 - **Drivers now need accounts** (Codex's release, `docs/DRIVER_ACTIVITY.md`): a QR scan by
   a guest shows a login gate, not anonymous capture. Invite anyone who used anonymous QR
   capture. Hardware tracking is a quoted, staff-activated service; no provider is connected.
