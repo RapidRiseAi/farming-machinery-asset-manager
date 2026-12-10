@@ -430,6 +430,11 @@ will bite again.
   CI caught them: the G11 sweep lives in `rls_isolation.sql`, which runs on real Postgres
   only, so every local gate was green. The same assertion is now in
   `deploy_compatibility.sql`, which `pnpm db:check` runs.
+- **`app.require_open_farm` is the payment gate, NOT an access check.** For a caller with no
+  access to the business it returns true and leaves membership to the function, and
+  `app.whatsapp_scope` answers true for any call that is not from WhatsApp. A SECURITY DEFINER
+  function bypasses row security, so its body must check the caller itself; `definer_guard_sweep.sql`
+  fails on a callable one that names no recognised check (audit, `docs/audits/2026-12-10-*`).
 - **An enum value cannot be added and used in one transaction.** Postgres answers "unsafe
   use of new value", and the migration runner applies one file per transaction. The value
   goes in a file of its own and the code that uses it in the next one (`20260921140000` and

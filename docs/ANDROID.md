@@ -129,5 +129,9 @@ There is no iPhone app. On an iPhone FLEETWISE is the website, or the website ad
 ## Not built
 
 - Native push (Firebase Cloud Messaging): needs a Firebase project and the founder's decision.
-- Files downloaded inside the app (CSV and PDF exports) depend on the WebView's download handling, which is not tested yet. On a phone where a download does nothing, use the website in the browser for exports.
+- (Superseded 5 and 7 December 2026: downloads and printing in the app go through the app's own plugin, `FilesPlugin.java` with `src/lib/native/files.ts`, from app 1.2.0; an older app is told to update. The first version failed every download on the plugin-proxy `then` trap, fixed 7 December.)
+
+## Audit of what the WebView needs (10 December 2026)
+
+The pre-launch audit's second item, read against the app as built: camera and files (Android's picker, no camera permission), microphone (`RECORD_AUDIO`), location (a foreground service the person starts, while-in-use only), downloads and printing (the app's own plugin), links (the app's own address opens inside once App Links are verified, every other site in the browser), the online flag (`ACCESS_NETWORK_STATE` since 1.2.1). Still open, none of them code that can be written alone: **native push** (a Firebase project and the founder's decision; until then email and the in-app bell), **App Links** (`/.well-known/assetlinks.json` needs the Play app signing key's fingerprint, so after the Play account exists), and the **real-phone tests** above.
 - A full offline mode for the field screens (docs/NATIVE_APP_AND_OFFLINE_PLAN.md phase 1) is separate from this app.
