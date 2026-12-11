@@ -142,12 +142,17 @@ export async function createExpense(formData: FormData) {
       // someone attaches it.
       const file = formData.get("receipt");
       if (file instanceof File && file.size > 0 && created) {
-        const up = await uploadReceipt(supabase, file, workshop.id, (created as { id: string }).id);
+        const up = await uploadReceipt(supabase, file, workshop.id, (created as { id: string }).id, profile.id);
         if ("path" in up) {
           const { error: linkError } = await supabase.from("partner_expenses").update({ receipt_path: up.path }).eq("id", (created as { id: string }).id);
           // The photo is stored but not linked: the expense stands, say the receipt did not stick.
           if (linkError) {
             captureError(linkError, { where: "expenses:create:receipt-link" });
+            revalidatePath("/expenses");
+            return "/expenses?saved=1&error=receipt-failed";
+          }
+          // Linked: finish the upload, or the nightly sweep would take the file back.
+          if (!(await up.commit())) {
             revalidatePath("/expenses");
             return "/expenses?saved=1&error=receipt-failed";
           }
@@ -206,7 +211,7 @@ export async function attachReceipt(formData: FormData) {
     revalidatePath("/vat");
     redirect("/expenses?attached=1");
   }
-  const result = await uploadReceipt(supabase, formData.get("receipt"), workshop.id, id);
+  const result = await uploadReceipt(supabase, formData.get("receipt"), workshop.id, id, profile.id);
   if ("error" in result) redirect(`/expenses?error=receipt-${result.error}`);
 
   const { error } = await supabase
@@ -215,6 +220,7 @@ export async function attachReceipt(formData: FormData) {
     .eq("id", id);
 
   if (error) redirect(`/expenses?error=${errorCode(error, "app/expenses/actions:attachReceipt")}`);
+  if (!(await result.commit())) redirect("/expenses?error=receipt-failed");
   revalidatePath("/expenses");
   revalidatePath("/vat");
   redirect("/expenses?attached=1");

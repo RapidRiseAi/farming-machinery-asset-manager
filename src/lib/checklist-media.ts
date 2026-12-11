@@ -5,6 +5,7 @@ import { soft } from "@/lib/supabase/must";
 import { signedUrlsByPath } from "@/lib/signed-urls";
 import { captureError } from "@/lib/observability";
 import { PHOTO_MAX_BYTES as MAX_PHOTO_BYTES } from "@/lib/limits";
+import { storeHeldBytes } from "@/lib/upload/server";
 
 /**
  * Upload a checklist photo-field image supplied as a base64 `data:` URL (ferried
@@ -35,36 +36,19 @@ export async function uploadChecklistPhotoDataUrl(
   }
   if (bytes.byteLength === 0 || bytes.byteLength > MAX_PHOTO_BYTES) return null;
 
-  const ext = contentType === "image/png" ? "png" : contentType === "image/webp" ? "webp" : "jpg";
-  const path = `${farmId}/${instanceId}/photo-${crypto.randomUUID()}.${ext}`;
-  const up = await supabase.storage.from("checklist-photos").upload(path, bytes, { contentType });
+  if (!createdBy) return null;
+  // Through the upload pipeline (reserved path, judged bytes), as the browser's uploads go: with
+  // reserved paths enforced, a direct write with the person's session is refused (11 Dec 2026).
+  const stored = await storeHeldBytes(supabase, {
+    target: { kind: "checklist_instance", id: instanceId, farmId, workshopId: null },
+    label: "photo", mediaClass: "photo", mime: contentType, data: bytes, userId: createdBy,
+  }, { attachmentKind: "photo" });
   // Best effort, as documented above, but heard of: a lost photo is otherwise invisible.
-  if (up.error) {
-    captureError(up.error, { where: "checklist-media:upload", farmId });
+  if (stored.state !== "stored") {
+    captureError(new Error(`checklist photo refused: ${stored.code}`), { where: "checklist-media:upload", farmId });
     return null;
   }
-
-  const ins = await supabase
-    .from("attachments")
-    .insert({
-      farm_id: farmId,
-      parent_type: "checklist_instance",
-      parent_id: instanceId,
-      kind: "photo",
-      storage_path: path,
-      created_by: createdBy,
-    })
-    .select("id")
-    .single();
-  if (ins.error || !ins.data) {
-    captureError(ins.error ?? new Error("checklist-media: attachment insert returned no row"), {
-      where: "checklist-media:attachment",
-      farmId,
-      extra: { code: ins.error?.code ?? null },
-    });
-    return null;
-  }
-  return (ins.data as { id: string }).id;
+  return stored.recordId;
 }
 
 /** Batch-sign checklist photo storage paths → short-lived signed URLs. */

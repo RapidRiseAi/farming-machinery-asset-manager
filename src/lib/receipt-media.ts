@@ -1,7 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { captureError } from "@/lib/observability";
 import { soft } from "@/lib/supabase/must";
-import { maxBytesForMime } from "@/lib/limits";
+import { maxBytesForMime, mediaClassOf } from "@/lib/limits";
+import { commitUpload, storeHeldBytes } from "@/lib/upload/server";
 
 /**
  * The supplier's own tax invoice, attached to an expense (G6, bucket from migration 0430).
@@ -11,15 +12,9 @@ import { maxBytesForMime } from "@/lib/limits";
  * file there was missing, which meant the one document SARS actually asks a vendor to
  * hold could not be held.
  *
- * Everything here goes through the CALLER'S RLS client rather than the service role. That
- * is a deliberate difference from `partner-media.ts`: the 0430 policies already scope this
- * bucket to `app.user_workshop_id()` by the first path segment, so RLS is both necessary
- * and sufficient, and routing around it with a service key would replace a database-
- * enforced rule with an application-enforced one. It also means this works anywhere the
- * app can sign in, with no extra secret.
- *
- * Path is `{workshop_id}/{expense_id}/{filename}`, the first segment is what the policy
- * reads, so a partner cannot write into another partner's folder even by crafting the rest.
+ * Reading goes through the CALLER'S RLS client: the 0430 policies scope this bucket to
+ * `app.user_workshop_id()` by the first path segment. Writing goes through the upload pipeline
+ * (below), which reserves the path in the caller's session first.
  */
 
 const SIGNED_TTL = 60 * 60;
@@ -27,31 +22,55 @@ const SIGNED_TTL = 60 * 60;
 /** What a supplier hands over: a phone photo, a scan, or a PDF off their system. */
 const ALLOWED = /^(image\/(png|jpe?g|webp|heic|heif)|application\/pdf)$/i;
 
-export type ReceiptUpload = { path: string } | { error: "too_big" | "wrong_type" | "no_file" | "failed" };
+/**
+ * A stored receipt: `path` goes on the expense (receipt_path), then `commit` finishes the upload,
+ * so the nightly sweep leaves the file.
+ */
+export type ReceiptUpload =
+  | { path: string; commit: () => Promise<boolean> }
+  | { error: "too_big" | "wrong_type" | "no_file" | "failed" };
 
-/** Store a receipt and return its object path. Never throws, the caller shows the reason. */
+/**
+ * Store a receipt and return its object path. Never throws, the caller shows the reason.
+ *
+ * Since 11 December 2026 through the upload pipeline (lib/upload/server.ts, storeHeldBytes): the
+ * path is reserved in the person's session, so the 0430 policies still decide whose folder it is,
+ * and the bytes are judged like any upload. A direct write is refused once reserved paths are
+ * enforced. The path is the pipeline's, under the workshop's folder.
+ */
 export async function uploadReceipt(
   supabase: SupabaseClient,
   file: unknown,
   workshopId: string,
   expenseId: string,
+  userId: string,
 ): Promise<ReceiptUpload> {
   if (!(file instanceof File) || file.size === 0) return { error: "no_file" };
   if (!ALLOWED.test(file.type)) return { error: "wrong_type" };
   if (file.size > maxBytesForMime(file.type)) return { error: "too_big" };
+  const mediaClass = mediaClassOf(file.type);
+  if (mediaClass !== "photo" && mediaClass !== "pdf") return { error: "wrong_type" };
 
-  // Keep the extension (so the browser renders a PDF as a PDF) but not the supplier's
-  // filename, which is arbitrary user input on a path.
-  const ext = file.type === "application/pdf" ? "pdf" : (file.type.split("/")[1] ?? "jpg").replace("jpeg", "jpg");
-  const path = `${workshopId}/${expenseId}/receipt-${Date.now()}.${ext}`;
-
-  const { error } = await supabase.storage
-    .from("partner-receipts")
-    .upload(path, file, { contentType: file.type, upsert: true });
-
-  // The caller tells the person; this tells us, as nobody reads a failed upload otherwise.
-  if (error) captureError(error, { where: "receipts:upload" });
-  return error ? { error: "failed" } : { path };
+  const stored = await storeHeldBytes(supabase, {
+    target: { kind: "partner_expense", id: expenseId, farmId: null, workshopId },
+    label: "receipt", mediaClass, mime: file.type.split(";")[0].trim().toLowerCase(),
+    data: new Uint8Array(await file.arrayBuffer()), userId,
+  }, { commit: false });
+  if (stored.state === "refused") {
+    // The caller tells the person; this tells us, as nobody reads a failed upload otherwise.
+    if (stored.code === "upload-too-large" || stored.code === "upload-too-large-for-storage") return { error: "too_big" };
+    if (stored.code === "upload-wrong-type") return { error: "wrong_type" };
+    captureError(new Error(`receipt refused: ${stored.code}`), { where: "receipts:upload" });
+    return { error: "failed" };
+  }
+  return {
+    path: stored.intent.object_path,
+    commit: async () => {
+      const committed = await commitUpload(supabase, stored.svc, stored.intent, { recordId: expenseId });
+      if (committed.state === "refused") captureError(new Error(`receipt commit refused: ${committed.code}`), { where: "receipts:commit" });
+      return committed.state === "finalised";
+    },
+  };
 }
 
 /** Signed URLs for a page-worth of receipts, keyed by path. One round trip, not N. */

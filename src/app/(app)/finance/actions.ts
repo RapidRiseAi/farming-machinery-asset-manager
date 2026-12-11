@@ -11,8 +11,8 @@ import { parseRandsToCents } from "@/lib/money";
 import { isIsoDate, isUuid } from "@/lib/ids";
 import { captureError } from "@/lib/observability";
 import { canViewFarmFinance } from "@/lib/asset-finance-read";
-import { maxBytesForMime } from "@/lib/limits";
-import { finishAttachment } from "@/lib/upload/server";
+import { maxBytesForMime, mediaClassOf } from "@/lib/limits";
+import { finishAttachment, storeHeldBytes } from "@/lib/upload/server";
 import {
   DEFAULT_CONTRACT_LEAD_DAYS,
   DEFAULT_INSTALMENT_LEAD_DAYS,
@@ -506,28 +506,17 @@ export async function uploadFinanceDocument(formData: FormData) {
     if (farmId) await requireUsableFarm(farmId, profile);
     if (!farmId) bounce(path, "finance-not-found");
 
-    // The person's own file name is arbitrary input on a path; keep only the kind of file.
-    const ext = file.type === "application/pdf" ? "pdf" : (file.type.split("/")[1] ?? "jpg").replace("jpeg", "jpg");
-    const objectPath = `${farmId}/${parentId}/${crypto.randomUUID()}.${ext}`;
-    const upload = await supabase.storage.from("finance-docs").upload(objectPath, file, { contentType: file.type });
-    if (upload.error) {
-      reportUnlessRefused(upload.error, "finance:upload-document:storage");
-      bounce(path, "finance-doc-failed");
-    }
-    const { error } = await supabase.from("attachments").insert({
-      farm_id: farmId,
-      parent_type: parentType,
-      parent_id: parentId,
-      kind: "doc",
-      storage_path: objectPath,
-      created_by: profile.id,
-    });
-    if (error) {
-      // Never leave a file nobody can find: take back the object this request stored.
-      const removed = await supabase.storage.from("finance-docs").remove([objectPath]);
-      if (removed.error) captureError(removed.error, { where: "finance:upload-document:cleanup" });
-      bounceDb(path, errorCode(error, "finance:upload-document"));
-    }
+    // The same road as the current form's (upload pipeline): the path is reserved and the bytes
+    // judged; a direct write with the person's session is refused once reserved paths are
+    // enforced (11 Dec 2026).
+    const mediaClass = mediaClassOf(file.type);
+    if (mediaClass !== "photo" && mediaClass !== "pdf") bounce(path, "finance-doc-type");
+    const stored = await storeHeldBytes(supabase, {
+      target: { kind: parentType, id: parentId, farmId, workshopId: null },
+      label: "doc", mediaClass, mime: file.type.split(";")[0].trim().toLowerCase(),
+      data: new Uint8Array(await file.arrayBuffer()), userId: profile.id,
+    }, { attachmentKind: "doc" });
+    if (stored.state === "refused") bounce(path, stored.code);
     return done(path, "finance-document");
   }, { whileRunning: withResult(path, "error", "still-saving") });
 }

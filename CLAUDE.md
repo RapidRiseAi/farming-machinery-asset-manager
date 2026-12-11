@@ -74,6 +74,12 @@ Supabase auth shim, applies every migration in order, then runs the RLS isolatio
 
 ## Current state
 
+**Release update, 2026-12-11:** production is `adba0fee` (CI green), every migration through
+`20261211130000` applied: phone notifications that work (Web Push card and test, Android app push
+ready for Firebase: `FCM_SERVICE_ACCOUNT_JSON` in Vercel and `GOOGLE_SERVICES_JSON` in GitHub, app
+1.3.0), In use or Available, kit ready, diesel moved between tanks, a failed check that opens a job
+card. Details: `docs/BUILD_LOG.md`, "11 December 2026".
+
 **Release update, 2026-12-10 (evening):** production is `c5e20113` (CI `48596914566` green), every
 migration through `20261210130000` applied: Tips from FLEETWISE (customer nudges, four kinds, each a
 feature flag `nudge_<kind>` still in testing; `/admin/nudges`) and alerts delivered every minute

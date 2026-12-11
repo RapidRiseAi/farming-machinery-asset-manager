@@ -7213,3 +7213,72 @@ The founder said yes to the customer nudges explained on 9 and 10 December.
   16:59:01, no push. Were they released tonight, both real businesses would get "set up service
   plans" (one vehicle, no plan each). Signed out, `/admin/nudges` redirects to `/login`; a forged
   tips link shows "This link does not work" and its one-click POST answers 400.
+
+## 11 December 2026: phone notifications that work, four marketing posts made true
+
+The founder's answer to the 10 December list: build the posts that can be made true, make push
+notifications work, set up everything possible (test grounds included), and email step-by-step
+guides for the rest plus the test logins (four emails sent through Resend, all delivered).
+
+- **Found first:** production held NO push subscription at all, and `notify_email` was off for
+  every user (opt-in), so alerts reached people only on the bell. The push switch sat deep in Your
+  account, the Android app (a WebView) said "not available", partners could not subscribe (0262
+  wanted a farm), and a second person signing in on the same phone was refused (RLS on the
+  endpoint's old row).
+- **Push** (`20261211090000`, suite `push_devices.sql`, prefix 3c). `push_subscriptions.kind`
+  web | fcm (an FCM token carries no keys; checks per kind), `farm_id` nullable for partner staff,
+  `register_push_device` (hands a shared phone's endpoint to whoever signs in now),
+  `send_test_notification` (the caller's own, once per half minute; never emailed, never on
+  WhatsApp), and `whatsapp_enqueue_notifications` now leaves tests and tips out. App: "Get alerts on
+  this device" card in the signed-in layout (after the tour, only where push can work and the
+  browser was never asked; Not now hides it 30 days), "Send me a test notification" on Your account,
+  sign-out forgets the device (`forgetThisDevice`).
+- **Android push, ready for Firebase:** `@capacitor/push-notifications` 8.1.3, `lib/push/fcm.ts`
+  (FCM HTTP v1, service-account JWT, token cached, `alerts` channel, own small icon
+  `ic_stat_fleetwise`, 404/UNREGISTERED prunes), `deliver.ts` sends each device on its own channel,
+  taps open the page (own paths only). Switched on by `FCM_SERVICE_ACCOUNT_JSON` (Vercel) and the
+  GitHub secret `GOOGLE_SERVICES_JSON` (the Android workflow writes the file and refuses app 1.3.0
+  or later without it: an app with the plugin and no Firebase closes when asked to register; the
+  page asks only 1.3.0 and up). The founder's Firebase steps were emailed.
+- **Released `ea76feed`** (CI green; applied; Vercel `l2enk02pq` Ready; error log empty). Measured
+  live in real Chrome as the test owner: turned on, test sent, the minute job pushed it after 28 s,
+  the push service acknowledged the device, Chrome showed "Test notification"; the card appears,
+  fits 390px, Not now hides it and it stays hidden. Two Playwright traps (not product bugs): push is
+  refused in an incognito-like context (use a persistent profile) and with Playwright's
+  `--disable-background-networking` (drop it with `ignoreDefaultArgs`).
+- **Found live:** "Disable" (and so sign-out's forget) never worked: the soft delete of one's own
+  device row was refused by RLS since 0262 (the 20261206140000 trap). Fixed in `20261211120000`
+  (stamp trigger + `soft_delete_own`); suite section (h) fails without it.
+- **Post 8, In use or Available** (`20261211100000`, `machines_in_use`, suite prefix 3d): a vehicle
+  with an open drive says "In use: <first name>" (named to owner, managers, mechanics and the driver
+  about their own drive) on the list and its page ("Out since ..."); the rest "Available". Same
+  visibility as `machines_sel`; a failed read shows the plain status, never a false Available.
+- **Post 9, kit ready** (`lib/kit-readiness.ts`, 5 tests): a service kit is "Ready: every part is on
+  the shelf" or "Not ready: n short" with the part, need and shelf count; only for a business with a
+  stock list.
+- **Post 11, diesel between tanks** (`20261211110000`, `fuel_transfers`, suite prefix 3e): litres
+  leave one tank and arrive in the other (balances, dips), the source tank's price rides along as a
+  snapshot so a bowser draw costs what the diesel cost, and a move is never a cost of its own (one
+  fuel cost entry per draw, asserted). Price columns are the database's (column grants). /fuel:
+  "Move diesel between tanks" (who may draw may move), recent moves, "Take this move back"
+  (owner, manager) re-prices the bowser's draws.
+- **Post 21, a failed check opens a job card** (`20261211130000`, suite prefix 3f): a checklist item
+  may also open a job card when it fails: a reported repair linked to the fault (which moves into
+  the job), no mechanic, opened by `app.open_job_for_failed_check`; editor checkbox, copy and edit
+  keep it.
+- **Set up for the founder on Rivierplaas:** WhatsApp photos and voice switched on by name; a
+  "Diesel bowser" tank; two test kits (JD 6155M one part short, MF 5711 ready). Support settings:
+  081 881 3819 as phone and WhatsApp.
+- **Correction told:** post 18's document reader was never connected (`DOCUMENT_EXTRACTION_PROVIDER`
+  only knows "none"); it needs the founder's price decision and a build.
+- **Released `adba0fee`** (posts 8, 9, 11, 21 and the push off fix; `20261211100000` to `130000`
+  applied, probes true; CI green; Vercel `iaaqx2yru` Ready; error log empty). Measured live at 390px:
+  the Isuzu (an open drive since 6 Dec) says "In use: Thabo" and "Out since 06 Dec 2026, 21:22", six
+  others "Available"; the JD 6155M kit "Not ready: 1 short" naming the oil filter, the MF 5711 kit
+  "Ready" (kits are on the Servicing tab); the test manager moved 300 L from Hoof dieseltenk into
+  the Diesel bowser, priced R19.85 a litre ex VAT from the main tank, listed under "Moved between
+  tanks" (left in place for the founder); push Disable now works; the editor shows the job card
+  option. Post 21 proven on production in a rolled-back transaction as the Afrikaans test driver:
+  two faults, one reported repair carrying the driver's note. Test farm set up: "Daily pre-use
+  inspection" opens a fault and a job card when Overall condition is below 3, a fault only when
+  Oil level is not ticked.

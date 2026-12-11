@@ -2,15 +2,16 @@
 // which keeps it off the client bundle (mirrors src/lib/fault-media.ts).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { PHOTO_MAX_BYTES as MAX_PHOTO_BYTES } from "@/lib/limits";
+import { storeHeldBytes } from "@/lib/upload/server";
 
 /**
  * Upload a machine photo supplied as a base64 `data:` URL (from the add-vehicle form,
  * where the machine, and its storage path, only exists after insert) into the
  * private `machine-photos` bucket and record it in `attachments`.
  *
- * Runs on the RLS-bound server client (the owner/manager creating the machine already
- * has farm access), writing under `{farm_id}/{machine_id}/…` so farm-scoped storage
- * RLS (0201) governs reads. Returns the new attachment id, or null on any problem
+ * Goes through the upload pipeline as the person (lib/upload/server.ts, storeHeldBytes): the
+ * path is reserved and the bytes judged like any upload, and the attachment is saved by
+ * upload_commit. Returns the new attachment id, or null on any problem
  * (a missing photo must never block machine creation).
  */
 export async function uploadMachinePhotoDataUrl(
@@ -32,23 +33,12 @@ export async function uploadMachinePhotoDataUrl(
   }
   if (bytes.byteLength === 0 || bytes.byteLength > MAX_PHOTO_BYTES) return null;
 
-  const ext = contentType === "image/png" ? "png" : contentType === "image/webp" ? "webp" : "jpg";
-  const path = `${farmId}/${machineId}/photo-${crypto.randomUUID()}.${ext}`;
-  const up = await supabase.storage.from("machine-photos").upload(path, bytes, { contentType });
-  if (up.error) return null;
-
-  const ins = await supabase
-    .from("attachments")
-    .insert({
-      farm_id: farmId,
-      parent_type: "machine",
-      parent_id: machineId,
-      kind: "photo",
-      storage_path: path,
-      created_by: createdBy,
-    })
-    .select("id")
-    .single();
-  if (ins.error || !ins.data) return null;
-  return (ins.data as { id: string }).id;
+  if (!createdBy) return null;
+  // Through the upload pipeline (reserved path, judged bytes), as the browser's uploads go: with
+  // reserved paths enforced, a direct write with the person's session is refused (11 Dec 2026).
+  const stored = await storeHeldBytes(supabase, {
+    target: { kind: "machine", id: machineId, farmId, workshopId: null },
+    label: "photo", mediaClass: "photo", mime: contentType, data: bytes, userId: createdBy,
+  }, { attachmentKind: "photo" });
+  return stored.state === "stored" ? stored.recordId : null;
 }
