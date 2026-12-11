@@ -7282,3 +7282,12 @@ guides for the rest plus the test logins (four emails sent through Resend, all d
   two faults, one reported repair carrying the driver's note. Test farm set up: "Daily pre-use
   inspection" opens a fault and a job card when Overall condition is below 3, a fault only when
   Oil level is not ticked.
+- **Upload lock-down done (release step 6 of 28 Nov).** The four server-side uploads that wrote with
+  the person's session (vehicle photo, checklist photo, finance document fallback, expense receipt)
+  now take the pipeline's road (`storeHeldBytes`: reserve in the session, write the reserved path
+  with the signed token, judge the bytes, commit; a receipt commits after it is linked). Proven
+  against production as the test logins with the lane's code before and after the switch (rows and
+  files removed after each run). **Released `eb40ebc5`** (CI green, Vercel `qfwjhad7s` Ready, error
+  log empty), then `app.upload_settings.enforce_reserved_paths` switched ON: the three uploads still
+  store and finish, and a direct write with a person's session into a locked bucket is now refused
+  (403). `billing_change_quota` (no caller) is left for a tidy-up.
