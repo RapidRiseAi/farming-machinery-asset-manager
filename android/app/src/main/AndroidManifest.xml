@@ -60,6 +60,21 @@
           the person started. The plugin declares it exported; nothing outside this app may start
           or bind it.
         -->
+        <!--
+          Phone notifications (app 1.3.0, 20261211090000): what Firebase shows when a message names no
+          icon or channel of its own. The server names both (lib/push/fcm.ts); the app creates the
+          "alerts" channel when the person turns notifications on.
+        -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_fleetwise" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/fw_notification" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="alerts" />
+
         <!-- Only "exported" is overridden; the type (location) comes from the plugin's own declaration. -->
         <service
             android:name="com.equimaps.capacitor_background_geolocation.BackgroundGeolocationService"
@@ -80,6 +95,8 @@
     <!-- Voice notes and spoken commands record from the microphone, only while the person holds the button. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- Phone notifications (app 1.3.0): Android 13 and up asks the person, only when they turn them on. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!--
       Location while recording a drive comes from the plugin: ACCESS_FINE_LOCATION,
       ACCESS_COARSE_LOCATION, FOREGROUND_SERVICE, FOREGROUND_SERVICE_LOCATION and

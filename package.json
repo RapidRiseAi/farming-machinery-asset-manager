@@ -27,6 +27,7 @@
     "@ai-sdk/openai": "4.0.117",
     "@capacitor/app": "8.1.2",
     "@capacitor/core": "8.6.2",
+    "@capacitor/push-notifications": "8.1.3",
     "@supabase/ssr": "^0.5.2",
     "@supabase/supabase-js": "^2.119.0",
     "ai": "^7.0.172",

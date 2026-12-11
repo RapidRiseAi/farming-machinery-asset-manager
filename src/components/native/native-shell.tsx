@@ -4,6 +4,8 @@ import { useEffect } from "react";
 import { isNativeApp } from "@/lib/native/platform";
 import { inAppPath } from "@/lib/native/links";
 import { resumeNativeRecording } from "@/lib/native/recorder";
+import { listenForNotificationTaps } from "@/lib/push/device";
+import { pushTapPath } from "@/lib/push/device-rules";
 
 /**
  * In the Android app (B6): an emailed link to the app's own address (sign-in, invite, password
@@ -75,5 +77,28 @@ export function NativeSession({ ownerId }: { ownerId: string }) {
     if (!isNativeApp()) return;
     void resumeNativeRecording(ownerId).catch(() => undefined);
   }, [ownerId]);
+  return null;
+}
+
+/**
+ * In the Android app: tapping a FLEETWISE notification opens the page it is about (20261211090000),
+ * one of the app's own pages only. Mounted in the signed-in layout; the plugin holds a tap that
+ * opened the app until this listens.
+ */
+export function NativePushTaps() {
+  useEffect(() => {
+    let stop: (() => void) | null = null;
+    let cancelled = false;
+    void listenForNotificationTaps((url) => window.location.assign(pushTapPath(url)))
+      .then((remove) => {
+        if (cancelled) remove();
+        else stop = remove;
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+      stop?.();
+    };
+  }, []);
   return null;
 }

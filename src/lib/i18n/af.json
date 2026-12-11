@@ -1408,7 +1408,8 @@
     "tplRetentionDeletionScheduled": "Die rekords en lêers van hierdie besigheid sal op {date} geskrap word, omdat die tyd om dit te lees en uit te voer verby is. Betaal wat geskuld word of begin weer voor dan om dit te behou. Faktureringsrekords word apart bewaar.",
     "tplClientMessagePartner": "{client} het vir jou 'n {kind} van hul blad gestuur.",
     "tplClientSaysPaid": "{client} sê hulle het betaal. Kyk eers in jou bank voordat jy dit aanteken.",
-    "tplContractorMoreTime": "{contractor} vra vir meer tyd. Hul toegang eindig {when}."
+    "tplContractorMoreTime": "{contractor} vra vir meer tyd. Hul toegang eindig {when}.",
+    "tplPushTest": "Foonkennisgewings werk op hierdie toestel."
   },
   "settings": {
     "notSet": "Nie gestel nie",
@@ -2629,7 +2630,8 @@
     "ai": "AI en stem",
     "clientMessage": "Van 'n kliënt",
     "access": "Kliënttoegang",
-    "partners": "Vennote"
+    "partners": "Vennote",
+    "test": "Toetskennisgewing"
   },
   "prefs": {
     "title": "Jou waarskuwingvoorkeure",
@@ -2655,10 +2657,22 @@
     "disable": "Skakel af",
     "error": "Kon nie stootkennisgewings verander nie. Probeer asseblief weer.",
     "unsupported": "Hierdie blaaier ondersteun nie stootkennisgewings nie.",
-    "nativeApp": "Foonkennisgewings is nog nie in die Android-toep beskikbaar nie. Jy kry dit steeds per e-pos en by die klokkie in die toep.",
+    "nativeApp": "Foonkennisgewings in die Android-toep is op pad. Tot dan is jou waarskuwings by die klokkie in die toep.",
     "unconfigured": "Stootkennisgewings is nog nie op hierdie bediener opgestel nie.",
     "denied": "Kennisgewings is in jou blaaierinstellings geblokkeer.",
-    "accountOnDeviceOff": "Stootkennisgewings is aan vir jou rekening, maar nog nie op hierdie toestel nie."
+    "accountOnDeviceOff": "Stootkennisgewings is aan vir jou rekening, maar nog nie op hierdie toestel nie.",
+    "nativeUpdate": "Werk die FLEETWISE-toep op om kennisgewings op hierdie foon te kry.",
+    "deniedApp": "Kennisgewings vir FLEETWISE is in hierdie foon se instellings afgeskakel.",
+    "channelName": "Waarskuwings",
+    "test": "Stuur vir my 'n toetskennisgewing",
+    "testSent": "Gestuur. Dit kom binne 'n minuut.",
+    "testTooSoon": "Wag 'n halwe minuut voor jy nog 'n toets stuur.",
+    "testFailed": "Die toets kon nie gestuur word nie. Probeer weer.",
+    "promptTitle": "Kry waarskuwings op hierdie toestel",
+    "promptBody": "Foute, take en goedkeurings bereik jou dadelik, selfs as FLEETWISE toe is.",
+    "promptOn": "Skakel aan",
+    "promptLater": "Nie nou nie",
+    "promptDone": "Waarskuwings is aan vir hierdie toestel."
   },
   "parts": {
     "title": "Onderdelekatalogus",

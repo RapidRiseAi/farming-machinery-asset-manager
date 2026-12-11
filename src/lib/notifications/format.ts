@@ -55,6 +55,9 @@ export function formatNotification(
   switch (template) {
     case "staff_chat":
       return t("chat.notification", locale);
+    // "Send me a test notification" (20261211090000).
+    case "push_test":
+      return t("notifications.tplPushTest", locale);
     case "job_assigned":
     case "fault_assigned":
       return t("notifications.tplJobAssigned", locale);
@@ -544,6 +547,7 @@ function financeParty(value: unknown, locale: Lang): string {
 export function notificationTitle(template: string, locale: Lang): string {
   // The support desk's own alerts (not the older dispute chase, support_ticket_due).
   if (SUPPORT_TEMPLATES.has(template)) return t("support.pushTitle", locale);
+  if (template === "push_test") return t("pushTitle.test", locale);
   const nudge = nudgeKindOf(template);
   if (nudge) return t(`pushTitle.${NUDGE_TITLE_KEY[nudge]}`, locale);
   // Finance and contract reminders have a title of their own. Their templates never start
@@ -605,6 +609,7 @@ export function notificationTitle(template: string, locale: Lang): string {
 export function notificationUrl(template: string, payload: NotePayload): string {
   const p = payload ?? {};
   if (isNudgeTemplate(template)) return nudgeUrl(template, p);
+  if (template === "push_test") return "/account";
   if (template === "staff_chat") return typeof p.href === "string" && /^\/chat\/[0-9a-f-]{36}$/i.test(p.href) ? p.href : "/chat";
   if (template.startsWith("fault_")) return "/faults";
   // Where the contractor's customers and how long each one lasts are listed.

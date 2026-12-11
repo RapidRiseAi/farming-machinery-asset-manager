@@ -104,3 +104,7 @@ app/src/main/res/xml/config.xml
 keystore.properties
 *.jks
 *.keystore
+
+# The Firebase project file for phone notifications comes from the GOOGLE_SERVICES_JSON secret in CI
+# (.github/workflows/android.yml); this repository is public.
+app/google-services.json

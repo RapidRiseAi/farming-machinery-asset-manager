@@ -46,7 +46,9 @@ import { menuItemClass, MENU_CONTROL_ROW } from "@/components/ui/menu-item";
 // client code this shell pulls, and it is one list plus two arrow keys.
 import { CommandPalette, SearchButton, type CommandAction } from "@/components/ui/command-palette";
 import { WarmRoutes } from "@/components/offline/warm-routes";
-import { NativeSession } from "@/components/native/native-shell";
+import { NativePushTaps, NativeSession } from "@/components/native/native-shell";
+import { PushPrompt } from "@/components/push/push-prompt";
+import { nativePushConfigured } from "@/lib/push/fcm";
 import { SupportBanner } from "@/components/support-banner";
 import { TemporaryLoginBanner } from "@/components/partners/temporary-login-banner";
 import { isApprovedPartner } from "@/lib/partner-standing";
@@ -809,6 +811,7 @@ export default async function AppLayout({
       </a>
       <WarmRoutes paths={warmPaths} contextKey={`${profile.id}:${currentFarm || profile.farm_id || ""}`} />
       <NativeSession ownerId={profile.id} />
+      <NativePushTaps />
       {supporting ? <SupportBanner farmName={supporting.name} locale={locale} mode={supportMode} /> : null}
 
       {/* ---- Desktop sidebar (>=1024px) ---- */}
@@ -978,6 +981,8 @@ export default async function AppLayout({
         >
           <Tour steps={tourFor(profile.role)} locale={locale} homePath={homeHref} userId={profile.id} />
           {temporaryContractor ? <TemporaryLoginBanner locale={locale} /> : null}
+          {/* Not while Rapid Rise looks at a customer: the device would be the admin's own. */}
+          {supporting ? null : <PushPrompt locale={locale} userId={profile.id} nativeReady={nativePushConfigured()} />}
         {children}
         </main>
       </div>
