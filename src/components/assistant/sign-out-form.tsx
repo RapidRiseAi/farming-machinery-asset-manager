@@ -3,6 +3,7 @@
 import { useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { clearAllOfflineVoiceData } from "./offline-voice";
 import { clearNativeData } from "@/lib/native/recorder";
+import { forgetThisDevice } from "@/lib/push/device";
 import { t, type Lang } from "@/lib/i18n";
 
 /** Clears device-only voice blobs before allowing the server sign-out action to run. */
@@ -32,7 +33,8 @@ export function AssistantSafeSignOutForm({
         clearingRef.current = true;
         setClearing(true);
         setError(null);
-        void Promise.all([clearAllOfflineVoiceData(), clearNativeData()])
+        // forgetThisDevice: the next person on this phone must not get this person's alerts.
+        void Promise.all([clearAllOfflineVoiceData(), clearNativeData(), forgetThisDevice()])
           .then(() => {
             // Private staff-chat drafts belong to this login, not the next person using the device.
             try {

@@ -163,7 +163,8 @@ export async function deliverNotificationEmail(
     // The support reply is emailed by the desk itself, with the answer in it, to the person
     // who asked whatever their alert settings (lib/support/emails.ts). A second, emptier
     // email about the same answer would only be noise: done with, not sent.
-    if (n.template === "support_reply") {
+    // A test of phone notifications is for the phone, not the inbox (20261211090000).
+    if (n.template === "support_reply" || n.template === "push_test") {
       result.skippedRows++;
       await finish(n, true);
       continue;

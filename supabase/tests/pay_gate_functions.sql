@@ -201,6 +201,9 @@ declare
     'my_referral_link',
     -- a person turning their own tips from FLEETWISE on or off (20261210120000)
     'set_nudge_pref',
+    -- a person's own phone or browser for notifications, and a test to it: the billing notices of a
+    -- stopped business go there too (20261211090000)
+    'register_push_device', 'send_test_notification',
     -- Rapid Rise staff
     'admin_customer_costs', 'admin_nudge_preview',
     'admin_client', 'admin_set_user_active', 'ai_admin_month', 'configure_driver_connection',

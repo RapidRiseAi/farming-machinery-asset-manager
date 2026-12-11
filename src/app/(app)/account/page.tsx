@@ -30,6 +30,7 @@ import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { PushToggle } from "@/components/push/push-toggle";
+import { nativePushConfigured } from "@/lib/push/fcm";
 import { AiConsentControl } from "@/components/assistant/ai-consent-control";
 import { PrefRow } from "@/components/preferences/pref-row";
 import { ChoiceRadio } from "@/components/preferences/choice-radio";
@@ -550,7 +551,7 @@ export default async function AccountPage({
         {/* Push has two halves: the account's switch above, and whether THIS device ever
             subscribed. Only the browser knows the second, so it is its own row. */}
         <div className="mt-3 border-t border-sand-100 pt-3">
-          <PushToggle locale={locale} bare accountPushOn={prefs.push} />
+          <PushToggle locale={locale} bare accountPushOn={prefs.push} userId={profile.id} nativeReady={nativePushConfigured()} />
           <Link href="/account/whatsapp" className="mt-3 inline-block text-sm text-brand-ink underline">
             {t("whatsapp.title", locale)}
           </Link>

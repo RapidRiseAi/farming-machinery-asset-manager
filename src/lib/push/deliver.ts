@@ -1,5 +1,5 @@
 /**
- * Leased, retryable Web Push. Only successful or terminal deliveries are marked sent.
+ * Leased, retryable push to browsers (Web Push) and the Android app (Firebase, fcm.ts). Only successful or terminal deliveries are marked sent.
  * Device acknowledgements survive partial failures; expired leases recover crashed runs.
  * A crash between provider acceptance and the database acknowledgement can still repeat
  * a push (Web Push has no transactional acknowledgement); the stable tag collapses it.
@@ -7,6 +7,7 @@
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getVapidConfig, sendWebPush } from "./webpush";
+import { getFcmConfig, sendFcm } from "./fcm";
 import { validateWebPushSubscription } from "./subscription-validation";
 import { formatNotification, notificationTitle, notificationUrl } from "@/lib/notifications/format";
 import { isNudgeTemplate } from "@/lib/nudges";
@@ -21,7 +22,8 @@ type NotifRow = {
   delivered_subscription_ids: string[];
 };
 type UserRow = { id: string; notify_push: boolean; language: Locale };
-type SubRow = { id: string; user_id: string; endpoint: string; p256dh: string; auth: string };
+/** A browser (`web`, Web Push) or the Android app (`fcm`, whose endpoint is its Firebase token). */
+type SubRow = { id: string; user_id: string; kind: "web" | "fcm"; endpoint: string; p256dh: string | null; auth: string | null };
 
 export type DeliverResult = {
   ok: boolean;
@@ -63,6 +65,8 @@ type Dependencies = {
   config: typeof getVapidConfig;
   send: typeof sendWebPush;
   now: () => number;
+  /** The Android app's channel; the environment's when left out. */
+  fcm?: { config: typeof getFcmConfig; send: typeof sendFcm };
 };
 
 export async function deliverPush(
@@ -71,7 +75,9 @@ export async function deliverPush(
 ): Promise<DeliverResult> {
   const result: DeliverResult = { ok: true, scanned: 0, pushed: 0, failed: 0, pruned: 0, deferred: 0 };
   const config = deps.config();
-  if (!config) return { ...result, skipped: "vapid-not-configured" };
+  const fcm = deps.fcm ?? { config: getFcmConfig, send: sendFcm };
+  const fcmConfig = fcm.config();
+  if (!config && !fcmConfig) return { ...result, skipped: "vapid-not-configured" };
   const deadline = deps.now() + RUN_BUDGET_MS;
   const claimId = randomUUID();
   const fail = (reason: string) => {
@@ -114,7 +120,7 @@ export async function deliverPush(
   try {
     const [usersRes, subsRes, machinesRes] = await Promise.all([
       supabase.from("users").select("id, notify_push, language").is("deleted_at", null).eq("active", true).in("id", userIds),
-      supabase.from("push_subscriptions").select("id, user_id, endpoint, p256dh, auth").is("deleted_at", null).in("user_id", userIds),
+      supabase.from("push_subscriptions").select("id, user_id, kind, endpoint, p256dh, auth").is("deleted_at", null).in("user_id", userIds),
       machineIds.length
         ? supabase.from("machines").select("id, name").in("id", machineIds)
         : Promise.resolve({ data: [] as { id: string; name: string }[], error: null }),
@@ -149,17 +155,24 @@ export async function deliverPush(
     for (const sub of subs) {
       if (acknowledged.has(sub.id) || pruned.has(sub.id)) continue;
       if (deps.now() >= deadline) { terminal = false; break; }
+      // A device whose channel this deployment has no keys for gets nothing now, and nothing later
+      // either: the row is done rather than retried for ever.
+      if (sub.kind === "fcm" ? !fcmConfig : !config) continue;
       try {
         const payload = n.payload ?? {};
         const locale: Lang = user?.language ?? "en";
-        const statusCode = validateWebPushSubscription(sub)
-          ? (await deps.send(sub, {
-            title: notificationTitle(n.template, locale),
-            body: pushBody(n, locale, machineNames.get(payload.machine_id as string)),
-            url: notificationUrl(n.template, payload),
-            tag: n.id,
-          }, config)).statusCode
-          : 410; // Invalid legacy endpoints are terminal and must never reach fetch.
+        const message = {
+          title: notificationTitle(n.template, locale),
+          body: pushBody(n, locale, machineNames.get(payload.machine_id as string)),
+          url: notificationUrl(n.template, payload),
+          tag: n.id,
+        };
+        const web = sub.kind === "fcm" ? null : validateWebPushSubscription(sub);
+        const statusCode = sub.kind === "fcm" && fcmConfig
+          ? (await fcm.send(sub.endpoint, message, fcmConfig)).statusCode
+          : web && config
+            ? (await deps.send({ ...sub, endpoint: web.endpoint, p256dh: web.p256dh, auth: web.auth }, message, config)).statusCode
+            : 410; // Invalid legacy endpoints are terminal and must never reach fetch.
         if (statusCode === 404 || statusCode === 410) {
           const removed = await supabase.from("push_subscriptions")
             .update({ deleted_at: new Date(deps.now()).toISOString() }).eq("id", sub.id).eq("user_id", sub.user_id);

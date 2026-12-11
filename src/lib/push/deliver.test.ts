@@ -240,3 +240,83 @@ test("operational notifications retain translated details and a stable tag", asy
   assert.equal(message.url, "/machines/machine-1");
   assert.equal(message.tag, "service");
 });
+
+// ---- The Android app (Firebase, 20261211090000) ----------------------------------------------------
+const FCM_CONFIG = { projectId: "fleetwise-test", clientEmail: "push@fleetwise-test.iam.gserviceaccount.com", privateKey: "stub" };
+
+function withAppDevice(fcmReady: boolean, fcmStatus = 200) {
+  const f = fixture();
+  f.subscriptions.splice(1, 1); // one browser ...
+  (f.subscriptions as unknown as Record<string, unknown>[]).push({ // ... and one phone running the app
+    id: "phone-1", user_id: "user-1", kind: "fcm", endpoint: "c3TokEn_phone:APA91b-xxxxxxxxxxxxxxxx", p256dh: null, auth: null,
+  });
+  const appSent: { token: string; message: Record<string, unknown> }[] = [];
+  const run = () => deliverPush(f.client, {
+    config: () => ({ publicKey: "stub", privateKey: "stub", subject: "mailto:test@example.test" }),
+    now: () => 0,
+    send: async (device, payload) => {
+      f.sent.push({ id: (device as Subscription).id, payload });
+      return { statusCode: 201 };
+    },
+    fcm: {
+      config: () => (fcmReady ? FCM_CONFIG : null),
+      send: async (token, message) => {
+        appSent.push({ token, message: message as unknown as Record<string, unknown> });
+        return { statusCode: fcmStatus };
+      },
+    },
+  });
+  return { f, appSent, run };
+}
+
+test("a phone running the app is sent through Firebase, a browser through Web Push", async () => {
+  const { f, appSent, run } = withAppDevice(true);
+  const result = await run();
+  assert.equal(result.ok, true);
+  assert.equal(result.pushed, 2);
+  assert.deepEqual(f.sent.map((s) => s.id), ["device-1"]);
+  assert.equal(appSent.length, 1);
+  assert.equal(appSent[0].token, "c3TokEn_phone:APA91b-xxxxxxxxxxxxxxxx");
+  assert.equal(appSent[0].message.tag, "note-1");
+  assert.equal(appSent[0].message.url, "/notifications");
+  assert.deepEqual(f.notes[0].delivered_subscription_ids, ["device-1", "phone-1"]);
+  assert.deepEqual([...f.finished], ["note-1"]);
+});
+
+test("without the Firebase key the phone gets nothing and the notice is still finished", async () => {
+  const { f, appSent, run } = withAppDevice(false);
+  const result = await run();
+  assert.equal(result.ok, true);
+  assert.equal(appSent.length, 0);
+  assert.deepEqual(f.sent.map((s) => s.id), ["device-1"]);
+  assert.deepEqual([...f.finished], ["note-1"]);
+});
+
+test("a phone whose token Firebase no longer knows is pruned", async () => {
+  const { f, run } = withAppDevice(true, 410);
+  const result = await run();
+  assert.equal(result.pruned, 1);
+  const phone = (f.subscriptions as unknown as Record<string, unknown>[]).find((s) => s.id === "phone-1")!;
+  assert.ok(phone.deleted_at);
+  assert.deepEqual([...f.finished], ["note-1"]);
+});
+
+test("Firebase failing keeps the notice for a retry", async () => {
+  const { f, run } = withAppDevice(true, 503);
+  const result = await run();
+  assert.equal(result.ok, false);
+  assert.equal(f.finished.size, 0);
+});
+
+test("only Firebase set up still delivers", async () => {
+  const { f, appSent } = withAppDevice(true);
+  const result = await deliverPush(f.client, {
+    config: () => null,
+    now: () => 0,
+    send: async () => { throw new Error("must not use Web Push"); },
+    fcm: { config: () => FCM_CONFIG, send: async (token, message) => { appSent.push({ token, message: message as unknown as Record<string, unknown> }); return { statusCode: 200 }; } },
+  });
+  assert.equal(result.skipped, undefined);
+  assert.equal(appSent.length, 1);
+  assert.deepEqual([...f.finished], ["note-1"]);
+});

@@ -1408,7 +1408,8 @@
     "tplRetentionDeletionScheduled": "The records and files of this business are scheduled to be deleted on {date}, because the time to read and export them has ended. Pay what is owed or start again before then to keep them. Billing records are kept separately.",
     "tplClientMessagePartner": "{client} sent you a {kind} from their page.",
     "tplClientSaysPaid": "{client} says they have paid. Check your bank before you record it.",
-    "tplContractorMoreTime": "{contractor} asks for more time. Their access ends {when}."
+    "tplContractorMoreTime": "{contractor} asks for more time. Their access ends {when}.",
+    "tplPushTest": "Phone notifications work on this device."
   },
   "settings": {
     "notSet": "Not set",
@@ -2629,7 +2630,8 @@
     "ai": "AI and voice",
     "clientMessage": "From a client",
     "access": "Customer access",
-    "partners": "Partners"
+    "partners": "Partners",
+    "test": "Test notification"
   },
   "prefs": {
     "title": "Your alert preferences",
@@ -2655,10 +2657,22 @@
     "disable": "Disable",
     "error": "Couldn't change push notifications. Please try again.",
     "unsupported": "This browser doesn't support push notifications.",
-    "nativeApp": "Phone notifications are not available in the Android app yet. You still get them by email and on the bell in the app.",
+    "nativeApp": "Phone notifications in the Android app are on their way. Until then your alerts are on the bell in the app.",
     "unconfigured": "Push notifications aren't set up on this server yet.",
     "denied": "Notifications are blocked in your browser settings.",
-    "accountOnDeviceOff": "Push is on for your account, but not on this device yet."
+    "accountOnDeviceOff": "Push is on for your account, but not on this device yet.",
+    "nativeUpdate": "Update the FLEETWISE app to get notifications on this phone.",
+    "deniedApp": "Notifications for FLEETWISE are switched off in this phone's settings.",
+    "channelName": "Alerts",
+    "test": "Send me a test notification",
+    "testSent": "Sent. It arrives within a minute.",
+    "testTooSoon": "Wait half a minute before sending another test.",
+    "testFailed": "The test could not be sent. Try again.",
+    "promptTitle": "Get alerts on this device",
+    "promptBody": "Faults, jobs and approvals reach you as they happen, even when FLEETWISE is closed.",
+    "promptOn": "Turn on",
+    "promptLater": "Not now",
+    "promptDone": "Alerts are on for this device."
   },
   "parts": {
     "title": "Parts catalogue",
