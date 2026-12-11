@@ -65,6 +65,10 @@ combined review (FOUNDER-DECISIONS-PENDING). The steps below are the plan, not a
    first. And `billing_change_plan` is still called by Rapid Rise admin's plan change
    (`changeSubscriptionPlan`, admin/billing/actions.ts): it stays. `billing_change_quota` has no
    caller left and may go, with `changeQuota` in service.ts and its entries in the lockdown suite.
+   **Done 11 Dec 2026:** the four uploads go through the pipeline (`storeHeldBytes` in
+   lib/upload/server.ts), proven against production as the test logins, released, and
+   `enforce_reserved_paths` switched on (BUILD_LOG "11 December 2026"). `billing_change_quota`
+   is still there (harmless, no caller); dropping it is a tidy-up for another day.
 7. **Website:** publish the A5 branch only with the founder's approval, together with or after the app (the website now sends `equipment` to sign-up).
 
 ## 4. Flags and settings, as released
