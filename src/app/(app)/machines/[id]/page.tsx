@@ -80,7 +80,8 @@ import {
   CloseIcon,
 } from "@/components/ui/icons";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { daysAgo, meterReading, meterUnit, num, relativeDate, shortDate, todayLocal } from "@/lib/format";
+import { kitReadiness, type KitReadiness, type ShelfRow } from "@/lib/kit-readiness";
+import { dateTime, daysAgo, meterReading, meterUnit, num, relativeDate, shortDate, todayLocal } from "@/lib/format";
 import { SETTING_NUMBERS } from "@/lib/settings";
 import { serviceDueText, worstServiceLine } from "./service-due";
 import { setMachineStatus } from "./status-actions";
@@ -291,6 +292,12 @@ export default async function MachineDetailPage({
   const usage = (usageRes.data as Usage[] | null) ?? [];
   const operators = (opRes.data as OperatorOption[] | null) ?? [];
   const operatorName = new Map(operators.map((o) => [o.id, o.name]));
+  // Out on a drive right now (post 8, 20261211100000). A failed read shows the plain status,
+  // never a false "Available".
+  const inUseRows = soft(await supabase.rpc("machines_in_use", { p_farm: machine.farm_id }), "machine:in-use") as
+    { machine_id: string; driver_name: string | null; started_at: string }[] | null;
+  const inUseNow = inUseRows?.find((r) => r.machine_id === machine.id) ?? null;
+  const inUseFirst = inUseNow?.driver_name?.trim().split(" ")[0] || null;
   const openWatch = watchAll.filter((w) => w.status === "open");
 
   // Fuel & consumption (F4). L/hr or L/100km from this machine's metered draws (0242).
@@ -346,6 +353,15 @@ export default async function MachineDetailPage({
     ...kit,
     items: kitItems.filter((item) => item.service_kit_id === kit.id),
   }));
+  // Post 9: a kit is ready when every part is on the shelf. Judged only for a business that keeps
+  // a stock list, or every kit of one that does not would read "not ready". A failed read hides it.
+  const shelf = kits.length
+    ? (soft(await supabase.from("stock_items").select("part_catalogue_id, on_hand")
+        .eq("farm_id", machine.farm_id).is("deleted_at", null), "machine:kit-shelf") as ShelfRow[] | null)
+    : null;
+  const kitReady = new Map<string, KitReadiness | null>(
+    shelf && shelf.length ? kits.map((kit) => [kit.id, kitReadiness(kit.items, shelf)]) : [],
+  );
   const farmSettings = ((farmRes.data as { settings: Record<string, unknown> } | null)?.settings ?? {}) as Record<string, unknown>;
   const warrantyLeadDays = Number(farmSettings.warranty_lead_days) || DEFAULT_WARRANTY_LEAD_DAYS;
   const warrantyHoursLead = Number(farmSettings.warranty_hours_lead) || DEFAULT_WARRANTY_HOURS_LEAD;
@@ -918,8 +934,16 @@ export default async function MachineDetailPage({
             </span>
           )
         }
-        status={<MachineStatus value={machine.status} locale={locale} size="md" />}
+        status={inUseNow ? (
+          <StatusBadge size="md" tone="brand" shape="dot"
+            label={inUseFirst ? t("machines.inUseBy", locale).replace("{name}", inUseFirst) : t("machines.inUse", locale)} />
+        ) : inUseRows && machine.status === "active" ? (
+          <StatusBadge size="md" tone="ok" shape="ring" label={t("machines.available", locale)} />
+        ) : (
+          <MachineStatus value={machine.status} locale={locale} size="md" />
+        )}
         chips={[
+          inUseNow ? t("machines.inUseSince", locale).replace("{when}", dateTime(inUseNow.started_at, locale)) : null,
           machine.meter_type !== "none" && machine.current_reading != null ? readingText(machine.current_reading) : null,
           machine.assigned_operator_id ? operatorName.get(machine.assigned_operator_id) ?? null : null,
           openFaultCount === 1 ? t("machine.dash.openProblemChip", locale)
@@ -1637,6 +1661,28 @@ export default async function MachineDetailPage({
                           <div className="min-w-0">
                             <p className="font-medium text-sand-900">{kit.name}</p>
                             {kit.notes ? <p className="text-xs text-sand-500">{kit.notes}</p> : null}
+                            {(() => {
+                              const r = kitReady.get(kit.id);
+                              if (!r) return null;
+                              return (
+                                <div className="mt-1.5" data-kit-ready={r.ready ? "yes" : "no"}>
+                                  <StatusBadge tone={r.ready ? "ok" : "warning"} shape={r.ready ? "dot" : "half"}
+                                    label={r.ready ? t("machine.kitReady", locale) : t("machine.kitShort", locale).replace("{n}", String(r.short.length))} />
+                                  {r.short.length ? (
+                                    <ul className="mt-1 text-xs text-sand-600">
+                                      {r.short.map((x, i) => (
+                                        <li key={i}>
+                                          {x.have === null
+                                            ? t("machine.kitNotStocked", locale).replace("{part}", x.label)
+                                            : t("machine.kitShortLine", locale).replace("{part}", x.label)
+                                                .replace("{need}", num(x.need, 0)).replace("{have}", num(x.have, 0))}
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  ) : null}
+                                </div>
+                              );
+                            })()}
                           </div>
                           {/* One menu per kit and per part, like every other row on the page
                               (they were loose red trash buttons and an Edit on a second line). */}

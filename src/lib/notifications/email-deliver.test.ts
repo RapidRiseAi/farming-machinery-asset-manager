@@ -321,3 +321,16 @@ test("a tip to someone who turned tips off is done with, not sent, whatever thei
     assert.equal(finished[0].terminal, true);
   });
 });
+
+test("a test of phone notifications is never emailed, even to someone with alert emails on", async () => {
+  await withMail(async (sent) => {
+    const { client, finished } = fixture({
+      user: { notify_email: true, email: "farmer@example.test" },
+      notes: [note({ template: "push_test", payload: {} })],
+    });
+    const result = await deliverNotificationEmail(client);
+    assert.equal(sent.length, 0);
+    assert.equal(result.skippedRows, 1);
+    assert.deepEqual(finished, [{ id: "note-1", terminal: true, error: null }]);
+  });
+});

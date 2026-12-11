@@ -20,7 +20,10 @@ import {
   latestInterval,
   type FuelIssueRow,
 } from "@/lib/fuel";
-import { addFuelTank, addFuelDelivery, addFuelIssue, addFuelDip } from "./actions";
+import { addFuelTank, addFuelDelivery, addFuelIssue, addFuelDip, addFuelTransfer, deleteFuelTransfer } from "./actions";
+import { ActionMenu } from "@/components/ui/action-menu";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { soft } from "@/lib/supabase/must";
 import { FuelTrend } from "@/components/fuel-trend";
 import { FuelDrawMachineFields, type FuelDrawMachine } from "@/components/fuel/fuel-draw-machine-fields";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
@@ -191,6 +194,14 @@ export default async function FuelPage({
   const operators = (opRes.data as Op[] | null) ?? [];
 
   const tankName = new Map(tanks.map((tk) => [tk.id, tk.name]));
+  // Diesel moved between tanks, newest first (post 11, 20261211110000). Litres only: the price a
+  // move carries is the database's. A failed read hides the list; the balances above count it.
+  type Transfer = { id: string; from_tank_id: string; to_tank_id: string; date: string; litres: number; note: string | null };
+  const transfers = tanks.length >= 2
+    ? ((soft(await byFarm(supabase.from("fuel_transfers").select("id, from_tank_id, to_tank_id, date, litres, note")
+        .is("deleted_at", null).order("date", { ascending: false }).order("created_at", { ascending: false }).limit(10)),
+        "fuel:transfers") as Transfer[] | null) ?? [])
+    : [];
   const machineName = new Map(machinesAll.map((m) => [m.id, m.name]));
   const machineMeter = new Map(machinesAll.map((m) => [m.id, m.meter_type]));
   const opName = new Map(operators.map((o) => [o.id, o.name]));
@@ -503,6 +514,45 @@ export default async function FuelPage({
                     </form>
                   </DialogForm>
                 ) : null}
+                {canDraw && tanks.length >= 2 ? (
+                  <DialogForm
+                    trigger={t("fuel.moveDiesel", locale)}
+                    triggerVariant="secondary"
+                    triggerSize="sm"
+                    title={t("fuel.moveDiesel", locale)}
+                    description={t("fuel.moveHint", locale)}
+                    closeLabel={closeLabel}
+                    size="md"
+                  >
+                    <form action={addFuelTransfer}>
+                      <RequestIdInput action="fuel:transfer" />
+                      <DialogFields>
+                        <Field label={t("fuel.moveFrom", locale)} htmlFor="mv_from" required>
+                          <Select id="mv_from" name="from_tank_id" required defaultValue={tanks[0].id}>
+                            {tanks.map((tk) => <option key={tk.id} value={tk.id}>{tk.name}</option>)}
+                          </Select>
+                        </Field>
+                        <Field label={t("fuel.moveTo", locale)} htmlFor="mv_to" required>
+                          <Select id="mv_to" name="to_tank_id" required defaultValue={tanks[1].id}>
+                            {tanks.map((tk) => <option key={tk.id} value={tk.id}>{tk.name}</option>)}
+                          </Select>
+                        </Field>
+                        <Field label={t("fuel.litres", locale)} htmlFor="mv_litres" required>
+                          <Input id="mv_litres" name="litres" type="number" inputMode="decimal" step="0.1" min={0.1} required />
+                        </Field>
+                        <Field label={t("fuel.date", locale)} htmlFor="mv_date">
+                          <Input id="mv_date" name="date" type="date" defaultValue={today} max={today} />
+                        </Field>
+                        <Field label={t("fuel.dipNote", locale)} htmlFor="mv_note">
+                          <Input id="mv_note" name="note" maxLength={500} />
+                        </Field>
+                      </DialogFields>
+                      <DialogActions cancelLabel={cancelLabel}>
+                        <SubmitButton variant="primary">{t("fuel.moveSubmit", locale)}</SubmitButton>
+                      </DialogActions>
+                    </form>
+                  </DialogForm>
+                ) : null}
                 {addTankDialog(false)}
               </div>
             </div>
@@ -586,6 +636,46 @@ export default async function FuelPage({
               })}
             </div>
             <p className="text-xs text-sand-500">{t("fuel.balanceHint", locale)}</p>
+            {transfers.length ? (
+              <Card data-fuel-transfers="">
+                <CardHeader><CardTitle>{t("fuel.movesTitle", locale)}</CardTitle></CardHeader>
+                <ul className="divide-y divide-sand-100">
+                  {transfers.map((mv) => {
+                    const line = t("fuel.moveLine", locale)
+                      .replace("{litres}", litres(Number(mv.litres)))
+                      .replace("{from}", tankName.get(mv.from_tank_id) ?? "-")
+                      .replace("{to}", tankName.get(mv.to_tank_id) ?? "-");
+                    return (
+                      <li key={mv.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                        <div className="min-w-0">
+                          <p className="font-medium text-ink">{line}</p>
+                          <p className="text-xs text-ink-muted">
+                            {shortDate(mv.date, locale)}{mv.note ? ` · ${mv.note}` : ""}
+                          </p>
+                        </div>
+                        {canManage ? (
+                          <ActionMenu title={line} label={t("common.actions", locale)} closeLabel={closeLabel} trigger={t("common.actions", locale)}>
+                            <ConfirmDialog
+                              action={deleteFuelTransfer}
+                              triggerLook="menuItem"
+                              triggerLabel={t("fuel.moveUndo", locale)}
+                              title={t("fuel.moveUndo", locale)}
+                              intro={line}
+                              consequences={[t("fuel.moveUndoEffect", locale)]}
+                              confirmLabel={t("fuel.moveUndoYes", locale)}
+                              cancelLabel={t("confirm.keepIt", locale)}
+                              closeLabel={closeLabel}
+                            >
+                              <input type="hidden" name="id" value={mv.id} />
+                            </ConfirmDialog>
+                          </ActionMenu>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </Card>
+            ) : null}
           </section>
 
           {/* == This month ===================================================== */}

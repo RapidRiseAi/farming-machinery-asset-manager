@@ -721,7 +721,11 @@
     "tankLitresHint": "Word gebruik om 'n brandstofkaartvulling te sien wat meer is as wat die tenk hou.",
     "profile": "Profiel",
     "qrSheetEmptyHint": "Voeg eers jou {{assets}} by: elkeen kry sy eie QR-kode om te druk en op te plak, sodat bestuurders foute en lesings daarvandaan kan aanmeld.",
-    "importFieldsSkipped": "{n} waardes vir eie velde het nie in hul velde gepas nie en is uitgelaat. Kyk daarna op elke bate of onder Instellings, Eie batevelde."
+    "importFieldsSkipped": "{n} waardes vir eie velde het nie in hul velde gepas nie en is uitgelaat. Kyk daarna op elke bate of onder Instellings, Eie batevelde.",
+    "inUse": "In gebruik",
+    "inUseBy": "In gebruik: {name}",
+    "available": "Beskikbaar",
+    "inUseSince": "Uit sedert {when}"
   },
   "machineType": {
     "tractor": "Trekker",
@@ -941,7 +945,17 @@
     "monthIn": "In hierdie maand",
     "monthCost": "Dieselkoste hierdie maand",
     "yourMonth": "Jou trekke hierdie maand",
-    "noTanksTitle": "Nog geen dieseltenk nie"
+    "noTanksTitle": "Nog geen dieseltenk nie",
+    "moveDiesel": "Skuif diesel tussen tenks",
+    "moveHint": "Byvoorbeeld van die opbergtenk na die bowser. Die liters verlaat die een tenk en kom in die ander aan; trekkings uit die tweede tenk kos wat die diesel gekos het.",
+    "moveFrom": "Uit tenk",
+    "moveTo": "Na tenk",
+    "moveSubmit": "Skuif",
+    "movesTitle": "Tussen tenks geskuif",
+    "moveLine": "{litres} uit {from} na {to}",
+    "moveUndo": "Neem hierdie skuif terug",
+    "moveUndoEffect": "Die liters gaan terug na die eerste tenk, en trekkings uit die tweede tenk word sonder hulle weer geprys.",
+    "moveUndoYes": "Neem dit terug"
   },
   "machine": {
     "kitQty": "Hoeveelheid",
@@ -1182,7 +1196,11 @@
       "fullHistory": "Volle geskiedenis",
       "openProblemsChip": "{n} oop probleme",
       "openProblemChip": "1 oop probleem"
-    }
+    },
+    "kitReady": "Gereed: elke onderdeel is op die rak",
+    "kitShort": "Nie gereed nie: {n} kort",
+    "kitShortLine": "{part}: benodig {need}, op die rak {have}",
+    "kitNotStocked": "{part}: nie op die voorraadlys nie"
   },
   "admin": {
     "farms": "{{Orgs}}",
@@ -2881,7 +2899,8 @@
     "copyName": "{name} (kopie)",
     "copyToFarm": "Maak 'n kopie vir my {{org}}",
     "moreOptions": "Meer opsies",
-    "fewerOptions": "Minder opsies"
+    "fewerOptions": "Minder opsies",
+    "failOpensJob": "As dit misluk, maak ook 'n werkkaart oop (die fout gaan reguit na 'n werk wat 'n bestuurder toewys)"
   },
   "attachmentKind": {
     "photo": "Foto",
@@ -5872,7 +5891,10 @@
     "clientLinkUnavailable": "Kliëntbladskakels kan nie nou gemaak word nie. Probeer later weer.",
     "clientLinkClosed": "Hierdie bladskakel het verval. Vra vir 'n nuwe een.",
     "moreTimeNoEnd": "Jou toegang tot hierdie kliënt het geen einddatum nie, so daar is niks om voor te vra nie.",
-    "moreTimeNoLink": "Jou toegang tot hierdie kliënt het geëindig. Vra hulle vir 'n nuwe skakel."
+    "moreTimeNoLink": "Jou toegang tot hierdie kliënt het geëindig. Vra hulle vir 'n nuwe skakel.",
+    "transferInvalid": "Kies albei tenks en die liters wat geskuif is.",
+    "transferSameTank": "Kies twee verskillende tenks: diesel kan nie in die tenk skuif waaruit dit kom nie.",
+    "transferFuture": "'n Skuif kan nie in die toekoms gedateer word nie."
   },
   "billing": {
     "title": "Rekening",

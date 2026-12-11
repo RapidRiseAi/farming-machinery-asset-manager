@@ -18,6 +18,7 @@ type FieldRow = {
   fail_when: string | null;
   fail_threshold: number | null;
   fail_urgency: string | null;
+  fail_opens_job: boolean | null;
   config: Record<string, unknown> | null;
 };
 type TemplateRow = {
@@ -39,7 +40,7 @@ export default async function EditChecklistTemplatePage({ params }: { params: Pr
   // A failed read is the error screen, not a 404 for a template that exists.
   const data = must(await supabase
     .from("checklist_templates")
-    .select("id, farm_id, name, description, machine_type, checklist_template_fields!checklist_template_fields_template_fk(sort_order, field_type, label, required, help_text, config, fail_when, fail_threshold, fail_urgency)")
+    .select("id, farm_id, name, description, machine_type, checklist_template_fields!checklist_template_fields_template_fk(sort_order, field_type, label, required, help_text, config, fail_when, fail_threshold, fail_urgency, fail_opens_job)")
     .eq("id", id)
     .is("deleted_at", null)
     .is("checklist_template_fields.deleted_at", null)
@@ -64,6 +65,7 @@ export default async function EditChecklistTemplatePage({ params }: { params: Pr
       fail_when: (f.fail_when ?? "") as "" | "checked" | "unchecked" | "below" | "above",
       fail_threshold: f.fail_threshold == null ? "" : String(f.fail_threshold),
       fail_urgency: (f.fail_urgency ?? "limping") as "can_work" | "limping" | "stopped",
+      fail_opens_job: f.fail_opens_job === true,
     }));
 
   return (

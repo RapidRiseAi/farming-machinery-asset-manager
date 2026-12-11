@@ -199,5 +199,24 @@ begin
   end if;
 end $$;
 
+-- == (h) Turning a device off: the person's own, with a plain update (20261211120000) ============
+set local role authenticated;
+select public._3c_login('3c100000-0000-4000-8000-000000000001');
+-- Not someone else's: the driver's phone is not the owner's to switch off.
+update public.push_subscriptions set deleted_at = now() where endpoint = pg_temp.tok('phone');
+update public.push_subscriptions set deleted_at = now() where endpoint = 'https://fcm.googleapis.com/fcm/send/3c-browser';
+reset role;
+do $$
+begin
+  if not exists (select 1 from public.push_subscriptions s where s.endpoint = 'https://fcm.googleapis.com/fcm/send/3c-browser'
+                  and s.deleted_at is not null and s.deleted_by = '3c100000-0000-4000-8000-000000000001') then
+    raise exception '(h) the owner could not turn their own browser off';
+  end if;
+  if not exists (select 1 from public.push_subscriptions s where s.endpoint = pg_temp.tok('phone') and s.deleted_at is null
+                  and s.user_id = '3c100000-0000-4000-8000-000000000002') then
+    raise exception '(h) the owner switched off the driver''s phone';
+  end if;
+end $$;
+
 \echo 'push_devices: PASS'
 rollback;
