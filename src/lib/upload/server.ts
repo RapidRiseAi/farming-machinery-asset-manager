@@ -325,3 +325,43 @@ export async function finishAttachment(
   if (verified.state === "refused") return verified;
   return commitUpload(db, verified.svc, verified.intent, options);
 }
+
+/**
+ * For bytes the SERVER already holds (a photo posted inside a form as a data URL, a receipt chosen
+ * in a create form): the browser's road, taken by the server. Reserve with the person's session
+ * (upload_begin: membership, pay gate, storage pool), write exactly the reserved path with the
+ * signed token, judge the stored bytes, then save through the person's session (upload_commit).
+ *
+ * Why (11 December 2026, release step 6): once `enforce_reserved_paths` is on, a write with the
+ * person's session to any path an open intent of theirs did not reserve is refused, and four older
+ * server uploads wrote exactly that way. `commit: false` hands back the verified intent for a caller
+ * that saves its own record with the path (a partner expense's receipt) and commits after.
+ */
+export async function storeHeldBytes(
+  db: SupabaseClient,
+  input: { target: BeginInput["target"]; label: string; mediaClass: MediaClass; mime: string; data: Uint8Array; userId: string },
+  options: { attachmentKind?: "photo" | "voice" | "doc" | "invoice"; commit?: boolean; svc?: SupabaseClient; reader?: ObjectReader } = {},
+): Promise<{ state: "stored"; intent: IntentRow; recordId: string | null; svc: SupabaseClient } | Refusal> {
+  if (input.data.byteLength === 0) return refuse("upload-target", 400);
+  const { createServiceClient } = await import("@/lib/supabase/service");
+  const svc = options.svc ?? createServiceClient();
+  const begun = await beginUpload(db, svc, {
+    target: input.target, label: input.label, mediaClass: input.mediaClass, mime: input.mime,
+    bytes: input.data.byteLength, requestId: crypto.randomUUID(),
+  }, getSupabaseEnv().url);
+  if (begun.state === "refused") return begun;
+  if (begun.state === "upload") {
+    const put = await svc.storage.from(begun.bucket).uploadToSignedUrl(begun.path, begun.token, input.data, { contentType: input.mime });
+    if (put.error) {
+      // The reservation stays until it expires; the nightly sweep releases it.
+      captureError(put.error, { where: "upload:held-bytes" });
+      return refuse("upload-unavailable", 503);
+    }
+  }
+  const verified = await verifyUpload(svc, options.reader ?? storageReader(), begun.intentId, input.userId);
+  if (verified.state === "refused") return verified;
+  if (options.commit === false) return { state: "stored", intent: verified.intent, recordId: null, svc };
+  const committed = await commitUpload(db, svc, verified.intent, { attachmentKind: options.attachmentKind });
+  if (committed.state === "refused") return committed;
+  return { state: "stored", intent: verified.intent, recordId: committed.recordId, svc };
+}

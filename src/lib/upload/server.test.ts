@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { beginUpload, commitUpload, parseBeginInput, refusalFromDb, verifyUpload, type IntentRow, type ObjectReader } from "./server";
+import { beginUpload, commitUpload, parseBeginInput, refusalFromDb, storeHeldBytes, verifyUpload, type IntentRow, type ObjectReader } from "./server";
 import { jpeg, oggOpus, pdf } from "./media-fixtures";
 import { PHOTO_MAX_BYTES, RESUMABLE_THRESHOLD_BYTES } from "@/lib/limits";
 
@@ -214,4 +214,56 @@ test("every refusal the pipeline gives has a sentence in both languages, with th
   }
   assert.match(errorMessage("upload-too-large", "en") ?? "", /20 MB.*50 MB.*20 MB/);
   assert.match(errorMessage("upload-too-long", "af") ?? "", /10 minute/);
+});
+
+// ---- Bytes the server already holds (release step 6, 11 December 2026) -------------------------
+
+function heldFakes(photo: Uint8Array, beginAnswer: { data?: unknown; error?: { code?: string; message?: string } | null }) {
+  const { db, calls } = fakeDb({ upload_begin: beginAnswer, upload_commit: { data: { record_id: "a1700000-0000-4000-9000-000000000001" } } });
+  const fake = fakeSvc(intentRow(), { upload_mark_verified: "uploaded" });
+  const puts: { bucket: string; path: string; token: string; bytes: number }[] = [];
+  const storage = (fake.svc as unknown as { storage: { from(b: string): Record<string, unknown> } }).storage;
+  const original = storage.from.bind(storage);
+  storage.from = (bucket: string) => ({
+    ...original(bucket),
+    async uploadToSignedUrl(path: string, token: string, data: Uint8Array) { puts.push({ bucket, path, token, bytes: data.length }); return { data: { path }, error: null }; },
+  });
+  return { db, calls, svc: fake.svc, puts, reader: readerOf(photo) };
+}
+
+test("held bytes: reserved in the person's session, written to exactly that path, judged, then saved", async () => {
+  process.env.NEXT_PUBLIC_SUPABASE_URL ??= "https://project.supabase.co";
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??= "anon";
+  const photo = jpeg(800, 600, 0, 50_000);
+  const f = heldFakes(photo, { data: reserved });
+  const answer = await storeHeldBytes(f.db, {
+    target: { kind: "machine", id: MACHINE, farmId: FARM, workshopId: null }, label: "photo", mediaClass: "photo",
+    mime: "image/jpeg", data: photo, userId: USER,
+  }, { attachmentKind: "photo", svc: f.svc, reader: f.reader });
+  assert.equal(answer.state, "stored");
+  assert.equal(answer.state === "stored" ? answer.recordId : null, "a1700000-0000-4000-9000-000000000001");
+  assert.deepEqual(f.calls.map((c) => c.fn), ["upload_begin", "upload_commit"], "the person's session reserves and saves");
+  assert.deepEqual(f.puts, [{ bucket: "machine-photos", path: reserved.object_path, token: "t", bytes: photo.length }]);
+});
+
+test("held bytes: a refusal at the reservation sends nothing", async () => {
+  const photo = jpeg(800, 600, 0, 50_000);
+  const f = heldFakes(photo, { error: { code: "P0001", message: "upload:storage_full" } });
+  const answer = await storeHeldBytes(f.db, {
+    target: { kind: "machine", id: MACHINE, farmId: FARM, workshopId: null }, label: "photo", mediaClass: "photo",
+    mime: "image/jpeg", data: photo, userId: USER,
+  }, { svc: f.svc, reader: f.reader });
+  assert.equal(answer.state, "refused");
+  assert.equal(f.puts.length, 0);
+});
+
+test("held bytes: commit false hands the judged intent back for the caller's own record", async () => {
+  const photo = jpeg(800, 600, 0, 50_000);
+  const f = heldFakes(photo, { data: reserved });
+  const answer = await storeHeldBytes(f.db, {
+    target: { kind: "machine", id: MACHINE, farmId: FARM, workshopId: null }, label: "photo", mediaClass: "photo",
+    mime: "image/jpeg", data: photo, userId: USER,
+  }, { commit: false, svc: f.svc, reader: f.reader });
+  assert.equal(answer.state === "stored" ? answer.intent.object_path : null, reserved.object_path);
+  assert.deepEqual(f.calls.map((c) => c.fn), ["upload_begin"], "nothing saved yet");
 });
