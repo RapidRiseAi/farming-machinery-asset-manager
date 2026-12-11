@@ -945,7 +945,17 @@
     "monthIn": "In this month",
     "monthCost": "Diesel cost this month",
     "yourMonth": "Your draws this month",
-    "noTanksTitle": "No diesel tank yet"
+    "noTanksTitle": "No diesel tank yet",
+    "moveDiesel": "Move diesel between tanks",
+    "moveHint": "For example from the storage tank into the bowser. The litres leave one tank and arrive in the other; draws from the second tank cost what the diesel cost.",
+    "moveFrom": "From tank",
+    "moveTo": "Into tank",
+    "moveSubmit": "Move",
+    "movesTitle": "Moved between tanks",
+    "moveLine": "{litres} from {from} into {to}",
+    "moveUndo": "Take this move back",
+    "moveUndoEffect": "The litres go back to the first tank, and draws from the second tank are priced again without them.",
+    "moveUndoYes": "Take it back"
   },
   "machine": {
     "kitQty": "Quantity",
@@ -2889,7 +2899,8 @@
     "copyName": "{name} (copy)",
     "copyToFarm": "Make a copy for my {{org}}",
     "moreOptions": "More options",
-    "fewerOptions": "Fewer options"
+    "fewerOptions": "Fewer options",
+    "failOpensJob": "When this fails, also open a job card (the fault goes straight into a job for a manager to assign)"
   },
   "attachmentKind": {
     "photo": "Photo",
@@ -5880,7 +5891,10 @@
     "clientLinkUnavailable": "Client page links cannot be made right now. Try again later.",
     "clientLinkClosed": "This page link has ended. Ask for a new one.",
     "moreTimeNoEnd": "Your access to this customer has no end date, so there is nothing to ask for.",
-    "moreTimeNoLink": "Your access to this customer has ended. Ask them for a new link."
+    "moreTimeNoLink": "Your access to this customer has ended. Ask them for a new link.",
+    "transferInvalid": "Choose both tanks and the litres moved.",
+    "transferSameTank": "Choose two different tanks: diesel cannot move into the tank it came from.",
+    "transferFuture": "A move cannot be dated in the future."
   },
   "billing": {
     "title": "Billing",

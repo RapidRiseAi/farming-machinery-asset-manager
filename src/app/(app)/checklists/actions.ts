@@ -29,6 +29,8 @@ type TemplateFieldPayload = {
   fail_when: "checked" | "unchecked" | "below" | "above" | null;
   fail_threshold: number | null;
   fail_urgency: "can_work" | "limping" | "stopped" | null;
+  /** Also open a job card when this fails (20261211130000). */
+  fail_opens_job?: boolean;
 };
 
 const FAIL_WHEN = ["checked", "unchecked", "below", "above"] as const;
@@ -41,7 +43,7 @@ const FAIL_URGENCY = ["can_work", "limping", "stopped"] as const;
  */
 function sanitizeFailRule(f: TemplateFieldPayload): Pick<
   TemplateFieldPayload,
-  "fail_when" | "fail_threshold" | "fail_urgency"
+  "fail_when" | "fail_threshold" | "fail_urgency" | "fail_opens_job"
 > {
   const when = FAIL_WHEN.includes(f.fail_when as (typeof FAIL_WHEN)[number]) ? f.fail_when : null;
   const usable =
@@ -50,13 +52,14 @@ function sanitizeFailRule(f: TemplateFieldPayload): Pick<
       (when === "below" || when === "above") &&
       typeof f.fail_threshold === "number" &&
       Number.isFinite(f.fail_threshold));
-  if (!usable) return { fail_when: null, fail_threshold: null, fail_urgency: null };
+  if (!usable) return { fail_when: null, fail_threshold: null, fail_urgency: null, fail_opens_job: false };
   return {
     fail_when: when,
     fail_threshold: when === "below" || when === "above" ? (f.fail_threshold ?? null) : null,
     fail_urgency: FAIL_URGENCY.includes(f.fail_urgency as (typeof FAIL_URGENCY)[number])
       ? f.fail_urgency
       : "limping",
+    fail_opens_job: f.fail_opens_job === true,
   };
 }
 
@@ -100,6 +103,7 @@ async function insertFields(
     fail_when: f.fail_when,
     fail_threshold: f.fail_threshold,
     fail_urgency: f.fail_urgency,
+    fail_opens_job: f.fail_opens_job === true,
   }));
   const { error } = await supabase.from("checklist_template_fields").insert(rows);
   return error;
@@ -230,13 +234,13 @@ export async function duplicateChecklistTemplate(formData: FormData) {
 
   const { data: src, error: srcError } = await supabase
     .from("checklist_templates")
-    .select("farm_id, name, description, machine_type, checklist_template_fields!checklist_template_fields_template_fk(sort_order, field_type, label, required, help_text, config, fail_when, fail_threshold, fail_urgency)")
+    .select("farm_id, name, description, machine_type, checklist_template_fields!checklist_template_fields_template_fk(sort_order, field_type, label, required, help_text, config, fail_when, fail_threshold, fail_urgency, fail_opens_job)")
     .eq("id", id)
     .is("deleted_at", null)
     .maybeSingle();
   if (srcError) redirect(`/checklists?error=${errorCode(srcError, "checklists:duplicate:source")}`);
   const source = src as
-    | { farm_id: string | null; name: string; description: string | null; machine_type: string | null; checklist_template_fields: { sort_order: number; field_type: string; label: string; required: boolean; help_text: string | null; config: Record<string, unknown> | null; fail_when: string | null; fail_threshold: number | null; fail_urgency: string | null }[] | null }
+    | { farm_id: string | null; name: string; description: string | null; machine_type: string | null; checklist_template_fields: { sort_order: number; field_type: string; label: string; required: boolean; help_text: string | null; config: Record<string, unknown> | null; fail_when: string | null; fail_threshold: number | null; fail_urgency: string | null; fail_opens_job: boolean | null }[] | null }
     | null;
   if (!source) redirect("/checklists?error=Template+not+found");
 
@@ -283,6 +287,7 @@ export async function duplicateChecklistTemplate(formData: FormData) {
       fail_when: f.fail_when,
       fail_threshold: f.fail_threshold,
       fail_urgency: f.fail_urgency,
+      fail_opens_job: f.fail_opens_job === true,
     }));
   if (fields.length > 0) {
     const { error: fieldsError } = await supabase.from("checklist_template_fields").insert(fields);

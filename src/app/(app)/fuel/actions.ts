@@ -247,3 +247,74 @@ export async function addFuelDip(formData: FormData) {
   revalidatePath("/fuel");
   redirect("/fuel?saved=dip");
 }
+
+/** Move diesel from one tank into another: the storage tank into the bowser (post 11,
+ *  20261211110000). Whoever may draw diesel may move it. The litres leave one tank and arrive
+ *  in the other; the database gives the move the source tank's price, so a draw from the bowser
+ *  costs what the diesel cost. A move is never a cost of its own. */
+export async function addFuelTransfer(formData: FormData) {
+  return runOnce(
+    formData,
+    "fuel:transfer",
+    async () => {
+      const { profile, farmId } = await requireCurrentFarmRole(
+        ["owner", "manager", "mechanic", "operator"],
+        "/fuel?error=forbidden",
+      );
+      await requireEntitlement("fuel", "/fuel");
+      const fromId = String(formData.get("from_tank_id") ?? "").trim();
+      const toId = String(formData.get("to_tank_id") ?? "").trim();
+      const dateRaw = String(formData.get("date") ?? "").trim();
+      const litres = Number(String(formData.get("litres") ?? "").trim().replace(",", "."));
+      const note = String(formData.get("note") ?? "").trim().slice(0, 500) || null;
+      if (!fromId || !toId || !Number.isFinite(litres) || litres <= 0) redirect("/fuel?error=transfer-invalid");
+      if (fromId === toId) redirect("/fuel?error=transfer-same-tank");
+      if (dateRaw && dateRaw > todayLocal()) redirect("/fuel?error=transfer-future");
+
+      const supabase = await createClient();
+      const { data: tanks, error: tankError } = await supabase
+        .from("fuel_tanks")
+        .select("id")
+        .in("id", [fromId, toId])
+        .eq("farm_id", farmId)
+        .is("deleted_at", null);
+      if (tankError) redirect(`/fuel?error=${errorCode(tankError, "fuel:transfer:tanks")}`);
+      if ((tanks ?? []).length !== 2) redirect("/fuel?error=transfer-invalid");
+
+      const { error } = await supabase.from("fuel_transfers").insert({
+        farm_id: farmId,
+        from_tank_id: fromId,
+        to_tank_id: toId,
+        date: dateRaw || todayLocal(),
+        litres: Math.round(litres * 10) / 10,
+        note,
+        by_user: profile.id,
+      });
+      if (error) {
+        reportUnlessRefused(error, "fuel:transfer");
+        redirect(`/fuel?error=${errorCode(error, "fuel:transfer")}`);
+      }
+      revalidatePath("/fuel");
+      return "/fuel?saved=transfer";
+    },
+    { whileRunning: "/fuel?error=still-saving" },
+  );
+}
+
+/** Take a move back (owner/manager): the litres return and the bowser's draws re-price. */
+export async function deleteFuelTransfer(formData: FormData) {
+  const { profile, farmId } = await requireCurrentFarmRole(["owner", "manager"], "/fuel?error=forbidden");
+  const id = String(formData.get("id") ?? "").trim();
+  if (!id) redirect("/fuel?error=not-found");
+  const supabase = await createClient();
+  const { data: row, error: readError } = await supabase
+    .from("fuel_transfers").select("id").eq("id", id).eq("farm_id", farmId).is("deleted_at", null).maybeSingle();
+  if (readError) redirect(`/fuel?error=${errorCode(readError, "fuel:transfer:read")}`);
+  if (!row) redirect("/fuel?error=not-found");
+  // Not asked back: the row is hidden once deleted (CLAUDE.md, soft deletes).
+  const { error } = await supabase.from("fuel_transfers")
+    .update({ deleted_at: new Date().toISOString(), deleted_by: profile.id }).eq("id", id).eq("farm_id", farmId);
+  if (error) redirect(`/fuel?error=${errorCode(error, "fuel:transfer:delete")}`);
+  revalidatePath("/fuel");
+  redirect("/fuel?saved=transfer-removed");
+}

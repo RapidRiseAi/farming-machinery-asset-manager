@@ -205,7 +205,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
   const inUseRows = inUseResult ? (soft(inUseResult, "machines:in-use") as InUseRow[] | null) : null;
   const outNow = inUseRows ? new Map(inUseRows.map((r) => [r.machine_id, r])) : null;
   /** In use (by whom, first name, to those who may know), Available, or the vehicle's own status. */
-  const useStatus = (m: { id: string; status: string }) => {
+  const availabilityBadge = (m: { id: string; status: string }) => {
     const out = outNow?.get(m.id);
     if (out) {
       const first = out.driver_name?.trim().split(/\s+/)[0];
@@ -811,7 +811,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
                     <p className="line-clamp-2 break-words font-semibold leading-snug text-ink">{m.name}</p>
                     <p className="mt-0.5 truncate text-sm text-ink-muted">{subtitle(m, true)}</p>
                     <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
-                      {useStatus(m)}
+                      {availabilityBadge(m)}
                       {svcByMachine.get(m.id) ? <ServiceStatus value={svcByMachine.get(m.id)!} locale={locale} /> : null}
                       {readingLine(m)}
                     </div>
@@ -865,7 +865,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
                       <Td className="text-sand-600">{typeLabel(m.type, locale)}</Td>
                       <Td>{readingCell(m)}</Td>
                       <Td>{serviceCell(m)}</Td>
-                      <Td>{useStatus(m)}</Td>
+                      <Td>{availabilityBadge(m)}</Td>
                       {costsVisible ? (
                         <Td className="text-right tabular-nums text-sand-700">
                           {cpu != null ? rands(cpu) : <span className="text-sand-400">-</span>}

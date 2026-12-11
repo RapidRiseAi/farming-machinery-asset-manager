@@ -118,6 +118,10 @@ const CODE_KEYS: Record<string, string> = {
   "try-again": "interaction.actionFailed",
   // A repeat of a request whose first attempt is still running (runOnce, request_claims).
   "still-saving": "errors.stillSaving",
+  // Moving diesel between tanks (post 11, 20261211110000).
+  "transfer-invalid": "errors.transferInvalid",
+  "transfer-same-tank": "errors.transferSameTank",
+  "transfer-future": "errors.transferFuture",
   "line-failed": "errors.recurringLineFailed",
   "lines-failed": "errors.documentLinesFailed",
 

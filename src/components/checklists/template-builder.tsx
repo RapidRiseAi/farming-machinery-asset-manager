@@ -31,6 +31,8 @@ type BuilderField = {
   fail_when: "" | "checked" | "unchecked" | "below" | "above";
   fail_threshold: string;
   fail_urgency: "can_work" | "limping" | "stopped";
+  /** When this fails, also open a job card (20261211130000), not only a fault. */
+  fail_opens_job: boolean;
   /**
    * UI only, never posted: whether this field's extra options (help text, rating
    * scale, defect rule) are showing. The payload is mapped field by field, so this
@@ -48,6 +50,7 @@ const EMPTY_FIELD: BuilderField = {
   fail_when: "",
   fail_threshold: "",
   fail_urgency: "limping",
+  fail_opens_job: false,
 };
 
 /** Only a checkbox, a number or a rating can carry a rule that could ever fire. */
@@ -155,6 +158,7 @@ export function ChecklistTemplateBuilder({
                 : null)
             : null,
         fail_urgency: canFail(f.field_type) && f.fail_when ? f.fail_urgency : null,
+        fail_opens_job: canFail(f.field_type) && f.fail_when ? f.fail_opens_job : false,
       })),
     };
 
@@ -360,6 +364,17 @@ export function ChecklistTemplateBuilder({
                             <option value="stopped">{t("urgency.stopped", locale)}</option>
                           </Select>
                         </Field>
+                      ) : null}
+                      {field.fail_when ? (
+                        <label className="flex min-h-[48px] items-center gap-2 rounded-lg border border-sand-300 px-3 text-sm text-sand-700 sm:col-span-2">
+                          <input
+                            type="checkbox"
+                            className="h-5 w-5 rounded border-sand-300"
+                            checked={field.fail_opens_job}
+                            onChange={(e) => patch(index, { fail_opens_job: e.target.checked })}
+                          />
+                          {t("checklists.failOpensJob", locale)}
+                        </label>
                       ) : null}
                     </div>
                   ) : null}
