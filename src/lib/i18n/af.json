@@ -1186,7 +1186,11 @@
       "fullHistory": "Volle geskiedenis",
       "openProblemsChip": "{n} oop probleme",
       "openProblemChip": "1 oop probleem"
-    }
+    },
+    "kitReady": "Gereed: elke onderdeel is op die rak",
+    "kitShort": "Nie gereed nie: {n} kort",
+    "kitShortLine": "{part}: benodig {need}, op die rak {have}",
+    "kitNotStocked": "{part}: nie op die voorraadlys nie"
   },
   "admin": {
     "farms": "{{Orgs}}",

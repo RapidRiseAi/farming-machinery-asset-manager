@@ -60,6 +60,7 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   { name: "asset_contracts", order: "created_at" },
   { name: "fuel_tanks" },
   { name: "fuel_dips", order: "created_at" },
+  { name: "fuel_transfers", order: "created_at" },
   { name: "meter_replacements", order: "created_at" },
   { name: "asset_aliases" },
   { name: "watch_items", order: "created_at" },

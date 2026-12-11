@@ -389,6 +389,7 @@ echo "==> running customer nudge tests (tips to owners, one a week, each once, s
 pg "$DB" < "$ROOT/supabase/tests/customer_nudges.sql"
 pg "$DB" < "$ROOT/supabase/tests/push_devices.sql"
 pg "$DB" < "$ROOT/supabase/tests/machines_in_use.sql"
+pg "$DB" < "$ROOT/supabase/tests/fuel_transfers.sql"
 echo "==> running app version tests (the service key only, Rapid Rise sets it, versions and link checked)"
 pg "$DB" < "$ROOT/supabase/tests/native_app_releases.sql"
 echo "==> running definer guard sweep (every callable SECURITY DEFINER function checks its caller)"

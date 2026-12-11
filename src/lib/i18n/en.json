@@ -1186,7 +1186,11 @@
       "fullHistory": "Full history",
       "openProblemsChip": "{n} open problems",
       "openProblemChip": "1 open problem"
-    }
+    },
+    "kitReady": "Ready: every part is on the shelf",
+    "kitShort": "Not ready: {n} short",
+    "kitShortLine": "{part}: needs {need}, on the shelf {have}",
+    "kitNotStocked": "{part}: not on the stock list"
   },
   "admin": {
     "farms": "{{Orgs}}",

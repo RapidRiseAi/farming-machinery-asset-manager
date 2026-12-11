@@ -80,6 +80,7 @@ import {
   CloseIcon,
 } from "@/components/ui/icons";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { kitReadiness, type KitReadiness, type ShelfRow } from "@/lib/kit-readiness";
 import { dateTime, daysAgo, meterReading, meterUnit, num, relativeDate, shortDate, todayLocal } from "@/lib/format";
 import { SETTING_NUMBERS } from "@/lib/settings";
 import { serviceDueText, worstServiceLine } from "./service-due";
@@ -352,6 +353,15 @@ export default async function MachineDetailPage({
     ...kit,
     items: kitItems.filter((item) => item.service_kit_id === kit.id),
   }));
+  // Post 9: a kit is ready when every part is on the shelf. Judged only for a business that keeps
+  // a stock list, or every kit of one that does not would read "not ready". A failed read hides it.
+  const shelf = kits.length
+    ? (soft(await supabase.from("stock_items").select("part_catalogue_id, on_hand")
+        .eq("farm_id", machine.farm_id).is("deleted_at", null), "machine:kit-shelf") as ShelfRow[] | null)
+    : null;
+  const kitReady = new Map<string, KitReadiness | null>(
+    shelf && shelf.length ? kits.map((kit) => [kit.id, kitReadiness(kit.items, shelf)]) : [],
+  );
   const farmSettings = ((farmRes.data as { settings: Record<string, unknown> } | null)?.settings ?? {}) as Record<string, unknown>;
   const warrantyLeadDays = Number(farmSettings.warranty_lead_days) || DEFAULT_WARRANTY_LEAD_DAYS;
   const warrantyHoursLead = Number(farmSettings.warranty_hours_lead) || DEFAULT_WARRANTY_HOURS_LEAD;
@@ -1651,6 +1661,28 @@ export default async function MachineDetailPage({
                           <div className="min-w-0">
                             <p className="font-medium text-sand-900">{kit.name}</p>
                             {kit.notes ? <p className="text-xs text-sand-500">{kit.notes}</p> : null}
+                            {(() => {
+                              const r = kitReady.get(kit.id);
+                              if (!r) return null;
+                              return (
+                                <div className="mt-1.5" data-kit-ready={r.ready ? "yes" : "no"}>
+                                  <StatusBadge tone={r.ready ? "ok" : "warning"} shape={r.ready ? "dot" : "half"}
+                                    label={r.ready ? t("machine.kitReady", locale) : t("machine.kitShort", locale).replace("{n}", String(r.short.length))} />
+                                  {r.short.length ? (
+                                    <ul className="mt-1 text-xs text-sand-600">
+                                      {r.short.map((x, i) => (
+                                        <li key={i}>
+                                          {x.have === null
+                                            ? t("machine.kitNotStocked", locale).replace("{part}", x.label)
+                                            : t("machine.kitShortLine", locale).replace("{part}", x.label)
+                                                .replace("{need}", num(x.need, 0)).replace("{have}", num(x.have, 0))}
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  ) : null}
+                                </div>
+                              );
+                            })()}
                           </div>
                           {/* One menu per kit and per part, like every other row on the page
                               (they were loose red trash buttons and an Edit on a second line). */}
