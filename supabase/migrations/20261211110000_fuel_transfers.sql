@@ -70,6 +70,9 @@ grant all on public.fuel_transfers to service_role;
 
 create trigger fuel_transfers_audit after insert or update or delete on public.fuel_transfers
   for each row execute function public.app_audit();
+insert into app.audit_table_rules (table_name, scope, reason) values
+  ('fuel_transfers', 'farm', 'farm access')
+on conflict (table_name) do nothing;
 
 -- Taking one back is a soft delete the app does as a plain update; as 20261206140000, the person
 -- may see the row they are deleting in this transaction only, or Postgres refuses the update.
