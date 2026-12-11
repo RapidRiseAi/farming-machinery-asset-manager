@@ -7271,3 +7271,14 @@ guides for the rest plus the test logins (four emails sent through Resend, all d
   081 881 3819 as phone and WhatsApp.
 - **Correction told:** post 18's document reader was never connected (`DOCUMENT_EXTRACTION_PROVIDER`
   only knows "none"); it needs the founder's price decision and a build.
+- **Released `adba0fee`** (posts 8, 9, 11, 21 and the push off fix; `20261211100000` to `130000`
+  applied, probes true; CI green; Vercel `iaaqx2yru` Ready; error log empty). Measured live at 390px:
+  the Isuzu (an open drive since 6 Dec) says "In use: Thabo" and "Out since 06 Dec 2026, 21:22", six
+  others "Available"; the JD 6155M kit "Not ready: 1 short" naming the oil filter, the MF 5711 kit
+  "Ready" (kits are on the Servicing tab); the test manager moved 300 L from Hoof dieseltenk into
+  the Diesel bowser, priced R19.85 a litre ex VAT from the main tank, listed under "Moved between
+  tanks" (left in place for the founder); push Disable now works; the editor shows the job card
+  option. Post 21 proven on production in a rolled-back transaction as the Afrikaans test driver:
+  two faults, one reported repair carrying the driver's note. Test farm set up: "Daily pre-use
+  inspection" opens a fault and a job card when Overall condition is below 3, a fault only when
+  Oil level is not ticked.
