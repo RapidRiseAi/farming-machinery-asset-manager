@@ -22,7 +22,7 @@ import {
 import { AssetViews, CapacityFacts, readAssetView, type CapacitySummary } from "@/components/machines/asset-views";
 import { Card } from "@/components/ui/card";
 import { Table, Thead, Tbody, Tr, Th, Td } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
+import { Badge, StatusBadge } from "@/components/ui/badge";
 import { MachineStatus, ServiceStatus } from "@/components/ui/status";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
@@ -193,9 +193,27 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
   mustAll(results, "machines:list");
   // Spaces in use, free now and at the next renewal: decoration for owners and managers,
   // so a failed read hides the line rather than the list (the database still refuses an add).
-  const capacity = canEdit && farmId
-    ? (soft(await supabase.rpc("asset_capacity_summary", { p_farm: farmId }), "machines:capacity") as CapacitySummary | null)
-    : null;
+  // Who is out driving now (post 8, 20261211100000): "In use" or "Available" on each vehicle.
+  // Decoration too, but a failed read must not call every vehicle available: it shows the
+  // plain status instead (inUse null).
+  type InUseRow = { machine_id: string; driver_name: string | null; started_at: string };
+  const [capacityResult, inUseResult] = await Promise.all([
+    canEdit && farmId ? supabase.rpc("asset_capacity_summary", { p_farm: farmId }) : Promise.resolve(null),
+    farmId ? supabase.rpc("machines_in_use", { p_farm: farmId }) : Promise.resolve(null),
+  ]);
+  const capacity = capacityResult ? (soft(capacityResult, "machines:capacity") as CapacitySummary | null) : null;
+  const inUseRows = inUseResult ? (soft(inUseResult, "machines:in-use") as InUseRow[] | null) : null;
+  const outNow = inUseRows ? new Map(inUseRows.map((r) => [r.machine_id, r])) : null;
+  /** In use (by whom, first name, to those who may know), Available, or the vehicle's own status. */
+  const useStatus = (m: { id: string; status: string }) => {
+    const out = outNow?.get(m.id);
+    if (out) {
+      const first = out.driver_name?.trim().split(/\s+/)[0];
+      return <StatusBadge label={first ? t("machines.inUseBy", locale).replace("{name}", first) : t("machines.inUse", locale)} tone="brand" shape="dot" />;
+    }
+    if (outNow && m.status === "active") return <StatusBadge label={t("machines.available", locale)} tone="ok" shape="ring" />;
+    return <MachineStatus value={m.status} locale={locale} />;
+  };
   const [{ data }, { data: dimData }, { data: splData }, costResult, farmResult, openFaultResult] = results;
   const withProblems = new Set(((openFaultResult.data as { machine_id: string }[] | null) ?? []).map((f) => f.machine_id));
   const fetched = (data as MachineRow[] | null) ?? [];
@@ -793,7 +811,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
                     <p className="line-clamp-2 break-words font-semibold leading-snug text-ink">{m.name}</p>
                     <p className="mt-0.5 truncate text-sm text-ink-muted">{subtitle(m, true)}</p>
                     <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
-                      <MachineStatus value={m.status} locale={locale} />
+                      {useStatus(m)}
                       {svcByMachine.get(m.id) ? <ServiceStatus value={svcByMachine.get(m.id)!} locale={locale} /> : null}
                       {readingLine(m)}
                     </div>
@@ -847,7 +865,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
                       <Td className="text-sand-600">{typeLabel(m.type, locale)}</Td>
                       <Td>{readingCell(m)}</Td>
                       <Td>{serviceCell(m)}</Td>
-                      <Td><MachineStatus value={m.status} locale={locale} /></Td>
+                      <Td>{useStatus(m)}</Td>
                       {costsVisible ? (
                         <Td className="text-right tabular-nums text-sand-700">
                           {cpu != null ? rands(cpu) : <span className="text-sand-400">-</span>}

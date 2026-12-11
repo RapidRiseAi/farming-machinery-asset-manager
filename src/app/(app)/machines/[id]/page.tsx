@@ -80,7 +80,7 @@ import {
   CloseIcon,
 } from "@/components/ui/icons";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { daysAgo, meterReading, meterUnit, num, relativeDate, shortDate, todayLocal } from "@/lib/format";
+import { dateTime, daysAgo, meterReading, meterUnit, num, relativeDate, shortDate, todayLocal } from "@/lib/format";
 import { SETTING_NUMBERS } from "@/lib/settings";
 import { serviceDueText, worstServiceLine } from "./service-due";
 import { setMachineStatus } from "./status-actions";
@@ -291,6 +291,12 @@ export default async function MachineDetailPage({
   const usage = (usageRes.data as Usage[] | null) ?? [];
   const operators = (opRes.data as OperatorOption[] | null) ?? [];
   const operatorName = new Map(operators.map((o) => [o.id, o.name]));
+  // Out on a drive right now (post 8, 20261211100000). A failed read shows the plain status,
+  // never a false "Available".
+  const inUseRows = soft(await supabase.rpc("machines_in_use", { p_farm: machine.farm_id }), "machine:in-use") as
+    { machine_id: string; driver_name: string | null; started_at: string }[] | null;
+  const inUseNow = inUseRows?.find((r) => r.machine_id === machine.id) ?? null;
+  const inUseFirst = inUseNow?.driver_name?.trim().split(" ")[0] || null;
   const openWatch = watchAll.filter((w) => w.status === "open");
 
   // Fuel & consumption (F4). L/hr or L/100km from this machine's metered draws (0242).
@@ -918,8 +924,16 @@ export default async function MachineDetailPage({
             </span>
           )
         }
-        status={<MachineStatus value={machine.status} locale={locale} size="md" />}
+        status={inUseNow ? (
+          <StatusBadge size="md" tone="brand" shape="dot"
+            label={inUseFirst ? t("machines.inUseBy", locale).replace("{name}", inUseFirst) : t("machines.inUse", locale)} />
+        ) : inUseRows && machine.status === "active" ? (
+          <StatusBadge size="md" tone="ok" shape="ring" label={t("machines.available", locale)} />
+        ) : (
+          <MachineStatus value={machine.status} locale={locale} size="md" />
+        )}
         chips={[
+          inUseNow ? t("machines.inUseSince", locale).replace("{when}", dateTime(inUseNow.started_at, locale)) : null,
           machine.meter_type !== "none" && machine.current_reading != null ? readingText(machine.current_reading) : null,
           machine.assigned_operator_id ? operatorName.get(machine.assigned_operator_id) ?? null : null,
           openFaultCount === 1 ? t("machine.dash.openProblemChip", locale)

@@ -42,6 +42,7 @@ const PROBES = {
   // The watchdog's live sign-in probe and its alert emails.
   // Draws priced from their tank, a draw's reading as a reading, SAST days in farm functions.
   "20261208220000": "select to_regprocedure('app.workshop_link_connected()') is not null and exists (select 1 from pg_trigger where tgname = 'workshop_links_connected' and tgrelid = 'public.workshop_links'::regclass)",
+  "20261211100000": "select to_regprocedure('public.machines_in_use(uuid)') is not null",
   "20261211090000": "select to_regprocedure('public.register_push_device(text,text,text,text,text)') is not null and to_regprocedure('public.send_test_notification()') is not null and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'push_subscriptions' and column_name = 'kind')",
   "20261210130000": "select to_regclass('cron.job') is not null and exists (select 1 from cron.job where jobname = 'fleetwise-notify-minute')",
   "20261210120000": "select to_regclass('public.farm_nudges') is not null and to_regprocedure('public.cron_enqueue_customer_nudges()') is not null and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'users' and column_name = 'notify_nudges')",
