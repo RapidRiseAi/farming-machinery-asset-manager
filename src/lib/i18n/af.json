@@ -7223,7 +7223,10 @@
     "copy": "Kopieer die boodskap",
     "copied": "Gekopieer",
     "connectedTitle": "WhatsApp is gekoppel",
-    "connectedBody": "FLEETWISE sal nou {phone} gebruik. Jy kan hierdie venster toemaak."
+    "connectedBody": "FLEETWISE sal nou {phone} gebruik. Jy kan hierdie venster toemaak.",
+    "btnConfirm": "Bevestig",
+    "btnReject": "Gooi weg",
+    "btnChoose": "Kies"
   },
   "interaction": {
     "working": "Besig",

@@ -7223,7 +7223,10 @@
     "copy": "Copy the message",
     "copied": "Copied",
     "connectedTitle": "WhatsApp is connected",
-    "connectedBody": "FLEETWISE will now use {phone}. You can close this window."
+    "connectedBody": "FLEETWISE will now use {phone}. You can close this window.",
+    "btnConfirm": "Confirm",
+    "btnReject": "Discard",
+    "btnChoose": "Choose"
   },
   "interaction": {
     "working": "Working on it",
