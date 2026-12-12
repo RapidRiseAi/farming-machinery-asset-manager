@@ -31,7 +31,10 @@ const messageSchema = z.object({
   timestamp: z.string().regex(/^\d{1,12}$/),
   type: z.string(),
   text: z.object({ body: z.string().max(10000) }).optional(),
-  interactive: z.object({ button_reply: z.object({ id: z.string().max(100) }).optional() }).optional(),
+  interactive: z.object({
+    button_reply: z.object({ id: z.string().max(100) }).optional(),
+    list_reply: z.object({ id: z.string().max(200) }).optional(),
+  }).optional(),
   // Voice notes and photos arrive as a media id; the worker fetches the file (20261104210000).
   audio: z.object({ id: z.string().min(1).max(300), mime_type: z.string().max(100).optional() }).optional(),
   image: z.object({
@@ -55,7 +58,8 @@ export function inboundContent(message: WebhookMessage): {
     text: value && value.length <= 2000 ? value : UNSUPPORTED_MESSAGE, media: null,
   });
   if (message.type === "text") return plain(message.text?.body);
-  if (message.type === "interactive") return plain(message.interactive?.button_reply?.id);
+  // A tapped button or list row arrives as its id, which is what the person would have typed.
+  if (message.type === "interactive") return plain(message.interactive?.button_reply?.id ?? message.interactive?.list_reply?.id);
   if (message.type === "audio" && message.audio) {
     return { text: "", media: { kind: "audio", id: message.audio.id, mime: message.audio.mime_type ?? null } };
   }

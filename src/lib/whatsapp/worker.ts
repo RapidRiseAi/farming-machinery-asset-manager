@@ -13,7 +13,8 @@ import { langOf, t, type Lang } from "@/lib/i18n";
 import { ASSISTANT_SPOKEN_MAX_CHARS, ASSISTANT_TYPED_MAX_CHARS } from "@/lib/limits";
 import { whatsappAssistantContext, type WhatsAppLink } from "./identity";
 import { whatsappEnabled } from "./config";
-import { sendWhatsApp } from "./client";
+import { markReadAndTyping, sendWhatsApp } from "./client";
+import { whatsappContent } from "./interactive";
 import { holdWhatsAppMessage, recordWhatsAppSent, releaseWhatsAppHold } from "./paid";
 import { UNSUPPORTED_MESSAGE, replyWindowOpen } from "./protocol";
 import { clarificationAnswer, confirmationAction, renderWhatsAppResponse } from "./conversation";
@@ -370,6 +371,8 @@ export async function processWhatsAppInbox(limit = 1) {
       let reply = item.reply;
       const authorityBefore = link.authority_tag;
       if (!reply) {
+        // Read and "typing..." while the answer is worked out (12 Dec 2026).
+        await markReadAndTyping((item as Inbox & { provider_id?: string | null }).provider_id);
         let result: Reply;
         const needs = capabilityFor(item);
         const lang = await personLang(link.user_id);
@@ -429,7 +432,11 @@ export async function processWhatsAppInbox(limit = 1) {
       }
       let providerId: string;
       try {
-        providerId = await sendWhatsApp(link.phone, { type: "text", text: { body: reply, preview_url: false } });
+        // Numbered choices go out as buttons or a list (interactive.ts); a tap reads back as the number.
+        const replyLang = await personLang(link.user_id);
+        providerId = await sendWhatsApp(link.phone, whatsappContent(reply, {
+          confirm: t("whatsapp.btnConfirm", replyLang), reject: t("whatsapp.btnReject", replyLang), choose: t("whatsapp.btnChoose", replyLang),
+        }));
       } catch (error) {
         await releaseWhatsAppHold(db, hold, "send_failed");
         throw error;

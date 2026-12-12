@@ -121,7 +121,9 @@ test("cached assistant details require unchanged permissions, including recovery
         const body = init?.body ? JSON.parse(String(init.body)) : null;
         const respond = (data: unknown) => new Response(JSON.stringify(data), { headers: { "Content-Type": "application/json" } });
         if (url.hostname === "graph.facebook.com") {
-          sentText = body.text.body;
+          // The read receipt and "typing..." (12 Dec 2026) is its own call, not a reply.
+          if (body.status === "read") return respond({ success: true });
+          sentText = body.text?.body ?? body.interactive?.body?.text;
           return respond({ messages: [{ id: "wamid.reply" }] });
         }
         assert.equal(url.hostname, "database.example.test");

@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
+import QRCode from "qrcode";
 import { z } from "zod";
 import { currentFarmId, getProfile } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -44,7 +45,12 @@ export async function POST(request: Request) {
       const { data, error } = await db.rpc("whatsapp_begin_link", { p_farm: farmId, p_phone: phone,
         p_hash: hashLinkToken(token), p_notifications: body.notifications, p_assistant: body.assistant });
       if (error) return json({ error: error.code === "42501" ? "not_allowed" : error.code === "P0001" ? "rate_limited" : "try_later" }, 400);
-      return json({ challengeId: data, phone: `+${phone}`, url: `https://wa.me/${config.businessPhone}?text=${encodeURIComponent(`LINK ${token}`)}` });
+      const text = `LINK ${token}`;
+      const url = `https://wa.me/${config.businessPhone}?text=${encodeURIComponent(text)}`;
+      // The person may have WhatsApp and WhatsApp Business on one phone, or be on a computer: the
+      // dialog offers each app by name, the message to copy, and a QR code for the phone (12 Dec 2026).
+      const qrSvg = await QRCode.toString(url, { type: "svg", margin: 1, width: 180 });
+      return json({ challengeId: data, phone: `+${phone}`, url, to: `+${config.businessPhone}`, text, qrSvg });
     }
     if (body.action === "finish") {
       // Read only this signed-in person's challenge; the transactional RPC still enforces every condition.

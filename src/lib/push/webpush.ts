@@ -14,6 +14,8 @@ import { validateWebPushSubscription } from "./subscription-validation";
 export type VapidConfig = { publicKey: string; privateKey: string; subject: string };
 export type PushSub = { endpoint: string; p256dh: string; auth: string };
 export const WEB_PUSH_FETCH_TIMEOUT_MS = 10_000;
+/** RFC 8030 urgency of every alert pushed (see sendWebPush). */
+export const WEB_PUSH_URGENCY = "high";
 
 /** VAPID config from the environment, or null when push is not configured. */
 export function getVapidConfig(): VapidConfig | null {
@@ -118,7 +120,10 @@ export async function sendWebPush(
       TTL: String(ttlSeconds),
       "Content-Encoding": "aes128gcm",
       "Content-Type": "application/octet-stream",
-      Urgency: "normal",
+      // "high" (12 Dec 2026): a sleeping Android phone holds "normal" pushes until it wakes, so a
+      // test sent while using the phone arrived and a fault reported later did not. Everything
+      // pushed is an alert (tips never are), so every push may wake the phone.
+      Urgency: WEB_PUSH_URGENCY,
       Authorization: `vapid t=${jwt}, k=${config.publicKey}`,
     },
     // Node/undici fetch accepts a Uint8Array body at runtime; the DOM BodyInit type is

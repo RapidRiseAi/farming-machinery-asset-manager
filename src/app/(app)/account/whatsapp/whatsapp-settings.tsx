@@ -4,12 +4,21 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { t, type Lang } from "@/lib/i18n";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DialogForm } from "@/components/ui/dialog-form";
 import { Fact, FactList } from "@/components/ui/facts";
 import { phoneNumber } from "@/lib/whatsapp/phone";
+
+type Challenge = { challengeId: string; url: string; phone: string; to?: string; text?: string; qrSvg?: string };
+
+/** Android opens a chosen WhatsApp app by package: com.whatsapp or com.whatsapp.w4b (Business). */
+function androidIntent(c: Challenge, pkg: "com.whatsapp" | "com.whatsapp.w4b"): string | null {
+  if (!c.to || !c.text) return null;
+  const phone = c.to.replace(/[^0-9]/g, "");
+  return `intent://send?phone=${phone}&text=${encodeURIComponent(c.text)}#Intent;scheme=whatsapp;package=${pkg};end`;
+}
 
 export type LinkStatus = { id: string; farmId: string; farmName: string; phone: string; notifications: boolean; assistant: boolean; expiresAt: string; assistantUntil: string };
 
@@ -20,7 +29,10 @@ export function WhatsAppSettings({ locale, status, enabled, farmName }: {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [phone, setPhone] = useState("");
-  const [challenge, setChallenge] = useState<{ challengeId: string; url: string; phone: string } | null>(null);
+  const [challenge, setChallenge] = useState<Challenge | null>(null);
+  const [connected, setConnected] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const android = typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
   const normalizedPhone = phoneNumber(phone);
   async function submit(body: unknown) {
     setBusy(true); setMessage("");
@@ -38,6 +50,10 @@ export function WhatsAppSettings({ locale, status, enabled, farmName }: {
         return;
       }
       if (result.challengeId) setChallenge(result);
+      else if (body && typeof body === "object" && (body as { action?: string }).action === "finish") {
+        // Connected: say so plainly. The form does not come back, which read as "it failed".
+        setConnected(challenge?.phone ?? ""); setChallenge(null); router.refresh();
+      }
       else { setChallenge(null); setMessage(t("whatsapp.saved", locale)); router.refresh(); }
     } catch { setMessage(t("whatsapp.failed", locale)); }
     finally { setBusy(false); }
@@ -61,7 +77,11 @@ export function WhatsAppSettings({ locale, status, enabled, farmName }: {
       </div>
     </> : null}
     {enabled && farmName ? <DialogForm trigger={t(status ? "whatsapp.replace" : "whatsapp.connect", locale)} title={t("whatsapp.connect", locale)} closeLabel={t("ui.close", locale)}>
-      <form className="flex flex-col gap-4" onSubmit={event => {
+      {connected !== null ? <div className="flex flex-col gap-2 rounded-xl border border-callout-ok-edge bg-callout-ok-bg p-4" role="status" data-whatsapp-connected="">
+        <p className="font-semibold text-callout-ok-ink">{t("whatsapp.connectedTitle", locale)}</p>
+        <p className="text-sm text-sand-700">{t("whatsapp.connectedBody", locale).replace("{phone}", connected)}</p>
+      </div> : null}
+      {connected !== null ? null : <form className="flex flex-col gap-4" onSubmit={event => {
         event.preventDefault();
         if (busy || challenge) return;
         const data = new FormData(event.currentTarget);
@@ -76,13 +96,30 @@ export function WhatsAppSettings({ locale, status, enabled, farmName }: {
         {!challenge ? <Button type="submit" disabled={busy}>{t("whatsapp.begin", locale)}</Button> : null}
         {challenge ? <div className="flex flex-col gap-3" aria-live="polite">
           <p className="font-medium">{t("whatsapp.numberToConnect", locale)}: {challenge.phone}</p>
-          <p>{t("whatsapp.verifyInstructions", locale)}</p>
-          <a href={challenge.url} target="_blank" rel="noopener noreferrer" className="text-brand-ink underline">{t("whatsapp.open", locale)}</a>
+          <p className="text-sm text-sand-700">{t("whatsapp.verifyInstructions", locale)}</p>
+          <p className="text-sm text-sand-700">{t("whatsapp.whichApp", locale)}</p>
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            {android && androidIntent(challenge, "com.whatsapp") ? <>
+              <a href={androidIntent(challenge, "com.whatsapp")!} className={buttonVariants({ variant: "primary" })}>{t("whatsapp.openIn", locale)}</a>
+              <a href={androidIntent(challenge, "com.whatsapp.w4b")!} className={buttonVariants({ variant: "secondary" })}>{t("whatsapp.openInBusiness", locale)}</a>
+            </> : <a href={challenge.url} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "primary" })}>{t("whatsapp.open", locale)}</a>}
+          </div>
+          {challenge.qrSvg ? <div className="flex items-center gap-3 rounded-xl border border-sand-200 p-3">
+            <span className="h-[120px] w-[120px] shrink-0 [&>svg]:h-full [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: challenge.qrSvg }} />
+            <p className="text-sm text-sand-700">{t("whatsapp.scanQr", locale)}</p>
+          </div> : null}
+          {challenge.text && challenge.to ? <div className="rounded-xl bg-sand-50 p-3 text-sm">
+            <p className="text-sand-700">{t("whatsapp.orCopy", locale).replace("{to}", challenge.to)}</p>
+            <p className="mt-1 break-all font-mono text-xs text-sand-900">{challenge.text}</p>
+            <Button type="button" variant="secondary" size="sm" className="mt-2" onClick={() => {
+              void navigator.clipboard?.writeText(challenge.text ?? "").then(() => setCopied(true)).catch(() => undefined);
+            }}>{copied ? t("whatsapp.copied", locale) : t("whatsapp.copy", locale)}</Button>
+          </div> : null}
           <Button type="button" disabled={busy} onClick={() => submit({ action: "finish", challengeId: challenge.challengeId })}>{t("whatsapp.finish", locale)}</Button>
-          <Button type="button" variant="secondary" disabled={busy} onClick={() => { setChallenge(null); setMessage(""); }}>{t("whatsapp.startAgain", locale)}</Button>
+          <Button type="button" variant="ghost" disabled={busy} onClick={() => { setChallenge(null); setMessage(""); setCopied(false); }}>{t("whatsapp.startAgain", locale)}</Button>
         </div> : null}
         {message ? <p role="status">{message}</p> : null}
-      </form>
+      </form>}
     </DialogForm> : null}
     <p className="mt-4 text-sm text-sand-600">{t("whatsapp.stop", locale)}</p>
     {message ? <p className="mt-3" role="status">{message}</p> : null}

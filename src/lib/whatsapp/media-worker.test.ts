@@ -37,6 +37,8 @@ type World = {
 };
 type Seen = {
   sent: string; conversation: unknown; requests: string[];
+  /** Read receipts with "typing..." and the kind of interactive reply (12 Dec 2026). */
+  readReceipts?: number; interactive?: string | null;
   attachments: { body: Record<string, unknown>; sub: string | null }[];
   mediaPatches: Record<string, unknown>[]; uploads: string[]; removals: unknown[];
   staged: Record<string, unknown>[]; freed: string[]; uploadLinks: Record<string, unknown>[]; storageNoted?: string | null;
@@ -60,7 +62,13 @@ async function run(world: World): Promise<Seen> {
     const body = typeof init?.body === "string" ? JSON.parse(init.body) : null;
     seen.requests.push(`${method} ${url.hostname}${url.pathname}`);
     if (url.hostname === "graph.facebook.com") {
-      if (method === "POST") { seen.sent = body.text.body; return json({ messages: [{ id: "wamid.reply" }] }); }
+      if (method === "POST" && body.status === "read") { seen.readReceipts = (seen.readReceipts ?? 0) + 1; return json({ success: true }); }
+      if (method === "POST") {
+        // A reply with choices goes out as buttons or a list (interactive.ts); its text is the body.
+        seen.sent = body.text?.body ?? body.interactive?.body?.text;
+        seen.interactive = body.interactive?.type ?? null;
+        return json({ messages: [{ id: "wamid.reply" }] });
+      }
       return json({ url: "https://lookaside.fbsbx.com/media", file_size: world.media?.length ?? 0 });
     }
     if (url.hostname === "lookaside.fbsbx.com") return new Response(world.media ? world.media.slice() : null);
@@ -83,7 +91,7 @@ async function run(world: World): Promise<Seen> {
     if (route === "rpc/whatsapp_photo_removed") { seen.freed.push(body.p_media); return json(null); }
     if (route === "rpc/whatsapp_upload_link_create") { seen.uploadLinks.push(body); return json("upload-link"); }
     if (route === "rpc/storage_note_full") { seen.storageNoted = subOf(init); return json(true); }
-    if (route === "rpc/whatsapp_claim") return json([{ id: "inbox-1", link_id: "link", message_at: new Date().toISOString(),
+    if (route === "rpc/whatsapp_claim") return json([{ id: "inbox-1", provider_id: "wamid.inbound", link_id: "link", message_at: new Date().toISOString(),
       reply: null, media_kind: null, media_id: null, media_mime: null, ...world.inbox }]);
     if (route === "rpc/whatsapp_delivery_target") return json({ id: "link", user_id: "employee", farm_id: "farm",
       phone: "27820000001", revoked_at: null, assistant_enabled: true,
@@ -128,6 +136,8 @@ test("a photo is staged in the farm's folder and the person is asked what it is 
   assert.match(seen.uploads[0], /^fault-photos\/farm\/whatsapp\/link\/[a-f0-9]{32}\.jpg$/);
   assert.match(seen.sent, /Photo received\.\nCaption: leak under the cab\nWhat is it for\?/);
   assert.deepEqual(seen.conversation, { kind: "photo", mediaId: "media-row", stage: "choose", caption: "leak under the cab" });
+  assert.equal(seen.interactive, "list", "the three choices are a list to tap, not numbers to type");
+  assert.equal(seen.readReceipts, 1, "the photo was marked read with typing shown");
 });
 
 test("a file that is not an image is not stored, whatever it was labelled", async () => {

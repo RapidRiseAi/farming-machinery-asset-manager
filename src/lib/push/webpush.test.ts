@@ -72,3 +72,32 @@ test("delivery rejects a persisted non-provider endpoint before fetch", async ()
     globalThis.fetch = originalFetch;
   }
 });
+
+test("alerts are pushed as high urgency, so a sleeping phone wakes for them", async () => {
+  const vapid = crypto.createECDH("prime256v1");
+  vapid.generateKeys();
+  const config: VapidConfig = {
+    publicKey: vapid.getPublicKey().toString("base64url"),
+    privateKey: vapid.getPrivateKey().toString("base64url"),
+    subject: "mailto:test@example.test",
+  };
+  const device = crypto.createECDH("prime256v1");
+  device.generateKeys();
+  const sub: PushSub = {
+    endpoint: "https://fcm.googleapis.com/fcm/send/urgency-test",
+    p256dh: device.getPublicKey().toString("base64url"),
+    auth: crypto.randomBytes(16).toString("base64url"),
+  };
+  const original = globalThis.fetch;
+  let sent: Record<string, string> = {};
+  globalThis.fetch = (async (_url: string | URL, init?: RequestInit) => {
+    sent = init?.headers as Record<string, string>;
+    return new Response(null, { status: 201 });
+  }) as typeof fetch;
+  try {
+    assert.equal((await sendWebPush(sub, { title: "t" }, config)).statusCode, 201);
+  } finally {
+    globalThis.fetch = original;
+  }
+  assert.equal(sent.Urgency, "high");
+});
