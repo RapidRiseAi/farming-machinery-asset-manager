@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { t, type Lang } from "@/lib/i18n";
 import { rands } from "@/lib/money";
 import { todayLocal } from "@/lib/format";
@@ -49,11 +50,14 @@ export function StoreCard({
   rows,
   machines,
   canManage,
+  showReceive = true,
 }: {
   locale: Lang;
   rows: StoreRow[];
   machines: { id: string; name: string }[];
   canManage: boolean;
+  /** The parts page puts Receive stock in its action bar instead (12 Dec 2026). */
+  showReceive?: boolean;
 }) {
   const low = rows.filter((r) => stockTone(r) !== "ok");
   const closeLabel = t("ui.close", locale);
@@ -67,49 +71,8 @@ export function StoreCard({
     <Card id="store">
       <CardHeader
         action={
-          canManage && rows.length > 0 ? (
-            <DialogForm
-              trigger={t("stock.receiveDelivery", locale)}
-              triggerVariant="secondary"
-              triggerSize="sm"
-              title={t("stock.receiveDelivery", locale)}
-              description={t("stock.receiveDeliveryHint", locale)}
-              closeLabel={closeLabel}
-            >
-              <form action={receiveDelivery} className="flex flex-col gap-3">
-                <RequestIdInput action="stock:delivery" />
-                <ul className="flex flex-col divide-y divide-sand-100">
-                  {rows.map((r) => (
-                    <li key={r.id} className="py-3 first:pt-0">
-                      <input type="hidden" name="stock_item_id" value={r.id} />
-                      <p className="break-words text-sm font-medium text-sand-900">{partName(r)}</p>
-                      <p className="mb-2 text-xs text-sand-500">{onShelf(r)}</p>
-                      <div className="grid grid-cols-2 gap-3">
-                        <Field label={t("revise.qty", locale)} htmlFor={`dq-${r.id}`}>
-                          <Input id={`dq-${r.id}`} name={`qty__${r.id}`} inputMode="decimal" />
-                        </Field>
-                        <Field label={t("stock.unitCost", locale)} htmlFor={`dc-${r.id}`}>
-                          <Input id={`dc-${r.id}`} name={`unit_cost__${r.id}`} inputMode="decimal" />
-                        </Field>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-                <DialogFields>
-                  <DialogSection title={t("stock.deliveryMore", locale)}>
-                    <Field label={t("stock.deliveredOn", locale)} htmlFor="delivery-date">
-                      <Input id="delivery-date" name="occurred_on" type="date" defaultValue={today} max={today} />
-                    </Field>
-                    <Field label={t("stock.deliveryNote", locale)} htmlFor="delivery-note">
-                      <Input id="delivery-note" name="note" />
-                    </Field>
-                  </DialogSection>
-                </DialogFields>
-                <DialogActions cancelLabel={cancelLabel}>
-                  <SubmitButton variant="primary">{t("stock.receiveDo", locale)}</SubmitButton>
-                </DialogActions>
-              </form>
-            </DialogForm>
+          canManage && rows.length > 0 && showReceive ? (
+            <ReceiveDeliveryDialog locale={locale} rows={rows} />
           ) : null
         }
       >
@@ -294,5 +257,140 @@ export function StoreCard({
         </>
       )}
     </Card>
+  );
+}
+
+/**
+ * "Receive a delivery": every tracked part once, the filled rows booked together. Also the parts
+ * page's main button (12 Dec 2026), so it is its own component.
+ */
+export function ReceiveDeliveryDialog({
+  locale,
+  rows,
+  triggerVariant = "secondary",
+  triggerSize = "sm",
+  triggerIcon,
+}: {
+  locale: Lang;
+  rows: StoreRow[];
+  triggerVariant?: "primary" | "secondary" | "ghost";
+  triggerSize?: "sm" | "md" | "lg";
+  triggerIcon?: ReactNode;
+}) {
+  const closeLabel = t("ui.close", locale);
+  const cancelLabel = t("common.cancel", locale);
+  const today = todayLocal();
+  const partName = (r: StoreRow) => (r.description ? `${r.part_no} · ${r.description}` : r.part_no);
+  const onShelf = (r: StoreRow) =>
+    t("stock.onShelf", locale).replace("{qty}", qtyLabel(r.on_hand, r.unit));
+  return (
+    <DialogForm
+      trigger={t("stock.receiveDelivery", locale)}
+      triggerVariant={triggerVariant}
+      triggerSize={triggerSize}
+      triggerIcon={triggerIcon}
+      title={t("stock.receiveDelivery", locale)}
+      description={t("stock.receiveDeliveryHint", locale)}
+      closeLabel={closeLabel}
+    >
+      <form action={receiveDelivery} className="flex flex-col gap-3">
+        <RequestIdInput action="stock:delivery" />
+        <ul className="flex flex-col divide-y divide-sand-100">
+          {rows.map((r) => (
+            <li key={r.id} className="py-3 first:pt-0">
+              <input type="hidden" name="stock_item_id" value={r.id} />
+              <p className="break-words text-sm font-medium text-sand-900">{partName(r)}</p>
+              <p className="mb-2 text-xs text-sand-500">{onShelf(r)}</p>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label={t("revise.qty", locale)} htmlFor={`dq-${r.id}`}>
+                  <Input id={`dq-${r.id}`} name={`qty__${r.id}`} inputMode="decimal" />
+                </Field>
+                <Field label={t("stock.unitCost", locale)} htmlFor={`dc-${r.id}`}>
+                  <Input id={`dc-${r.id}`} name={`unit_cost__${r.id}`} inputMode="decimal" />
+                </Field>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <DialogFields>
+          <DialogSection title={t("stock.deliveryMore", locale)}>
+            <Field label={t("stock.deliveredOn", locale)} htmlFor="delivery-date">
+              <Input id="delivery-date" name="occurred_on" type="date" defaultValue={today} max={today} />
+            </Field>
+            <Field label={t("stock.deliveryNote", locale)} htmlFor="delivery-note">
+              <Input id="delivery-note" name="note" />
+            </Field>
+          </DialogSection>
+        </DialogFields>
+        <DialogActions cancelLabel={cancelLabel}>
+          <SubmitButton variant="primary">{t("stock.receiveDo", locale)}</SubmitButton>
+        </DialogActions>
+      </form>
+    </DialogForm>
+  );
+}
+
+/**
+ * "Take out for a job" from the top of the parts page: pick the part, how many, and the vehicle
+ * it went into (the cost goes to that vehicle). The same movement as the row menu's Take out.
+ */
+export function TakeOutDialog({
+  locale,
+  rows,
+  machines,
+  triggerIcon,
+}: {
+  locale: Lang;
+  rows: StoreRow[];
+  machines: { id: string; name: string }[];
+  triggerIcon?: ReactNode;
+}) {
+  const closeLabel = t("ui.close", locale);
+  const cancelLabel = t("common.cancel", locale);
+  const partName = (r: StoreRow) => (r.description ? `${r.part_no} · ${r.description}` : r.part_no);
+  return (
+    <DialogForm
+      trigger={t("stock.takeOutForJob", locale)}
+      triggerVariant="secondary"
+      triggerIcon={triggerIcon}
+      title={t("stock.takeOutForJob", locale)}
+      description={t("stock.takeOutForJobHint", locale)}
+      closeLabel={closeLabel}
+      size="md"
+    >
+      <form action={recordMovement}>
+        <RequestIdInput action="stock:movement" />
+        <input type="hidden" name="kind" value="issue" />
+        <DialogFields>
+          <Field label={t("stock.whichPart", locale)} htmlFor="to-part" required>
+            <Select id="to-part" name="stock_item_id" required defaultValue="">
+              <option value="" disabled>{t("stock.pickPart", locale)}</option>
+              {rows.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {partName(r)} ({qtyLabel(r.on_hand, r.unit)})
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label={t("revise.qty", locale)} htmlFor="to-qty" required>
+            <Input id="to-qty" name="qty" inputMode="decimal" required />
+          </Field>
+          <Field label={t("stock.toMachine", locale)} htmlFor="to-machine">
+            <Select id="to-machine" name="machine_id">
+              <option value="">{t("stock.noMachine", locale)}</option>
+              {machines.map((m) => (
+                <option key={m.id} value={m.id}>{m.name}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field label={t("stock.deliveryNote", locale)} htmlFor="to-note">
+            <Input id="to-note" name="note" />
+          </Field>
+        </DialogFields>
+        <DialogActions cancelLabel={cancelLabel}>
+          <SubmitButton variant="primary">{t("stock.issueDo", locale)}</SubmitButton>
+        </DialogActions>
+      </form>
+    </DialogForm>
   );
 }

@@ -7,25 +7,32 @@ import { rands } from "@/lib/money";
 import { t } from "@/lib/i18n";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, Thead, Tbody, Tr, Th, Td } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/badge";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { EmptyState, NoMatches } from "@/components/ui/empty-state";
 import { Flash } from "@/components/ui/flash";
-import { PlusIcon, TrashIcon } from "@/components/ui/icons";
+import { ChecklistIcon, CopyIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { SearchField } from "@/components/ui/search-field";
-import { createPart, updatePart, deletePart } from "./actions";
+import { createPartsBulk, updatePart, deletePart } from "./actions";
 import { trackPart } from "./stock-actions";
-import { StoreCard, type StoreRow } from "@/components/stock/store-card";
+import { ReceiveDeliveryDialog, StoreCard, TakeOutDialog, type StoreRow } from "@/components/stock/store-card";
 import { CommitmentCard } from "@/components/parts/commitment-card";
 import { shortfallCount, type ShortfallRow } from "@/lib/reorder";
 import { num } from "@/lib/format";
+import Link from "next/link";
+import { buttonVariants } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Tabs } from "@/components/ui/tabs";
+import { readTab } from "@/components/ui/tabs-url";
+import { ActionBar, GoToLinks } from "@/components/ui/action-bar";
+import { QuickAddPart } from "@/components/parts/quick-add-part";
+import { qtyLabel, stockTone } from "@/lib/stock";
 
 type Part = {
   id: string;
@@ -37,7 +44,7 @@ type Part = {
   typical_cost_cents: number | null;
 };
 
-type SP = { q?: string; error?: string; saved?: string };
+type SP = { q?: string; error?: string; saved?: string; view?: string; changed?: string; added?: string; skipped?: string };
 
 /** Case-insensitive match on the four things a person searches a catalogue by. */
 function matches(p: Part, q: string): boolean {
@@ -146,39 +153,174 @@ export default async function PartsPage({ searchParams }: { searchParams: Promis
   const canTrackRow = (p: Part) => showStore && canManageStock && !trackedPartIds.has(p.id);
   const hasRowMenu = parts.some((p) => canEditRow(p) || canTrackRow(p));
 
-  // Adding a part was a `<details>` holding six fields plus a VAT checkbox.
-  const addPart = canAdd ? (
+  // == 12 Dec 2026: the page sorted by what people do here (founder: "different types of buttons
+  // for different types of actions ... organised, especially on mobile ... easy for a parts store
+  // manager and a stock taker"). One row of actions by kind (ActionBar), then three tabs: what is on
+  // the shelf, what the next services need, and the catalogue as a compact list.
+  const categories = [...new Set(allParts.map((p) => p.category).filter((v): v is string => !!v))].sort();
+  const suppliers = [...new Set(allParts.map((p) => p.supplier).filter((v): v is string => !!v))].sort();
+  const stockByPart = new Map(storeRows.map((r) => [r.part_catalogue_id, r]));
+  const stocking = showStore && canManageStock && storeRows.length > 0;
+  const viewKeys = showStore ? ["shelf", "needed", "catalogue"] : ["catalogue"];
+  const defaultView = q ? "catalogue" : showStore && storeRows.length > 0 ? "shelf" : "catalogue";
+  const view = readTab(sp.view, viewKeys) ?? defaultView;
+
+  const quickAdd = (look: "primary" | "setup") => canAdd ? (
     <DialogForm
       trigger={t("parts.add", locale)}
       triggerIcon={<PlusIcon />}
+      triggerVariant={look === "primary" ? "primary" : "ghost"}
+      triggerSize={look === "primary" ? "md" : "sm"}
       title={t("parts.add", locale)}
+      description={t("parts.quickHint", locale)}
       closeLabel={closeLabel}
     >
-      <form action={createPart}>
-        <DialogFields>
-          <Field label={t("parts.partNo", locale)} htmlFor="new_part_no" required>
-            <Input id="new_part_no" name="part_no" required />
-          </Field>
-          <Field label={t("parts.description", locale)} htmlFor="new_desc">
-            <Input id="new_desc" name="description" />
-          </Field>
-          <Field label={t("parts.category", locale)} htmlFor="new_cat">
-            <Input id="new_cat" name="category" placeholder={t("parts.categoryPlaceholder", locale)} />
-          </Field>
-          <Field label={t("parts.supplier", locale)} htmlFor="new_supplier">
-            <Input id="new_supplier" name="supplier" />
-          </Field>
-          <Field label={t("parts.typicalCost", locale)} htmlFor="new_cost">
-            <Input id="new_cost" name="typical_cost" inputMode="decimal" />
-          </Field>
-          <Checkbox name="incl_vat" value="1" label={t("parts.inclVat", locale)} className="self-end" />
-        </DialogFields>
+      <QuickAddPart locale={locale} existing={allParts.map((p) => ({ part_no: p.part_no, description: p.description }))}
+        categories={categories} suppliers={suppliers} />
+    </DialogForm>
+  ) : null;
+  const bulkAdd = canAdd ? (
+    <DialogForm
+      trigger={t("parts.bulkAdd", locale)}
+      triggerIcon={<CopyIcon />}
+      triggerVariant="ghost"
+      triggerSize="sm"
+      title={t("parts.bulkAdd", locale)}
+      description={t("parts.bulkHint", locale)}
+      closeLabel={closeLabel}
+    >
+      <form action={createPartsBulk} className="flex flex-col gap-3">
+        <Field label={t("parts.bulkLines", locale)} htmlFor="bulk-lines" required>
+          <Textarea id="bulk-lines" name="lines" rows={8} required placeholder={"RE504836, Oil filter, Filters, John Deere, 320\nRE509672, Fuel filter, Filters, John Deere, 410"} className="font-mono text-sm" />
+        </Field>
+        <Checkbox name="incl_vat" value="1" label={t("parts.inclVat", locale)} />
         <DialogActions cancelLabel={cancelLabel}>
-          <SubmitButton variant="primary">{t("parts.add", locale)}</SubmitButton>
+          <SubmitButton variant="primary">{t("parts.bulkDo", locale)}</SubmitButton>
         </DialogActions>
       </form>
     </DialogForm>
   ) : null;
+
+  const savedMessage = sp.saved === "count"
+    ? t("stock.countSaved", locale).replace("{n}", String(Number(sp.changed ?? 0)))
+    : sp.saved === "bulk"
+      ? t("parts.bulkSaved", locale).replace("{added}", String(Number(sp.added ?? 0))).replace("{skipped}", String(Number(sp.skipped ?? 0)))
+      : sp.saved ? t("ui.saved", locale) : undefined;
+
+  const catalogue = (
+    <Card>
+      {allParts.length > 0 ? (
+        <SearchField
+          label={t("parts.searchLabel", locale)}
+          placeholder={t("parts.searchPlaceholder", locale)}
+          clearLabel={t("common.clearSearch", locale)}
+          defaultValue={q}
+          keep={{ view: "catalogue" }}
+          className="mb-3"
+        />
+      ) : null}
+      {allParts.length === 0 ? (
+        <EmptyState title={t("parts.empty", locale)} hint={canAdd ? t("parts.emptyHint", locale) : undefined} />
+      ) : parts.length === 0 ? (
+        <NoMatches
+          title={t("parts.noMatchTitle", locale)}
+          hint={t("parts.noMatchHint", locale)}
+          clearHref="/parts?view=catalogue"
+          clearLabel={t("common.clearSearch", locale)}
+        />
+      ) : (
+        <ul className="flex flex-col divide-y divide-sand-100" data-parts-catalogue="">
+          {parts.map((p) => {
+            const name = p.part_no ?? p.description ?? "-";
+            const stocked = stockByPart.get(p.id);
+            const facts = [p.category, p.supplier, p.typical_cost_cents != null ? rands(p.typical_cost_cents) : null].filter(Boolean);
+            return (
+              <li key={p.id} className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                <div className="min-w-0">
+                  <p className="break-words text-sm">
+                    <span className="font-mono font-semibold text-ink">{p.part_no}</span>
+                    {p.description ? <span className="text-ink-muted"> · {p.description}</span> : null}
+                  </p>
+                  {facts.length || p.farm_id == null ? (
+                    <p className="mt-0.5 text-xs text-ink-muted">
+                      {facts.join(" · ")}
+                      {p.farm_id == null ? <span className="block">{t("parts.scopeGlobalNote", locale)}</span> : null}
+                    </p>
+                  ) : null}
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  {showStore ? (
+                    stocked ? (
+                      <StatusBadge tone={stockTone(stocked) === "ok" ? "ok" : "warning"} shape={stockTone(stocked) === "ok" ? "dot" : "half"}
+                        label={qtyLabel(Number(stocked.on_hand), stocked.unit, locale)} />
+                    ) : (
+                      <span className="text-xs text-ink-subtle">{t("stock.notTracked", locale)}</span>
+                    )
+                  ) : null}
+                  {canEditRow(p) || canTrackRow(p) ? (
+                    <ActionMenu title={name} label={t("common.actions", locale)} closeLabel={closeLabel}>
+                      {canTrackRow(p) ? (
+                        <form action={trackPart}>
+                          <input type="hidden" name="part_catalogue_id" value={p.id} />
+                          <SubmitButton look="menuItem">{t("stock.track", locale)}</SubmitButton>
+                        </form>
+                      ) : null}
+                      {canEditRow(p) ? (
+                        <DialogForm triggerLook="menuItem" trigger={t("common.edit", locale)} title={name} description={t("common.edit", locale)} closeLabel={closeLabel}>
+                          <form action={updatePart}>
+                            <input type="hidden" name="id" value={p.id} />
+                            <DialogFields>
+                              <Field label={t("parts.partNoLabel", locale)} htmlFor={`e_no_${p.id}`} required>
+                                <Input id={`e_no_${p.id}`} name="part_no" defaultValue={p.part_no} required />
+                              </Field>
+                              <Field label={t("parts.descriptionLabel", locale)} htmlFor={`e_desc_${p.id}`}>
+                                <Input id={`e_desc_${p.id}`} name="description" defaultValue={p.description ?? ""} />
+                              </Field>
+                              <Field label={t("parts.categoryLabel", locale)} htmlFor={`e_cat_${p.id}`}>
+                                <Input id={`e_cat_${p.id}`} name="category" defaultValue={p.category ?? ""} />
+                              </Field>
+                              <Field label={t("parts.supplierLabel", locale)} htmlFor={`e_sup_${p.id}`}>
+                                <Input id={`e_sup_${p.id}`} name="supplier" defaultValue={p.supplier ?? ""} />
+                              </Field>
+                              <Field label={t("parts.costLabel", locale)} htmlFor={`e_cost_${p.id}`}>
+                                <Input id={`e_cost_${p.id}`} name="typical_cost" inputMode="decimal"
+                                  defaultValue={p.typical_cost_cents != null ? (p.typical_cost_cents / 100).toFixed(2) : ""} />
+                              </Field>
+                            </DialogFields>
+                            <DialogActions cancelLabel={cancelLabel}>
+                              <SubmitButton variant="primary">{t("common.save", locale)}</SubmitButton>
+                            </DialogActions>
+                          </form>
+                        </DialogForm>
+                      ) : null}
+                      {canEditRow(p) ? (
+                        <ConfirmDialog
+                          action={deletePart}
+                          triggerLook="menuItem"
+                          triggerIcon={<TrashIcon />}
+                          triggerLabel={t("common.delete", locale)}
+                          title={t("confirm.deletePartTitle", locale).replace("{part}", name)}
+                          intro={t("confirm.deletePartIntro", locale)}
+                          consequencesTitle={t("confirm.whatHappens", locale)}
+                          consequences={[t("confirm.deletePartEffect1", locale)]}
+                          footnote={t("confirm.softDeleteNote", locale)}
+                          confirmLabel={t("confirm.deletePartYes", locale)}
+                          cancelLabel={t("confirm.keepIt", locale)}
+                          closeLabel={closeLabel}
+                        >
+                          <input type="hidden" name="id" value={p.id} />
+                        </ConfirmDialog>
+                      ) : null}
+                    </ActionMenu>
+                  ) : null}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Card>
+  );
 
   return (
     <PageContainer size="wide">
@@ -191,202 +333,61 @@ export default async function PartsPage({ searchParams }: { searchParams: Promis
           <>
             {t("parts.subtitle", locale)}
             {showStore && shortCount > 0 ? (
-              // Stated before the catalogue rather than only inside the card, because it
-              // is the one thing on this screen that changes what somebody does today.
-              <a
-                href="#next"
-                className="mt-1.5 block font-medium text-status-overdue underline underline-offset-2"
-              >
-                {t("reorder.headline", locale)
+              // The one thing on this screen that changes what somebody does today.
+              <a href="?view=needed" className="mt-1.5 block font-medium text-status-overdue underline underline-offset-2">
+                {t(shortCount === 1 ? "reorder.headlineOne" : "reorder.headline", locale)
                   .replace("{count}", num(shortCount, 0))
                   .replace("{days}", num(lookaheadDays, 0))}
               </a>
             ) : null}
           </>
         }
-        actions={addPart}
+      />
+
+      <ActionBar
+        primary={stocking ? <ReceiveDeliveryDialog locale={locale} rows={storeRows} triggerVariant="primary" triggerSize="md" triggerIcon={<PlusIcon />} /> : quickAdd("primary")}
+        record={stocking ? [
+          <TakeOutDialog key="out" locale={locale} rows={storeRows} machines={machines} />,
+          <Link key="count" href="/parts/count" className={buttonVariants({ variant: "secondary" })}>
+            <ChecklistIcon />
+            {t("stock.countTitle", locale)}
+          </Link>,
+        ] : []}
+        setup={[stocking ? quickAdd("setup") : null, bulkAdd]}
+        goTo={showStore ? (
+          <GoToLinks label={t("goTo.label", locale)} links={[
+            { href: "/orders", label: t("po.nav", locale) },
+            { href: "/suppliers", label: t("supplier.navLabel", locale) },
+            { href: "/jobcards", label: t("nav.jobcards", locale) },
+          ]} />
+        ) : undefined}
       />
 
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
-      <Flash tone="success" message={sp.saved ? t("ui.saved", locale) : undefined} />
+      <Flash tone="success" message={savedMessage} />
 
-      {/* What the next N days need (0503), above the shelf it is about. */}
       {showStore ? (
-        <CommitmentCard
-          locale={locale}
-          rows={shortfall}
-          days={lookaheadDays}
-          canSetWindow={selectedRole === "owner" || selectedRole === "manager"}
+        <Tabs
+          param="view"
+          defaultTab={view}
+          tabs={[
+            {
+              key: "shelf",
+              label: t("parts.tabShelf", locale).replace("{n}", num(storeRows.length, 0)),
+              content: <StoreCard locale={locale} rows={storeRows} machines={machines} canManage={canManageStock} showReceive={false} />,
+            },
+            {
+              key: "needed",
+              label: shortCount > 0 ? t("parts.tabNeededShort", locale).replace("{n}", num(shortCount, 0)) : t("parts.tabNeeded", locale),
+              content: (
+                <CommitmentCard locale={locale} rows={shortfall} days={lookaheadDays}
+                  canSetWindow={selectedRole === "owner" || selectedRole === "manager"} />
+              ),
+            },
+            { key: "catalogue", label: t("parts.tabCatalogue", locale).replace("{n}", num(allParts.length, 0)), content: catalogue },
+          ]}
         />
-      ) : null}
-
-      {/* The store, what is actually on the shelf (0450). Farm side only. */}
-      {showStore ? (
-        <StoreCard locale={locale} rows={storeRows} machines={machines} canManage={canManageStock} />
-      ) : null}
-
-      {/* Catalogue */}
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("parts.catalogue", locale)}</CardTitle>
-        </CardHeader>
-
-        {/* Search stays on the page. It is how you USE a catalogue of a few hundred parts,
-            not something you occasionally capture, so putting it behind a button would
-            cost a tap on the one control that is always wanted. */}
-        {allParts.length > 0 ? (
-          <SearchField
-            label={t("parts.searchLabel", locale)}
-            placeholder={t("parts.searchPlaceholder", locale)}
-            clearLabel={t("common.clearSearch", locale)}
-            defaultValue={q}
-            className="mb-3"
-          />
-        ) : null}
-
-        {allParts.length === 0 ? (
-          <EmptyState title={t("parts.empty", locale)} hint={canAdd ? t("parts.emptyHint", locale) : undefined} />
-        ) : parts.length === 0 ? (
-          <NoMatches
-            title={t("parts.noMatchTitle", locale)}
-            hint={t("parts.noMatchHint", locale)}
-            clearHref="/parts"
-            clearLabel={t("common.clearSearch", locale)}
-          />
-        ) : (
-          <Table stacked>
-            <Thead>
-              <Tr>
-                <Th>{t("parts.partNo", locale)}</Th>
-                <Th>{t("parts.description", locale)}</Th>
-                <Th>{t("parts.category", locale)}</Th>
-                <Th>{t("parts.supplier", locale)}</Th>
-                <Th className="text-right">{t("parts.typicalCost", locale)}</Th>
-                {showStore ? <Th>{t("stock.inStore", locale)}</Th> : null}
-                {/* The row menu's column. Its trigger carries its own accessible name. */}
-                {hasRowMenu ? <Th /> : null}
-              </Tr>
-            </Thead>
-            <Tbody>
-              {parts.map((p) => {
-                const name = p.part_no ?? p.description ?? "-";
-                return (
-                  <Tr key={p.id}>
-                    <Td label={t("parts.partNo", locale)} className="font-medium text-sand-900">
-                      <span className="break-all">{p.part_no}</span>
-                      {/* Most rows are the farm's own, so only the exception is marked. */}
-                      {p.farm_id == null ? (
-                        <span className="block text-xs font-normal text-sand-500">
-                          {t("parts.scopeGlobalNote", locale)}
-                        </span>
-                      ) : null}
-                    </Td>
-                    <Td label={t("parts.description", locale)}>{p.description ?? "-"}</Td>
-                    <Td label={t("parts.category", locale)}>{p.category ?? "-"}</Td>
-                    <Td label={t("parts.supplier", locale)}>{p.supplier ?? "-"}</Td>
-                    <Td label={t("parts.typicalCost", locale)} className="text-right tabular-nums">
-                      {p.typical_cost_cents != null ? rands(p.typical_cost_cents) : "-"}
-                    </Td>
-                    {showStore ? (
-                      <Td label={t("stock.inStore", locale)}>
-                        {trackedPartIds.has(p.id) ? (
-                          <Badge tone="ok">{t("stock.tracked", locale)}</Badge>
-                        ) : (
-                          <span className="text-sand-400" aria-label={t("stock.notTracked", locale)}>
-                            -
-                          </span>
-                        )}
-                      </Td>
-                    ) : null}
-                    {hasRowMenu ? (
-                      <Td className="lg:text-right">
-                        {/*
-                          Everything done TO a part, behind one menu titled with it. This
-                          was an "Edit" button in the part-number cell that opened a menu
-                          (two taps under a label promising one) plus a "Track in store"
-                          button repeated down every untracked row.
-                        */}
-                        {canEditRow(p) || canTrackRow(p) ? (
-                          <ActionMenu title={name} label={t("common.actions", locale)} closeLabel={closeLabel}>
-                            {canTrackRow(p) ? (
-                              // Starting to track IS the decision to hold this part, which is
-                              // why it lives on the catalogue row rather than in the store.
-                              <form action={trackPart}>
-                                <input type="hidden" name="part_catalogue_id" value={p.id} />
-                                <SubmitButton look="menuItem">{t("stock.track", locale)}</SubmitButton>
-                              </form>
-                            ) : null}
-
-                            {canEditRow(p) ? (
-                              <DialogForm
-                                triggerLook="menuItem"
-                                trigger={t("common.edit", locale)}
-                                title={name}
-                                description={t("common.edit", locale)}
-                                closeLabel={closeLabel}
-                              >
-                                <form action={updatePart}>
-                                  <input type="hidden" name="id" value={p.id} />
-                                  <DialogFields>
-                                    <Field label={t("parts.partNoLabel", locale)} htmlFor={`e_no_${p.id}`} required>
-                                      <Input id={`e_no_${p.id}`} name="part_no" defaultValue={p.part_no} required />
-                                    </Field>
-                                    <Field label={t("parts.descriptionLabel", locale)} htmlFor={`e_desc_${p.id}`}>
-                                      <Input id={`e_desc_${p.id}`} name="description" defaultValue={p.description ?? ""} />
-                                    </Field>
-                                    <Field label={t("parts.categoryLabel", locale)} htmlFor={`e_cat_${p.id}`}>
-                                      <Input id={`e_cat_${p.id}`} name="category" defaultValue={p.category ?? ""} />
-                                    </Field>
-                                    <Field label={t("parts.supplierLabel", locale)} htmlFor={`e_sup_${p.id}`}>
-                                      <Input id={`e_sup_${p.id}`} name="supplier" defaultValue={p.supplier ?? ""} />
-                                    </Field>
-                                    <Field label={t("parts.costLabel", locale)} htmlFor={`e_cost_${p.id}`}>
-                                      <Input
-                                        id={`e_cost_${p.id}`}
-                                        name="typical_cost"
-                                        inputMode="decimal"
-                                        defaultValue={
-                                          p.typical_cost_cents != null ? (p.typical_cost_cents / 100).toFixed(2) : ""
-                                        }
-                                      />
-                                    </Field>
-                                  </DialogFields>
-                                  <DialogActions cancelLabel={cancelLabel}>
-                                    <SubmitButton variant="primary">{t("common.save", locale)}</SubmitButton>
-                                  </DialogActions>
-                                </form>
-                              </DialogForm>
-                            ) : null}
-
-                            {canEditRow(p) ? (
-                              <ConfirmDialog
-                                action={deletePart}
-                                triggerLook="menuItem"
-                                triggerIcon={<TrashIcon />}
-                                triggerLabel={t("common.delete", locale)}
-                                title={t("confirm.deletePartTitle", locale).replace("{part}", name)}
-                                intro={t("confirm.deletePartIntro", locale)}
-                                consequencesTitle={t("confirm.whatHappens", locale)}
-                                consequences={[t("confirm.deletePartEffect1", locale)]}
-                                footnote={t("confirm.softDeleteNote", locale)}
-                                confirmLabel={t("confirm.deletePartYes", locale)}
-                                cancelLabel={t("confirm.keepIt", locale)}
-                                closeLabel={closeLabel}
-                              >
-                                <input type="hidden" name="id" value={p.id} />
-                              </ConfirmDialog>
-                            ) : null}
-                          </ActionMenu>
-                        ) : null}
-                      </Td>
-                    ) : null}
-                  </Tr>
-                );
-              })}
-            </Tbody>
-          </Table>
-        )}
-      </Card>
+      ) : catalogue}
     </PageContainer>
   );
 }

@@ -118,6 +118,10 @@ const CODE_KEYS: Record<string, string> = {
   "try-again": "interaction.actionFailed",
   // A repeat of a request whose first attempt is still running (runOnce, request_claims).
   "still-saving": "errors.stillSaving",
+  // Counting stock and adding parts (12 Dec 2026).
+  "stock-count-invalid": "errors.stockCountInvalid",
+  "stock-count-empty": "errors.stockCountEmpty",
+  "parts-bulk-empty": "errors.partsBulkEmpty",
   // Moving diesel between tanks (post 11, 20261211110000).
   "transfer-invalid": "errors.transferInvalid",
   "transfer-same-tank": "errors.transferSameTank",

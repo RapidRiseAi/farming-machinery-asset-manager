@@ -81,6 +81,7 @@ import {
 } from "@/components/ui/icons";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { kitReadiness, type KitReadiness, type ShelfRow } from "@/lib/kit-readiness";
+import { GoToLinks } from "@/components/ui/action-bar";
 import { dateTime, daysAgo, meterReading, meterUnit, num, relativeDate, shortDate, todayLocal } from "@/lib/format";
 import { SETTING_NUMBERS } from "@/lib/settings";
 import { serviceDueText, worstServiceLine } from "./service-due";
@@ -1497,6 +1498,17 @@ export default async function MachineDetailPage({
               content: (
                 // Two cards, each the full width: in two columns the kit was left alone in half.
                 <div className="flex flex-col gap-4">
+              {/* Where the next step usually is, one tap away (founder, 12 Dec 2026: "smart buttons
+                  for if someone gets lost", e.g. from a service list to taking stock). */}
+              <GoToLinks label={t("goTo.label", locale)} links={[
+                ...(canKit ? [
+                  { href: "/parts?view=needed", label: t("goTo.partsNeeded", locale) },
+                  { href: "/parts?view=shelf", label: t("goTo.partsShelf", locale) },
+                  { href: "/parts/count", label: t("stock.countTitle", locale) },
+                ] : []),
+                { href: `/jobcards?machine=${machine.id}`, label: t("goTo.jobCardsThis", locale) },
+                { href: `/machines/${machine.id}/checklists/new`, label: t("goTo.fillChecklist", locale) },
+              ]} />
               {/* Service plan */}
               <Card>
                 <CardHeader

@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { homePathFor, requireProfile, requireUsableFarm } from "@/lib/auth";
 import { farmPermissionState } from "@/lib/permissions";
 import { parseRandsToCents, exVatCents } from "@/lib/money";
+import { parsePartLine } from "@/lib/parts-paste";
 
 // Who may maintain the parts catalogue (Scope §6): farm crew for their own farm's
 // rows, RR admin for the GLOBAL library. Operators/workshop are read-only.
@@ -107,4 +108,82 @@ export async function deletePart(formData: FormData) {
   if (!data) redirect("/parts?error=Part+not+found");
   revalidatePath("/parts");
   redirect("/parts?saved=1");
+}
+
+/** What the quick add dialog shows after a save (12 Dec 2026). */
+export type QuickAddState = { ok: boolean; error: string | null; saved: string | null; count: number };
+
+/**
+ * Add one part and stay in the dialog (founder, 12 December 2026: adding parts must be fast and
+ * accurate). Returns instead of redirecting, so "Save and add another" clears the form and keeps the
+ * person in it. A part number already in this business's catalogue is refused, case and spaces
+ * ignored: two rows for one filter is how a store count goes wrong.
+ */
+export async function createPartQuick(prev: QuickAddState, formData: FormData): Promise<QuickAddState> {
+  const { profile, farmId } = await requireCatalogueManager();
+  const partNo = s(formData, "part_no");
+  if (!partNo) return { ...prev, ok: false, error: "part-no-required", saved: null };
+  const supabase = await createClient();
+  let dupQuery = supabase.from("parts_catalogue").select("id, part_no").is("deleted_at", null);
+  dupQuery = farmId ? dupQuery.eq("farm_id", farmId) : dupQuery.is("farm_id", null);
+  const { data: existing, error: readError } = await dupQuery;
+  if (readError) return { ...prev, ok: false, error: "save-failed", saved: null };
+  const key = (v: string) => v.replace(/\s+/g, "").toLowerCase();
+  if ((existing ?? []).some((p) => key(String(p.part_no)) === key(partNo))) {
+    return { ...prev, ok: false, error: "part-duplicate", saved: null };
+  }
+  const { error } = await supabase.from("parts_catalogue").insert({
+    farm_id: farmId,
+    part_no: partNo,
+    description: s(formData, "description"),
+    supplier: s(formData, "supplier"),
+    category: s(formData, "category"),
+    typical_cost_cents: costToExVat(formData),
+    created_by: profile.id,
+  });
+  if (error) {
+    console.error("[parts] createPartQuick", error.message);
+    return { ...prev, ok: false, error: "save-failed", saved: null };
+  }
+  revalidatePath("/parts");
+  return { ok: true, error: null, saved: partNo, count: prev.count + 1 };
+}
+
+/**
+ * Add many parts at once from lines pasted out of a supplier's list or a spreadsheet (12 Dec 2026).
+ * A line whose part number is already in the catalogue, or twice in the paste, is skipped and
+ * counted, never added twice. Costs are ex VAT unless "incl_vat" is ticked.
+ */
+export async function createPartsBulk(formData: FormData) {
+  const { profile, farmId } = await requireCatalogueManager();
+  const text = String(formData.get("lines") ?? "");
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, 500);
+  if (!lines.length) redirect("/parts?view=catalogue&error=parts-bulk-empty");
+  const supabase = await createClient();
+  let dupQuery = supabase.from("parts_catalogue").select("part_no").is("deleted_at", null);
+  dupQuery = farmId ? dupQuery.eq("farm_id", farmId) : dupQuery.is("farm_id", null);
+  const { data: existing, error: readError } = await dupQuery;
+  if (readError) failed("createPartsBulk:read", readError.message);
+  const key = (v: string) => v.replace(/\s+/g, "").toLowerCase();
+  const seen = new Set((existing ?? []).map((p) => key(String(p.part_no))));
+  const inclVat = String(formData.get("incl_vat") ?? "") === "1";
+  const vatBps = Number(formData.get("vat_rate_bps")) || 1500;
+  let skipped = 0;
+  const rows = lines.flatMap((line) => {
+    const p = parsePartLine(line);
+    if (!p || seen.has(key(p.part_no))) { skipped++; return []; }
+    seen.add(key(p.part_no));
+    const cents = p.cost ? parseRandsToCents(p.cost) : null;
+    return [{
+      farm_id: farmId, part_no: p.part_no, description: p.description, category: p.category, supplier: p.supplier,
+      typical_cost_cents: cents == null ? null : inclVat ? exVatCents(cents, vatBps) : cents,
+      created_by: profile.id,
+    }];
+  });
+  if (rows.length) {
+    const { error } = await supabase.from("parts_catalogue").insert(rows);
+    if (error) failed("createPartsBulk", error.message);
+  }
+  revalidatePath("/parts");
+  redirect(`/parts?view=catalogue&saved=bulk&added=${rows.length}&skipped=${skipped}`);
 }

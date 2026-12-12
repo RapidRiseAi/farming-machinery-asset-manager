@@ -2720,7 +2720,24 @@
     "searchLabel": "Search the catalogue",
     "noMatchTitle": "No part matches that search",
     "noMatchHint": "Try a shorter word, or search by part number or supplier.",
-    "scopeGlobalNote": "From the shared library"
+    "scopeGlobalNote": "From the shared library",
+    "quickHint": "Type the part number first: FLEETWISE says at once if it is already in your catalogue.",
+    "bulkAdd": "Add many parts",
+    "bulkHint": "Paste a list from a supplier or a spreadsheet: one part per line, the part number first, then description, category, supplier and cost, separated by commas or tabs.",
+    "bulkLines": "Parts, one per line",
+    "bulkDo": "Add these parts",
+    "bulkSaved": "{added} parts added. {skipped} skipped (already in the catalogue or no part number).",
+    "quickSaved": "Saved {part}. {n} added so far: type the next one.",
+    "quickDuplicate": "That part number is already in your catalogue.",
+    "quickNeedNo": "Type the part number.",
+    "quickFailed": "That part could not be saved. Try again.",
+    "quickExists": "Already in your catalogue: {desc}",
+    "quickSaveClose": "Save and close",
+    "quickSaveAgain": "Save and add another",
+    "tabShelf": "On the shelf ({n})",
+    "tabNeeded": "Needed soon",
+    "tabNeededShort": "Needed soon ({n} short)",
+    "tabCatalogue": "Catalogue ({n})"
   },
   "partnerKind": {
     "mechanic": "Mechanic",
@@ -4548,7 +4565,18 @@
     "editPlace": "Edit bin and reorder point",
     "unit": {
       "each": "each"
-    }
+    },
+    "takeOutForJob": "Take out for a job",
+    "takeOutForJobHint": "A part leaves the shelf. Say which vehicle it went into, and its cost goes to that vehicle.",
+    "whichPart": "Which part",
+    "pickPart": "Choose the part",
+    "countTitle": "Count stock",
+    "countLead": "Walk the shelves and type what you count. Leave a box empty for a part you did not count today. Only the differences are booked.",
+    "countBooks": "The books say {qty}",
+    "countCounted": "Counted",
+    "countNotePlaceholder": "Stock count",
+    "countSave": "Save the count",
+    "countSaved": "Count saved: {n} parts changed."
   },
   "money": {
     "title": "Money",
@@ -5180,7 +5208,9 @@
     "windowLabel": "How many days ahead to look",
     "windowHint": "Between 1 and 365. Everything above counts services due inside this many days.",
     "windowSave": "Save window",
-    "windowChange": "Change"
+    "windowChange": "Change",
+    "headlineOne": "{count} part will run out before the services due in the next {days} days",
+    "shortCountOne": "{count} part will not go round."
   },
   "packs": {
     "farm": "{{Org}}",
@@ -5896,7 +5926,10 @@
     "moreTimeNoLink": "Your access to this customer has ended. Ask them for a new link.",
     "transferInvalid": "Choose both tanks and the litres moved.",
     "transferSameTank": "Choose two different tanks: diesel cannot move into the tank it came from.",
-    "transferFuture": "A move cannot be dated in the future."
+    "transferFuture": "A move cannot be dated in the future.",
+    "stockCountInvalid": "A count must be a number of 0 or more.",
+    "stockCountEmpty": "Type at least one count before saving.",
+    "partsBulkEmpty": "Paste at least one line with a part number."
   },
   "billing": {
     "title": "Billing",
@@ -9645,5 +9678,13 @@
     "yes": "Yes",
     "noSwitchedOff": "No, switched off",
     "test": "Test"
+  },
+  "goTo": {
+    "label": "Go to",
+    "partsNeeded": "Parts these services need",
+    "partsShelf": "Parts on the shelf",
+    "jobCardsThis": "This vehicle's job cards",
+    "fillChecklist": "Fill in a checklist",
+    "thisVehicle": "This vehicle's services"
   }
 }

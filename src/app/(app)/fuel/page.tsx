@@ -22,6 +22,7 @@ import {
 } from "@/lib/fuel";
 import { addFuelTank, addFuelDelivery, addFuelIssue, addFuelDip, addFuelTransfer, deleteFuelTransfer } from "./actions";
 import { ActionMenu } from "@/components/ui/action-menu";
+import { ActionBar, GoToLinks } from "@/components/ui/action-bar";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { soft } from "@/lib/supabase/must";
 import { FuelTrend } from "@/components/fuel-trend";
@@ -308,9 +309,9 @@ export default async function FuelPage({
     canManage ? (
       <DialogForm
         trigger={t("fuel.addTank", locale)}
-        triggerVariant={primary ? "primary" : "secondary"}
+        triggerVariant={primary ? "primary" : "ghost"}
         triggerSize={primary ? "md" : "sm"}
-        triggerIcon={primary ? <PlusIcon /> : undefined}
+        triggerIcon={<PlusIcon />}
         title={t("fuel.addTank", locale)}
         closeLabel={closeLabel}
         size="md"
@@ -339,10 +340,9 @@ export default async function FuelPage({
     started below the fold. Both are still one tap away, and the dialog names which one
     you are in: "Tank", "Litres", "Cost" and "Date" appear in both.
   */
-  const headerActions =
-    tanks.length > 0 && (canDraw || canManage) ? (
-      <>
-        {canDraw ? (
+  // == 12 Dec 2026: actions by kind (ActionBar). Diesel went out is the main job; came in, moved and
+  // measured are other things to record; adding a tank is set-up; fuel cards is another page.
+  const drawDialog = tanks.length > 0 && canDraw ? (
           <DialogForm
             trigger={t("fuel.logDraw", locale)}
             triggerIcon={<PlusIcon />}
@@ -404,9 +404,8 @@ export default async function FuelPage({
               </DialogActions>
             </form>
           </DialogForm>
-        ) : null}
-
-        {canManage ? (
+  ) : null;
+  const fillDialog = tanks.length > 0 && canManage ? (
           <DialogForm
             trigger={t("fuel.logFill", locale)}
             triggerVariant="secondary"
@@ -439,57 +438,12 @@ export default async function FuelPage({
               </DialogActions>
             </form>
           </DialogForm>
-        ) : null}
-      </>
-    ) : undefined;
+  ) : null;
 
-  return (
-    <PageContainer size="wide">
-      <PageHeader
-        title={t("fuel.title", locale)}
-        lead={t("fuel.subtitle", locale)}
-        infoKey="fuel"
-        locale={locale}
-        actions={
-          <>
-            {headerActions}
-            {/* Card statements are checked here even by a fleet with no tank of its own. */}
-            {canManage ? (
-              <Link href="/fuel/cards" className={buttonVariants({ variant: "secondary" })}>
-                {t("fuelCards.title", locale)}
-              </Link>
-            ) : null}
-          </>
-        }
-      />
-
-      <Flash tone="error" message={errorMessage(sp.error, locale)} />
-      <Flash tone="success" message={sp.saved ? t("ui.saved", locale) : undefined} />
-
-      {tanks.length === 0 ? (
-        // No tank means no delivery and no draw can exist yet, so the empty screen is one
-        // sentence and one button, not zero tiles above a card repeating the sentence.
-        <GetStarted
-          icon={<FuelIcon />}
-          title={t("fuel.noTanksTitle", locale)}
-          hint={t("fuel.noTanks", locale)}
-          action={addTankDialog(true)}
-        />
-      ) : (
-        <>
-          {/* == The answer: what is in each tank ============================== */}
-          <section aria-labelledby="fuel-tanks" className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id="fuel-tanks" className="section-mark text-lg font-bold tracking-tight text-ink">
-                {t("fuel.reconciliation", locale)}
-              </h2>
-              {/* Measuring the tank is the same person at the same bowser as drawing from it. */}
-              <div className="flex flex-wrap items-center gap-2">
-                {canDraw ? (
+  const dipDialog = canDraw ? (
                   <DialogForm
                     trigger={t("fuel.addDip", locale)}
                     triggerVariant="secondary"
-                    triggerSize="sm"
                     title={t("fuel.addDip", locale)}
                     description={t("fuel.dipHint", locale)}
                     closeLabel={closeLabel}
@@ -513,12 +467,11 @@ export default async function FuelPage({
                       </DialogActions>
                     </form>
                   </DialogForm>
-                ) : null}
-                {canDraw && tanks.length >= 2 ? (
+  ) : null;
+  const moveDialog = canDraw && tanks.length >= 2 ? (
                   <DialogForm
                     trigger={t("fuel.moveDiesel", locale)}
                     triggerVariant="secondary"
-                    triggerSize="sm"
                     title={t("fuel.moveDiesel", locale)}
                     description={t("fuel.moveHint", locale)}
                     closeLabel={closeLabel}
@@ -552,9 +505,52 @@ export default async function FuelPage({
                       </DialogActions>
                     </form>
                   </DialogForm>
-                ) : null}
-                {addTankDialog(false)}
-              </div>
+  ) : null;
+
+  return (
+    <PageContainer size="wide">
+      <PageHeader
+        title={t("fuel.title", locale)}
+        lead={t("fuel.subtitle", locale)}
+        infoKey="fuel"
+        locale={locale}
+      />
+
+      {tanks.length > 0 ? (
+        <ActionBar
+          primary={drawDialog ?? fillDialog}
+          record={[drawDialog ? fillDialog : null, moveDialog, dipDialog]}
+          setup={[addTankDialog(false)]}
+          goTo={canManage ? (
+            <GoToLinks label={t("goTo.label", locale)} links={[
+              { href: "/fuel/cards", label: t("fuelCards.title", locale) },
+              { href: "/machines", label: t("nav.machines", locale) },
+            ]} />
+          ) : undefined}
+        />
+      ) : null}
+
+      <Flash tone="error" message={errorMessage(sp.error, locale)} />
+      <Flash tone="success" message={sp.saved ? t("ui.saved", locale) : undefined} />
+
+      {tanks.length === 0 ? (
+        // No tank means no delivery and no draw can exist yet, so the empty screen is one
+        // sentence and one button, not zero tiles above a card repeating the sentence.
+        <GetStarted
+          icon={<FuelIcon />}
+          title={t("fuel.noTanksTitle", locale)}
+          hint={t("fuel.noTanks", locale)}
+          action={addTankDialog(true)}
+        />
+      ) : (
+        <>
+          {/* == The answer: what is in each tank ============================== */}
+          <section aria-labelledby="fuel-tanks" className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="fuel-tanks" className="section-mark text-lg font-bold tracking-tight text-ink">
+                {t("fuel.reconciliation", locale)}
+              </h2>
+
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

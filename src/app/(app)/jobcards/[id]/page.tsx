@@ -16,6 +16,7 @@ import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Flash } from "@/components/ui/flash";
 import { buttonVariants } from "@/components/ui/button";
+import { GoToLinks } from "@/components/ui/action-bar";
 import { SquareIcon, CheckIcon, PlusIcon, DownloadIcon } from "@/components/ui/icons";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { JobStatus } from "@/components/ui/status";
@@ -241,6 +242,14 @@ export default async function JobCardDetail({ params, searchParams }: {
           </div>
         }
       />
+      {/* The next place this work usually needs (12 Dec 2026, "smart buttons"). */}
+      {jc.machine_id && profile.role !== "workshop" ? (
+        <GoToLinks className="mb-4" label={t("goTo.label", locale)} links={[
+          { href: `/machines/${jc.machine_id}?tab=servicing`, label: t("goTo.thisVehicle", locale) },
+          { href: "/parts?view=shelf", label: t("goTo.partsShelf", locale) },
+          { href: "/faults", label: t("nav.faults", locale) },
+        ]} />
+      ) : null}
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
       <Flash tone="error" message={loadError ? t("jobcards.workflow.loadError", locale) : undefined} />
       <Flash tone="success" message={sp.saved ? t("ui.saved", locale) : undefined} />

@@ -95,7 +95,7 @@ export function CommitmentCard({
         <StatusBadge label={t("reorder.nothingDueTitle", locale)} tone="ok" shape="check" size="md" wrap />
       ) : short > 0 ? (
         <p className="rounded-lg border border-callout-warn-edge bg-callout-warn-bg px-3 py-2 text-sm font-medium text-callout-warn-ink">
-          {t("reorder.shortCount", locale).replace("{count}", num(short, 0))}
+          {t(short === 1 ? "reorder.shortCountOne" : "reorder.shortCount", locale).replace("{count}", num(short, 0))}
         </p>
       ) : (
         <p className="rounded-lg border border-brand-100 bg-brand-tint px-3 py-2 text-sm font-medium text-brand-ink">

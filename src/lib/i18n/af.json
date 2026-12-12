@@ -2720,7 +2720,24 @@
     "searchLabel": "Soek in die katalogus",
     "noMatchTitle": "Geen onderdeel pas by daardie soektog nie",
     "noMatchHint": "Probeer 'n korter woord, of soek op onderdeelnommer of verskaffer.",
-    "scopeGlobalNote": "Uit die gedeelde biblioteek"
+    "scopeGlobalNote": "Uit die gedeelde biblioteek",
+    "quickHint": "Tik eers die onderdeelnommer: FLEETWISE sê dadelik as dit reeds in jou katalogus is.",
+    "bulkAdd": "Voeg baie onderdele by",
+    "bulkHint": "Plak 'n lys van 'n verskaffer of 'n sigblad: een onderdeel per reël, die onderdeelnommer eerste, dan beskrywing, kategorie, verskaffer en koste, geskei deur kommas of tabs.",
+    "bulkLines": "Onderdele, een per reël",
+    "bulkDo": "Voeg hierdie onderdele by",
+    "bulkSaved": "{added} onderdele bygevoeg. {skipped} oorgeslaan (reeds in die katalogus of geen onderdeelnommer).",
+    "quickSaved": "{part} gestoor. {n} tot dusver bygevoeg: tik die volgende een.",
+    "quickDuplicate": "Daardie onderdeelnommer is reeds in jou katalogus.",
+    "quickNeedNo": "Tik die onderdeelnommer.",
+    "quickFailed": "Daardie onderdeel kon nie gestoor word nie. Probeer weer.",
+    "quickExists": "Reeds in jou katalogus: {desc}",
+    "quickSaveClose": "Stoor en maak toe",
+    "quickSaveAgain": "Stoor en voeg nog een by",
+    "tabShelf": "Op die rak ({n})",
+    "tabNeeded": "Binnekort nodig",
+    "tabNeededShort": "Binnekort nodig ({n} kort)",
+    "tabCatalogue": "Katalogus ({n})"
   },
   "partnerKind": {
     "mechanic": "Werktuigkundige",
@@ -4548,7 +4565,18 @@
     "editPlace": "Wysig plek en herbestelpunt",
     "unit": {
       "each": "stuks"
-    }
+    },
+    "takeOutForJob": "Neem uit vir 'n werk",
+    "takeOutForJobHint": "'n Onderdeel verlaat die rak. Sê in watter voertuig dit gegaan het, en die koste gaan na daardie voertuig.",
+    "whichPart": "Watter onderdeel",
+    "pickPart": "Kies die onderdeel",
+    "countTitle": "Tel voorraad",
+    "countLead": "Loop die rakke en tik wat jy tel. Los 'n blokkie leeg vir 'n onderdeel wat jy nie vandag getel het nie. Net die verskille word aangeteken.",
+    "countBooks": "Die boeke sê {qty}",
+    "countCounted": "Getel",
+    "countNotePlaceholder": "Voorraadtelling",
+    "countSave": "Stoor die telling",
+    "countSaved": "Telling gestoor: {n} onderdele verander."
   },
   "money": {
     "title": "Geld",
@@ -5180,7 +5208,9 @@
     "windowLabel": "Hoeveel dae vooruit om te kyk",
     "windowHint": "Tussen 1 en 365. Alles hierbo tel dienste wat binne soveel dae val.",
     "windowSave": "Stoor tydperk",
-    "windowChange": "Verander"
+    "windowChange": "Verander",
+    "headlineOne": "{count} onderdeel sal opraak voor die dienste wat binne die volgende {days} dae verval",
+    "shortCountOne": "{count} onderdeel sal nie uitkom nie."
   },
   "packs": {
     "farm": "{{Org}}",
@@ -5896,7 +5926,10 @@
     "moreTimeNoLink": "Jou toegang tot hierdie kliënt het geëindig. Vra hulle vir 'n nuwe skakel.",
     "transferInvalid": "Kies albei tenks en die liters wat geskuif is.",
     "transferSameTank": "Kies twee verskillende tenks: diesel kan nie in die tenk skuif waaruit dit kom nie.",
-    "transferFuture": "'n Skuif kan nie in die toekoms gedateer word nie."
+    "transferFuture": "'n Skuif kan nie in die toekoms gedateer word nie.",
+    "stockCountInvalid": "'n Telling moet 'n getal van 0 of meer wees.",
+    "stockCountEmpty": "Tik ten minste een telling voor jy stoor.",
+    "partsBulkEmpty": "Plak ten minste een reël met 'n onderdeelnommer."
   },
   "billing": {
     "title": "Rekening",
@@ -9645,5 +9678,13 @@
     "yes": "Ja",
     "noSwitchedOff": "Nee, afgeskakel",
     "test": "Toets"
+  },
+  "goTo": {
+    "label": "Gaan na",
+    "partsNeeded": "Onderdele wat hierdie dienste nodig het",
+    "partsShelf": "Onderdele op die rak",
+    "jobCardsThis": "Hierdie voertuig se werkkaarte",
+    "fillChecklist": "Vul 'n kontrolelys in",
+    "thisVehicle": "Hierdie voertuig se dienste"
   }
 }
