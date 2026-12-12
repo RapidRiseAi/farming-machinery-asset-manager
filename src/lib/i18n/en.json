@@ -266,7 +266,8 @@
     "aiHelpFarmOff": "AI help is switched off for this {{org}}: hard requests use only the local rules and Azure Speech in South Africa.",
     "noticeWaiting": "Your last request needs AI help. Keep AI help on and it is sent straight away.",
     "recordingNearLimit": "Less than 30 seconds left: the recording stops itself at ten minutes and keeps what you said.",
-    "commandNotHeard": "The recording could not be heard yet. It is kept: tap it to try again, or type your request."
+    "commandNotHeard": "The recording could not be heard yet. It is kept: tap it to try again, or type your request.",
+    "stopReading": "Stop reading"
   },
   "aiUsage": {
     "title": "AI and voice",
@@ -2821,7 +2822,7 @@
     "title": "Checklists",
     "subtitle": "Build reusable inspection & sign-off checklists for your vehicles.",
     "newTemplate": "New template",
-    "editTemplate": "Edit template",
+    "editTemplate": "Edit questions",
     "builderHint": "Add fields in the order they should be filled in. Use section breaks to group them.",
     "empty": "No checklist templates yet.",
     "emptyHint": "Create a template: a pre-use inspection, a service sign-off, a condition report, then fill it in on any vehicle.",
@@ -2900,7 +2901,8 @@
     "copyToFarm": "Make a copy for my {{org}}",
     "moreOptions": "More options",
     "fewerOptions": "Fewer options",
-    "failOpensJob": "When this fails, also open a job card (the fault goes straight into a job for a manager to assign)"
+    "failOpensJob": "When this fails, also open a job card (the fault goes straight into a job for a manager to assign)",
+    "copyToEdit": "Copy to change it"
   },
   "attachmentKind": {
     "photo": "Photo",
@@ -6654,7 +6656,12 @@
     "mfaRequired": "Required for Rapid Rise staff.",
     "mfaSetUp": "Set up",
     "mfaTurnOff": "Turn off",
-    "mfaTurnOffConfirm": "Turn off two-step sign-in? Your password alone will sign you in again."
+    "mfaTurnOffConfirm": "Turn off two-step sign-in? Your password alone will sign you in again.",
+    "whatsappHint": "Get work alerts and ask FLEETWISE questions on WhatsApp, from your own number.",
+    "whatsappConnected": "Connected: {phone}",
+    "whatsappNotConnected": "Not connected",
+    "whatsappLink": "Link WhatsApp",
+    "whatsappManage": "Manage WhatsApp"
   },
   "verify": {
     "verified": {
@@ -7207,7 +7214,16 @@
     "uploadPickFault": "Which fault is the photo for?",
     "uploadUnnamedFault": "Fault without a description",
     "uploadNoFaults": "There are no open faults to add a photo to. Report the fault first.",
-    "uploadOpenFaults": "Open faults"
+    "uploadOpenFaults": "Open faults",
+    "whichApp": "Have WhatsApp and WhatsApp Business on this phone? Open the one with the number above, or the message comes from the wrong number.",
+    "openIn": "Open in WhatsApp",
+    "openInBusiness": "Open in WhatsApp Business",
+    "scanQr": "On a computer? Scan this with the phone that has that WhatsApp.",
+    "orCopy": "Or send it yourself to FLEETWISE on {to}, exactly this message:",
+    "copy": "Copy the message",
+    "copied": "Copied",
+    "connectedTitle": "WhatsApp is connected",
+    "connectedBody": "FLEETWISE will now use {phone}. You can close this window."
   },
   "interaction": {
     "working": "Working on it",

@@ -1689,6 +1689,11 @@ export function AssistantClient({
     }
   };
 
+  // Reading aloud can always be stopped: the button turns into Stop while it speaks (12 Dec 2026).
+  const stopReading = () => {
+    void getSpeech().stopSpeaking().catch(() => undefined);
+  };
+
   const readAloud = async (text: string) => {
     if (speechInFlightRef.current || (phase !== "idle" && phase !== "error")) return;
     speechInFlightRef.current = true;
@@ -2061,9 +2066,11 @@ export function AssistantClient({
         <Card>
           <h2 ref={error ? undefined : resultRegionRef} tabIndex={-1} className="text-base font-semibold text-sand-900">{t("assistant.missingTitle", locale)}</h2>
           <p className="mt-1 text-sm text-sand-600">{turn.question}</p>
-          <Button className="mt-3" size="sm" variant="secondary" loading={phase === "speaking"} onClick={() => void readAloud(turn.question)}>
-            {t("assistant.readAloud", locale)}
-          </Button>
+          {phase === "speaking" ? (
+            <Button className="mt-3" size="sm" variant="secondary" onClick={stopReading} data-stop-reading="">{t("assistant.stopReading", locale)}</Button>
+          ) : (
+            <Button className="mt-3" size="sm" variant="secondary" onClick={() => void readAloud(turn.question)}>{t("assistant.readAloud", locale)}</Button>
+          )}
           <div className="mt-4 space-y-4">
             {turn.fields.map((field) => (
               <Field key={field.name} label={field.label} htmlFor={`assistant-${field.name}`} required>
@@ -2101,9 +2108,11 @@ export function AssistantClient({
           <h2 ref={error ? undefined : resultRegionRef} tabIndex={-1} className="text-base font-semibold text-sand-900">{turn.proposal.title}</h2>
           <p className="mt-1 text-sm text-sand-600">{t("assistant.confirmExplain", locale)}</p>
           <p className="mt-1 text-xs text-sand-500">{t("assistant.proposalExpiry", locale)}</p>
-          <Button className="mt-3" size="sm" variant="secondary" loading={phase === "speaking"} onClick={() => void readAloud(confirmationSpeechText ?? turn.proposal.title)}>
-            {t("assistant.readAloud", locale)}
-          </Button>
+          {phase === "speaking" ? (
+            <Button className="mt-3" size="sm" variant="secondary" onClick={stopReading} data-stop-reading="">{t("assistant.stopReading", locale)}</Button>
+          ) : (
+            <Button className="mt-3" size="sm" variant="secondary" onClick={() => void readAloud(confirmationSpeechText ?? turn.proposal.title)}>{t("assistant.readAloud", locale)}</Button>
+          )}
           <dl className="mt-4 divide-y divide-sand-200 rounded-lg border border-sand-200 bg-surface px-4">
             {turn.proposal.facts.map((fact) => (
               <div key={fact.label} className="grid gap-1 py-3 sm:grid-cols-[9rem_1fr] sm:gap-4">
@@ -2140,7 +2149,11 @@ export function AssistantClient({
             : t("assistant.answerTitle", locale)}</h2>
           <p className="mt-2 text-sm leading-6 text-sand-800">{answerText}</p>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Button variant="secondary" loading={phase === "speaking"} onClick={() => void readAloud(answerSpeechText ?? answerText)}>{t("assistant.readAloud", locale)}</Button>
+            {phase === "speaking" ? (
+              <Button variant="secondary" onClick={stopReading} data-stop-reading="">{t("assistant.stopReading", locale)}</Button>
+            ) : (
+              <Button variant="secondary" onClick={() => void readAloud(answerSpeechText ?? answerText)}>{t("assistant.readAloud", locale)}</Button>
+            )}
             {turn?.kind === "answer" && turn.action ? (
               <Link href={turn.action.href} className={buttonVariants()}>{turn.action.label}</Link>
             ) : null}

@@ -266,7 +266,8 @@
     "aiHelpFarmOff": "AI-hulp is vir hierdie {{org}} afgeskakel: moeilike versoeke gebruik net die plaaslike reëls en Azure Speech in Suid-Afrika.",
     "noticeWaiting": "Jou laaste versoek het AI-hulp nodig. Hou AI-hulp aan en dit word dadelik gestuur.",
     "recordingNearLimit": "Minder as 30 sekondes oor: die opname stop self by tien minute en hou wat jy gesê het.",
-    "commandNotHeard": "Die opname kon nog nie gehoor word nie. Dit word gehou: tik daarop om weer te probeer, of tik jou versoek."
+    "commandNotHeard": "Die opname kon nog nie gehoor word nie. Dit word gehou: tik daarop om weer te probeer, of tik jou versoek.",
+    "stopReading": "Hou op lees"
   },
   "aiUsage": {
     "title": "AI en stem",
@@ -2821,7 +2822,7 @@
     "title": "Kontrolelyste",
     "subtitle": "Bou herbruikbare inspeksie- en afteken-kontrolelyste vir jou voertuie.",
     "newTemplate": "Nuwe sjabloon",
-    "editTemplate": "Wysig sjabloon",
+    "editTemplate": "Wysig vrae",
     "builderHint": "Voeg velde by in die volgorde waarin hulle ingevul moet word. Gebruik afdelingskeidings om hulle te groepeer.",
     "empty": "Nog geen kontrolelys-sjablone nie.",
     "emptyHint": "Skep 'n sjabloon: 'n voor-gebruik-inspeksie, 'n diens-aftekening, 'n toestandverslag, en vul dit dan op enige voertuig in.",
@@ -2900,7 +2901,8 @@
     "copyToFarm": "Maak 'n kopie vir my {{org}}",
     "moreOptions": "Meer opsies",
     "fewerOptions": "Minder opsies",
-    "failOpensJob": "As dit misluk, maak ook 'n werkkaart oop (die fout gaan reguit na 'n werk wat 'n bestuurder toewys)"
+    "failOpensJob": "As dit misluk, maak ook 'n werkkaart oop (die fout gaan reguit na 'n werk wat 'n bestuurder toewys)",
+    "copyToEdit": "Kopieer om dit te verander"
   },
   "attachmentKind": {
     "photo": "Foto",
@@ -6654,7 +6656,12 @@
     "mfaRequired": "Verpligtend vir Rapid Rise-personeel.",
     "mfaSetUp": "Stel op",
     "mfaTurnOff": "Skakel af",
-    "mfaTurnOffConfirm": "Skakel tweestap-aanmelding af? Jou wagwoord alleen sal jou weer aanmeld."
+    "mfaTurnOffConfirm": "Skakel tweestap-aanmelding af? Jou wagwoord alleen sal jou weer aanmeld.",
+    "whatsappHint": "Kry werkwaarskuwings en vra FLEETWISE vrae op WhatsApp, van jou eie nommer af.",
+    "whatsappConnected": "Gekoppel: {phone}",
+    "whatsappNotConnected": "Nie gekoppel nie",
+    "whatsappLink": "Koppel WhatsApp",
+    "whatsappManage": "Bestuur WhatsApp"
   },
   "verify": {
     "verified": {
@@ -7207,7 +7214,16 @@
     "uploadPickFault": "Vir watter fout is die foto?",
     "uploadUnnamedFault": "Fout sonder 'n beskrywing",
     "uploadNoFaults": "Daar is geen oop foute om 'n foto by te voeg nie. Meld eers die fout aan.",
-    "uploadOpenFaults": "Maak foute oop"
+    "uploadOpenFaults": "Maak foute oop",
+    "whichApp": "Het jy WhatsApp en WhatsApp Business op hierdie foon? Maak die een met die nommer hierbo oop, anders kom die boodskap van die verkeerde nommer.",
+    "openIn": "Maak oop in WhatsApp",
+    "openInBusiness": "Maak oop in WhatsApp Business",
+    "scanQr": "Op 'n rekenaar? Skandeer dit met die foon wat daardie WhatsApp het.",
+    "orCopy": "Of stuur dit self aan FLEETWISE op {to}, presies hierdie boodskap:",
+    "copy": "Kopieer die boodskap",
+    "copied": "Gekopieer",
+    "connectedTitle": "WhatsApp is gekoppel",
+    "connectedBody": "FLEETWISE sal nou {phone} gebruik. Jy kan hierdie venster toemaak."
   },
   "interaction": {
     "working": "Besig",

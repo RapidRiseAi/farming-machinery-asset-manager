@@ -114,6 +114,11 @@ export default async function AccountPage({
   const locale = profile.lang;
 
   const supabase = await createClient();
+  // WhatsApp's row says whether this person is connected (12 Dec 2026: it was a bare text link).
+  // Decoration: a failed read shows the row without a status, never "not connected" wrongly.
+  const whatsappRes = await supabase.rpc("whatsapp_link_status");
+  const whatsappPhone = whatsappRes.error ? undefined
+    : ((whatsappRes.data as { phone?: string } | null)?.phone ? `+${(whatsappRes.data as { phone: string }).phone}` : null);
   // Two-step sign-in (B9): on when the person has a verified authenticator factor.
   // must: a failed lookup said "two-step is off" and offered to set it up again.
   const factorList = must(await supabase.auth.mfa.listFactors(), "account:mfa-factors");
@@ -552,9 +557,20 @@ export default async function AccountPage({
             subscribed. Only the browser knows the second, so it is its own row. */}
         <div className="mt-3 border-t border-sand-100 pt-3">
           <PushToggle locale={locale} bare accountPushOn={prefs.push} userId={profile.id} nativeReady={nativePushConfigured()} />
-          <Link href="/account/whatsapp" className="mt-3 inline-block text-sm text-brand-ink underline">
-            {t("whatsapp.title", locale)}
-          </Link>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-sand-100 pt-3" data-whatsapp-row="">
+            <div className="min-w-0">
+              <p className="font-medium text-sand-800">{t("whatsapp.title", locale)}</p>
+              <p className="text-xs text-sand-500">{t("account.whatsappHint", locale)}</p>
+              {whatsappPhone !== undefined ? (
+                <p className={`mt-1 text-xs font-medium ${whatsappPhone ? "text-callout-ok-ink" : "text-sand-500"}`}>
+                  {whatsappPhone ? t("account.whatsappConnected", locale).replace("{phone}", whatsappPhone) : t("account.whatsappNotConnected", locale)}
+                </p>
+              ) : null}
+            </div>
+            <Link href="/account/whatsapp" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+              {whatsappPhone ? t("account.whatsappManage", locale) : t("account.whatsappLink", locale)}
+            </Link>
+          </div>
         </div>
       </Card>
 

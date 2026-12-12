@@ -271,6 +271,10 @@ interface SynthesisOperation {
   timeoutId?: ReturnType<typeof setTimeout>;
   audioElement?: HTMLAudioElement;
   audioErrorHandler?: () => void;
+  /** The element's own "ended", a second way to hear that playback is over (12 Dec 2026). */
+  audioEndedHandler?: () => void;
+  /** Once Azure has sent everything: watches the element until it has stopped playing. */
+  playbackWatch?: ReturnType<typeof setInterval>;
 }
 
 /** A reply synthesized to memory and played through the unlocked Web Audio channel. */
@@ -339,6 +343,25 @@ function closeSync(resource: { close(): void } | undefined): void {
   } catch {
     // Best-effort disposal; never expose SDK internals to the UI.
   }
+}
+
+/** How often a finished reply's playback is checked, and how long it may stand still. */
+const PLAYBACK_WATCH_MS = 500;
+export const PLAYBACK_STALL_MS = 2_500;
+
+/**
+ * Has an audio element finished playing a reply? Ended, paused after it played, at its end, or
+ * standing still for a while after it started. Exported for its test (speech-client.test.ts).
+ */
+export function playbackLooksFinished(
+  element: Pick<HTMLAudioElement, "ended" | "paused" | "currentTime" | "duration">,
+  stillForMs: number,
+): boolean {
+  if (element.ended) return true;
+  if (element.currentTime <= 0) return false;
+  if (element.paused) return true;
+  if (Number.isFinite(element.duration) && element.duration > 0 && element.currentTime >= element.duration - 0.25) return true;
+  return stillForMs >= PLAYBACK_STALL_MS;
 }
 
 function closeAsync(resource: CallbackClosable | undefined): Promise<void> {
@@ -690,9 +713,15 @@ class AzureBrowserSpeechClient implements SpeechClient {
     if (options.locale !== "af-ZA" && options.locale !== "en-ZA") {
       throw new SpeechClientError("invalid_configuration");
     }
-    if (this.recognitionStart || this.recognitionOperation) {
+    if (this.recognitionStart) {
       throw new SpeechClientError("busy");
     }
+    // A listening that is still open (a dictation whose answer is in, a recognizer whose close
+    // never called back) gives way to the one the person just asked for. It answered "already
+    // busy" until the page was reloaded (12 Dec 2026: hands-free after a dictation).
+    const lingering = this.recognitionOperation;
+    if (lingering) await this.stopRecognitionOperation(lingering);
+    if (this.recognitionOperation) throw new SpeechClientError("busy");
 
     this.recognitionStopRequested = false;
     const start = Promise.resolve().then(() =>
@@ -1046,6 +1075,15 @@ class AzureBrowserSpeechClient implements SpeechClient {
             audioElement.addEventListener("error", audioErrorHandler, {
               once: true,
             });
+            // The SDK's onAudioEnd did not always come (12 Dec 2026: Read aloud kept loading for
+            // two minutes after the voice stopped, and every other button waited with it). The
+            // element's own "ended" says the same thing.
+            const audioEndedHandler = () => {
+              operation.playbackCompleted = true;
+              this.finishSynthesisIfComplete(operation);
+            };
+            operation.audioEndedHandler = audioEndedHandler;
+            audioElement.addEventListener("ended", audioEndedHandler, { once: true });
           }
 
           // SpeakerAudioDestination does not expose its internal play() rejection.
@@ -1085,6 +1123,7 @@ class AzureBrowserSpeechClient implements SpeechClient {
             ) {
               operation.serviceCompleted = true;
               this.finishSynthesisIfComplete(operation);
+              this.watchPlayback(operation);
               return;
             }
 
@@ -1430,6 +1469,13 @@ class AzureBrowserSpeechClient implements SpeechClient {
         operation.audioErrorHandler,
       );
     }
+    if (operation.audioElement && operation.audioEndedHandler) {
+      operation.audioElement.removeEventListener("ended", operation.audioEndedHandler);
+    }
+    if (operation.playbackWatch) {
+      clearInterval(operation.playbackWatch);
+      operation.playbackWatch = undefined;
+    }
     operation.player.onAudioStart = () => {
       try {
         operation.player.pause();
@@ -1465,6 +1511,35 @@ class AzureBrowserSpeechClient implements SpeechClient {
 
     if (error) operation.reject(error);
     else operation.resolve();
+  }
+
+  /**
+   * Azure has sent the whole reply: from here the element alone says when it has been heard.
+   * Done when it reports ended, has paused after playing, has reached its end, or has not moved
+   * for PLAYBACK_STALL_MS while it had started (the SDK's own end callback can go missing).
+   */
+  private watchPlayback(operation: SynthesisOperation): void {
+    if (operation.settled || operation.playbackCompleted || operation.playbackWatch) return;
+    let lastTime = -1;
+    let stillSince = Date.now();
+    operation.playbackWatch = setInterval(() => {
+      const element = operation.audioElement ?? operation.player.internalAudio;
+      if (operation.settled) {
+        if (operation.playbackWatch) clearInterval(operation.playbackWatch);
+        operation.playbackWatch = undefined;
+        return;
+      }
+      if (!element) return;
+      const time = element.currentTime;
+      if (time !== lastTime) {
+        lastTime = time;
+        stillSince = Date.now();
+      }
+      if (playbackLooksFinished(element, Date.now() - stillSince)) {
+        operation.playbackCompleted = true;
+        this.finishSynthesisIfComplete(operation);
+      }
+    }, PLAYBACK_WATCH_MS);
   }
 
   private finishSynthesisIfComplete(operation: SynthesisOperation): void {

@@ -14,7 +14,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { buttonVariants } from "@/components/ui/button";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { menuItemClass } from "@/components/ui/menu-item";
-import { ChecklistIcon, CopyIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
+import { ChecklistIcon, CopyIcon, EditIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { deleteChecklistTemplate, duplicateChecklistTemplate } from "./actions";
 import { num, relativeDate } from "@/lib/format";
@@ -191,15 +191,32 @@ export default async function ChecklistsPage({ searchParams }: { searchParams: P
                       {t("checklists.fieldCount", locale).replace("{n}", num(fieldCount))} ·{" "}
                       {t("checklists.updated", locale)} {relativeDate(tpl.updated_at, locale)}
                     </p>
-                    {canFill && fieldCount > 0 ? (
-                      <Link
-                        href={`/checklists/fill?template=${tpl.id}`}
-                        className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-3" })}
-                      >
-                        <ChecklistIcon />
-                        {t("checklists.fillIn", locale)}
-                      </Link>
-                    ) : null}
+                    {/* The everyday buttons in sight (12 Dec 2026: on a computer the founder could not
+                        find how to edit a template, it sat behind the "..." alone). */}
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {canFill && fieldCount > 0 ? (
+                        <Link
+                          href={`/checklists/fill?template=${tpl.id}`}
+                          className={buttonVariants({ variant: "secondary", size: "sm" })}
+                        >
+                          <ChecklistIcon />
+                          {t("checklists.fillIn", locale)}
+                        </Link>
+                      ) : null}
+                      {editable ? (
+                        <Link href={`/checklists/${tpl.id}/edit`} className={buttonVariants({ variant: "ghost", size: "sm" })} data-template-edit="">
+                          <EditIcon />
+                          {t("checklists.editTemplate", locale)}
+                        </Link>
+                      ) : copyable ? (
+                        <form action={duplicateChecklistTemplate}>
+                          <input type="hidden" name="id" value={tpl.id} />
+                          <SubmitButton variant="ghost" size="sm" leftIcon={<CopyIcon />}>
+                            {t("checklists.copyToEdit", locale)}
+                          </SubmitButton>
+                        </form>
+                      ) : null}
+                    </div>
                   </div>
                   {/* Every action on this template behind one button, titled with it.
                       These were three loose buttons, one of them 32px tall. */}

@@ -322,6 +322,14 @@ export const CopyIcon = (p: IconProps) => (
   </Svg>
 );
 
+/** Change something already set up: a pencil. */
+export const EditIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z" />
+    <path d="m13.5 6.5 4 4" />
+  </Svg>
+);
+
 /** Vehicle checklist / inspection, a clipboard with a tick. */
 export const ChecklistIcon = (p: IconProps) => (
   <Svg {...p}>
