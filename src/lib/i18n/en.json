@@ -267,7 +267,33 @@
     "noticeWaiting": "Your last request needs AI help. Keep AI help on and it is sent straight away.",
     "recordingNearLimit": "Less than 30 seconds left: the recording stops itself at ten minutes and keeps what you said.",
     "commandNotHeard": "The recording could not be heard yet. It is kept: tap it to try again, or type your request.",
-    "stopReading": "Stop reading"
+    "stopReading": "Stop reading",
+    "chats": {
+      "title": "Chats",
+      "button": "Chats",
+      "new": "New chat",
+      "none": "Your chats appear here. Each one remembers what was said in it.",
+      "earlier": "Earlier questions and WhatsApp",
+      "untitled": "A spoken question",
+      "whatsapp": "WhatsApp",
+      "welcomeTitle": "What can I help with?",
+      "welcomeBody": "Ask about a machine, report a fault, log hours or a service. This chat remembers what you say in it; a new chat starts fresh."
+    },
+    "quick": {
+      "title": "Quick actions",
+      "fault": "Report a fault",
+      "faultText": "Report a fault on the ",
+      "reading": "Log hours",
+      "readingText": "Log engine hours for the ",
+      "service": "Service done",
+      "serviceText": "The service is done on the ",
+      "due": "What is due?",
+      "dueText": "Which machines are due for a service?",
+      "faults": "Open faults",
+      "faultsText": "Which faults are still open?",
+      "diesel": "Diesel this month",
+      "dieselText": "How much diesel did we use this month?"
+    }
   },
   "aiUsage": {
     "title": "AI and voice",

@@ -430,6 +430,7 @@ export async function runAssistantTurn(context: AssistantContext, body: ParsedAs
           draft = { ...draft, localReadRequest: request };
           interactionId = await createInteraction({
             farmId: context.farmId,
+            chatId: context.chatId ?? null,
             userId: context.profile.id,
             captureId,
             channel,
@@ -455,6 +456,7 @@ export async function runAssistantTurn(context: AssistantContext, body: ParsedAs
         }
         interactionId = await createInteraction({
           farmId: context.farmId,
+          chatId: context.chatId ?? null,
           userId: context.profile.id,
           captureId,
           channel,
@@ -511,6 +513,7 @@ export async function runAssistantTurn(context: AssistantContext, body: ParsedAs
           if (hasFallback) return { unavailable: null };
           interactionId = await createInteraction({
             farmId: context.farmId,
+            chatId: context.chatId ?? null,
             userId: context.profile.id,
             captureId,
             channel,
@@ -598,6 +601,7 @@ export async function runAssistantTurn(context: AssistantContext, body: ParsedAs
           // sent to the cross-border model provider.
           interactionId = await createInteraction({
             farmId: context.farmId,
+            chatId: context.chatId ?? null,
             userId: context.profile.id,
             captureId,
             channel,
@@ -617,6 +621,7 @@ export async function runAssistantTurn(context: AssistantContext, body: ParsedAs
             if (hasFallback) return { unavailable: null };
             const consentInteractionId = await createInteraction({
               farmId: context.farmId,
+              chatId: context.chatId ?? null,
               userId: context.profile.id,
               captureId,
               channel,
@@ -988,6 +993,7 @@ export async function runAssistantTurn(context: AssistantContext, body: ParsedAs
       } else {
         interactionId = await createInteraction({
           farmId: context.farmId,
+          chatId: context.chatId ?? null,
           userId: context.profile.id,
           captureId,
           channel,
@@ -1022,6 +1028,7 @@ export async function runAssistantTurn(context: AssistantContext, body: ParsedAs
       } else {
         interactionId = await createInteraction({
           farmId: context.farmId,
+          chatId: context.chatId ?? null,
           userId: context.profile.id,
           captureId,
           channel,
@@ -1054,6 +1061,7 @@ export async function runAssistantTurn(context: AssistantContext, body: ParsedAs
     } else {
       interactionId = await createInteraction({
         farmId: context.farmId,
+        chatId: context.chatId ?? null,
         userId: context.profile.id,
         captureId,
         channel,

@@ -25,6 +25,8 @@ type CreateInteraction = {
   farmId: string;
   userId: string;
   captureId?: string | null;
+  /** The chat it was asked in (20261212100000); null for WhatsApp and the earlier conversation. */
+  chatId?: string | null;
   channel: AssistantChannel | "whatsapp";
   locale: AssistantLocale;
   tier: 0 | 1 | 2;
@@ -134,6 +136,7 @@ export async function createInteraction(input: CreateInteraction): Promise<strin
       farm_id: input.farmId,
       user_id: input.userId,
       voice_capture_id: input.captureId ?? null,
+      chat_id: input.chatId ?? null,
       channel: input.channel,
       locale: input.locale,
       route_tier: input.tier,

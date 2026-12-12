@@ -267,7 +267,33 @@
     "noticeWaiting": "Jou laaste versoek het AI-hulp nodig. Hou AI-hulp aan en dit word dadelik gestuur.",
     "recordingNearLimit": "Minder as 30 sekondes oor: die opname stop self by tien minute en hou wat jy gesê het.",
     "commandNotHeard": "Die opname kon nog nie gehoor word nie. Dit word gehou: tik daarop om weer te probeer, of tik jou versoek.",
-    "stopReading": "Hou op lees"
+    "stopReading": "Hou op lees",
+    "chats": {
+      "title": "Kletse",
+      "button": "Kletse",
+      "new": "Nuwe klets",
+      "none": "Jou kletse verskyn hier. Elkeen onthou wat daarin gesê is.",
+      "earlier": "Vroeëre vrae en WhatsApp",
+      "untitled": "'n Gesproke vraag",
+      "whatsapp": "WhatsApp",
+      "welcomeTitle": "Waarmee kan ek help?",
+      "welcomeBody": "Vra oor 'n masjien, meld 'n fout aan, teken ure of 'n diens aan. Hierdie klets onthou wat jy daarin sê; 'n nuwe klets begin vars."
+    },
+    "quick": {
+      "title": "Vinnige aksies",
+      "fault": "Meld 'n fout",
+      "faultText": "Meld 'n fout aan op die ",
+      "reading": "Teken ure aan",
+      "readingText": "Teken enjinure aan vir die ",
+      "service": "Diens klaar",
+      "serviceText": "Die diens is klaar op die ",
+      "due": "Wat is aan die beurt?",
+      "dueText": "Watter masjiene moet gediens word?",
+      "faults": "Oop foute",
+      "faultsText": "Watter foute is nog oop?",
+      "diesel": "Diesel hierdie maand",
+      "dieselText": "Hoeveel diesel het ons hierdie maand gebruik?"
+    }
   },
   "aiUsage": {
     "title": "AI en stem",
