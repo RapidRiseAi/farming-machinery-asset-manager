@@ -38,6 +38,9 @@ test("no provider is configured unless one is built and named; a typo never swit
   const p = fake({ pages: 1, readings: [], units: {} });
   assert.equal(configuredProvider({ DOCUMENT_EXTRACTION_PROVIDER: " Fake " }, { fake: () => p }), p);
   assert.equal(configuredProvider({ DOCUMENT_EXTRACTION_PROVIDER: "fakee" }, { fake: () => p }), null, "a misspelt name is off, even with a provider built");
+  // 12 Dec 2026: the Gateway reader is the default; "none" still switches it off.
+  assert.equal(configuredProvider({}, { ai_gateway: () => p }), p);
+  assert.equal(configuredProvider({ DOCUMENT_EXTRACTION_PROVIDER: "none" }, { ai_gateway: () => p }), null);
 });
 
 test("a poor photo: values the reader was unsure of, or gave no confidence for, stay uncertain", () => {

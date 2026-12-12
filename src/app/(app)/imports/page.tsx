@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { currentFarmId, effectiveFarmRole, getFarmPlan, homePathFor, requireProfile } from "@/lib/auth";
 import { planAllows } from "@/lib/entitlements";
 import { featureOn } from "@/lib/features";
-import { configuredProvider } from "@/lib/extraction";
+import { documentReaderConfigured } from "@/lib/extraction/gateway-reader";
 import { createClient } from "@/lib/supabase/server";
 import { errorMessage } from "@/lib/errors";
 import { t } from "@/lib/i18n";
@@ -57,7 +57,7 @@ export default async function ImportsPage({ searchParams }: { searchParams: Prom
   // readiness flag for this business, and a plan with the paid-assistance path (the database and
   // the action check each again).
   const plan = await getFarmPlan(farmId);
-  const documentsReady = !!configuredProvider() && !!plan && planAllows(plan, "voice_ai") && (await featureOn("document_extraction", farmId));
+  const documentsReady = documentReaderConfigured() && !!plan && planAllows(plan, "voice_ai") && (await featureOn("document_extraction", farmId));
 
   return (
     <PageContainer size="narrow">

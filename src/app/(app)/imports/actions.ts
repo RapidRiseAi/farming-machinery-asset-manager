@@ -11,6 +11,7 @@ import { isUuid } from "@/lib/ids";
 import { PDF_MAX_BYTES, PHOTO_MAX_BYTES, READINGS_IMPORT_MAX_BYTES } from "@/lib/limits";
 import { readingsSheet } from "@/lib/import-staging";
 import { configuredProvider, EXTRACTION_TYPES, runExtraction, type ExtractionRefusal } from "@/lib/extraction";
+import { DOCUMENT_READER_NAME, gatewayDocumentReader } from "@/lib/extraction/gateway-reader";
 import { holdBudget, settleHold } from "@/lib/ai-usage/ledger";
 import { sniffContainer } from "@/lib/upload/sniff";
 
@@ -83,7 +84,9 @@ const REFUSAL_CODES: Record<ExtractionRefusal, string> = {
 export async function startDocumentImport(form: FormData) {
   return runOnce(form, "imports:document", async () => {
     const { farmId, profile, supabase } = await gate();
-    const provider = configuredProvider();
+    const provider = configuredProvider(process.env, {
+      [DOCUMENT_READER_NAME]: () => gatewayDocumentReader({ farmId, userId: profile.id }),
+    });
     if (!provider) redirect(`${HERE}?error=import-extraction-off`);
     const file = form.get("file");
     if (!(file instanceof File) || file.size === 0) redirect(`${HERE}?error=import-empty`);

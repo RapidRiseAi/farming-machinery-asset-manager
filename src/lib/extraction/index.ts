@@ -3,9 +3,8 @@
 // as rows for a person to check (public.import_rows_stage), every value it was not sure of stays
 // uncertain, and text inside a document is data, never an instruction.
 //
-// No live provider is wired. Which provider, and what reading a page costs a Professional business,
-// is the founder's decision (FOUNDER-DECISIONS-PENDING); until then the configured provider is
-// "none" and the readiness flag document_extraction is off. A provider added later can only run
+// The provider is the assistant's own model through the AI Gateway (gateway-reader.ts, founder
+// 12 December 2026), on Complete and up only. DOCUMENT_EXTRACTION_PROVIDER=none switches it off. A provider added later can only run
 // inside a spending hold (runExtraction takes the hold and settle steps; the app passes the AI
 // usage ledger's holdBudget/settleHold, the one owner-chosen limit from task A3).
 
@@ -55,14 +54,14 @@ export const EXTRACTION_TYPES = ["application/pdf", "image/jpeg", "image/png", "
 export const EXTRACTION_MAX_PAGES = 500;
 
 /**
- * The provider this deployment is configured with, or null. Only "none" exists today: a value
- * naming a provider that is not built answers null too, so a typo can never switch reading on.
+ * The provider this deployment is configured with, or null: "ai_gateway" unless the setting says
+ * otherwise; "none" or a name that is not built answers null, so a typo can never switch reading on.
  */
 export function configuredProvider(
   env: Record<string, string | undefined> = process.env,
   registry: Record<string, () => ExtractionProvider> = {},
 ): ExtractionProvider | null {
-  const name = (env.DOCUMENT_EXTRACTION_PROVIDER ?? "none").trim().toLowerCase();
+  const name = (env.DOCUMENT_EXTRACTION_PROVIDER ?? "ai_gateway").trim().toLowerCase();
   if (name === "" || name === "none") return null;
   const make = registry[name];
   return make ? make() : null;
