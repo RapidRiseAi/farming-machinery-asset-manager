@@ -8,7 +8,10 @@ import { formatChecklistValue, type ChecklistFieldType } from "@/lib/checklists"
 import { signChecklistPhotos } from "@/lib/checklist-media";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { TrashIcon } from "@/components/ui/icons";
+import { DownloadIcon, TrashIcon } from "@/components/ui/icons";
+import { buttonVariants } from "@/components/ui/button";
+import { DownloadLink } from "@/components/ui/download-link";
+import { downloadLabels } from "@/lib/interaction-labels";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { withTab } from "@/components/ui/tabs-url";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -94,7 +97,14 @@ export default async function ChecklistInstancePage({ params }: { params: Promis
           performerName ? `${t("checklists.by", locale)} ${performerName}` : null,
           instance.meter_reading != null ? meterReading(instance.meter_reading, machine.meter_type, locale) : null,
         ].filter(Boolean).join(" · ")}
-        actions={canEdit ? (
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+          {/* The filled checklist as a PDF (12 Dec 2026), for the file or the auditor. */}
+          <DownloadLink href={`/machines/${machine.id}/checklists/${instance.id}/pdf`} className={buttonVariants({ variant: "secondary", className: "gap-1.5" })} labels={downloadLabels(locale)}>
+            <DownloadIcon className="text-base" />
+            {t("checklistPdf.download", locale)}
+          </DownloadLink>
+          {canEdit ? (
           <ConfirmDialog
             action={deleteChecklistInstance}
             triggerVariant="secondary"
@@ -110,7 +120,9 @@ export default async function ChecklistInstancePage({ params }: { params: Promis
             <input type="hidden" name="id" value={instance.id} />
             <input type="hidden" name="machine_id" value={machine.id} />
           </ConfirmDialog>
-        ) : undefined}
+          ) : null}
+          </div>
+        }
       />
 
       <Card>

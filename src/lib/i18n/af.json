@@ -9686,5 +9686,21 @@
     "jobCardsThis": "Hierdie voertuig se werkkaarte",
     "fillChecklist": "Vul 'n kontrolelys in",
     "thisVehicle": "Hierdie voertuig se dienste"
+  },
+  "checklistPdf": {
+    "title": "Kontrolelys",
+    "checklist": "Kontrolelys",
+    "vehicle": "Voertuig",
+    "when": "Ingevul",
+    "by": "Deur",
+    "meter": "Meterlesing",
+    "status": "Status",
+    "question": "Vraag",
+    "answer": "Antwoord",
+    "note": "Nota",
+    "notes": "Notas",
+    "faults": "Foute aangemeld",
+    "photoInApp": "Foto (in FLEETWISE)",
+    "download": "Laai PDF af"
   }
 }

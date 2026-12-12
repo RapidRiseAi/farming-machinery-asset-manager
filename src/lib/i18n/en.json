@@ -9686,5 +9686,21 @@
     "jobCardsThis": "This vehicle's job cards",
     "fillChecklist": "Fill in a checklist",
     "thisVehicle": "This vehicle's services"
+  },
+  "checklistPdf": {
+    "title": "Checklist",
+    "checklist": "Checklist",
+    "vehicle": "Vehicle",
+    "when": "Filled in",
+    "by": "By",
+    "meter": "Meter reading",
+    "status": "Status",
+    "question": "Question",
+    "answer": "Answer",
+    "note": "Note",
+    "notes": "Notes",
+    "faults": "Faults raised",
+    "photoInApp": "Photo (in FLEETWISE)",
+    "download": "Download PDF"
   }
 }
