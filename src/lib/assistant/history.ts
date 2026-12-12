@@ -2,6 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AssistantMachine } from "./types";
+import { CHAT_LIST_ROWS, CHAT_THREAD_LIMIT, summariseChats, type ChatListRow, type ChatRef, type ChatSummary } from "./chats";
 import { THREAD_COLUMNS, THREAD_LIMIT, toThreadEntry, type ThreadEntry, type ThreadRow } from "./thread";
 
 /**
@@ -28,18 +29,42 @@ export async function loadAssistantThread(
   farmId: string,
   userId: string,
   machines: AssistantMachine[],
-  limit = THREAD_LIMIT,
+  chat: ChatRef = { kind: "earlier" },
 ): Promise<ThreadEntry[]> {
-  const { data, error } = await supabase
+  // One chat's exchanges (20261212100000), or the earlier conversation: those with no chat id.
+  const base = supabase
     .from("ai_interactions")
     .select(THREAD_COLUMNS)
     .eq("farm_id", farmId)
     .eq("user_id", userId)
     .is("deleted_at", null)
     .order("created_at", { ascending: false })
-    .limit(limit);
+    .limit(chat.kind === "chat" ? CHAT_THREAD_LIMIT : THREAD_LIMIT);
+  const { data, error } = await (chat.kind === "chat" ? base.eq("chat_id", chat.id) : base.is("chat_id", null));
   if (error || !data) return [];
 
   const now = new Date();
   return (data as unknown as ThreadRow[]).map((row) => toThreadEntry(row, machines, now)).reverse();
+}
+
+/**
+ * The person's chats on one farm, most recently used first (chats.ts). The same request-scoped
+ * client and the same rule as the thread above: RLS returns only their own exchanges. A failure
+ * returns no chats; the assistant still opens on a new one.
+ */
+export async function loadAssistantChats(
+  supabase: SupabaseClient,
+  farmId: string,
+  userId: string,
+): Promise<ChatSummary[]> {
+  const { data, error } = await supabase
+    .from("ai_interactions")
+    .select("chat_id, channel, input_text, created_at")
+    .eq("farm_id", farmId)
+    .eq("user_id", userId)
+    .is("deleted_at", null)
+    .order("created_at", { ascending: false })
+    .limit(CHAT_LIST_ROWS);
+  if (error || !data) return [];
+  return summariseChats(data as ChatListRow[]);
 }

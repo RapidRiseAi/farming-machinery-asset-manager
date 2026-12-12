@@ -462,25 +462,36 @@ async function prefetchDigest(
   return Object.keys(digest).length ? JSON.stringify(digest) : null;
 }
 
+/** Without a chat: the exchanges of the last twenty minutes, at most three. */
+const CONVERSATION_MINUTES = 20;
+const CONVERSATION_EXCHANGES = 3;
+/** In a chat: its last six exchanges (about 8 000 characters at most, held for in farmAgentPromptChars). */
+export const CHAT_MEMORY_EXCHANGES = 6;
+
 /**
- * The person's last few exchanges on this business, minutes old, so "and last month?" or "the
- * other one" means something. Their own rows, read on their own session.
+ * The person's last few exchanges on this business, so "and last month?" or "the other one"
+ * means something. Their own rows, read on their own session, oldest first.
+ *
+ * In an assistant chat (20261212100000) it is that chat's last few exchanges, however old: a chat
+ * opened again next week picks up where it stopped, and a new chat starts fresh. Without a chat
+ * (WhatsApp, the earlier conversation) it is the last few of the past twenty minutes, as before.
  */
-async function recentExchanges(context: AssistantContext, minutes = 20, limit = 3): Promise<Exchange[]> {
-  const since = new Date(Date.now() - minutes * 60_000).toISOString();
+export async function recentExchanges(context: AssistantContext): Promise<Exchange[]> {
+  const inChat = Boolean(context.chatId);
+  const since = new Date(Date.now() - CONVERSATION_MINUTES * 60_000).toISOString();
+  const query = context.supabase
+    .from("ai_interactions")
+    .select("input_text, response_text, created_at")
+    .eq("farm_id", context.farmId)
+    .eq("user_id", context.profile.id)
+    .in("result_status", ["answered", "proposed", "applied"])
+    .not("response_text", "is", null)
+    .order("created_at", { ascending: false })
+    .limit(inChat ? CHAT_MEMORY_EXCHANGES : CONVERSATION_EXCHANGES);
   // soft: without the last few exchanges the question is answered on its own, as a first
   // question is; a failure is reported rather than stopping the answer.
   const data = soft(
-    await context.supabase
-      .from("ai_interactions")
-      .select("input_text, response_text, created_at")
-      .eq("farm_id", context.farmId)
-      .eq("user_id", context.profile.id)
-      .gte("created_at", since)
-      .in("result_status", ["answered", "proposed", "applied"])
-      .not("response_text", "is", null)
-      .order("created_at", { ascending: false })
-      .limit(limit),
+    await (context.chatId ? query.eq("chat_id", context.chatId) : query.is("chat_id", null).gte("created_at", since)),
     "assistant:recent-exchanges",
   );
   return ((data as Array<{ input_text: string | null; response_text: string | null }> | null) ?? [])

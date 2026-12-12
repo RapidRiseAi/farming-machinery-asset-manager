@@ -25,7 +25,7 @@ export async function POST(request: Request) {
   // signal and asked again is given back from its claim, not worked out and paid for a
   // second time. Only an answer is kept; a refusal or a failure releases the id so the retry
   // runs, and the AI holds and refusals inside the turn (A3) are untouched.
-  return respondOnce(context.supabase, parsed.data.requestId ?? null, "assistant:turn", () => runAssistantTurn(context, parsed.data), {
+  return respondOnce(context.supabase, parsed.data.requestId ?? null, "assistant:turn", () => runAssistantTurn({ ...context, chatId: parsed.data.chatId }, parsed.data), {
     whileRunning: () => fail("still_working", af
       ? "Die eerste versoek word nog beantwoord. Wag 'n oomblik en probeer weer."
       : "Still answering the first request. Wait a moment, then try again.", 409),

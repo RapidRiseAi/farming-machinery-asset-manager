@@ -18,6 +18,8 @@ export type AssistantContext = {
   farmId: string;
   role: Role;
   sourceChannel?: "whatsapp";
+  /** The assistant chat the question was asked in (20261212100000). None: WhatsApp and the earlier conversation. */
+  chatId?: string;
   supabase: Awaited<ReturnType<typeof createClient>>;
 };
 

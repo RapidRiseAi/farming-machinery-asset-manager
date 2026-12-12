@@ -149,6 +149,8 @@ export type AssistantTurnRequest = {
   channel: AssistantChannel;
   /** Set by the client per request until it is answered (the server claims it). */
   requestId?: string;
+  /** The assistant chat it is asked in (20261212100000); none in the earlier conversation. */
+  chatId?: string;
   voiceCaptureId?: string;
   /** Earlier voice captures made non-actionable when this corrected/retried text is submitted. */
   supersedesVoiceCaptureIds?: string[];

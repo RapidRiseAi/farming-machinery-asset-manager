@@ -59,6 +59,7 @@ export type SpeechClientErrorCode =
   | "token_unavailable"
   | "playback_blocked"
   | "limit_reached"
+  | "limit_unset"
   | "personal_limit_reached"
   | "voice_off"
   | "cancelled"
@@ -127,6 +128,10 @@ const ERROR_INFO = {
   },
   limit_reached: {
     message: "Voice and AI are paused: the farm has reached its monthly limit.",
+    retryable: false,
+  },
+  limit_unset: {
+    message: "Paid voice and AI start once the owner chooses a monthly limit.",
     retryable: false,
   },
   personal_limit_reached: {
@@ -497,9 +502,11 @@ function cancellationError(
  * get their own message, not the generic "could not start". Shared by the token and the
  * voice-session requests (voice-meter.ts).
  */
-async function refusedVoiceError(response: Response): Promise<SpeechClientError> {
-  const body = (await response.json().catch(() => null)) as { error?: unknown; scope?: unknown } | null;
+export async function refusedVoiceError(response: Response): Promise<SpeechClientError> {
+  const body = (await response.json().catch(() => null)) as { error?: unknown; scope?: unknown; budget?: unknown } | null;
   if (response.status === 402 && body?.error === "ai_limit_reached") {
+    // No limit chosen yet is not a limit reached: the owner has a step to take, not a limit to raise.
+    if (body.budget === "unset") return new SpeechClientError("limit_unset");
     return new SpeechClientError(body.scope === "member" ? "personal_limit_reached" : "limit_reached");
   }
   if (response.status === 403 && body?.error === "voice_off") return new SpeechClientError("voice_off");

@@ -15,6 +15,8 @@ export const assistantTurnRequestSchema = z
     voiceCaptureId: z.uuid().optional(),
     /** One id per request until it is answered: a retry after a lost answer is not paid for twice. */
     requestId: z.uuid().optional(),
+    /** The chat this question belongs to (20261212100000); its earlier exchanges are the memory. None: the earlier conversation. */
+    chatId: z.uuid().optional(),
     supersedesVoiceCaptureIds: z.array(z.uuid()).min(1).max(5).optional(),
     sttConfidence: z.number().min(0).max(1).optional(),
     /**
