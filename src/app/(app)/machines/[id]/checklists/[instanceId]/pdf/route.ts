@@ -45,7 +45,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     supabase.from("checklist_instance_values").select("field_type, label, value_text, notes, attachment_id")
       .eq("instance_id", instanceId).is("deleted_at", null).order("sort_order"),
     supabase.from("farms").select("name").eq("id", instance.farm_id).maybeSingle(),
-    supabase.from("faults").select("description, urgency, status").eq("checklist_instance_id", instanceId).is("deleted_at", null),
+    // A checklist raises at most one fault per question: bounded by the template, capped anyway.
+    supabase.from("faults").select("description, urgency, status").eq("checklist_instance_id", instanceId).is("deleted_at", null).limit(200),
   ]);
   // A failed answers read would print an empty checklist that someone files as the record.
   must(second[0], "checklist-pdf:values");
