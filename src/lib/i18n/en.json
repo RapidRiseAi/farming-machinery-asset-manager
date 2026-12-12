@@ -277,6 +277,7 @@
       "earlier": "Earlier questions and WhatsApp",
       "untitled": "A spoken question",
       "whatsapp": "WhatsApp",
+      "placeholder": "Type a message",
       "welcomeTitle": "What can I help with?",
       "welcomeBody": "Ask about a machine, report a fault, log hours or a service. This chat remembers what you say in it; a new chat starts fresh."
     },

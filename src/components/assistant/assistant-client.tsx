@@ -2146,7 +2146,7 @@ export function AssistantClient({
           // type bar, so the words can be checked and changed before they are sent.
           <section className="flex flex-col items-center gap-4 px-2 py-6 text-center sm:py-10">
             <span aria-hidden className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-tint text-2xl text-brand-ink">
-              <ChatIcon />
+              <MicIcon />
             </span>
             <div>
               <h2 className="text-lg font-semibold text-ink">{t("assistant.chats.welcomeTitle", locale)}</h2>
@@ -2561,7 +2561,7 @@ export function AssistantClient({
                       rows={1}
                       className="max-h-40 min-h-[48px] resize-none rounded-2xl py-3 pl-4 pr-14 leading-6"
                       value={typedInput}
-                      placeholder={t("assistant.typePlaceholder", locale)}
+                      placeholder={t("assistant.chats.placeholder", locale)}
                       disabled={isBusy || isListening}
                       onChange={(event) => setTypedInput(event.target.value)}
                       onKeyDown={(event) => {
