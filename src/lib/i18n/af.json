@@ -181,6 +181,7 @@
       "cancelled": "Die spraakhandeling is gekanselleer.",
       "unknown": "Spraak kon nie voltooi word nie. Probeer weer of tik die versoek.",
       "limit_reached": "Stem en AI is gepouseer: jou {{org}} het sy maandelikse limiet bereik. Tik werk steeds, en die eienaar kan die limiet verhoog.",
+      "limit_unset": "Betaalde stem en AI is nog nie aan nie: die eienaar het nog nie 'n maandelikse limiet gekies nie (Instellings, AI en stem). Tik werk steeds.",
       "personal_limit_reached": "Jy het jou stem- en AI-limiet vir hierdie maand bereik. Tik werk steeds.",
       "voice_off": "Stem is vir hierdie {{org}} afgeskakel. Tik werk steeds."
     },

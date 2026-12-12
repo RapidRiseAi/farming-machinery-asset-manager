@@ -181,6 +181,7 @@
       "cancelled": "The speech operation was cancelled.",
       "unknown": "Speech could not be completed. Try again or type the request.",
       "limit_reached": "Voice and AI are paused: your {{org}} has reached its monthly limit. Typing still works, and the owner can raise the limit.",
+      "limit_unset": "Paid voice and AI are not on yet: the owner has not chosen a monthly limit (Settings, AI and voice). Typing still works.",
       "personal_limit_reached": "You have reached your voice and AI limit for this month. Typing still works.",
       "voice_off": "Voice is switched off for this {{org}}. Typing still works."
     },
