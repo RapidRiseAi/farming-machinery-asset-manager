@@ -9026,7 +9026,12 @@
     "saveVoice": "Attach this recording",
     "discardVoice": "Discard recording",
     "recordFailed": "The microphone or recording could not start. You can still attach an audio file.",
-    "draftFiles": "Files already attached to this draft"
+    "draftFiles": "Files already attached to this draft",
+    "cancelVoice": "Cancel the voice note",
+    "recordingBar": "Recording {time}",
+    "sendVoice": "Send the voice note",
+    "attachFile": "Send a photo or PDF",
+    "recordVoice": "Record a voice note"
   },
   "manualDrive": {
     "discardDraft": "Discard this draft and start again",

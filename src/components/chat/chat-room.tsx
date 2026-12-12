@@ -12,7 +12,7 @@ import { cn } from "@/components/ui/cn";
 import { MoreIcon, PlusIcon, SearchIcon, SendIcon, SettingsIcon, Spinner } from "@/components/ui/icons";
 import { UploadField } from "@/components/upload/upload-field";
 import { ChatAvatar, chatRequest, PeoplePicker, personTone, TaskState, useChatTask } from "./shared";
-import { VoiceNote } from "./voice-note";
+import { MessageBar } from "./message-bar";
 import { chatDayKey, chatDayLabel, chatRows, chatTime } from "./timeline";
 
 function Attachment({file,locale}:{file:ChatAttachment;locale:Lang}) {
@@ -28,88 +28,6 @@ function Attachment({file,locale}:{file:ChatAttachment;locale:Lang}) {
     {url&&file.media_class==="voice"?<audio controls preload="metadata" src={url} className="max-w-full" aria-label={t("chat.voice",locale)}/>:null}
     {/* Inherits the bubble's ink: brand green text vanished on a green bubble. */}
     {url?<a href={url} target="_blank" rel="noreferrer" className="text-sm font-semibold underline underline-offset-2">{t("chat.viewFile",locale)}</a>:null}
-  </div>;
-}
-/** The attachments dialog: text plus a photo, PDF or voice note, sent together. */
-function Compose({room,user,locale,draft,setDraft,onSent}:{room:ChatRoom;user:string;locale:Lang;draft:Draft;setDraft:(d:Draft)=>void;onSent:()=>Promise<void>}) {
-  // Loading this draft's files is its own task (6 Dec 2026): sharing the send task made the
-  // button read "Sending" while nothing was being sent, and a tap on it during that load was
-  // dropped by the single flight.
-  const task=useChatTask(),files=useChatTask(),{close}=useDialogForm();
-  const {run}=files;
-  const [sent,setSent]=useState(false),[draftFiles,setDraftFiles]=useState<ChatAttachment[]>([]);
-  const [prepared,setPrepared]=useState(false),[uploads,setUploads]=useState<Record<string,boolean>>({}),[attached,setAttached]=useState(0);
-  const uploadBusy=Object.values(uploads).some(Boolean);
-  const recordingBusy=useCallback((value:boolean)=>setUploads(old=>old.recording===value?old:{...old,recording:value}),[]);
-  const target=prepared?{kind:"chat_message" as const,id:draft.id,farmId:room.farm_id,workshopId:null}:null;
-  useEffect(()=>{void run(async()=>{const result=await chatRequest(`?room=${room.id}&draft=${draft.id}`);setDraftFiles(result.attachments);});},[room.id,draft.id,run]);
-  useEffect(()=>{if(sent&&!task.busy){const timer=setTimeout(()=>{close();setDraft({id:crypto.randomUUID(),body:""});},0);return()=>clearTimeout(timer);}},[sent,task.busy,close,setDraft]);
-  return <div className="flex flex-col gap-4 p-4">
-    <label className="text-sm font-medium">{t("chat.message",locale)}
-      <textarea className={`${controlBase} min-h-[120px] py-3`} value={draft.body} maxLength={CHAT_BODY} disabled={task.busy}
-        onChange={e=>setDraft({...draft,body:e.target.value})}/>
-    </label>
-    <p className="text-sm text-sand-600">{t("chat.draftHint",locale)}</p>
-    {draftFiles.length?<div><p className="text-sm">{t("chat.draftFiles",locale)}</p>{draftFiles.map(file=><Attachment key={file.id} file={file} locale={locale}/>)}</div>:null}
-    {!prepared?<Button variant="secondary" loading={task.busy} onClick={()=>void task.run(async()=>{
-      await chatRequest("",{action:"prepare",room:room.id,id:draft.id});setPrepared(true);
-    })}>{t("chat.attach",locale)}</Button>:<>
-      <UploadField key={`${draft.id}-document`} locale={locale} label={t("chat.photoDocument",locale)} accept="document" target={target} finish="generic"
-        scope={`chat:${user}:${draft.id}:document`} uploadLabel="document" onDone={()=>setAttached(n=>n+1)}
-        onStateChange={state=>setUploads(old=>({...old,document:["preparing","starting","sending","checking","paused"].includes(state.phase)}))}/>
-      <UploadField key={`${draft.id}-voice`} locale={locale} label={t("chat.voice",locale)} accept="voice" target={target} finish="generic"
-        scope={`chat:${user}:${draft.id}:voice`} uploadLabel="voice" onDone={()=>setAttached(n=>n+1)}
-        onStateChange={state=>setUploads(old=>({...old,voice:["preparing","starting","sending","checking","paused"].includes(state.phase)}))}/>
-      <p className="text-sm text-sand-600">{t("chat.freeVoice",locale)}</p>
-      {target?<VoiceNote target={target} scope={`chat:${user}:${draft.id}:recording`} locale={locale} onBusy={recordingBusy} onDone={()=>setAttached(n=>n+1)}/>:null}
-    </>}
-    {attached>0?<p role="status" className="text-sm">{t("chat.attached",locale).replace("{count}",String(attached))}</p>:null}
-    <TaskState busy={task.busy||files.busy} error={task.error||files.error} locale={locale}/>
-    {/* Sent is sent: the dialog closes as soon as the message is saved and the list catches up
-        behind it. Waiting for that reload left "Sending" on screen over a message already sent. */}
-    <Button loading={task.busy} disabled={uploadBusy} onClick={()=>void task.run(async()=>{
-      await chatRequest("",{action:"send",room:room.id,id:draft.id,body:draft.body});
-      setSent(true);void onSent().catch(()=>{});
-    })}>{task.busy?t("chat.sending",locale):t("chat.send",locale)}</Button>
-  </div>;
-}
-/**
- * The message bar at the foot of the conversation (7 Dec 2026), as every messaging app has it:
- * type and send without opening anything. It shares the draft (and its id, so a retry after a
- * lost response is the same message) with the attachments dialog behind the + button.
- */
-function MessageBar({room,user,locale,draft,setDraft,onSent}:{room:ChatRoom;user:string;locale:Lang;draft:Draft;setDraft:(d:Draft)=>void;onSent:()=>Promise<void>}) {
-  const task=useChatTask(),box=useRef<HTMLTextAreaElement>(null);
-  // Grows with what is typed, up to about five lines, then scrolls inside itself.
-  useLayoutEffect(()=>{const el=box.current;if(!el)return;el.style.height="auto";el.style.height=`${Math.min(el.scrollHeight,160)}px`;},[draft.body]);
-  const empty=!draft.body.trim();
-  const send=()=>{
-    if(empty)return;
-    void task.run(async()=>{
-      await chatRequest("",{action:"send",room:room.id,id:draft.id,body:draft.body});
-      setDraft({id:crypto.randomUUID(),body:""});void onSent().catch(()=>{});
-    });
-  };
-  return <div className="sticky bottom-[calc(var(--tabbar-h)+var(--safe-bottom)+0.75rem)] z-20 lg:bottom-4">
-    <div className="flex items-end gap-1.5 rounded-3xl border border-edge-soft bg-surface p-1.5 shadow-pop focus-within:border-brand-ink/50">
-      <DialogForm key={draft.id} trigger={<PlusIcon className="text-xl"/>} triggerLabel={t("chat.attachTitle",locale)} triggerVariant="ghost" triggerSize="sm"
-        triggerClassName="rounded-full" title={t("chat.attachTitle",locale)} closeLabel={t("ui.close",locale)}>
-        <Compose room={room} user={user} locale={locale} draft={draft} setDraft={setDraft} onSent={onSent}/>
-      </DialogForm>
-      <textarea ref={box} rows={1} value={draft.body} maxLength={CHAT_BODY} aria-label={t("chat.write",locale)} placeholder={t("chat.write",locale)}
-        onChange={e=>setDraft({...draft,body:e.target.value})}
-        onKeyDown={e=>{
-          // Enter sends where there is a keyboard and a mouse; on a phone Enter is a new line,
-          // as in the phone's own messaging apps. Shift+Enter is always a new line.
-          if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing&&window.matchMedia("(pointer: fine)").matches){e.preventDefault();send();}
-        }}
-        className="max-h-40 min-h-[48px] flex-1 resize-none bg-transparent px-2 py-3 text-base text-ink placeholder:text-ink-subtle focus:outline-none focus-visible:outline-none sm:min-h-[40px] sm:py-2"/>
-      <button type="button" onClick={send} disabled={empty||task.busy} aria-label={t("chat.send",locale)}
-        className="focus-ring grid size-12 shrink-0 place-items-center rounded-full bg-brand-600 text-white shadow-btn transition hover:bg-brand-700 disabled:bg-brand-600/40 disabled:shadow-none sm:size-10">
-        {task.busy?<Spinner/>:<SendIcon className="text-lg"/>}
-      </button>
-    </div>
-    <TaskState {...task} locale={locale}/>
   </div>;
 }
 function Manage({room,locale,onChange}:{room:ChatRoom;locale:Lang;onChange:()=>Promise<void>}) {

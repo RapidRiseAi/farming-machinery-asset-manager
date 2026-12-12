@@ -9026,7 +9026,12 @@
     "saveVoice": "Heg hierdie opname aan",
     "discardVoice": "Gooi opname weg",
     "recordFailed": "Die mikrofoon of opname kon nie begin nie. Jy kan steeds ’n klanklêer aanheg.",
-    "draftFiles": "Lêers wat reeds by hierdie konsep aangeheg is"
+    "draftFiles": "Lêers wat reeds by hierdie konsep aangeheg is",
+    "cancelVoice": "Kanselleer die stemnota",
+    "recordingBar": "Neem op {time}",
+    "sendVoice": "Stuur die stemnota",
+    "attachFile": "Stuur 'n foto of PDF",
+    "recordVoice": "Neem 'n stemnota op"
   },
   "manualDrive": {
     "discardDraft": "Gooi hierdie konsep weg en begin weer",
