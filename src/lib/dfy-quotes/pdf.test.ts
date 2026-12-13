@@ -81,3 +81,42 @@ test("long custom descriptions and text without spaces paginate safely", async (
   const pdf = await PDFDocument.load(await quotePdf(q, "af", "2026-12-13"));
   assert.ok(pdf.getPageCount() > 5);
 });
+
+test("customer PDF shows named offer, end of promotion and total savings", async () => {
+  const q = startCall("small", "en");
+  q.customer = "Sample";
+  q.promotionName = "Launch offer";
+  q.discountPercent = 10;
+  q.discountMonths = 3;
+  q.monthlyKm = 40;
+  q.lines.push({
+    ...q.lines[0],
+    id: "one",
+    service: "custom",
+    title: "Scan documents",
+    basis: "manual",
+    quantity: 1,
+    frequency: "once",
+    minutes: 48,
+  });
+  q.setupDiscountPercent = 100;
+  const pdf = await PDFDocument.load(await quotePdf(q, "en", "2026-12-13"));
+  const content = pdf.getPage(0).node.Contents();
+  assert.ok(content instanceof PDFArray);
+  const ops = Buffer.from(
+    decodePDFRawStream(content.lookup(0, PDFRawStream)).decode(),
+  ).toString("latin1");
+  const text = Array.from(ops.matchAll(/<([a-f0-9]+)> Tj/gi), (m) =>
+    Buffer.from(m[1], "hex").toString("latin1"),
+  ).join(" ");
+  for (const expected of [
+    "Launch offer",
+    "Months 1 to 3",
+    "From month 4",
+    "R492,50",
+    "R525,00",
+    "-R400,00",
+    "R497,50",
+  ])
+    assert.ok(text.includes(expected), expected);
+});

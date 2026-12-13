@@ -65,6 +65,47 @@ export function taxLabel(q: QuoteDraft, locale: Lang) {
     ? t("dfy.taxNone", locale)
     : `${t("dfy.taxInclusive", locale)} (${decimal(q.taxPercent)}%)`;
 }
+export function discountLabel(q: QuoteDraft, once: boolean, locale: Lang) {
+  const percent = once ? q.setupDiscountPercent : q.discountPercent;
+  const label = t(once ? "dfy.offer.once" : "dfy.offer.monthly", locale);
+  return label + (percent ? " (" + decimal(percent) + "%)" : "");
+}
+
+// The call screen, customer preview and PDF share the same price schedule.
+export function promotionRows(
+  q: QuoteDraft,
+  r: QuoteCalculation,
+  locale: Lang,
+) {
+  const tr = (key: string) => t("dfy.offer." + key, locale);
+  const rows: [string, number][] = [];
+  if (r.discountCents) {
+    const period = q.ongoingDiscount
+      ? tr("every")
+      : q.discountMonths === 1
+        ? tr("first")
+        : tr("period") + " " + q.discountMonths;
+    rows.push(
+      [discountLabel(q, false, locale), -r.discountCents],
+      [t("dfy.monthly", locale) + " · " + period, r.introductory.grossCents],
+    );
+    if (!q.ongoingDiscount)
+      rows.push([
+        tr("from") + " " + (q.discountMonths + 1),
+        r.standard.grossCents,
+      ]);
+  }
+  if (r.setupDiscountCents)
+    rows.push([discountLabel(q, true, locale), -r.setupDiscountCents]);
+  if (rows.length > 0 && (!q.ongoingDiscount || r.setupDiscountCents)) {
+    rows.push([
+      tr(q.ongoingDiscount ? "firstSaving" : "saving"),
+      r.discountCents * (q.ongoingDiscount ? 1 : q.discountMonths) +
+        r.setupDiscountCents,
+    ]);
+  }
+  return rows;
+}
 export function totals(q: QuoteDraft, r: QuoteCalculation, locale: Lang) {
   const rows: [string, number][] = [];
   const add = (k: string, amount: number) => {
@@ -88,13 +129,13 @@ export function totals(q: QuoteDraft, r: QuoteCalculation, locale: Lang) {
     ]);
   vat(r.standard);
   add("monthlyTotal", r.standard.grossCents);
-  if (q.discountPercent) {
-    rows.push([
-      `${t("dfy.discountLine", locale)} (${decimal(q.discountPercent)}% × ${q.discountMonths} ${t("dfy.months", locale)})`,
-      -r.discountCents,
-    ]);
+  if (r.discountCents) {
+    rows.push([discountLabel(q, false, locale), -r.discountCents]);
     vat(r.introductory);
-    add("introTotal", r.introductory.grossCents);
+    add(
+      q.ongoingDiscount ? "offer.after" : "introTotal",
+      r.introductory.grossCents,
+    );
   }
   if (r.setupLabourCents)
     rows.push([
@@ -106,6 +147,8 @@ export function totals(q: QuoteDraft, r: QuoteCalculation, locale: Lang) {
       t("dfy.setupTravel", locale) + " · " + distanceLabel(q.setupKm),
       r.setupTravelCents,
     ]);
+  if (r.setupDiscountCents)
+    rows.push([discountLabel(q, true, locale), -r.setupDiscountCents]);
   if (r.oneOff.grossCents) vat(r.oneOff);
   add("oneOff", r.oneOff.grossCents);
   add("firstMonth", r.firstMonthCents);

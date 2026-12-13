@@ -140,6 +140,11 @@ const draftSchema = z
     monthlyKm: distance.default(0),
     setupKm: distance.default(0),
     previousPricing: z.boolean().optional(),
+    promotionName: text(64).optional(),
+    discountCents: money.optional(),
+    ongoingDiscount: z.boolean().optional(),
+    setupDiscountPercent: number(100).optional(),
+    setupDiscountCents: money.optional(),
     discountPercent: number(100),
     discountMonths: number(36).int(),
     taxMode: z.enum(["none", "inclusive"]),
@@ -148,7 +153,18 @@ const draftSchema = z
   .superRefine((q, ctx) => {
     if (new Set(q.lines.map((l) => l.id)).size !== q.lines.length)
       ctx.addIssue({ code: "custom", message: "duplicate_lines" });
-    if (q.discountPercent > 0 && q.discountMonths === 0)
+    if (
+      (q.discountPercent && q.discountCents) ||
+      (q.setupDiscountPercent && q.setupDiscountCents)
+    )
+      ctx.addIssue({ code: "custom", message: "duplicate_discount" });
+    if (q.ongoingDiscount && q.discountMonths !== 0)
+      ctx.addIssue({ code: "custom", message: "ambiguous_duration" });
+    if (
+      (q.discountPercent || q.discountCents) &&
+      !q.ongoingDiscount &&
+      q.discountMonths === 0
+    )
       ctx.addIssue({ code: "custom", message: "promotion_duration" });
     if (q.taxMode !== "none" && q.taxPercent === 0)
       ctx.addIssue({ code: "custom", message: "tax_rate" });
@@ -312,15 +328,31 @@ export function calculateQuote(value: QuoteDraft) {
   const setupLabourCents = sum(setup, (l) => l.cents);
   const monthlyTravelCents = Math.round(q.monthlyKm * KM_CENTS);
   const setupTravelCents = Math.round(q.setupKm * KM_CENTS);
-  const discountCents = Math.round(
-    (monthlyLabourCents * q.discountPercent) / 100,
+  // Re-evaluate negotiated amounts when the workload changes. Travel is never discounted.
+  const saving = (labour: number, percent = 0, fixed = 0) =>
+    Math.min(labour, fixed || Math.round((labour * percent) / 100));
+  const discountCents = saving(
+    monthlyLabourCents,
+    q.discountPercent,
+    q.discountCents,
+  );
+  const setupDiscountCents = saving(
+    setupLabourCents,
+    q.setupDiscountPercent,
+    q.setupDiscountCents,
   );
   const standard = tax(monthlyLabourCents + monthlyTravelCents, q);
   const introductory = tax(
     monthlyLabourCents + monthlyTravelCents - discountCents,
     q,
   );
-  const oneOff = tax(setupLabourCents + setupTravelCents, q);
+  const oneOff = tax(
+    setupLabourCents + setupTravelCents - setupDiscountCents,
+    q,
+  );
+  const recurringCents = q.ongoingDiscount
+    ? introductory.grossCents
+    : standard.grossCents;
   const assets = unitsFor(q, { basis: "assets", quantity: 0 });
   const monthlyMinutes = sum(monthly, (l) => l.staffMinutes);
   const setupMinutes = sum(setup, (l) => l.staffMinutes);
@@ -332,6 +364,8 @@ export function calculateQuote(value: QuoteDraft) {
     monthlyTravelCents,
     setupTravelCents,
     discountCents,
+    setupDiscountCents,
+    recurringCents,
     standard,
     introductory,
     oneOff,
@@ -339,12 +373,15 @@ export function calculateQuote(value: QuoteDraft) {
     monthlyMinutes,
     setupMinutes,
     firstMonthCents: introductory.grossCents + oneOff.grossCents,
-    perAssetCents: assets ? Math.round(standard.grossCents / assets) : null,
+    perAssetCents: assets ? Math.round(recurringCents / assets) : null,
   };
   if (
-    [standard.grossCents, introductory.grossCents, oneOff.grossCents].some(
-      (n) => !Number.isSafeInteger(n) || n > 1_000_000_000,
-    )
+    [
+      standard.grossCents,
+      introductory.grossCents,
+      setupLabourCents + setupTravelCents,
+      oneOff.grossCents,
+    ].some((n) => !Number.isSafeInteger(n) || n > 1_000_000_000)
   ) {
     throw new Error("quote_too_large");
   }

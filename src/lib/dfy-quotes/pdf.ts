@@ -2,7 +2,13 @@ import { PDFDocument, StandardFonts, rgb, type PDFPage } from "pdf-lib";
 import { t, type Lang } from "@/lib/i18n";
 import { rands } from "@/lib/money";
 import { calculateQuote, type QuoteDraft } from "./model";
-import { decimal, duration, distanceLabel } from "./presentation";
+import {
+  decimal,
+  duration,
+  distanceLabel,
+  promotionRows,
+  discountLabel,
+} from "./presentation";
 import { fleetwiseMark } from "./pdf-mark";
 
 const W = 595.28,
@@ -186,10 +192,14 @@ export async function quotePdf(q: QuoteDraft, locale: Lang, issued: string) {
   }
   y = Math.max(y, infoTop + (ref.length ? 34 + 12 * ref.length : 15)) + 15;
 
-  room(150);
+  const promotion = promotionRows(q, r, locale);
+  room(150 + (promotion.length ? 30 + 13 * promotion.length : 0));
   const cards: [string, number][] = [
     [s("first"), r.firstMonthCents],
-    [s("normal"), r.standard.grossCents],
+    [
+      r.discountCents ? label("offer.before") : s("normal"),
+      r.standard.grossCents,
+    ],
     [s("once"), r.oneOff.grossCents],
   ];
   cards.forEach(([title, amount], i) => {
@@ -218,42 +228,33 @@ export async function quotePdf(q: QuoteDraft, locale: Lang, issued: string) {
     );
   });
   y += 71;
-  if (q.discountPercent) {
+  if (promotion.length) {
+    const h = 25 + 13 * promotion.length;
+    box(L, y, C, h, sand);
+    box(L, y, 3, h, gold);
     put(
-      s("saving") +
-        "   " +
-        decimal(q.discountPercent) +
-        "%   ·   " +
-        rands(r.discountCents) +
-        " " +
-        s("perMonth") +
-        "   /   " +
-        q.discountMonths +
-        " " +
-        label("months"),
-      L,
-      y,
-      10,
+      q.promotionName || label("offer.active"),
+      L + 10,
+      y + 5,
+      10.5,
       true,
       green,
       false,
-      299,
+      C - 22,
     );
-    put(
-      s("intro") + "    " + rands(r.introductory.grossCents),
-      R,
-      y,
-      10,
-      true,
-      green,
-      true,
-      206,
-    );
-    y += 18;
+    for (const [i, [key, cents]] of promotion.entries()) {
+      put(key, L + 10, y + 19 + 13 * i, 9.5, true, ink, false, C - 145);
+      put(rands(cents), R - 10, y + 19 + 13 * i, 9.5, true, green, true, 118);
+    }
+    y += h + 8;
   }
   if (q.taxMode === "inclusive") {
     const taxes: [string, typeof r.standard][] = [[s("normal"), r.standard]];
-    if (q.discountPercent) taxes.push([s("intro"), r.introductory]);
+    if (r.discountCents)
+      taxes.push([
+        q.ongoingDiscount ? label("offer.after") : s("intro"),
+        r.introductory,
+      ]);
     if (r.oneOff.grossCents) taxes.push([s("once"), r.oneOff]);
     for (const [title, cost] of taxes) {
       put(title, L, y, 9, true, muted);
@@ -353,8 +354,19 @@ export async function quotePdf(q: QuoteDraft, locale: Lang, issued: string) {
         time: "",
         amount: once ? r.setupTravelCents : r.monthlyTravelCents,
       });
+    if (once && r.setupDiscountCents)
+      rows.push({
+        title: discountLabel(q, true, locale),
+        detail: "",
+        scope: "",
+        time: "",
+        amount: -r.setupDiscountCents,
+      });
     if (!rows.length) continue;
-    const title = s(once ? "once" : "monthly");
+    const title =
+      !once && r.discountCents
+        ? label("offer.before")
+        : s(once ? "once" : "monthly");
     function head(continued = false) {
       box(L, y, C, 24, green);
       put(

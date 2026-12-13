@@ -44,7 +44,7 @@ export async function saveDfyQuote(
           id,
           customer_name: draft.customer,
           document: draft,
-          monthly_cents: calculation.standard.grossCents,
+          monthly_cents: calculation.recurringCents,
           setup_cents: calculation.oneOff.grossCents,
           locale: admin.lang,
           created_by: admin.id,

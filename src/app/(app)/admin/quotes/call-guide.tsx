@@ -1,5 +1,6 @@
 "use client";
 import { useId, useRef, useState, type ReactNode } from "react";
+import { PromotionSummary } from "./promotions";
 import { PriceEditor, defaultPrice } from "./service-prices";
 import {
   priceNewQuote,
@@ -61,6 +62,7 @@ const stages = ["start", "work", "support", "review"];
 type Props = {
   prices: PriceList;
   openBook: ReactNode;
+  promotions: ReactNode;
   addCustom: ReactNode;
   customActions: (line: QuoteDraft["lines"][number]) => ReactNode;
   q: QuoteDraft;
@@ -80,6 +82,7 @@ type Props = {
 export function CallGuide({
   prices,
   openBook,
+  promotions,
   addCustom,
   customActions,
   q,
@@ -109,7 +112,7 @@ export function CallGuide({
     (k) => k !== "fleet" && choice(q, k) < 0,
   );
   const required = unresolved.filter((k) => !unanswered.includes(k));
-  const priced = summary > 0 || r.oneOff.grossCents > 0;
+  const priced = summary > 0 || r.setupLabourCents + r.setupTravelCents > 0;
   function go(s: number, k?: Question) {
     onStep(s);
     requestAnimationFrame(() => {
@@ -514,6 +517,7 @@ export function CallGuide({
         <p className="max-w-xl text-sm text-ink-muted">{tr("lead")}</p>
         <div className="flex flex-wrap gap-1">
           {addCustom}
+          {promotions}
           {openBook}
           {portable}
           <Button size="sm" variant="ghost" onClick={advanced}>
@@ -530,7 +534,7 @@ export function CallGuide({
             {13 - unresolved.length} {tr("answered")}
           </span>
           <span className="font-semibold text-brand-ink lg:hidden">
-            {rands(summary)} / {tr("monthly").toLowerCase()}
+            {rands(r.introductory.grossCents)} / {tr("monthly").toLowerCase()}
           </span>
         </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -593,7 +597,9 @@ export function CallGuide({
           className={`min-w-0 space-y-3 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto ${step === 3 ? "order-first lg:order-last" : ""}`}
         >
           <Card className="border-brand-200">
-            <p className="text-sm font-semibold text-brand-ink">{tr("live")}</p>
+            <p className="text-sm font-semibold text-brand-ink">
+              {r.discountCents ? t("dfy.offer.before", locale) : tr("live")}
+            </p>
             <p
               className="my-1 text-3xl font-bold tracking-tight text-brand-ink"
               aria-live="polite"
@@ -605,17 +611,11 @@ export function CallGuide({
               <br />
               {distanceLabel(q.monthlyKm)} = {rands(r.monthlyTravelCents)}
             </p>
+            <PromotionSummary q={q} r={r} locale={locale} />
             <div className="my-4 space-y-2 border-y border-edge-mid py-3 text-sm">
               {[
                 [tr("once"), rands(r.oneOff.grossCents)],
-                ...(q.discountPercent
-                  ? [
-                      [
-                        t("dfy.introTotal", locale),
-                        rands(r.introductory.grossCents),
-                      ],
-                    ]
-                  : []),
+
                 [tr("first"), rands(r.firstMonthCents)],
                 ...(r.perAssetCents !== null
                   ? [[t("dfy.perAsset", locale), rands(r.perAssetCents)]]

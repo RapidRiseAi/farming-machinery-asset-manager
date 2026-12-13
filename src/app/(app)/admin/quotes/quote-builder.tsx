@@ -1,5 +1,6 @@
 "use client";
 
+import { Promotions, PromotionSummary } from "./promotions";
 import { CallGuide } from "./call-guide";
 import { startCall } from "@/lib/dfy-quotes/call";
 import {
@@ -528,7 +529,7 @@ function Summary({
   return (
     <Card className="border-brand-200 bg-brand-50/40">
       <p className="text-sm font-semibold text-brand-800">
-        {t("dfy.monthlyTotal", locale)}
+        {t(r.discountCents ? "dfy.offer.before" : "dfy.monthlyTotal", locale)}
       </p>
       <p className="mt-1 break-words text-3xl font-bold tracking-tight text-sand-950">
         {rands(r.standard.grossCents)}
@@ -538,6 +539,7 @@ function Summary({
         <br />
         {distanceLabel(q.monthlyKm)} = {rands(r.monthlyTravelCents)}
       </p>
+      <PromotionSummary q={q} r={r} locale={locale} />
       <div className="mt-5">
         <FactList>
           <Fact
@@ -556,12 +558,7 @@ function Summary({
                 : rands(r.perAssetCents)
             }
           />
-          {q.discountPercent > 0 ? (
-            <Fact
-              label={t("dfy.introTotal", locale)}
-              value={`${rands(r.introductory.grossCents)} × ${q.discountMonths} ${t("dfy.duration", locale)}`}
-            />
-          ) : null}
+
           <Fact
             label={t("dfy.firstMonth", locale)}
             value={rands(r.firstMonthCents)}
@@ -630,6 +627,7 @@ function QuotePreview({
       {q.requirements ? (
         <p className="mt-4 whitespace-pre-wrap text-sm">{q.requirements}</p>
       ) : null}
+      <PromotionSummary q={q} r={r} locale={locale} />
       {[false, true].map((once) => (
         <div key={String(once)} className="mt-6">
           <h3 className="font-semibold">
@@ -941,6 +939,7 @@ export function QuoteBuilder({
       </Editor>
     </DialogForm>
   );
+  const promotions = <Promotions q={q} locale={locale} apply={apply} />;
   const commercial = (
     <DialogForm
       trigger={t("dfy.commercialEdit", locale)}
@@ -955,8 +954,6 @@ export function QuoteBuilder({
             ...q,
             monthlyKm: getNumber(f, "monthlyKm"),
             setupKm: getNumber(f, "setupKm"),
-            discountPercent: getNumber(f, "discountPercent"),
-            discountMonths: getNumber(f, "discountMonths"),
             taxMode: getText(f, "taxMode") as QuoteDraft["taxMode"],
             taxPercent: getNumber(f, "taxPercent"),
           })
@@ -976,22 +973,6 @@ export function QuoteBuilder({
         />
         <p className="text-sm text-sand-600 sm:col-span-2">
           {t("dfy.travelPolicy", locale)}
-        </p>
-        <NumberField
-          name="discountPercent"
-          label={t("dfy.promotion", locale)}
-          value={q.discountPercent}
-          max={100}
-        />
-        <NumberField
-          name="discountMonths"
-          label={t("dfy.promotionMonths", locale)}
-          value={q.discountMonths}
-          max={36}
-          step="1"
-        />
-        <p className="text-sm text-sand-600 sm:col-span-2">
-          {t("dfy.promotionHelp", locale)}
         </p>
         <SelectField
           name="taxMode"
@@ -1234,6 +1215,7 @@ export function QuoteBuilder({
           )}
           prices={prices}
           openBook={openBook}
+          promotions={promotions}
           q={q}
           r={r}
           locale={locale}
@@ -1263,6 +1245,7 @@ export function QuoteBuilder({
               <Button onClick={switchMode}>{t("dfy.call.back", locale)}</Button>
             )}
             {openBook}
+            {promotions}
             {portable?.(q)}
           </div>
           <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">

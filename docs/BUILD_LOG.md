@@ -7367,3 +7367,19 @@ guides for the rest plus the test logins (four emails sent through Resend, all d
 - 1,494 tests passed, including 28 quote tests. TypeScript, scoped ESLint,
   design, translation and dash checks passed. Rebuilt the portable calculator,
   call sheet and examples locally. No hosted release or database changes.
+
+## 13 December 2026 | Quote discounts and promotions
+
+- Added a named offer editor to both quote modes. Monthly and one-off labour
+  accept separate percentage or rand discounts. The monthly discount can
+  run for 1 to 36 months or continue indefinitely. The shortcuts are optional.
+- Applied discounts to labour after item pricing. Capped fixed deductions at
+  the relevant labour amount. Travel remains R5/km. The customer preview
+  and PDF show the savings, dates by month number and applicable prices.
+- Verified an example at R537.50 for months 1 to 3, R575 from month 4 and
+  R512.50 total savings including R400 waived once. Tested removal, draft
+  reload, inclusive VAT, fixed amounts and changes to scope.
+- 1,498 tests passed including 32 quote tests. TypeScript, scoped ESLint,
+  translation, design and dash checks passed. Verified PDF pages, desktop
+  and 390px mobile flows after rebuilding the local calculator. No deployment
+  or live database changes.

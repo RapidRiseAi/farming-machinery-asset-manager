@@ -212,3 +212,61 @@ test("no task can raise the hourly rate above R500 and three hours cost R1,500",
       assert.equal(calculateQuote(q).monthlyLabourCents, 150000);
   }
 });
+
+test("monthly offers and one-off waivers preserve travel, VAT and the regular price", () => {
+  const q = blankQuote();
+  q.lines = [
+    line({ minutes: 45 }),
+    line({ id: "once", frequency: "once", minutes: 48 }),
+  ];
+  q.monthlyKm = 40;
+  q.setupKm = 6;
+  q.taxMode = "inclusive";
+  q.discountPercent = 10;
+  q.discountMonths = 3;
+  q.setupDiscountPercent = 100;
+  q.promotionName = "Launch";
+  const r = calculateQuote(parseQuote(JSON.parse(JSON.stringify(q))));
+  assert.equal(r.discountCents, 3750);
+  assert.equal(r.setupDiscountCents, 40000);
+  assert.equal(r.recurringCents, 57500);
+  assert.equal(r.introductory.grossCents, 53750);
+  assert.equal(r.oneOff.grossCents, 3000);
+  assert.equal(r.firstMonthCents, 56750);
+  assert.equal(r.introductory.vatCents, Math.round((53750 * 15) / 115));
+  assert.equal(r.oneOff.vatCents, Math.round((3000 * 15) / 115));
+});
+test("fixed ongoing discounts follow edited work and never reduce distance charges", () => {
+  const q = blankQuote();
+  q.assets.light = 2;
+  q.lines = [line(), line({ id: "setup", frequency: "once", minutes: 15 })];
+  q.monthlyKm = 40;
+  q.setupKm = 8;
+  q.discountCents = 12550;
+  q.ongoingDiscount = true;
+  q.setupDiscountCents = 20000;
+  const r = calculateQuote(q);
+  assert.equal(r.recurringCents, 57450);
+  assert.equal(r.perAssetCents, 28725);
+  assert.equal(r.oneOff.grossCents, 4000);
+  assert.equal(r.firstMonthCents, 61450);
+  q.lines[0].minutes = 5;
+  const reduced = calculateQuote(q);
+  assert.equal(reduced.introductory.grossCents, 20000);
+  assert.equal(reduced.firstMonthCents, 24000);
+});
+test("invalid and overlapping promotion instructions cannot be saved", () => {
+  const q = blankQuote();
+  for (const offer of [
+    { discountCents: 100 },
+    { discountCents: 100, discountPercent: 5, discountMonths: 2 },
+    { setupDiscountPercent: 25, setupDiscountCents: 10 },
+    { setupDiscountPercent: 101 },
+    { discountCents: -1 },
+    { discountCents: 1.2 },
+    { discountMonths: 1, ongoingDiscount: true },
+    { discountMonths: 37 },
+    { promotionName: "x".repeat(65) },
+  ])
+    assert.throws(() => parseQuote({ ...q, ...offer }));
+});
