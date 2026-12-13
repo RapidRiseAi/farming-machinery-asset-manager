@@ -6,7 +6,7 @@ Open **Rapid Rise > Done-for-You quotes > New quote**. A prospect needs no Fleet
 
 New quotes open with 13 prompts in three sections. Enter a customer name, choose a comparable example or start blank, then read the prompts aloud. Use totals for all sites. Selecting a responsibility adds its routine tasks, while specialist work stays outside the scope until selected in the detailed editor. Confirm every example volume. The supervisor option assumes one five-minute call each week per site and does not require an employee phone.
 
-Review unanswered areas and missing volumes. Use **Leave unanswered services out** only when those areas are outside the agreed scope. Review the price and the included work, search the 96 service decisions and make exceptions in **Detailed editor**. Check the customer preview. Call notes are internal and never printed in the PDF. Existing versions without a questionnaire still open in the detailed editor.
+Review unanswered areas and missing volumes. Use **Leave unanswered services out** only when those areas are outside the agreed scope. Review the price and the included work, search the service decisions and make exceptions in **Detailed editor**. Check the customer preview. Call notes are internal and never printed in the PDF. Existing versions without a questionnaire still open in the detailed editor.
 
 ## First conversation
 
@@ -23,23 +23,29 @@ Ask to see a recent job that took too long to close. Who logged the fault, got a
 
 ## Pricing
 
-Use **Service prices** to search the catalogue and save usual minutes and hourly or unit prices. These defaults are local to the current browser and admin. They apply to new quotes and newly added services. Existing lines and saved drafts keep their own values.
+Use **Service prices** to search the catalogue and save usual minutes and hourly or unit prices. The admin panel reads the latest shared database version. Each save records a new version. If another admin has changed it, the current defaults load and you can review and retry. Export pricing creates a complete JSON backup. Import pricing validates and replaces the full list after confirmation. The standalone calculator stores edits only in its own browser. They apply to new quotes and newly added services. Existing lines and saved drafts keep their own values.
 
-In **Review quote** or **Detailed editor**, select **Edit price** on a service. Enter minutes per item and change one money field. The last price entered sets the calculation. A unit price scales with occurrences and the share handled by Fleetwise. A fixed monthly or one-off line total stays fixed up to the R500/hour ceiling. **Reset price** returns that line to the catalogue default. An introductory discount is applied after all recurring labour prices.
+In **Review quote** or **Detailed editor**, select **Edit price** on a service. Enter minutes per item and change one money field. The last price entered sets the calculation. A unit price scales with occurrences and the share handled by Fleetwise. A fixed monthly or one-off line total stays fixed up to the R500/hour ceiling. **Reset price** returns that line to the catalogue default. Apply a named promotion to monthly or one-off labour using Discounts & promotions.
 
 The service rows start with editable planning estimates. Measure a sample and adjust them. A line uses quantity × rounds × frequency × minutes × share handled by Fleetwise. Charge at most R500 per hour of work. People working together share the same hour. Round each labour subtotal down to cents, then allocate the remaining whole cents to the lines with the largest fractional remainders. The per-asset figure is the gross standard monthly price divided by the number of assets.
 
-A weekly line uses 52/12 weeks per month. A daily line uses the working days field, so enter the volume **per working day**. Use a manual quantity when the same workload field would need two different periods. Quarterly and annual work are averaged monthly. Reserved dispatch coverage may overlap with individual route work.
+A weekly line uses 52/12 weeks per month. A daily line uses the working days field, so enter the volume **per working day**. Use a manual quantity when the same workload field would need two different periods. Quarterly and annual work are averaged monthly. For dispatch count only active minutes that are not already included in individual route tasks. Exclude hold time, standby and waiting for replies.
 
-Travel is R5 per actual kilometre. Include the return journey once and combine trips across sites. Enter any one-off distance separately. Driving time, markups, staff multipliers and minimum fees are excluded. Introductory discounts reduce monthly labour only. Any displayed VAT is within the stated prices. Old drafts retain their task minutes. Review them and enter actual kilometres before reissuing. The calculator does not change published subscription terms.
+Travel is R5 per actual kilometre. Include the return journey once and combine trips across sites. Enter any one-off distance separately. Driving time, markups, staff multipliers and minimum fees are excluded. Labour discounts never reduce travel. Any displayed VAT is within the stated prices. Old drafts retain their task minutes. Review them and enter actual kilometres before reissuing. The calculator does not change published subscription terms.
 
 | Editable example | Monthly work | Monthly estimate |
 | --- | --- | ---: |
-| Smallholding | 3 assets, 2 documents, one call, one 20-minute visit and no travel | R325.00 |
-| Game drives | 12 assets, 4 jobs, 10 driver contacts, a report, a visit | R1,766.66 |
-| MAX working fleet | 45 assets, 12 jobs, 35 driver contacts, 40 route plans, 8 changes, reports, visits for 2 sites | R8,758.33 |
+| Smallholding | 3 assets, 2 documents, one call, one 20-minute visit and no travel | R283.33 |
+| Game drives | 12 assets, 4 jobs, 10 driver contacts, a report, a visit | R1,150.00 |
+| MAX working fleet | 45 assets, 12 jobs, 35 driver contacts, 40 route plans, 8 changes, reports, visits for 2 sites | R6,066.66 |
 
 These examples assume zero kilometres, no setup work and no discount. Add the actual onboarding and travel before quoting. MAX is a starting selection. Review all 15 service categories for the specific customer. Include after-hours support only with an agreed arrangement.
+
+## Active time review
+
+Scheduled report delivery and self-service downloads cost R0 in labour. A manual forward is one minute. Checking records for the accountant or checking diesel totals is five minutes per checked pack. Writing weekly priorities is six minutes and a short monthly explanation is eight. Select only work that adds value beyond the export. Time longer reviews separately.
+
+For batched tasks, count exceptions you touch. If an automated check already opens a job card, remove the manual opening time for that job. When looking at a filtered list takes five minutes, use a manual quantity of one and five minutes instead of multiplying that work by every asset. A one-minute photo allows a quick image and note only. Longer inspections require actual hands-on time.
 
 ## What to demonstrate
 

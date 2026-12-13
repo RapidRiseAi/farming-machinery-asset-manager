@@ -14,6 +14,8 @@ import {
   withPrice,
   setLinePrice,
   readPrices,
+  fullPrices,
+  type PriceBook,
   type PriceList,
 } from "@/lib/dfy-quotes/prices";
 import Link from "next/link";
@@ -68,7 +70,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { RequestIdInput } from "@/components/ui/request-id-input";
 import { DownloadLink } from "@/components/ui/download-link";
 import { Fact, FactList } from "@/components/ui/facts";
-import { saveDfyQuote } from "./actions";
+import { saveDfyQuote, saveDfyPrices } from "./actions";
 
 import {
   decimal,
@@ -688,6 +690,7 @@ export function QuoteBuilder({
   failed = false,
   portable,
   adminId,
+  priceBook,
 }: {
   locale: Lang;
   initial: QuoteDraft;
@@ -696,27 +699,46 @@ export function QuoteBuilder({
   failed?: boolean;
   portable?: (q: QuoteDraft) => ReactNode;
   adminId?: string;
+  priceBook?: PriceBook;
 }) {
   const [book, setBook] = useState(false);
   const [byQuestion, setByQuestion] = useState(true);
-  const [prices, setPrices] = useState<PriceList>({});
+  const [prices, setPrices] = useState<PriceList>(priceBook?.prices ?? {});
+  const [revision, setRevision] = useState(priceBook?.revision);
+  const [priceNotice, setPriceNotice] = useState("");
+
   const [storageError, setStorageError] = useState(false);
   const key = "fleetwise.dfy.prices.v1." + (adminId ?? "offline");
   useEffect(() => {
     try {
-      setPrices(readPrices(localStorage.getItem(key)));
+      if (!priceBook) setPrices(readPrices(localStorage.getItem(key)));
       setByQuestion(localStorage.getItem(key + ".order") !== "category");
     } catch {
       setStorageError(true);
     }
-  }, [key]);
-  function savePrices(value: PriceList) {
-    setPrices(value);
+  }, [key, priceBook]);
+  async function savePrices(value: PriceList) {
+    if (revision !== undefined) {
+      setPriceNotice("");
+      const result = await saveDfyPrices(
+        revision,
+        JSON.stringify(fullPrices(value)),
+      );
+      if (result.status === "error") throw Error("save_failed");
+      setPrices(result.book.prices);
+      setRevision(result.book.revision);
+      setPriceNotice(result.status);
+      if (result.status === "conflict") throw Error("conflict");
+      return;
+    }
+
     try {
       localStorage.setItem(key, JSON.stringify(value));
+      setPrices(value);
       setStorageError(false);
     } catch {
       setStorageError(true);
+      throw Error("storage");
     }
   }
   const openBook = (
@@ -1180,6 +1202,8 @@ export function QuoteBuilder({
       ) : null}
       {book ? (
         <ServicePrices
+          revision={revision}
+          notice={priceNotice}
           locale={locale}
           prices={prices}
           byQuestion={byQuestion}

@@ -7396,3 +7396,23 @@ guides for the rest plus the test logins (four emails sent through Resend, all d
   search, collapse, filter, saved price retention, reset, reload, desktop and
   390px mobile layouts. Quote, custom work and promotion flows also passed.
 - Rebuilt both portable HTML files. No deployment or database change.
+
+## 13 December 2026 | Shared managed-service pricing
+
+- Reconciled 96 pasted services by name, basis and unit amount at R500/h.
+  Applied 71 changed time estimates. Kept the 5-minute supervisor call distinct
+  from 3-minute driver calls. Added a one-minute manual forward. Scheduled
+  deliveries, self-service and standby have no managed labour charge.
+- Reviewed the report worker, CSV and workbook downloads, stock shortages,
+  failed-check job creation and workflow scopes. These are estimates of
+  active minutes. Live customer tasks have not been timed.
+- Added immutable shared price revisions for verified admins, validation and
+  stale-save handling. Import and export use a complete JSON price book.
+  Existing quote snapshots and local offline drafts keep their own prices.
+- Applied both additive quote migrations to the linked Supabase project.
+  Read back revision 1 and verified all 97 entries, RLS and grants. Tested
+  migration order and admin isolation on PGlite. No customer billing changed.
+- 1,501 tests passed, plus typecheck, build, scoped lint, design, translation,
+  errors and security checks. Browser checks covered offline edits, files,
+  promotions and PDFs, with shared-save conflicts tested using a simulated
+  server response. Live signed-in admin click testing remains outstanding.

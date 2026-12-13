@@ -54,7 +54,7 @@ const options = {
   fuel: 3,
   stock: 3,
   finance: 4,
-  report: 4,
+  report: 5,
   visit: 2,
 };
 

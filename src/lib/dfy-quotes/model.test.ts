@@ -149,19 +149,19 @@ test("catalogue covers the required small and large fleet work, with bilingual s
         assert.notEqual(t(k, lang), k);
       }
 });
-test("small farm example is R325 for 39 minutes, with no five-vehicle floor", () => {
+test("small farm example is R283.33 for 34 minutes, with no five-vehicle floor", () => {
   const q = quotePreset("small", "en"),
     r = calculateQuote(q);
   assert.equal(r.assets, 3);
-  assert.equal(r.monthlyMinutes, 39);
-  assert.equal(r.standard.grossCents, 32_500);
-  assert.equal(r.perAssetCents, 10_833);
+  assert.equal(r.monthlyMinutes, 34);
+  assert.equal(r.standard.grossCents, 28_333);
+  assert.equal(r.perAssetCents, 9_444);
   for (const preset of ["lodge", "fleetPreset"] as const)
     assert.ok(
       calculateQuote(quotePreset(preset, "af")).standard.grossCents > 0,
     );
 });
-test("overlapping reserved coverage is called out", () => {
+test("overlapping active coverage is called out", () => {
   const q = blankQuote();
   q.lines = [
     line({ service: "dispatch_cover", category: "routes" }),
@@ -172,11 +172,11 @@ test("overlapping reserved coverage is called out", () => {
 
 test("line items reconcile to the quoted hours across different asset groups", () => {
   const lodge = calculateQuote(quotePreset("lodge", "en"));
-  assert.equal(lodge.monthlyMinutes, 212);
-  assert.equal(lodge.standard.grossCents, 176666);
+  assert.equal(lodge.monthlyMinutes, 138);
+  assert.equal(lodge.standard.grossCents, 115000);
   assert.equal(
     lodge.lines.reduce((s, l) => s + l.cents, 0),
-    176666,
+    115000,
   );
   const q = blankQuote();
   q.lines = [
@@ -193,7 +193,7 @@ test("a monthly visit is per site but the actual distance is billed once", () =>
   const q = quotePreset("fleetPreset", "en");
   q.monthlyKm = 40;
   const r = calculateQuote(q);
-  assert.equal(r.standard.grossCents, 895833);
+  assert.equal(r.standard.grossCents, 626666);
   assert.equal(r.monthlyTravelCents, 20000);
   assert.equal(
     r.lines.find((l) => l.service === "site_visit")?.staffMinutes,

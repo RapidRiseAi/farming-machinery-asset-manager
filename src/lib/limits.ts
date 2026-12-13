@@ -53,6 +53,7 @@ const entry = (value: number, unit: LimitUnit, kind: LimitKind, customer: boolea
  * docs, the tests and any "what are my limits" screen walk.
  */
 export const LIMITS = {
+  dfyPriceBookBytes: entry(100_000, "bytes", "abuse", false, "Maximum JSON size for managed service price imports and shared saves."),
   chatBodyChars: entry(8000, "chars", "abuse", true, "Maximum text per staff chat message; split longer messages."),
   chatRequestBytes: entry(100_000, "bytes", "abuse", true, "Bound streamed chat JSON including multibyte message text and member identifiers."),
   chatMembers: entry(100, "count", "abuse", true, "Maximum active members per group, not a subscription seat limit."),

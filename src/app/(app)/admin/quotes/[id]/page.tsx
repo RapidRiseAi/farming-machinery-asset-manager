@@ -1,3 +1,4 @@
+import { loadPrices } from "../load-prices";
 import { notFound } from "next/navigation";
 import { requireRole } from "@/lib/auth";
 import { isUuid } from "@/lib/ids";
@@ -31,6 +32,7 @@ export default async function SavedQuotePage({
   return (
     <QuoteBuilder
       key={id}
+      priceBook={await loadPrices()}
       adminId={admin.id}
       locale={admin.lang}
       initial={parseQuote(row.document)}

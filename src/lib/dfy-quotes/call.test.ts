@@ -30,9 +30,9 @@ test("13 call prompts cover every service with a review group", () => {
 });
 test("all three guided examples reconcile and round trip", () => {
   for (const [preset, cents] of [
-    ["small", 32500],
-    ["lodge", 176666],
-    ["fleetPreset", 875833],
+    ["small", 28333],
+    ["lodge", 115000],
+    ["fleetPreset", 606666],
   ] as const) {
     const q = startCall(preset, "en");
     assert.equal(calculateQuote(q).standard.grossCents, cents);
@@ -43,7 +43,7 @@ test("all three guided examples reconcile and round trip", () => {
 test("one weekly call per site can replace employee phone activity", () => {
   let q = startCall("small", "en");
   q = change(q, answer(q, "drivers", 1));
-  assert.equal(calculateQuote(q).standard.grossCents, 50555);
+  assert.equal(calculateQuote(q).standard.grossCents, 46388);
   assert.equal(
     q.lines.some((l) => l.service === "driver_call"),
     false,
@@ -55,9 +55,9 @@ test("one weekly call per site can replace employee phone activity", () => {
     q.lines.some((l) => l.service === "foreman"),
     false,
   );
-  assert.equal(calculateQuote(q).standard.grossCents, 74166);
+  assert.equal(calculateQuote(q).standard.grossCents, 53333);
   q = change(q, answer(q, "drivers", 0));
-  assert.equal(calculateQuote(q).standard.grossCents, 32500);
+  assert.equal(calculateQuote(q).standard.grossCents, 28333);
 });
 test("setup follows the asset mix and stays separate from monthly bookings", () => {
   let q = startCall("blank", "en");
@@ -67,10 +67,10 @@ test("setup follows the asset mix and stays separate from monthly bookings", () 
   q = change(q, answer(q, "maintenance", 2));
   assert.ok(missing(q, "maintenance"));
   q = change(q, updateCount(q, "bookings", 3));
-  assert.equal(calculateQuote(q).setupMinutes, 40);
-  assert.equal(calculateQuote(q).monthlyMinutes, 40);
+  assert.equal(calculateQuote(q).setupMinutes, 32);
+  assert.equal(calculateQuote(q).monthlyMinutes, 22);
   q = change(q, answer(q, "setup", 1));
-  assert.equal(calculateQuote(q).setupMinutes, 45);
+  assert.equal(calculateQuote(q).setupMinutes, 25);
 });
 test("custom adjustments survive unrelated changes, no duplicates when switching", () => {
   let q = startCall("small", "en");
@@ -87,17 +87,17 @@ test("custom adjustments survive unrelated changes, no duplicates when switching
   assert.equal(
     calculateQuote(q).lines.find((l) => l.service === "fuel_capture")
       ?.staffMinutes,
-    30,
+    15,
   );
 });
 
 test("changing a visit to remote removes the mileage charge", () => {
   let q = startCall("small", "en");
   q = change(q, updateCount(q, "monthlyKm", 40));
-  assert.equal(calculateQuote(q).standard.grossCents, 52500);
+  assert.equal(calculateQuote(q).standard.grossCents, 48333);
   q = change(q, answer(q, "visit", 0));
   assert.equal(q.monthlyKm, 0);
-  assert.equal(calculateQuote(q).monthlyMinutes, 19);
+  assert.equal(calculateQuote(q).monthlyMinutes, 14);
 });
 
 test("switching to readings only never bills old paperwork or removes custom work", () => {

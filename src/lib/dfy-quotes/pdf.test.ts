@@ -61,8 +61,8 @@ test("custom scope and pricing are in the PDF but private notes are absent", asy
     "Index records",
     "Include two folders",
     "R400,00",
-    "R525,00",
-    "R925,00",
+    "R483,33",
+    "R883,33",
     "40 km × R5/km",
   ])
     assert.ok(strings.includes(expected), expected);
@@ -113,10 +113,10 @@ test("customer PDF shows named offer, end of promotion and total savings", async
     "Launch offer",
     "Months 1 to 3",
     "From month 4",
-    "R492,50",
-    "R525,00",
+    "R455,00",
+    "R483,33",
     "-R400,00",
-    "R497,50",
+    "R484,99",
   ])
     assert.ok(text.includes(expected), expected);
 });

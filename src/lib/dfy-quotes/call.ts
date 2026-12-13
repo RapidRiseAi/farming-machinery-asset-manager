@@ -1,6 +1,6 @@
 import type { Lang } from "@/lib/i18n";
 import { t } from "@/lib/i18n";
-import { SERVICES } from "./catalogue";
+import { SERVICES, supervisorService } from "./catalogue";
 import {
   blankQuote,
   unitsFor,
@@ -231,6 +231,7 @@ export function recommendations(q: QuoteDraft, locale: Lang): QuoteLine[] {
     add("driver_call", {
       id: "call-foreman",
       service: "foreman",
+      minutes: supervisorService.minutes,
       title: t("dfy.call.foreman", locale),
       basis: "sites",
       frequency: "weekly",
@@ -254,7 +255,8 @@ export function recommendations(q: QuoteDraft, locale: Lang): QuoteLine[] {
   if ([2, 3].includes(n("finance"))) add("budget_review");
   if (n("report") === 1) add("owner_call");
   if (n("report") === 3) add("weekly_report");
-  if (n("report") >= 2) add("monthly_report");
+  if ([2, 3].includes(n("report"))) add("monthly_report");
+  if (n("report") === 4) add("forward_export");
   if (n("visit") === 1) {
     add("site_visit", { minutes: a.visit });
   }

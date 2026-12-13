@@ -1,5 +1,12 @@
 "use server";
 
+import { LIMITS } from "@/lib/limits";
+import {
+  bookOverrides,
+  fullPrices,
+  type PriceBook,
+} from "@/lib/dfy-quotes/prices";
+import { loadPrices } from "./load-prices";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 
@@ -59,5 +66,41 @@ export async function saveDfyQuote(
   } catch (error) {
     if (isRedirectError(error)) throw error;
     return { error: true };
+  }
+}
+
+// A unique revision makes concurrent saves conflict instead of losing an edit.
+export async function saveDfyPrices(
+  revision: number,
+  raw: string,
+): Promise<
+  { status: "saved" | "conflict"; book: PriceBook } | { status: "error" }
+> {
+  const admin = await requireRole(["rr_admin"]);
+  if (
+    !Number.isSafeInteger(revision) ||
+    revision < 1 ||
+    typeof raw !== "string" ||
+    new TextEncoder().encode(raw).length > LIMITS.dfyPriceBookBytes.value
+  )
+    return { status: "error" };
+  try {
+    const prices = bookOverrides(JSON.parse(raw));
+    const db = await createClient();
+    const current = await loadPrices();
+    if (current.revision !== revision)
+      return { status: "conflict", book: current };
+    const { error } = await db.from("admin_dfy_prices").insert({
+      revision: revision + 1,
+      prices: fullPrices(prices),
+      created_by: admin.id,
+    });
+    if (error?.code === "23505")
+      return { status: "conflict", book: await loadPrices() };
+    if (error) return { status: "error" };
+    revalidatePath("/admin/quotes", "layout");
+    return { status: "saved", book: { revision: revision + 1, prices } };
+  } catch {
+    return { status: "error" };
   }
 }

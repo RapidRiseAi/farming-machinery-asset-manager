@@ -9746,7 +9746,7 @@
     "savedNotice": "Quote saved. Download the customer PDF or revise it below.",
     "rate": "Labour up to R500/h",
     "rateHelp": "Labour up to R500/hour. Travel is R5/km.",
-    "assumptions": "These are estimates for routine work. Change the minutes to match the work you expect to do.",
+    "assumptions": "Count active work only. Exclude waiting and automated steps. Adjust minutes to the work you actually do.",
     "customer": "Customer",
     "contact": "Contact details",
     "reference": "Your quote reference",
@@ -9820,7 +9820,7 @@
     "error": "Check the inputs: use valid non-negative numbers, give a promotion a duration, and keep the quote within the allowed limits.",
     "saveError": "The quote could not be saved. Check the customer name and inputs, then try again.",
     "zeroWarning": "Some selected services have zero units or zero time. Confirm whether they are included at no charge or remove them.",
-    "coverWarning": "Reserved dispatch coverage and individual route tasks are both selected. Remove overlapping task time before quoting.",
+    "coverWarning": "Check for overlap between dispatch and individual route tasks. Exclude standby and waiting.",
     "visitWarning": "A site visit and separate on-site tasks are selected. Keep their minutes separate; do not charge the same visit time twice.",
     "quantityWarning": "Workload-linked quantities repeat at the frequency on the line. For example, drivers × weekly means every selected driver each week.",
     "appIncluded": "Agreed users can look up and update fleet records in Fleetwise. Access for the quoted assets is included.",
@@ -10029,20 +10029,20 @@
         "scope": "Within the agreed service window; provider fees are extra."
       },
       "job_open": {
-        "title": "Open and assign job cards",
-        "scope": "Prepare the job from the supplied fault or service request."
+        "title": "Open a job card manually",
+        "scope": "Only jobs you create yourself. Exclude jobs automatically opened from failed checks."
       },
       "job_capture": {
         "title": "Capture job details and cost lines",
         "scope": "Manual entry of supplied work, parts and labour; avoid duplicate invoice capture."
       },
       "job_follow": {
-        "title": "Follow up workshop job progress",
-        "scope": "Per contact round per job; repeats controls further calls."
+        "title": "Follow up on workshop progress",
+        "scope": "One short contact and note. Count actual talk time for longer calls. Exclude hold time."
       },
       "approval": {
-        "title": "Obtain customer approval",
-        "scope": "Present the decision and record the response; no authority to spend implied."
+        "title": "Send and record a job approval",
+        "scope": "One simple request or status entry. Exclude waiting for a decision and automatic notifications."
       },
       "job_close": {
         "title": "Check and close job administration",
@@ -10129,8 +10129,8 @@
         "scope": "Compare records and request explanations; a discrepancy is not proof of theft."
       },
       "fuel_pack": {
-        "title": "Prepare diesel-record export",
-        "scope": "Organise source records for the customer or accountant; no tax claim guarantee."
+        "title": "Check diesel records before export",
+        "scope": "Check dates and missing entries. Exclude automatic file generation and separately billed reconciliation."
       },
       "driver_call": {
         "title": "Follow up with drivers",
@@ -10185,8 +10185,8 @@
         "scope": "Record supplied figures and review differences."
       },
       "dispatch_cover": {
-        "title": "Reserved dispatch coverage",
-        "scope": "Per staffed hour reserved. Do not also charge task minutes performed within that coverage."
+        "title": "Active dispatch coordination",
+        "scope": "Per 30 minutes of active coordination. Exclude standby, waiting and tasks charged elsewhere."
       },
       "expiry_review": {
         "title": "Review vehicle-document expiries",
@@ -10229,20 +10229,20 @@
         "scope": "Capture supplied agreement updates; no finance broking."
       },
       "accountant_export": {
-        "title": "Prepare fleet records for the accountant",
-        "scope": "Check and export agreed fleet records; system mapping or full bookkeeping is separate."
+        "title": "Check records for the accountant",
+        "scope": "Check the period and totals before sending. For forwarding alone use the one-minute export service."
       },
       "replacement_review": {
         "title": "Review repair and replacement options",
         "scope": "Use documented costs and downtime; customer makes the investment decision."
       },
       "weekly_report": {
-        "title": "Prepare weekly action summary",
-        "scope": "Summarise existing findings; underlying reviews are separately selected."
+        "title": "Write weekly action notes",
+        "scope": "Write priorities and next steps from existing findings. Scheduled reports need no manual time."
       },
       "monthly_report": {
-        "title": "Prepare monthly fleet review",
-        "scope": "Prepare the agreed maintenance, cost and outstanding-action report."
+        "title": "Check monthly results and explain exceptions",
+        "scope": "Check the generated report and write a short explanation. Exclude automatic delivery and analysis already billed."
       },
       "owner_meeting": {
         "title": "Review results with the owner",
@@ -10269,8 +10269,8 @@
         "scope": "Only assets personally checked; exclude time already in a visit allowance."
       },
       "condition_record": {
-        "title": "Photograph and record asset condition",
-        "scope": "Document visible condition; not a roadworthy or mechanical certification."
+        "title": "Attach a condition photo and short note",
+        "scope": "One quick photo and note per asset. Time a full walk-around separately only if requested."
       },
       "refresher": {
         "title": "Staff refresher training",
@@ -10297,8 +10297,12 @@
         "scope": "Per batch; manual correction of exceptional rows is separate."
       },
       "handover": {
-        "title": "Prepare customer handover and export",
-        "scope": "Organise the agreed handover; standard self-service exports remain available."
+        "title": "Run a customer handover session",
+        "scope": "Time spent briefing and transferring responsibilities. An export alone is not a handover."
+      },
+      "forward_export": {
+        "title": "Forward an existing report",
+        "scope": "Per manual download and forward. Self-service and scheduled delivery are free of labour charges."
       }
     },
     "pdfTitle": "Managed fleet service quote",
@@ -10352,7 +10356,7 @@
         "trips": "Trips / month",
         "fuel": "Fuel entries / month",
         "tanks": "Tanks or accounts",
-        "stock": "Different stock items",
+        "stock": "Stock lines we check",
         "movements": "Stock entries / month",
         "invoices": "Invoices / month",
         "visit": "Working minutes per site",
@@ -10362,7 +10366,7 @@
       "open": "Needs confirmation",
       "fill": "Leave unanswered services out",
       "more": "Other services",
-      "show": "Show all 96 service decisions",
+      "show": "Show all service decisions",
       "edit": "Adjust quantities or add work",
       "notes": "Call notes for your team only",
       "details": "Quote details",
@@ -10414,7 +10418,7 @@
           "a0": "Client handles it",
           "a1": "Track due dates",
           "a2": "Track and book",
-          "hint": "Tracking means checking upcoming and overdue services. For bookings, count workshop appointments we arrange in a typical month."
+          "hint": "Automated reminders are free. Count only reviews and appointments we handle. For a filtered list, set a manual quantity in the detailed editor instead of charging for the whole fleet."
         },
         "jobs": {
           "short": "Repairs",
@@ -10422,7 +10426,7 @@
           "a0": "None",
           "a1": "Track jobs",
           "a2": "Manage job cards",
-          "hint": "Count repair jobs per month. Tracking covers opening a job card, one follow-up and closing it. Managing it also includes recording costs and asking you for approval."
+          "hint": "Tracking covers opening, one follow-up and closing. Set opening time to zero for automatically created jobs. Managed jobs add cost entry and approval. Exclude waiting."
         },
         "quotes": {
           "short": "Suppliers",
@@ -10440,7 +10444,7 @@
           "a2": "Drivers monthly",
           "a3": "Review checks",
           "a4": "Monthly calls and checks",
-          "hint": "If drivers have no phones, choose one weekly supervisor call per site. Otherwise count drivers to call monthly and completed checklists to review, such as pre-trip inspections."
+          "hint": "No driver phones? Choose a weekly supervisor call. Count only drivers we contact and checklists we review by hand. Ignore entries the app handles on its own."
         },
         "trips": {
           "short": "Trips",
@@ -10465,7 +10469,7 @@
           "a0": "No",
           "a1": "Review shortages",
           "a2": "Also log stock use",
-          "hint": "Count different items such as filters, belts and oil. Receiving ten identical filters together is one entry. Issuing two later is another. Physical counts are separate."
+          "hint": "Count only lines we check. If the app flags three shortages and we only check those, enter three. Exclude stock movements recorded automatically."
         },
         "finance": {
           "short": "Costs",
@@ -10478,12 +10482,13 @@
         },
         "report": {
           "short": "Updates",
-          "ask": "Would you prefer app access, a monthly call or a written report?",
-          "a0": "App only",
+          "ask": "Can Fleetwise send the report automatically, or should we check and explain it?",
+          "a0": "Self-service or automatic",
           "a1": "Monthly call",
-          "a2": "Monthly report",
-          "a3": "Report and weekly list",
-          "hint": "App access is included. Choose the monthly report plus a weekly list if you also want regular updates on outstanding work."
+          "a2": "Monthly review",
+          "a3": "Review and weekly actions",
+          "hint": "Scheduled reports and customer downloads cost no labour. Allow 1 minute to forward an existing file. Only charge for checks or notes we actually prepare.",
+          "a4": "Forward one export"
         },
         "visit": {
           "short": "Site visits",
@@ -10552,7 +10557,21 @@
       "collapse": "Collapse all",
       "expand": "Expand all",
       "fleetHelp": "Fleet and site counts set quantities. These services are optional. Creating new asset records is under question 2.",
-      "items": "Services"
+      "items": "Services",
+      "shared": "Shared Fleetwise prices. Changes apply to new quotes and newly added services. Existing items keep their prices. Count only active work and exclude waiting.",
+      "revision": "Database version",
+      "stored": "saved",
+      "saving": "Saving",
+      "conflict": "Another admin updated the prices. The latest version has been loaded. Close this editor and review your change again.",
+      "saveFailed": "Prices could not be saved. Please retry.",
+      "export": "Export pricing",
+      "import": "Import pricing",
+      "badFile": "Select a complete Fleetwise price file (.json) with valid rates.",
+      "same": "All service prices already match.",
+      "importShared": "Replace the shared prices for all admins? Number of changes",
+      "importOffline": "Replace the prices in this browser? Number of changes",
+      "restored": "Prices imported.",
+      "supervisorScope": "One active conversation per site per week. Exclude waiting and duplicate calls."
     },
     "sheet": {
       "prepared": "Prepared for",

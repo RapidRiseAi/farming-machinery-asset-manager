@@ -23,6 +23,28 @@ insert into public.users(id,farm_id,role,name) values
 
 set local role authenticated;
 select public._41_login('41100000-0000-4000-8000-000000000005','aal2');
+insert into public.admin_dfy_prices(revision,prices,created_by)
+ select 2, jsonb_set(prices,'{document_file,minutes}','6'),auth.uid() from public.admin_dfy_prices where revision=1;
+do $$
+declare book jsonb;
+begin
+ select prices into strict book from public.admin_dfy_prices where revision=2;
+ if (book #>> '{document_file,minutes}')::int <> 6 or
+    (select prices #>> '{document_file,minutes}' from public.admin_dfy_prices where revision=1) <> '2'
+   then raise exception 'price history'; end if;
+ if app.valid_dfy_prices(book-'site_visit') or
+    app.valid_dfy_prices(jsonb_set(book,'{document_file,pricing}','{"mode":"hour","cents":50001}')) or
+    app.valid_dfy_prices(jsonb_set(book,'{document_file,pricing}','{"mode":"unit","cents":5001}'))
+   then raise exception 'unsafe price'; end if;
+ begin
+   insert into public.admin_dfy_prices(revision,prices,created_by) values (2,book,auth.uid());
+   raise exception 'stale save';
+ exception when insufficient_privilege or unique_violation then null; end;
+ begin
+   update public.admin_dfy_prices set prices=book;
+   raise exception 'mutable price';
+ exception when insufficient_privilege then null; end;
+end $$;
 insert into public.admin_dfy_quotes(id,customer_name,document,monthly_cents,setup_cents,locale,created_by)
 values ('41200000-0000-4000-8000-000000000001','Test','{"version":1}',44167,0,'en',auth.uid());
 insert into public.admin_dfy_quotes(customer_name,document,monthly_cents,setup_cents,locale,created_by,previous_id)
@@ -45,6 +67,11 @@ declare u uuid;
 begin
  foreach u in array array['41100000-0000-4000-8000-000000000001'::uuid,'41100000-0000-4000-8000-000000000005'::uuid] loop
    perform public._41_login(u,case when u::text like '%005' then 'aal1' else 'aal2' end);
+   if exists(select from public.admin_dfy_prices) then raise exception 'price leak'; end if;
+   begin
+     insert into public.admin_dfy_prices(revision,prices,created_by) values (3,'{}',auth.uid());
+     raise exception 'price write';
+   exception when insufficient_privilege then null; end;
    if exists(select from public.admin_dfy_quotes where id='41200000-0000-4000-8000-000000000001') then raise exception 'quote leak'; end if;
    begin
     insert into public.admin_dfy_quotes(customer_name,document,monthly_cents,setup_cents,locale,created_by)

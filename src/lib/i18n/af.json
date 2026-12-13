@@ -9746,7 +9746,7 @@
     "savedNotice": "Kwotasie gestoor. Laai die kliënt-PDF af of hersien dit hieronder.",
     "rate": "Arbeid tot R500/h",
     "rateHelp": "Arbeid tot R500 per uur. Reis teen R5/km.",
-    "assumptions": "Aanvanklike skattings vir roetinewerk. Pas die minute aan vir die verwagte werk.",
+    "assumptions": "Tel net aktiewe werk. Sluit wagtyd en outomatiese take uit. Pas die minute aan volgens die werklike werk.",
     "customer": "Kliënt",
     "contact": "Kontakbesonderhede",
     "reference": "Jou kwotasieverwysing",
@@ -9820,7 +9820,7 @@
     "error": "Kontroleer insette: gebruik geldige nie-negatiewe getalle, gee ’n promosie ’n duur, en hou die kwotasie binne die toegelate perke.",
     "saveError": "Die kwotasie kon nie gestoor word nie. Kontroleer die kliëntnaam en insette en probeer weer.",
     "zeroWarning": "Sommige gekose dienste het nul eenhede of nul tyd. Bevestig of hulle gratis ingesluit is of verwyder hulle.",
-    "coverWarning": "Gereserveerde versendingsdekking en individuele roetetake is albei gekies. Verwyder oorvleuelende taaktyd voor kwotering.",
+    "coverWarning": "Kontroleer vir dubbele tyd tussen versending en roetetake. Sluit wagtyd uit.",
     "visitWarning": "’n Terreinbesoek en afsonderlike terreintake is gekies. Hou hul minute apart; moenie dieselfde besoektyd twee keer hef nie.",
     "quantityWarning": "Werkladinggekoppelde hoeveelhede herhaal volgens die lyn se frekwensie. Bestuurders × weekliks beteken byvoorbeeld elke gekose bestuurder elke week.",
     "appIncluded": "Ooreengekome gebruikers kan vlootrekords in Fleetwise naslaan en bywerk. Toegang vir die gekwoteerde bates is ingesluit.",
@@ -10029,8 +10029,8 @@
         "scope": "Binne die ooreengekome diensvenster; verskafferfooie is ekstra."
       },
       "job_open": {
-        "title": "Open en wys werkkaarte toe",
-        "scope": "Berei die werk uit die verskafte fout of diensversoek voor."
+        "title": "Open ’n werkkaart met die hand",
+        "scope": "Slegs werkkaarte wat jy self open. Sluit outomatiese werkkaarte na mislukte kontroles uit."
       },
       "job_capture": {
         "title": "Lê werkbesonderhede en kostelyne vas",
@@ -10038,11 +10038,11 @@
       },
       "job_follow": {
         "title": "Volg werkswinkelvordering op",
-        "scope": "Per kontakronde per werk; herhalings beheer verdere oproepe."
+        "scope": "Een kort kontak en nota. Tel werklike gesprekstyd en sluit wagtyd uit."
       },
       "approval": {
-        "title": "Verkry kliëntgoedkeuring",
-        "scope": "Lê die besluit voor en teken die antwoord aan; geen bestedingsgesag word geïmpliseer nie."
+        "title": "Stuur en teken ’n werkgoedkeuring aan",
+        "scope": "Een eenvoudige versoek of statusinskrywing. Sluit wagtyd en outomatiese kennisgewings uit."
       },
       "job_close": {
         "title": "Kontroleer en sluit werkadministrasie",
@@ -10129,8 +10129,8 @@
         "scope": "Vergelyk rekords en vra verduidelikings; ’n verskil is nie bewys van diefstal nie."
       },
       "fuel_pack": {
-        "title": "Berei dieselrekorduitvoer voor",
-        "scope": "Organiseer bronrekords vir die kliënt of rekenmeester; geen belastingeiswaarborg nie."
+        "title": "Gaan dieselrekords voor uitvoer na",
+        "scope": "Gaan datums en ontbrekende inskrywings na. Sluit outomatiese skepping en aparte rekonsiliasie uit."
       },
       "driver_call": {
         "title": "Volg met bestuurders op",
@@ -10185,8 +10185,8 @@
         "scope": "Teken verskafte syfers aan en gaan verskille na."
       },
       "dispatch_cover": {
-        "title": "Gereserveerde versendingsdekking",
-        "scope": "Per gereserveerde personeeluur. Moenie taakminute binne daardie dekking ook hef nie."
+        "title": "Aktiewe versendingswerk",
+        "scope": "Per 30 minute aktiewe koördinering. Sluit wagtyd, bystand en werk wat reeds getel is uit."
       },
       "expiry_review": {
         "title": "Gaan voertuigdokumente se vervaldatums na",
@@ -10229,20 +10229,20 @@
         "scope": "Lê verskafte kontrakbywerkings vas; geen finansieringsbemiddeling nie."
       },
       "accountant_export": {
-        "title": "Berei vlootrekords vir die rekenmeester voor",
-        "scope": "Kontroleer en voer ooreengekome vlootrekords uit; stelselkartering of volledige boekhouding is afsonderlik."
+        "title": "Gaan rekords vir die rekenmeester na",
+        "scope": "Gaan die tydperk en totale na. Kies die eenminuutdiens vir blote aanstuur."
       },
       "replacement_review": {
         "title": "Gaan herstel- en vervangingsopsies na",
         "scope": "Gebruik gedokumenteerde kostes en stilstand; kliënt neem die beleggingsbesluit."
       },
       "weekly_report": {
-        "title": "Berei weeklikse aksie-opsomming voor",
-        "scope": "Som bestaande bevindings op; onderliggende hersienings word afsonderlik gekies."
+        "title": "Skryf weeklikse aksienotas",
+        "scope": "Skryf prioriteite en volgende stappe neer. Geen arbeid vir outomatiese verslae nie."
       },
       "monthly_report": {
-        "title": "Berei maandelikse vlootoorsig voor",
-        "scope": "Berei die ooreengekome onderhouds-, koste- en oopaksieverslag voor."
+        "title": "Gaan maandresultate na en verduidelik afwykings",
+        "scope": "Gaan die verslag na en skryf kort notas. Sluit outomatiese aflewering en werk wat reeds getel is uit."
       },
       "owner_meeting": {
         "title": "Bespreek resultate met die eienaar",
@@ -10269,8 +10269,8 @@
         "scope": "Slegs bates wat persoonlik nagegaan word; sluit tyd reeds in ’n besoektoelaag uit."
       },
       "condition_record": {
-        "title": "Fotografeer en teken batetoestand aan",
-        "scope": "Dokumenteer sigbare toestand; nie ’n padwaardigheids- of meganiese sertifikaat nie."
+        "title": "Heg ’n toestandfoto en kort nota aan",
+        "scope": "Een foto en kort nota per bate. Meet tyd vir ’n volledige rondgang slegs indien versoek."
       },
       "refresher": {
         "title": "Personeelopknappingsopleiding",
@@ -10297,8 +10297,12 @@
         "scope": "Per bondel; handregstelling van uitsonderings is afsonderlik."
       },
       "handover": {
-        "title": "Berei kliëntoorhandiging en uitvoer voor",
-        "scope": "Organiseer die ooreengekome oorhandiging; gewone selfdiensuitvoere bly beskikbaar."
+        "title": "Hou ’n oorhandigingsessie",
+        "scope": "Tyd vir verduideliking en oordrag van verantwoordelikhede. ’n Uitvoer alleen vereis geen sessie nie."
+      },
+      "forward_export": {
+        "title": "Stuur ’n bestaande verslag aan",
+        "scope": "Per handmatige aflaai en aanstuur. Geen arbeid vir selfdiens of geskeduleerde aflewering nie."
       }
     },
     "pdfTitle": "Kwotasie vir vlootbestuur",
@@ -10352,7 +10356,7 @@
         "trips": "Ritte per maand",
         "fuel": "Brandstofinskrywings per maand",
         "tanks": "Tenks of rekeninge",
-        "stock": "Verskillende voorraaditems",
+        "stock": "Voorraadlyne om na te gaan",
         "movements": "Voorraadinskrywings per maand",
         "invoices": "Fakture per maand",
         "visit": "Werkminute per perseel",
@@ -10362,7 +10366,7 @@
       "open": "Moet bevestig word",
       "fill": "Laat onbeantwoorde dienste uit",
       "more": "Ander dienste",
-      "show": "Wys al 96 dienskeuses",
+      "show": "Wys alle diensbesluite",
       "edit": "Pas getalle aan of voeg werk by",
       "notes": "Oproepnotas net vir jou span",
       "details": "Kwotasiebesonderhede",
@@ -10414,7 +10418,7 @@
           "a0": "Kliënt doen dit",
           "a1": "Hou datums dop",
           "a2": "Datums en besprekings",
-          "hint": "Ons kyk na komende en agterstallige dienste. Tel die werkswinkelbesprekings wat ons in ’n gewone maand moet maak."
+          "hint": "Outomatiese herinneringe is gratis. Tel net dienste wat ons nagaan en afsprake wat ons maak. Vir ’n kort lys kan jy die werklike aantal in die volledige redigeerder stel."
         },
         "jobs": {
           "short": "Herstelwerk",
@@ -10422,7 +10426,7 @@
           "a0": "Geen",
           "a1": "Volg werk op",
           "a2": "Bestuur werkkaarte",
-          "hint": "Tel herstelwerk per maand. Ons open die werkkaart, volg een keer op en sluit dit af. Volle bestuur sluit ook die koste en ’n versoek om jou goedkeuring in."
+          "hint": "Tel net handwerk. Stel die opening van die werkkaart op nul as die stelsel dit doen. Volg een keer op en sluit dit af. Volle bestuur voeg koste en goedkeuring by."
         },
         "quotes": {
           "short": "Verskaffers",
@@ -10440,7 +10444,7 @@
           "a2": "Bestuurders maandeliks",
           "a3": "Gaan inspeksies na",
           "a4": "Maandelikse oproepe en inspeksies",
-          "hint": "Sonder selfone kan ons elke terrein se toesighouer weekliks bel. Anders tel jy bestuurders vir maandelikse oproepe en voltooide kontrolelyste soos inspeksies voor ritte."
+          "hint": "Sonder selfone kan ons die toesighouer weekliks bel. Tel net bestuurders wat ons bel en kontrolelyste wat ons self nagaan."
         },
         "trips": {
           "short": "Ritte",
@@ -10465,7 +10469,7 @@
           "a0": "Nee",
           "a1": "Gaan tekorte na",
           "a2": "Teken ook verbruik aan",
-          "hint": "Tel verskillende items soos filters, bande en olie. Tien identiese filters wat saam inkom, is een inskrywing. Twee wat later uitgaan, is nog een. Fisiese tellings is apart."
+          "hint": "Tel net die voorraadlyne wat ons nagaan. As die stelsel drie tekorte uitwys, tel drie. Sluit outomatiese voorraadbewegings uit."
         },
         "finance": {
           "short": "Koste",
@@ -10478,12 +10482,13 @@
         },
         "report": {
           "short": "Terugvoer",
-          "ask": "Verkies jy toegang tot die toepassing, ’n maandelikse oproep of ’n geskrewe verslag?",
-          "a0": "Net die toepassing",
+          "ask": "Kan die stelsel die verslag stuur, of moet ons dit nagaan en verduidelik?",
+          "a0": "Selfdiens of outomaties",
           "a1": "Maandelikse oproep",
-          "a2": "Maandverslag",
-          "a3": "Verslag en weeklys",
-          "hint": "Toegang tot die toepassing is ingesluit. Kies die maandverslag met ’n weeklys vir gereelde nuus oor uitstaande werk."
+          "a2": "Maandelikse ontleding",
+          "a3": "Ontleding en weeklikse aksies",
+          "hint": "Geen arbeid vir outomatiese verslae of eie aflaaie nie. Laat 1 minuut vir ’n eenvoudige aanstuur toe. Tel slegs die tyd om self bevindings na te gaan of te skryf.",
+          "a4": "Stuur een uitvoer aan"
         },
         "visit": {
           "short": "Besoeke",
@@ -10552,7 +10557,21 @@
       "collapse": "Vou alles toe",
       "expand": "Vou alles oop",
       "fleetHelp": "Die aantal bates en terreine bepaal hoeveelhede. Hierdie dienste is opsioneel. Nuwe baterekords val onder vraag 2.",
-      "items": "Dienste"
+      "items": "Dienste",
+      "shared": "Gedeelde Fleetwise-pryse. Veranderinge geld vir nuwe kwotasies en nuwe dienste. Bestaande items behou hulle pryse. Tel net aktiewe werk, sonder wagtyd.",
+      "revision": "Databasisweergawe",
+      "stored": "gestoor",
+      "saving": "Stoor tans",
+      "conflict": "’n Ander admin het die pryse verander. Ons het die nuutste weergawe gelaai. Maak die venster toe en kontroleer jou verandering.",
+      "saveFailed": "Kon nie pryse stoor nie. Probeer weer.",
+      "export": "Voer pryse uit",
+      "import": "Voer pryse in",
+      "badFile": "Kies ’n volledige Fleetwise-pryslêer (.json) met geldige tariewe.",
+      "same": "Al die pryse is reeds dieselfde.",
+      "importShared": "Vervang die gedeelde pryse vir alle admins? Aantal veranderinge",
+      "importOffline": "Vervang die pryse in hierdie blaaier? Aantal veranderinge",
+      "restored": "Pryse ingevoer.",
+      "supervisorScope": "Een gesprek per terrein per week. Sluit wagtyd en dubbele oproepe uit."
     },
     "sheet": {
       "prepared": "Opgestel vir",
