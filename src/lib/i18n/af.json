@@ -9735,5 +9735,592 @@
     "faults": "Foute aangemeld",
     "photoInApp": "Foto (in FLEETWISE)",
     "download": "Laai PDF af"
+  },
+  "dfy": {
+    "title": "Doen-dit-vir-jou-kwotasies",
+    "lead": "Bou ’n kliëntkwotasie uit die werk wat julle werklik sal doen.",
+    "new": "Nuwe kwotasie",
+    "saved": "Gestoorde kwotasies",
+    "empty": "Nog geen gestoorde kwotasies nie.",
+    "save": "Stoor kwotasieweergawe",
+    "savedNotice": "Kwotasie gestoor. Laai die kliënt-PDF af of hersien dit hieronder.",
+    "rate": "R500 per personeeluur",
+    "rateHelp": "Bereken teen R500 per personeeluur. Kies ’n voorbeeld of begin van voor af.",
+    "assumptions": "Kontroleer die geskatte minute teen die kliënt se werklike werklading voordat jy kwoteer.",
+    "customer": "Kliënt",
+    "contact": "Kontakbesonderhede",
+    "reference": "Jou kwotasieverwysing",
+    "validUntil": "Geldig tot",
+    "requirements": "Vereistes en ooreengekome verantwoordelikhede",
+    "exclusions": "Uitsluitings en afsonderlik gekwoteerde werk",
+    "serviceHours": "Diensure en reaksie-ooreenkoms",
+    "customerEdit": "Kliënt en omvang",
+    "fleetEdit": "Vloot en werklading",
+    "commercialEdit": "Toelaes, ekstras en promosie",
+    "edit": "Wysig",
+    "remove": "Verwyder",
+    "done": "Pas veranderings toe",
+    "cancel": "Kanselleer",
+    "close": "Sluit",
+    "fleet": "Vloot",
+    "workload": "Verwagte aktiwiteit",
+    "workingDays": "Werksdae per maand",
+    "workloadHelp": "Voer volumes vir die tydperk op elke dienslyn in. Maandelikse take gebruik maandvolumes; ’n daaglikse taak gebruik eenhede per werksdag. Gebruik ’n handhoeveelheid vir uitsonderings.",
+    "servicesTitle": "Dienste en tyd",
+    "addService": "Voeg dienste by",
+    "custom": "Pasgemaakte diens",
+    "search": "Soek ’n diens",
+    "selected": "Gekies",
+    "add": "Voeg by",
+    "noServices": "Kies ’n beginvoorbeeld of voeg slegs die dienste by wat hierdie kliënt benodig.",
+    "titleField": "Diensnaam",
+    "scope": "Werk op die kwotasie",
+    "basis": "Hoeveelheid kom van",
+    "quantity": "Handhoeveelheid",
+    "frequency": "Hoe gereeld",
+    "repeats": "Rondes per tydperk",
+    "minutes": "Minute per eenheid per ronde",
+    "people": "Personeel wat die werk doen",
+    "humanPercent": "Aandeel wat julle span benodig (%)",
+    "lineHelp": "Hoeveelheid × rondes × frekwensie × minute × personeel × menslike aandeel. Tel dieselfde werk een keer. Twee persone op ’n uur lange besoek is twee personeelure.",
+    "humanHelp": "Gebruik 100% tensy die kliënt of outomatisering ’n bekende aandeel doen. Oproepe sluit notas in; moenie dit weer by ’n ander taak tel nie.",
+    "monthly": "Maandeliks",
+    "oneOff": "Eenmalige opstelwerk / projek",
+    "hours": "Personeelure",
+    "amount": "Bedrag",
+    "monthlyTotal": "Gewone maandtotaal",
+    "introTotal": "Inleidende maandtotaal",
+    "firstMonth": "Eerste maand met opstelwerk",
+    "perAsset": "Ekwivalent per bate / maand",
+    "noAssets": "Voeg bates by om die ekwivalente prys te sien.",
+    "labour": "Maandelikse arbeid",
+    "allowance": "Uitdruklike ekstra arbeidstoelaag (%)",
+    "allowanceHelp": "Opsionele ooreengekome kapasiteit vir onbeplande werk. Begin by nul. Geld slegs vir herhalende arbeid.",
+    "extras": "Gekwoteerde ekstras",
+    "addExtra": "Voeg ’n ekstra by",
+    "extraLabel": "Beskrywing",
+    "extraQuantity": "Eenhede (byvoorbeeld retoerkilometers)",
+    "unitPrice": "Rand per eenheid",
+    "extrasHelp": "Toepassingstoegang is by verstek ingesluit sonder ekstra fooi. Voeg slegs ooreengekome sagteware-, reisafstand-, materiaal- of verskafferheffings by. Personeel se reistyd is ’n dienslyn.",
+    "promotion": "Afslag op herhalende arbeid (%)",
+    "promotionMonths": "Aantal inleidende maande",
+    "promotionHelp": "Afslag geld vir herhalende arbeid en die toelaag, nie opstelwerk of ekstras nie. Die gewone maandprys geld daarna.",
+    "taxMode": "BTW-behandeling van ingevoerde bedrae",
+    "taxPercent": "BTW-koers (%)",
+    "taxNone": "Geen BTW bygevoeg nie",
+    "taxExclusive": "Voeg BTW by ingevoerde pryse",
+    "taxInclusive": "Ingevoerde pryse sluit reeds BTW in",
+    "vat": "BTW",
+    "subtotal": "Subtotaal voor BTW",
+    "priceBasis": "Alle ingevoerde tariewe en ekstras gebruik die gekose BTW-behandeling. Bevestig dit voor deling.",
+    "benefits": "Voordele om te verduidelik",
+    "benefitsHelp": "Gebruik die toepaslike besprekingspunte. Bespreek werklike gapings en meet die resultaat; moenie ongeverifieerde besparings of integrasies belowe nie.",
+    "preview": "Kliëntkwotasievoorskou",
+    "pdf": "Laai kliëntkwotasie-PDF af",
+    "pdfHelp": "Stoor eers hierdie weergawe sodat die PDF by die insette pas. Stoor stuur niks, aanvaar niks en aktiveer nie fakturering nie.",
+    "unsaved": "Ongestoorde veranderings",
+    "savedState": "Gestoorde weergawe",
+    "choosePreset": "Beginvoorbeelde",
+    "presetHelp": "Voorbeelde vul volumes en dienste in. Vervang dit met die kliënt se vereistes.",
+    "small": "Kleinhoewe",
+    "lodge": "Wildritonderneming",
+    "fleetPreset": "MAX-voertuigvloot",
+    "blank": "Begin leeg",
+    "resetConfirm": "Vervang die vloot, werklading, dienste en pryse? Kliëntbesonderhede bly behoue.",
+    "error": "Kontroleer insette: gebruik geldige nie-negatiewe getalle, gee ’n promosie ’n duur, en hou die kwotasie binne die toegelate perke.",
+    "saveError": "Die kwotasie kon nie gestoor word nie. Kontroleer die kliëntnaam en insette en probeer weer.",
+    "zeroWarning": "Sommige gekose dienste het nul eenhede of nul tyd. Bevestig of hulle gratis ingesluit is of verwyder hulle.",
+    "coverWarning": "Gereserveerde versendingsdekking en individuele roetetake is albei gekies. Verwyder oorvleuelende taaktyd voor kwotering.",
+    "visitWarning": "’n Terreinbesoek en afsonderlike terreintake is gekies. Hou hul minute apart; moenie dieselfde besoektyd twee keer hef nie.",
+    "quantityWarning": "Werkladinggekoppelde hoeveelhede herhaal volgens die lyn se frekwensie. Bestuurders × weekliks beteken byvoorbeeld elke gekose bestuurder elke week.",
+    "appIncluded": "Ooreengekome gebruikers kan vlootrekords in Fleetwise naslaan en bywerk. Toegang vir die gekwoteerde bates is ingesluit.",
+    "contractNote": "Die kliënt verskaf lesings en keur uitgawes goed. Herstelwerk, onderdele en spesialisinspeksies verg aparte goedkeuring. Deurlopende monitering en na-uurse diens word slegs per skriftelike ooreenkoms ingesluit.",
+    "basisNote": "Weeklikse werk gebruik 52 weke oor 12 maande. Kwartaallikse en jaarlikse werk word per maand gemiddeld bereken. Opstelkoste is eenmalig.",
+    "estimateNote": "Bevestig die werk en tydskattings voor aanvaarding. Ons kom vooraf met jou ooreen oor enige bykomende werk.",
+    "duration": "maande, daarna die gewone maandtotaal",
+    "allowanceLine": "Ooreengekome ekstra arbeidskapasiteit",
+    "discountLine": "Inleidende arbeidsafslag",
+    "rows": "dienste gekies",
+    "back": "Terug na kwotasies",
+    "newest": "Nuutste gestoorde weergawes; elke stoor behou die vorige kwotasie.",
+    "categories": {
+      "setup": "Opstelwerk en aansluiting",
+      "records": "Rekords en dokumente",
+      "maintenance": "Onderhoudskedulering",
+      "faults": "Foute en inspeksies",
+      "jobs": "Werkkaarte en goedkeurings",
+      "partners": "Vennote en verskaffers",
+      "parts": "Onderdele en voorraad",
+      "fuel": "Brandstofadministrasie",
+      "drivers": "Bestuurders en opvolgwerk",
+      "routes": "Ritte, roetes en versending",
+      "compliance": "Vervaldatums, insidente en bewyse",
+      "finance": "Vlootkostes en finansiële rekords",
+      "reporting": "Verslae en eienaarkommunikasie",
+      "visits": "Terreinwerk en reis",
+      "systems": "Stelsels, opleiding en steun"
+    },
+    "basisOptions": {
+      "manual": "Handhoeveelheid",
+      "assets": "Alle bates",
+      "vehicles": "Ligte + swaar voertuie",
+      "light": "Motors, bakkies en ligte voertuie",
+      "heavy": "Vragmotors, trekkers en swaar masjinerie",
+      "equipment": "Pompe, kragopwekkers en toerusting",
+      "trailers": "Sleepwaens en werktuie",
+      "drivers": "Bestuurders",
+      "sites": "Terreine",
+      "jobs": "Werkkaarte",
+      "trips": "Ritte",
+      "documents": "Dokumente",
+      "fuel": "Brandstoftransaksies",
+      "checks": "Ingediende inspeksies",
+      "routes": "Roetes om te beplan",
+      "stops": "Bykomende stops om na te vors",
+      "suppliers": "Diensverskaffers",
+      "stock": "Voorraadlyne"
+    },
+    "frequencies": {
+      "monthly": "Per maand",
+      "weekly": "Per week",
+      "working_day": "Per werksdag",
+      "quarterly": "Per kwartaal, maandeliks gemiddeld",
+      "yearly": "Per jaar, maandeliks gemiddeld",
+      "once": "Eenmalig, opstelwerk / projek"
+    },
+    "benefit": {
+      "owner": {
+        "title": "Vir die eienaar of bestuurder",
+        "one": "’n Aangewese persoon volg ooreengekome vloottake op, met ’n duidelike lys besluite wat jou benodig.",
+        "two": "Sien beskikbare onderhoudsgeskiedenis, oop werk en aangetekende kostes sonder om elke persoon afsonderlik te jaag.",
+        "proof": "Meet eienaartyd aan opvolgwerk, agterstallige aksies en hoe vinnig inligting gevind word."
+      },
+      "mechanic": {
+        "title": "Vir die werktuigkundige of werkswinkel",
+        "one": "Ontvang aangemelde simptome, foto’s, meterlesing en beskikbare geskiedenis voordat werk begin.",
+        "two": "Hou goedgekeurde werk, onderdele, arbeid en diensbewyse bymekaar; identifiseer herhalende foute uit die rekords.",
+        "proof": "Meet ontbrekende werkinligting, wagtyd vir goedkeuring en herhaalde herstelwerk. Tegniese diagnose bly by die werktuigkundige."
+      },
+      "finance": {
+        "title": "Vir finansies of die boekhouer",
+        "one": "Spoor ’n aangetekende vlootkoste na sy voertuig, werk en stawende dokument terug.",
+        "two": "Vergelyk goedgekeurde kwotasies met fakture en hersien aangetekende besteding teen die begroting.",
+        "proof": "Meet ontoegekende kostes, ontbrekende dokumente en onverklaarde afwykings. Geen gewaarborgde besparing of belastinguitkoms nie."
+      },
+      "driver": {
+        "title": "Vir bestuurders en operateurs",
+        "one": "Gebruik ’n ooreengekome manier om foute, lesings en inspeksieresultate in te dien, met ’n persoon wat opvolg.",
+        "two": "Ontvang duideliker toewysings en ritinstruksies waar versendingskoördinering ingesluit is.",
+        "proof": "Meet onvolledige indienings en herhaalde verduidelikingsoproepe; sagteware sertifiseer nie ’n voertuig as veilig nie."
+      },
+      "partner": {
+        "title": "Vir eksterne diensverskaffers",
+        "one": "Werk met die kliënt se bestaande werktuigkundige, verskaffer of paneelklopper met ooreengekome toegang en verantwoordelikhede.",
+        "two": "Hou die versoek, kwotasie, goedkeuring, vordering en stawende rekords verbind.",
+        "proof": "Meet onbeantwoorde versoeke en ontbrekende voltooiingsbewyse; bekendstellings waarborg nie beskikbaarheid of gehalte nie."
+      },
+      "existing": {
+        "title": "Vir ’n onderneming met bestaande stelsels",
+        "one": "Neem ’n ooreengekome administratiewe gaping of oorloopwerk oor terwyl doeltreffende prosesse behoue bly.",
+        "two": "Stem ooreen watter stelsel gesaghebbend vir elke rekord is; beoordeel uitvoere of integrasies voor outomatiese sinchronisering belowe word.",
+        "proof": "Meet dubbele invoer, opvolgwerklading en tyd om die vereiste verslag te lewer. ’n Goed bestuurde onderneming benodig dalk slegs ’n beperkte diens."
+      }
+    },
+    "services": {
+      "discovery": {
+        "title": "Behoefte- en werkvloeiondersoek",
+        "scope": "Stem verantwoordelikhede, stelsels, diensure en goedkeuringsreëls ooreen."
+      },
+      "light_setup": {
+        "title": "Laai ’n ligte voertuig",
+        "scope": "Identiteit, foto’s en verskafte beginrekords."
+      },
+      "heavy_setup": {
+        "title": "Laai swaar masjinerie",
+        "scope": "Teken masjienopstelling en verskafte geskiedenis aan."
+      },
+      "equipment_setup": {
+        "title": "Laai ondersteunende toerusting",
+        "scope": "Identiteit, dokumente en onderhoud volgens datum of ure."
+      },
+      "trailer_setup": {
+        "title": "Laai sleepwaens en werktuie",
+        "scope": "Stem die bateprofiel en toepaslike rekords ooreen."
+      },
+      "history": {
+        "title": "Laai historiese rekords",
+        "scope": "Per verskafte dokument; groot of onleesbare lêers neem langer."
+      },
+      "qr": {
+        "title": "Berei QR-etikette voor en heg aan",
+        "scope": "Slegs arbeid. Drukwerk en materiaal is afsonderlike ekstras."
+      },
+      "user_setup": {
+        "title": "Nooi gebruikers en stel toegang op",
+        "scope": "Rolle, toegang en aanmeldhulp."
+      },
+      "training": {
+        "title": "Aanvanklike spanopleiding",
+        "scope": "Per sessie; tel opleiers, nie deelnemers nie, as personeel."
+      },
+      "import_prepare": {
+        "title": "Berei ’n sigbladinvoer voor",
+        "scope": "Maak een ooreengekome lêer skoon; moenie die rye ook as handvaslegging tel nie."
+      },
+      "records": {
+        "title": "Gaan baterekords na",
+        "scope": "Kontroleer ontbrekende of verouderde velde."
+      },
+      "meter_capture": {
+        "title": "Lê verskafte meterlesings vas",
+        "scope": "Slegs lesings wat julle span met die hand moet invoer."
+      },
+      "meter_exceptions": {
+        "title": "Gaan ontbrekende of ongewone lesings na",
+        "scope": "Gaan uitsonderings na; opvolgoproepe is afsonderlik."
+      },
+      "asset_change": {
+        "title": "Werk ’n bate of toewysing by",
+        "scope": "Per werklike verandering, oorplasing of uitdiensstelling."
+      },
+      "document_file": {
+        "title": "Liasseer en koppel verskafte dokumente",
+        "scope": "Kontroleer die verwysing en heg aan die korrekte bate of werk."
+      },
+      "data_correct": {
+        "title": "Ondersoek ’n rekordverskil",
+        "scope": "Per duplikaat, teenstrydige lesing of ontbrekende bron."
+      },
+      "service_plan": {
+        "title": "Bou of hersien ’n diensplan",
+        "scope": "Gebruik verskafte vervaardiger- of werktuigkundige-instruksies; pas minute volgens batetipe aan."
+      },
+      "due_review": {
+        "title": "Gaan komende en agterstallige onderhoud na",
+        "scope": "Menslike hersiening van die dienslys; outomatiese herinnerings het geen arbeidsfooi nie."
+      },
+      "booking": {
+        "title": "Reël ’n diensbespreking",
+        "scope": "Per bespreking, insluitend die eerste skeduleringskontak."
+      },
+      "reschedule": {
+        "title": "Herskeduleer onderhoud",
+        "scope": "Slegs veranderings ná die oorspronklike bespreking."
+      },
+      "completion": {
+        "title": "Verifieer verskafte voltooiingsbewyse",
+        "scope": "Gaan dokumente en diensherstellings na; geen meganiese sertifisering nie."
+      },
+      "season_plan": {
+        "title": "Berei seisoenale onderhoudsplan voor",
+        "scope": "Per beplanningsiklus; sluit koördinering in, nie herstelwerk nie."
+      },
+      "check_template": {
+        "title": "Stel inspeksiekontrolelys op",
+        "scope": "Per sjabloon volgens ooreengekome kontroles."
+      },
+      "check_review": {
+        "title": "Gaan ingediende inspeksies na",
+        "scope": "Gebruik die menslike aandeel vir kontroles wat werklik handhersiening benodig."
+      },
+      "fault_triage": {
+        "title": "Teken ’n fout aan en eskaleer dit",
+        "scope": "Versamel die verslag en stel die verantwoordelike persoon in kennis; werktuigkundige beoordeel veiligheid."
+      },
+      "fault_follow": {
+        "title": "Volg ’n onopgeloste fout op",
+        "scope": "Per werklike kontakpoging, insluitend die nota."
+      },
+      "incident_pack": {
+        "title": "Stel insidentbewyse saam",
+        "scope": "Foto’s, verklarings en tydlyn; spesialisbeoordeling is afsonderlik."
+      },
+      "breakdown": {
+        "title": "Koördineer ’n onklaarraking",
+        "scope": "Binne die ooreengekome diensvenster; verskafferfooie is ekstra."
+      },
+      "job_open": {
+        "title": "Open en wys werkkaarte toe",
+        "scope": "Berei die werk uit die verskafte fout of diensversoek voor."
+      },
+      "job_capture": {
+        "title": "Lê werkbesonderhede en kostelyne vas",
+        "scope": "Handinvoer van verskafte werk, onderdele en arbeid; vermy dubbele faktuurvaslegging."
+      },
+      "job_follow": {
+        "title": "Volg werkswinkelvordering op",
+        "scope": "Per kontakronde per werk; herhalings beheer verdere oproepe."
+      },
+      "approval": {
+        "title": "Verkry kliëntgoedkeuring",
+        "scope": "Lê die besluit voor en teken die antwoord aan; geen bestedingsgesag word geïmpliseer nie."
+      },
+      "job_close": {
+        "title": "Kontroleer en sluit werkadministrasie",
+        "scope": "Gaan vereiste rekords en kliëntaftekening na; sluit tegniese kontroles uit."
+      },
+      "quote_compare": {
+        "title": "Vergelyk herstelkwotasies",
+        "scope": "Per kwotasie wat teen die ooreengekome omvang nagegaan word."
+      },
+      "invoice_check": {
+        "title": "Kontroleer faktuur teen goedgekeurde werk",
+        "scope": "Kontroleer hoeveelhede en tariewe; geskiloproepe is afsonderlik."
+      },
+      "partner_connect": {
+        "title": "Koppel ’n bestaande diensverskaffer",
+        "scope": "Nooi, stem werkvloei ooreen en stel gemagtigde toegang op."
+      },
+      "partner_find": {
+        "title": "Vind ’n geskikte diensverskaffer",
+        "scope": "Soek en bied opsies; beskikbaarheid en herstelgehalte word nie gewaarborg nie."
+      },
+      "quote_request": {
+        "title": "Versoek ’n verskafferkwotasie",
+        "scope": "Per verskaffer gekontak, insluitend die aanvanklike versoek."
+      },
+      "supplier_follow": {
+        "title": "Bel of stuur ’n boodskap aan ’n verskaffer",
+        "scope": "Slegs ekstra opvolgpogings; moenie ’n bespreking of werkoproep dupliseer nie."
+      },
+      "partner_review": {
+        "title": "Gaan diensverskafferprestasie na",
+        "scope": "Gaan aangetekende omkeertyd, papierwerk en oop sake na."
+      },
+      "dispute_admin": {
+        "title": "Koördineer ’n faktuur- of werksnavraag",
+        "scope": "Versamel bewyse en volg op; regsverteenwoordiging is afsonderlik."
+      },
+      "part_setup": {
+        "title": "Stel onderdeelkatalogusinskrywings op",
+        "scope": "Per afsonderlike voorraaditem; sluit verskafte onderdeelnommer en ligging in."
+      },
+      "kit_setup": {
+        "title": "Bou ’n diensstel-lys",
+        "scope": "Per stel volgens onderdeelinligting van die werktuigkundige of verskaffer."
+      },
+      "stock_movement": {
+        "title": "Lê voorraadontvangste en uitreikings vas",
+        "scope": "Slegs handbewegings; geen heffing vir outomatiese werkverbruik nie."
+      },
+      "reorder_review": {
+        "title": "Gaan tekorte en herbestellings na",
+        "scope": "Gaan voorraaditems of uitsonderings volgens ooreenkoms na."
+      },
+      "parts_order": {
+        "title": "Koördineer ’n goedgekeurde onderdeelbestelling",
+        "scope": "Stuur die goedgekeurde bestelling en teken dit aan. Goedere is ekstra."
+      },
+      "delivery_follow": {
+        "title": "Volg aflewering of agterstallige bestelling op",
+        "scope": "Per ekstra kontakpoging."
+      },
+      "stock_count": {
+        "title": "Tel ooreengekome voorraadlyne op die terrein",
+        "scope": "Fisiese teltyd; moenie dieselfde tyd ook onder die algemene besoek hef nie."
+      },
+      "stock_reconcile": {
+        "title": "Los ’n voorraadtelverskil op",
+        "scope": "Per verskil wat ondersoek en verduidelik word."
+      },
+      "fuel_setup": {
+        "title": "Stel tenk- en brandstofrekords op",
+        "scope": "Per tenk of brandstofkaartbron."
+      },
+      "fuel_capture": {
+        "title": "Lê verskafte brandstoftransaksies vas",
+        "scope": "Slegs inskrywings wat julle span vaslê; bestuurderinskrywings word nie weer ingevoer nie."
+      },
+      "fuel_review": {
+        "title": "Rekonsilieer ’n tenk of brandstofrekening",
+        "scope": "Per rekening of tenk per hersiening; terreinpersoneel verskaf peilings."
+      },
+      "fuel_exception": {
+        "title": "Ondersoek ’n brandstofverskil",
+        "scope": "Vergelyk rekords en vra verduidelikings; ’n verskil is nie bewys van diefstal nie."
+      },
+      "fuel_pack": {
+        "title": "Berei dieselrekorduitvoer voor",
+        "scope": "Organiseer bronrekords vir die kliënt of rekenmeester; geen belastingeiswaarborg nie."
+      },
+      "driver_call": {
+        "title": "Volg met bestuurders op",
+        "scope": "Per bestuurder per ronde, insluitend oproepnotas. Tel onbeantwoorde pogings by herhalings of hoeveelheid."
+      },
+      "driver_allocate": {
+        "title": "Reël ’n bestuurder- of voertuigtoewysing",
+        "scope": "Per toewysingsverandering; kliënt bevestig geskiktheid en beskikbaarheid."
+      },
+      "driver_log": {
+        "title": "Korrigeer of voltooi ’n ritlog",
+        "scope": "Slegs logboeke wat julle ingryping benodig."
+      },
+      "driver_brief": {
+        "title": "Lig ’n bestuurder of span in",
+        "scope": "Per inligtingsessie; werklike personeelbywoning, nie aantal luisteraars nie."
+      },
+      "driver_docs": {
+        "title": "Gaan bestuurdersdokumente se vervaldatums na",
+        "scope": "Gaan verskafte lisensie- en permitdatums na; spesialisverifikasie is afsonderlik."
+      },
+      "trip_create": {
+        "title": "Skeduleer ’n rit",
+        "scope": "Voer versoek, voertuig en bestuurder in; roetebeplanning is afsonderlik."
+      },
+      "route_plan": {
+        "title": "Beplan en kontroleer ’n roete",
+        "scope": "Gaan die basisroete en kliëntvereistes na; ekstra-stopnavorsing is afsonderlik."
+      },
+      "route_stop": {
+        "title": "Doen navorsing oor ’n bykomende stop",
+        "scope": "Ekstra toegang, tye of aanwysings per stop buiten die basisroete."
+      },
+      "route_change": {
+        "title": "Verander ’n roete of ritplan",
+        "scope": "Per aangevraagde hersiening ná die oorspronklike plan."
+      },
+      "dispatch": {
+        "title": "Stuur ’n rit uit en bevestig dit",
+        "scope": "Stuur instruksies en verkry vertrekbevestiging."
+      },
+      "trip_follow": {
+        "title": "Gaan ritvordering na",
+        "scope": "Per ooreengekome kontrole per rit; herhalings bepaal frekwensie. Geen deurlopende monitering word geïmpliseer nie."
+      },
+      "delivery_proof": {
+        "title": "Versamel aflewerings- of ritvoltooiingsbewyse",
+        "scope": "Gaan verskafte voltooiingsbewyse en ontbrekende besonderhede na."
+      },
+      "trip_cost": {
+        "title": "Rekonsilieer ritinkomste en uitgawes",
+        "scope": "Teken verskafte syfers aan en gaan verskille na."
+      },
+      "dispatch_cover": {
+        "title": "Gereserveerde versendingsdekking",
+        "scope": "Per gereserveerde personeeluur. Moenie taakminute binne daardie dekking ook hef nie."
+      },
+      "expiry_review": {
+        "title": "Gaan voertuigdokumente se vervaldatums na",
+        "scope": "Gaan lisensie-, permit-, versekerings- en waarborgdatums van die kliënt na."
+      },
+      "renewal_admin": {
+        "title": "Koördineer ’n hernuwingsafspraak",
+        "scope": "Reël papierwerk en afsprake; amptelike fooie en gemagtigde indienings is afsonderlik."
+      },
+      "fine_admin": {
+        "title": "Organiseer boete- en nominasierekords",
+        "scope": "Lê verskafte kennisgewings vas en volg sperdatums; kliënt keur indienings goed."
+      },
+      "warranty_claim": {
+        "title": "Berei waarborgeisbewyse voor",
+        "scope": "Stel diensgeskiedenis en korrespondensie saam; uitkoms berus by die verskaffer."
+      },
+      "insurance_pack": {
+        "title": "Berei versekeringsbewyse saam",
+        "scope": "Organiseer verskafte dokumente vir die kliënt of makelaar."
+      },
+      "sale_pack": {
+        "title": "Berei bategeskiedenis of verkoopspakket voor",
+        "scope": "Kontroleer en voer die beskikbare rekord uit; geen gewaarborgde hoër herverkoopwaarde nie."
+      },
+      "tyre_update": {
+        "title": "Werk band- en waarborgrekords by",
+        "scope": "Per verskafte montering, verwydering of toestandbywerking."
+      },
+      "cost_capture": {
+        "title": "Ken ’n verskafte vlootkoste toe",
+        "scope": "Slegs kostes wat nie reeds via ’n werk, faktuur of brandstoftransaksie vasgelê is nie."
+      },
+      "budget_review": {
+        "title": "Gaan vlootbegroting teen werklike kostes na",
+        "scope": "Gaan aangetekende uitgawes na en verduidelik uitsonderings met die kliënt."
+      },
+      "finance_records": {
+        "title": "Onderhou finansierings- en huurrekords",
+        "scope": "Lê verskafte kontrakbywerkings vas; geen finansieringsbemiddeling nie."
+      },
+      "accountant_export": {
+        "title": "Berei vlootrekords vir die rekenmeester voor",
+        "scope": "Kontroleer en voer ooreengekome vlootrekords uit; stelselkartering of volledige boekhouding is afsonderlik."
+      },
+      "replacement_review": {
+        "title": "Gaan herstel- en vervangingsopsies na",
+        "scope": "Gebruik gedokumenteerde kostes en stilstand; kliënt neem die beleggingsbesluit."
+      },
+      "weekly_report": {
+        "title": "Berei weeklikse aksie-opsomming voor",
+        "scope": "Som bestaande bevindings op; onderliggende hersienings word afsonderlik gekies."
+      },
+      "monthly_report": {
+        "title": "Berei maandelikse vlootoorsig voor",
+        "scope": "Berei die ooreengekome onderhouds-, koste- en oopaksieverslag voor."
+      },
+      "owner_meeting": {
+        "title": "Bespreek resultate met die eienaar",
+        "scope": "Per vergadering, apart van verslagvoorbereiding; tel slegs personeel wat bywoon."
+      },
+      "owner_call": {
+        "title": "Eienaarbywerking of goedkeuringsopvolg",
+        "scope": "Per bykomende oproep; moenie werkgoedkeuringsoproepe dupliseer nie."
+      },
+      "multi_site": {
+        "title": "Koördineer tussen terreine",
+        "scope": "Los terreinoordragte op en konsolideer ooreengekome aksies."
+      },
+      "site_visit": {
+        "title": "Maandelikse terreinbesoek",
+        "scope": "Bestuurdergesprek en ooreengekome deurloop; afsonderlike spesialistake mag nie oorvleuel nie."
+      },
+      "travel": {
+        "title": "Reistyd",
+        "scope": "Hoeveelheid is retoerritte; minute is totale retoertyd; personeel is reisigers. Kilometers is ’n afsonderlike ekstra."
+      },
+      "physical_readings": {
+        "title": "Versamel lesings op die terrein",
+        "scope": "Slegs bates wat persoonlik nagegaan word; sluit tyd reeds in ’n besoektoelaag uit."
+      },
+      "condition_record": {
+        "title": "Fotografeer en teken batetoestand aan",
+        "scope": "Dokumenteer sigbare toestand; nie ’n padwaardigheids- of meganiese sertifikaat nie."
+      },
+      "refresher": {
+        "title": "Personeelopknappingsopleiding",
+        "scope": "Per sessie; slegs afsonderlik wanneer buite die ooreengekome besoektake."
+      },
+      "support": {
+        "title": "Gebruikersteun en probleemoplossing",
+        "scope": "Per hulpversoek. Die herstel van ons eie sagtewarefoute is nie kliëntarbeid nie."
+      },
+      "access_review": {
+        "title": "Gaan toegang en vennotetoestemmings na",
+        "scope": "Kontroleer nuwe en vertrekkende personeel en tydbeperkte vennoottoegang."
+      },
+      "automation_setup": {
+        "title": "Stel kennisgewings of geskeduleerde verslae op",
+        "scope": "Hef opstelwerk een keer; outomatiese aflewering is nie arbeid nie."
+      },
+      "integration_review": {
+        "title": "Beoordeel ’n bestaande stelsel of datavoer",
+        "scope": "Uitvoerbaarheid en kartering; pasgemaakte ontwikkeling en hardeware benodig ’n aparte kwotasie."
+      },
+      "import_review": {
+        "title": "Gaan ’n ingevoerde lêer of datavoer na",
+        "scope": "Per bondel; handregstelling van uitsonderings is afsonderlik."
+      },
+      "handover": {
+        "title": "Berei kliëntoorhandiging en uitvoer voor",
+        "scope": "Organiseer die ooreengekome oorhandiging; gewone selfdiensuitvoere bly beskikbaar."
+      }
+    },
+    "pdfTitle": "Kwotasie vir vlootbestuur",
+    "assetCount": "bates",
+    "summary": "Prysberekening",
+    "months": "maande",
+    "units": "Hoeveelheid",
+    "staff": "personeellede",
+    "duplicate": "Dupliseer",
+    "floorWarning": "Onder die gepubliseerde beginprys van R2 500 per maand of R170 per voertuig. Bevestig ’n beperkte proeflopie of ooreengekome uitsondering voordat jy die kwotasie deel.",
+    "pilot": "Die eienaar verskaf lesings en foto’s van die papierwerk. Ons gaan diensdatums na, liasseer die ooreengekome rekords en wys die eienaar wat volgende aandag nodig het.",
+    "internal": "Notas vir tydskatting"
   }
 }

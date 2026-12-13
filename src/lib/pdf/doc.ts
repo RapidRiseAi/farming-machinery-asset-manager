@@ -135,6 +135,11 @@ export class Pdf {
     this.y = PAGE_H - MARGIN;
   }
 
+  /** Start a new page when the next group of short lines would be split. */
+  reserve(points: number) {
+    this.ensure(points);
+  }
+
   private ensure(h: number) {
     if (this.y - h < MARGIN + 24) this.addPage();
   }

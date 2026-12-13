@@ -7291,3 +7291,20 @@ guides for the rest plus the test logins (four emails sent through Resend, all d
   log empty), then `app.upload_settings.enforce_reserved_paths` switched ON: the three uploads still
   store and finish, and a direct write with a person's session into a locked bucket is now refused
   (403). `billing_change_quota` (no caller) is left for a tidy-up.
+
+## 13 December 2026 | Done-for-You quotes in the Rapid Rise admin area
+
+- Added a customer quote builder at /admin/quotes with 96 editable service estimates,
+  a R500 staff-hour rate, versioned saves, bilingual PDFs and role-specific sales notes.
+  See [DFY_QUOTES.md](DFY_QUOTES.md). Billing and entitlements are unchanged.
+- The three illustrative workloads total 53, 348 and 1,858 staff-minutes per month.
+  Their prices are R441.67, R2,900.00 and R15,483.33. Rates below the published
+  starting price prompt a review. All task times are assumptions pending pilot data.
+- Applied 359 migrations locally in PGlite, including 20261212190000. The new
+  admin_dfy_quotes.sql suite passed for verified admins, owners, lower assurance,
+  denied updates and spoofed authorship. No production migration or deployment.
+- Local tests passed 1,480/1,480, plus TypeScript, scoped ESLint, design, dash,
+  translation coverage and parity. Next built all four routes with placeholder public
+  settings and an existing route-planner ref warning. Chromium exercised the editor
+  with a simulated save, checked 390px width and downloaded the three example PDFs
+  offline. Authenticated saving and download against hosted Supabase remain untested.
