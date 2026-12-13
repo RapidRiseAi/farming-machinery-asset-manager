@@ -44,7 +44,7 @@ import {
 const options = {
   fleet: 0,
   setup: 3,
-  paper: 3,
+  paper: 4,
   maintenance: 3,
   jobs: 3,
   quotes: 3,
@@ -56,17 +56,13 @@ const options = {
   report: 4,
   visit: 2,
 };
-const hints: Partial<Record<Question, string>> = {
-  setup: "setupTip",
-  drivers: "staffTip",
-  paper: "paperTip",
-  jobs: "jobTip",
-  visit: "travelTip",
-};
+
 const stages = ["start", "work", "support", "review"];
 type Props = {
   prices: PriceList;
   openBook: ReactNode;
+  addCustom: ReactNode;
+  customActions: (line: QuoteDraft["lines"][number]) => ReactNode;
   q: QuoteDraft;
   r: QuoteCalculation;
   locale: Lang;
@@ -84,6 +80,8 @@ type Props = {
 export function CallGuide({
   prices,
   openBook,
+  addCustom,
+  customActions,
   q,
   r,
   locale,
@@ -103,7 +101,8 @@ export function CallGuide({
   const id = useId(),
     top = useRef<HTMLDivElement>(null);
   const tr = (k: string) => t("dfy.call." + k, locale);
-  const topic = (k: Question) => tr("questions." + k + ".short");
+  const topic = (k: Question | "custom") =>
+    k === "custom" ? tr("custom") : tr("questions." + k + ".short");
   const summary = r.standard.grossCents;
   const unresolved = questions.filter((k) => missing(q, k));
   const unanswered = unresolved.filter(
@@ -164,8 +163,12 @@ export function CallGuide({
     setError(false);
     go(0);
   }
-  const group = (k: Question) => r.lines.filter((l) => groupFor(l) === k);
-  function groupPrice(k: Question) {
+  const groups = [...questions, "custom"] as const;
+  const group = (k: Question | "custom") =>
+    r.lines.filter(
+      (l) => (l.service === "custom" ? "custom" : groupFor(l)) === k,
+    );
+  function groupPrice(k: Question | "custom") {
     const rows = group(k);
     const sum = (once: boolean) =>
       rows.filter((l) => l.oneOff === once).reduce((s, l) => s + l.cents, 0) +
@@ -216,11 +219,9 @@ export function CallGuide({
                 {groupPrice(k)}
               </span>
             </div>
-            {(k === "fleet" || hints[k]) && (
-              <p className="mt-1 text-sm text-ink-muted">
-                {tr(k === "fleet" ? "questions.fleet.hint" : hints[k]!)}
-              </p>
-            )}
+            <p className="mt-1 text-sm text-ink-muted">
+              {tr("questions." + k + ".hint")}
+            </p>
             {k !== "fleet" && (
               <div
                 role="group"
@@ -361,23 +362,30 @@ export function CallGuide({
       <Card>
         <h2 className="text-lg font-bold">{tr("included")}</h2>
         <p className="mt-1 text-sm text-ink-muted">{tr("reviewTip")}</p>
-        {questions
+        {groups
           .filter((k) => group(k).length)
           .map((k) => (
             <div key={k} className="mt-4 border-t border-edge-mid pt-3">
               <div className="flex items-center justify-between">
                 <h3 className="font-bold text-brand-ink">{topic(k)}</h3>
-                <Button variant="ghost" size="sm" onClick={() => jump(k)}>
-                  {tr("editAnswer")}
-                </Button>
+                {k === "custom" ? (
+                  addCustom
+                ) : (
+                  <Button variant="ghost" size="sm" onClick={() => jump(k)}>
+                    {tr("editAnswer")}
+                  </Button>
+                )}
               </div>
               {group(k).map((l) => (
                 <div
                   key={l.id}
                   className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm"
                 >
-                  <div className="min-w-0 flex-[1_1_205px]">
+                  <div className="min-w-0 flex-[1_1_205px] break-words">
                     {l.title}
+                    {l.service === "custom" && l.scope && (
+                      <p className="text-sm text-ink-muted">{l.scope}</p>
+                    )}
                     <div className="text-xs text-ink-muted">
                       {lineDetail(l, q, locale)}
                     </div>
@@ -388,6 +396,7 @@ export function CallGuide({
                       {l.oneOff ? tr("once") : tr("perMonth")}
                     </p>
                   </div>
+                  {k === "custom" && customActions(l)}
                   <PriceEditor
                     title={l.title}
                     locale={locale}
@@ -504,6 +513,7 @@ export function CallGuide({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="max-w-xl text-sm text-ink-muted">{tr("lead")}</p>
         <div className="flex flex-wrap gap-1">
+          {addCustom}
           {openBook}
           {portable}
           <Button size="sm" variant="ghost" onClick={advanced}>
@@ -644,13 +654,13 @@ export function CallGuide({
                 {!q.lines.length ? (
                   <p className="text-sm text-ink-muted">{tr("empty")}</p>
                 ) : (
-                  questions
+                  groups
                     .filter((k) => groupPrice(k))
                     .map((k) => (
                       <button
                         type="button"
                         className="flex w-full justify-between gap-2 rounded-lg px-1 py-2 text-left text-sm hover:bg-surface-hover"
-                        onClick={() => jump(k)}
+                        onClick={() => (k === "custom" ? go(3) : jump(k))}
                         key={k}
                       >
                         <span>{topic(k)}</span>

@@ -2,7 +2,12 @@
 
 import { CallGuide } from "./call-guide";
 import { startCall } from "@/lib/dfy-quotes/call";
-import { PriceEditor, ServicePrices, defaultPrice } from "./service-prices";
+import {
+  PriceFields,
+  PriceEditor,
+  ServicePrices,
+  defaultPrice,
+} from "./service-prices";
 import {
   priceNewQuote,
   withPrice,
@@ -28,6 +33,7 @@ import {
   BASIS,
   CATEGORIES,
   FREQUENCIES,
+  frequencyFactor,
   calculateQuote,
   parseQuote,
   blankQuote,
@@ -231,6 +237,112 @@ function QuantityFields({ line, locale }: { line: QuoteLine; locale: Lang }) {
         <input type="hidden" name="quantity" value={line.quantity} />
       )}
     </>
+  );
+}
+function CustomFields({
+  locale,
+  q,
+  apply,
+}: {
+  locale: Lang;
+  q: QuoteDraft;
+  apply: (next: QuoteDraft) => void;
+}) {
+  const [title, setTitle] = useState(""),
+    [scope, setScope] = useState(""),
+    [qty, setQty] = useState("1");
+  const [frequency, setFrequency] = useState<QuoteLine["frequency"]>("monthly");
+  const quantity = Number(qty.replace(",", "."));
+  const valid = Number.isFinite(quantity) && quantity > 0 && quantity <= 100000;
+  return (
+    <div className="space-y-3">
+      <label className="block text-sm font-semibold">
+        {t("dfy.titleField", locale)}
+        <Input
+          name="customTitle"
+          className="mt-1"
+          placeholder={t("dfy.call.example", locale)}
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          maxLength={160}
+        />
+      </label>
+      <label className="block text-sm font-semibold">
+        {t("dfy.call.scope", locale)}
+        <Textarea
+          className="mt-1"
+          name="customScope"
+          rows={2}
+          value={scope}
+          onChange={(e) => setScope(e.target.value)}
+          maxLength={1500}
+        />
+      </label>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <label className="block text-sm font-semibold">
+          {t("dfy.call.qty", locale)}
+          <Input
+            className="mt-1"
+            name="customQuantity"
+            inputMode="decimal"
+            value={qty}
+            invalid={!valid}
+            onChange={(e) => setQty(e.target.value)}
+          />
+        </label>
+        <SelectField
+          name="customFrequency"
+          label={t("dfy.frequency", locale)}
+          value={frequency}
+          onSelect={(v) => setFrequency(v as QuoteLine["frequency"])}
+          options={FREQUENCIES.map((k) => [
+            k,
+            t("dfy.frequencies." + k, locale),
+          ])}
+        />
+      </div>
+      {!valid && (
+        <p role="alert" className="text-sm text-status-overdue">
+          {t("dfy.call.customError", locale)}
+        </p>
+      )}
+      <PriceFields
+        adding
+        ready={!!title.trim() && valid}
+        locale={locale}
+        initial={{ minutes: 15 }}
+        reset={{ minutes: 15 }}
+        line={{
+          id: "custom",
+          humanPercent: 100,
+          oneOff: frequency === "once",
+          occurrences: valid
+            ? quantity * frequencyFactor(frequency, q.workingDays)
+            : 0,
+        }}
+        apply={(price) =>
+          apply({
+            ...q,
+            lines: [
+              ...q.lines,
+              {
+                id: crypto.randomUUID(),
+                service: "custom",
+                category: "systems",
+                title,
+                scope,
+                basis: "manual",
+                quantity,
+                frequency,
+                repeats: 1,
+                humanPercent: 100,
+                ...price,
+              },
+            ],
+          })
+        }
+      />
+    </div>
   );
 }
 function LineEditor({
@@ -683,27 +795,18 @@ export function QuoteBuilder({
       setMessage(t("dfy.error", locale));
     }
   }
-  function addCustom() {
-    apply({
-      ...q,
-      lines: [
-        ...q.lines,
-        {
-          id: crypto.randomUUID(),
-          service: "custom",
-          category: "systems",
-          title: t("dfy.custom", locale),
-          scope: "",
-          basis: "manual",
-          quantity: 1,
-          frequency: "monthly",
-          repeats: 1,
-          minutes: 0,
-          humanPercent: 100,
-        },
-      ],
-    });
-  }
+  const addCustom = (
+    <DialogForm
+      trigger={t("dfy.call.add", locale)}
+      triggerSize="sm"
+      triggerVariant="secondary"
+      title={t("dfy.call.add", locale)}
+      description={t("dfy.call.customHelp", locale)}
+      closeLabel={t("dfy.close", locale)}
+    >
+      <CustomFields q={q} locale={locale} apply={apply} />
+    </DialogForm>
+  );
   function saveCheck(event: FormEvent<HTMLFormElement>) {
     if (!q.customer.trim()) {
       event.preventDefault();
@@ -927,13 +1030,7 @@ export function QuoteBuilder({
             onAdd={addService}
           />
         </DialogForm>
-        <Button
-          variant="secondary"
-          disabled={q.lines.length >= 160}
-          onClick={addCustom}
-        >
-          {t("dfy.custom", locale)}
-        </Button>
+        {addCustom}
       </div>
       <p className="text-sm text-sand-600">{t("dfy.assumptions", locale)}</p>
       {warnings.map((w) => (
@@ -1111,6 +1208,30 @@ export function QuoteBuilder({
         />
       ) : inCall ? (
         <CallGuide
+          addCustom={addCustom}
+          customActions={(row) => (
+            <>
+              <LineEditor
+                locale={locale}
+                line={row}
+                onChange={(line) =>
+                  apply({
+                    ...q,
+                    lines: q.lines.map((l) => (l.id === line.id ? line : l)),
+                  })
+                }
+              />
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() =>
+                  apply({ ...q, lines: q.lines.filter((l) => l.id !== row.id) })
+                }
+              >
+                {t("dfy.remove", locale)}
+              </Button>
+            </>
+          )}
           prices={prices}
           openBook={openBook}
           q={q}

@@ -24,6 +24,8 @@ test("13 call prompts cover every service with a review group", () => {
     for (const lang of ["en", "af"] as const) {
       const k = "dfy.call.questions." + key + ".ask";
       assert.notEqual(t(k, lang), k);
+      const hint = "dfy.call.questions." + key + ".hint";
+      assert.notEqual(t(hint, lang), hint);
     }
 });
 test("all three guided examples reconcile and round trip", () => {
@@ -96,4 +98,30 @@ test("changing a visit to remote removes the mileage charge", () => {
   q = change(q, answer(q, "visit", 0));
   assert.equal(q.monthlyKm, 0);
   assert.equal(calculateQuote(q).monthlyMinutes, 19);
+});
+
+test("switching to readings only never bills old paperwork or removes custom work", () => {
+  let q = startCall("small", "en");
+  q.lines.push({
+    ...q.lines[0],
+    service: "custom",
+    id: "manual-1",
+    basis: "manual",
+    quantity: 1,
+    title: "Collect logbook",
+    frequency: "once",
+    minutes: 30,
+    pricing: { mode: "hour", cents: 40000 },
+  });
+  q = change(q, answer(q, "paper", 3));
+  assert.ok(missing(q, "paper"));
+  q = change(q, updateCount(q, "readings", 6));
+  assert.equal(missing(q, "paper"), false);
+  const r = calculateQuote(q);
+  assert.equal(r.lines.find((l) => l.service === "meter_capture")?.units, 6);
+  assert.ok(!r.lines.some((l) => l.service === "document_file"));
+  assert.equal(r.setupLabourCents, 20000);
+  q = change(q, answer(q, "paper", 1));
+  assert.ok(!q.lines.some((l) => l.service === "meter_capture"));
+  assert.equal(q.lines.filter((l) => l.service === "custom").length, 1);
 });

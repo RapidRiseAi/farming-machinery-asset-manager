@@ -7349,3 +7349,21 @@ guides for the rest plus the test logins (four emails sent through Resend, all d
 - 1,491 tests passed locally, plus typecheck, scoped ESLint, translation, design
   and dash checks. The final on-site time precedence change was checked with
   the 25 pricing tests and both browser flows. No hosted release or live DB change.
+
+## 13 December 2026 | Call prompts, custom work and branded customer quotes
+
+- Rewrote the 13 prompts and added examples in English and Afrikaans. The
+  paperwork choices now cover documents, meter readings or both.
+- Added a custom item form in the guided and detailed editors with volume,
+  frequency, scope, minutes and hourly, unit or fixed pricing. The review
+  groups this work separately and supports edits and removal.
+- Rendered branded A4 quotes with the Fleetwise mark, itemised work, travel,
+  one-off and recurring prices and service terms. Verified that private
+  call notes are absent from the PDF text. Reviewed English and Afrikaans
+  pages visually, including a two-page MAX example.
+- Chromium desktop and 390px checks covered draft reload, editing, rate
+  limits, removal and PDF download. Two 30-minute items at R400/h added
+  R400 once to R575/month including 40 km, giving R975 for month one.
+- 1,494 tests passed, including 28 quote tests. TypeScript, scoped ESLint,
+  design, translation and dash checks passed. Rebuilt the portable calculator,
+  call sheet and examples locally. No hosted release or database changes.

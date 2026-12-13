@@ -29,10 +29,23 @@ type FieldsProps = {
   locale: Lang;
   initial: ServicePrice;
   reset: ServicePrice;
-  line?: QuoteCalculation["lines"][number];
+  line?: Pick<
+    QuoteCalculation["lines"][number],
+    "id" | "occurrences" | "humanPercent" | "oneOff"
+  >;
+  adding?: boolean;
+  ready?: boolean;
   apply: (value: ServicePrice) => void;
 };
-function PriceFields({ locale, initial, reset, line, apply }: FieldsProps) {
+export function PriceFields({
+  locale,
+  initial,
+  reset,
+  line,
+  apply,
+  adding,
+  ready = true,
+}: FieldsProps) {
   const tr = (key: string) => t("dfy.prices." + key, locale);
   const { close } = useDialogForm();
   const [minutes, setMinutes] = useState(String(initial.minutes));
@@ -45,7 +58,7 @@ function PriceFields({ locale, initial, reset, line, apply }: FieldsProps) {
   const validTime =
     minutes.trim() !== "" &&
     Number.isFinite(mins) &&
-    mins >= 0 &&
+    (adding ? mins > 0 : mins >= 0) &&
     mins <= (!line || line.id === "call-site_visit" ? 1440 : 10080);
   const time = validTime ? mins : 0;
   const occurrences = line?.occurrences ?? 1;
@@ -172,14 +185,16 @@ function PriceFields({ locale, initial, reset, line, apply }: FieldsProps) {
         </p>
       )}
       <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="ghost" onClick={() => save(reset)}>
-          {tr("reset")}
-        </Button>
+        {!adding && (
+          <Button variant="ghost" onClick={() => save(reset)}>
+            {tr("reset")}
+          </Button>
+        )}
         <Button variant="secondary" onClick={close}>
           {t("dfy.cancel", locale)}
         </Button>
         <Button
-          disabled={!validMoney || !validTime}
+          disabled={!ready || !validMoney || !validTime}
           onClick={() =>
             save({
               minutes: mins,
@@ -190,7 +205,7 @@ function PriceFields({ locale, initial, reset, line, apply }: FieldsProps) {
             })
           }
         >
-          {tr(line ? "apply" : "save")}
+          {adding ? t("dfy.call.add", locale) : tr(line ? "apply" : "save")}
         </Button>
       </div>
     </div>

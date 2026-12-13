@@ -10340,8 +10340,8 @@
         "equipment": "Ander toerusting",
         "trailers": "Sleepwaens en implemente",
         "sites": "Persele",
-        "documents": "Dokumente per maand",
-        "readings": "Lesings per maand",
+        "documents": "Dokumente om te liasseer / maand",
+        "readings": "Km- of uurlesings / maand",
         "bookings": "Besprekings per maand",
         "jobs": "Werke per maand",
         "quotes": "Versoeke per maand",
@@ -10358,11 +10358,6 @@
         "visit": "Werkminute per perseel",
         "monthlyKm": "Totale retoerkilometer per maand, alle persele"
       },
-      "staffTip": "Geen selfone nie? Kies een weeklikse oproep van vyf minute per perseel aan die toesighouer.",
-      "jobTip": "Opvolg sluit oopmaak, een opvolg en afsluiting in. Bestuur sluit ook koste en goedkeuring in.",
-      "travelTip": "Tel slegs werktyd op die perseel. Vul die volle maandelikse retoerafstand een keer in. 20 km elke rigting is 40 km of R200.",
-      "paperTip": "Tel strokies of foto’s wat jy ontvang. Laat fakture uit wat reeds vasgelê is.",
-      "setupTip": "Opstel is eenmalig. Kwoteer vir invoer nadat jy ’n voorbeeldlêer nagegaan het.",
       "estimate": "Tot R500 per uur vir die span. Reis teen R5/km.",
       "open": "Moet bevestig word",
       "fill": "Laat onbeantwoorde dienste uit",
@@ -10385,7 +10380,7 @@
       "handoff": "Jou veranderings is ingesluit. Gaan die betrokke items weer na as jy ’n antwoord verander.",
       "exampleNote": "Voorbeeldantwoorde is ingevul. Bevestig dit met die kliënt.",
       "monthly": "Maand",
-      "once": "Eenmalige opstel",
+      "once": "Eenmalige werk",
       "first": "Eerste maand",
       "editAnswer": "Verander",
       "recheck": "Gaan hierdie getalle na voor jy die kwotasie uitreik.",
@@ -10393,101 +10388,120 @@
       "questions": {
         "fleet": {
           "short": "Vloot",
-          "ask": "Hoeveel voertuie, masjiene en persele het julle?",
-          "hint": "Gebruik die totaal vir alle persele. Tel elke bate een keer."
+          "ask": "Watter voertuie en masjiene moet ons bestuur, en op hoeveel terreine?",
+          "hint": "Tel elke bate een keer. ’n Bakkie, trekker en sleepwa by dieselfde depot is drie bates op een terrein."
         },
         "setup": {
           "short": "Opstel",
-          "ask": "Het julle reeds ’n lys van al die masjiene en voertuie?",
+          "ask": "Is julle vlootlys gereed, in ’n sigblad of nog op papier?",
           "a0": "Gereed",
           "a1": "Voer een lêer in",
-          "a2": "Stel die lys op"
+          "a2": "Stel die lys op",
+          "hint": "Kyk vir ’n registrasie- of reeksnommer, fabrikaat, model en laaste diens per bate. Kontroleer ’n voorbeeld voor jy ’n invoer kwoteer. Rekords uit papierwerk is eenmalige werk."
         },
         "paper": {
           "short": "Papierwerk",
-          "ask": "Watter papierwerk moet ons elke maand vaslê?",
+          "ask": "Moet ons diensrekords liasseer, kilometer- of enjinurelesings invoer, of albei doen?",
           "a0": "Kliënt doen dit",
-          "a1": "Liasseer dokumente",
-          "a2": "Dokumente en lesings"
+          "a1": "Net dokumente",
+          "a2": "Dokumente en lesings",
+          "hint": "Dokumente sluit werkkaarte, diensfakture en lisensieskywe op papier of foto’s in. Lesings is kilometers op die afstandmeter of ure op die uurmeter. Drie trekkers se ure twee keer per maand gee ses lesings. Tel net ons werk.",
+          "a3": "Net lesings"
         },
         "maintenance": {
           "short": "Dienste",
-          "ask": "Wie hou die diensdatums dop en reël besprekings?",
+          "ask": "Moet ons kyk wanneer dienste nodig is en dit by die werkswinkel bespreek?",
           "a0": "Kliënt doen dit",
           "a1": "Hou datums dop",
-          "a2": "Datums en besprekings"
+          "a2": "Datums en besprekings",
+          "hint": "Ons kyk na komende en agterstallige dienste. Tel die werkswinkelbesprekings wat ons in ’n gewone maand moet maak."
         },
         "jobs": {
           "short": "Herstelwerk",
-          "ask": "Hoeveel van die administrasie moet ons met herstelwerk oorneem?",
+          "ask": "Wie volg by die werktuigkundige op wanneer ’n voertuig breek?",
           "a0": "Geen",
           "a1": "Volg werk op",
-          "a2": "Bestuur werkkaarte"
+          "a2": "Bestuur werkkaarte",
+          "hint": "Tel herstelwerk per maand. Ons open die werkkaart, volg een keer op en sluit dit af. Volle bestuur sluit ook die koste en ’n versoek om jou goedkeuring in."
         },
         "quotes": {
           "short": "Verskaffers",
-          "ask": "Moet ons kwotasies vir onderdele of herstelwerk aanvra?",
+          "ask": "Moet ons pryse vir herstelwerk of onderdele aanvra en antwoorde opvolg?",
           "a0": "Kliënt doen dit",
           "a1": "Vra aan",
-          "a2": "Vra aan en volg op"
+          "a2": "Vra aan en volg op",
+          "hint": "Tel elke verskaffer wat ons kontak. Een herstelwerk by drie werkswinkels beteken drie versoeke. Ons volg een keer per versoek op."
         },
         "drivers": {
           "short": "Personeel",
-          "ask": "Hoe moet ons by die mense wat die voertuie gebruik opvolg?",
+          "ask": "Moet ons die toesighouer of bestuurders bel, of voertuigkontrolelyste nagaan?",
           "a0": "Geen opvolg",
           "a1": "Toesighouer weekliks",
           "a2": "Bestuurders maandeliks",
           "a3": "Gaan inspeksies na",
-          "a4": "Maandelikse oproepe en inspeksies"
+          "a4": "Maandelikse oproepe en inspeksies",
+          "hint": "Sonder selfone kan ons elke terrein se toesighouer weekliks bel. Anders tel jy bestuurders vir maandelikse oproepe en voltooide kontrolelyste soos inspeksies voor ritte."
         },
         "trips": {
           "short": "Ritte",
-          "ask": "Hoeveel hulp het julle met ritte nodig?",
+          "ask": "Moet ons roetes beplan, ritte aan bestuurders toewys of albei doen?",
           "a0": "Geen",
           "a1": "Beplan roetes",
           "a2": "Skeduleer en stuur uit",
-          "a3": "Albei"
+          "a3": "Albei",
+          "hint": "’n Roete is ’n plan van stilhouplekke. ’n Rit is een geskeduleerde reis. Dieselfde roete op tien verskillende dae beteken een plan en tien ritte. Tel latere wysigings apart."
         },
         "fuel": {
           "short": "Brandstof",
-          "ask": "Wie teken diesel of petrol aan en gaan die totale na?",
+          "ask": "Teken julle reeds elke volmaak aan, of moet ons dit invoer en die totale nagaan?",
           "a0": "Kliënt doen dit",
           "a1": "Gaan totale na",
-          "a2": "Teken aan en kontroleer"
+          "a2": "Teken aan en kontroleer",
+          "hint": "Tel die tenks of brandstofrekeninge wat ons nagaan. As ons die strokies invoer, tel elke volmaak net hier. Tel dit ook as ’n dokument slegs as ons ’n afskrif liasseer."
         },
         "stock": {
           "short": "Onderdele",
-          "ask": "Moet ons kyk watter voorrade en onderdele min raak?",
+          "ask": "Moet ons lae voorraad uitwys en inkomende en uitgaande onderdele aanteken?",
           "a0": "Nee",
           "a1": "Gaan tekorte na",
-          "a2": "Teken ook verbruik aan"
+          "a2": "Teken ook verbruik aan",
+          "hint": "Tel verskillende items soos filters, bande en olie. Tien identiese filters wat saam inkom, is een inskrywing. Twee wat later uitgaan, is nog een. Fisiese tellings is apart."
         },
         "finance": {
           "short": "Koste",
-          "ask": "Wat moet ons voor maandeinde nagaan?",
+          "ask": "Moet ons fakture teen goedgekeurde werk nagaan of koste met jou begroting vergelyk?",
           "a0": "Niks",
           "a1": "Fakture",
           "a2": "Uitgawes teen begroting",
-          "a3": "Albei"
+          "a3": "Albei",
+          "hint": "Tel die fakture wat ons elke maand moet nagaan. Om ’n afskrif te liasseer is apart. Ons vergelyk werklike vlootuitgawes met jou begroting."
         },
         "report": {
           "short": "Terugvoer",
-          "ask": "Hoe moet ons jou op hoogte hou?",
+          "ask": "Verkies jy toegang tot die toepassing, ’n maandelikse oproep of ’n geskrewe verslag?",
           "a0": "Net die toepassing",
           "a1": "Maandelikse oproep",
           "a2": "Maandverslag",
-          "a3": "Verslag en weeklys"
+          "a3": "Verslag en weeklys",
+          "hint": "Toegang tot die toepassing is ingesluit. Kies die maandverslag met ’n weeklys vir gereelde nuus oor uitstaande werk."
         },
         "visit": {
           "short": "Besoeke",
-          "ask": "Moet ons een keer per maand kom om sake met jou deur te gaan?",
+          "ask": "Moet ons elke terrein maandeliks besoek om rekords te kry of oop werk te bespreek?",
           "a0": "Net afstandsdiens",
           "a1": "Besoek elke perseel",
-          "hint": "Tel slegs werktyd op die perseel. Vul die volle maandelikse retoerafstand een keer in. 20 km elke rigting is 40 km of R200."
+          "hint": "Vul werkminute per terrein in sonder rytyd. Tel alle heen-en-terugkilometers een keer. ’n Terrein 20 km ver beteken 40 km teen R5/km, dus R200."
         }
       },
       "countHelp": "Gebruik ’n gewone maand. Tel slegs werk wat Fleetwise oorneem.",
-      "approx": "Geskatte tyd"
+      "approx": "Geskatte tyd",
+      "custom": "Pasgemaakte werk",
+      "add": "Voeg eie item by",
+      "example": "Bv. Haal papierregisters by die depot",
+      "scope": "Wat kry die kliënt? (opsioneel)",
+      "qty": "Aantal per tydperk",
+      "customHelp": "Voeg ekstra werk vir hierdie kwotasie by. Die kliënt sien die naam en beskrywing.",
+      "customError": "Vul ’n naam, aantal en minute groter as nul in."
     },
     "travelTitle": "Reisafstand",
     "travelPolicy": "Reis kos R5/km vir die volle retoerafstand oor alle persele. Reistyd is gratis. Ons hef arbeid net vir werk wat verrig word.",
@@ -10529,6 +10543,30 @@
       "over": "Bo die perk van R500 per uur. Verlaag die prys of gaan die werklike tyd na.",
       "limited": "Die werklading het verander. Sommige pryse is tot R500 per uur beperk. Gaan die betrokke dienste na.",
       "noMatches": "Geen dienste pas nie. Probeer ’n ander soektog."
+    },
+    "sheet": {
+      "prepared": "Opgestel vir",
+      "issued": "Uitgereik",
+      "ref": "Verwysing",
+      "first": "Eerste maand",
+      "normal": "Gewone maandbedrag",
+      "once": "Eenmalige werk",
+      "monthly": "Maandelikse dienste",
+      "time": "Werktyd",
+      "next": "Volgende stap",
+      "terms": "Diensvoorwaardes",
+      "app": "Toegang tot Fleetwise",
+      "page": "Bladsy",
+      "continued": "vervolg",
+      "intro": "Aanvangsprys per maand",
+      "billing": "Koste en reis",
+      "assets": "Bates",
+      "sites": "Terreine",
+      "saving": "Afslag op arbeid",
+      "perMonth": "per maand",
+      "net": "Voor BTW",
+      "total": "Totaal",
+      "vat": "BTW ingesluit"
     }
   }
 }

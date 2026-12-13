@@ -91,7 +91,11 @@ export function fields(key: Question, v: number): CountKey[] {
   if (v <= 0) return [];
   switch (key) {
     case "paper":
-      return v === 1 ? ["documents"] : ["documents", "readings"];
+      return v === 1
+        ? ["documents"]
+        : v === 3
+          ? ["readings"]
+          : ["documents", "readings"];
     case "maintenance":
       return v === 2 ? ["bookings"] : [];
     case "jobs":
@@ -129,8 +133,7 @@ export function missing(q: QuoteDraft, key: Question): boolean {
   if (key === "fleet")
     return !unitsFor(q, { basis: "assets", quantity: 0 }) || !q.workload.sites;
   if (v <= 0) return v < 0;
-  if (key === "paper" && v === 2)
-    return !(count(q, "documents") || count(q, "readings"));
+
   return fields(key, v).some(
     (k) => k !== "changes" && k !== "monthlyKm" && count(q, k) === 0,
   );
@@ -197,8 +200,9 @@ export function recommendations(q: QuoteDraft, locale: Lang): QuoteLine[] {
       "trailer_setup",
     ])
       add(id);
-  if (n("paper") > 0) add("document_file");
-  if (n("paper") === 2) add("meter_capture", { quantity: a.readings });
+  if ([1, 2].includes(n("paper"))) add("document_file");
+  if ([2, 3].includes(n("paper")))
+    add("meter_capture", { quantity: a.readings });
   if (n("maintenance") > 0) {
     add("due_review");
   }
