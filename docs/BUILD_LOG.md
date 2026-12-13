@@ -7308,3 +7308,14 @@ guides for the rest plus the test logins (four emails sent through Resend, all d
   settings and an existing route-planner ref warning. Chromium exercised the editor
   with a simulated save, checked 390px width and downloaded the three example PDFs
   offline. Authenticated saving and download against hosted Supabase remain untested.
+
+## 13 December 2026 | Guided Done-for-You calls
+
+- New quotes start with 13 questions, conditional volumes and a live staff-time estimate.
+  The review groups all 96 services, with advanced edits available. Answers and private notes
+  use optional fields in the existing quote JSON. No additional SQL changes.
+- Local suite 1,485 passed. TypeScript, targeted ESLint, both translation checks,
+  design lint and dash sweep passed. Tested the standalone build in Chromium with no
+  HTTP requests, including blank and example quotes, customer PDF downloads, saving
+  and reopening a draft and all four steps at 390px. Smallholding plus one weekly
+  supervisor call measured R622.22. No hosted release or live account testing.

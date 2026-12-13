@@ -10321,6 +10321,186 @@
     "duplicate": "Duplicate",
     "floorWarning": "Below the published starting price of R2 500 per month or R170 per vehicle. Confirm a limited pilot or an agreed exception before sharing.",
     "pilot": "The owner supplies readings and sends photos of the paperwork. We review what is due, file the agreed records and flag the next actions for the owner.",
-    "internal": "Estimating notes"
+    "internal": "Estimating notes",
+    "call": {
+      "title": "Quote on a call",
+      "lead": "Ask the questions as written. Pick the closest answer and adjust the counts. Only selected work is priced.",
+      "start": "Fleet & records",
+      "work": "Daily work",
+      "support": "Support",
+      "review": "Review quote",
+      "advanced": "Detailed editor",
+      "back": "Back to call",
+      "next": "Continue",
+      "previous": "Back",
+      "live": "Monthly estimate",
+      "answered": "of 13 answered",
+      "restart": "New call",
+      "examples": "Quick start",
+      "reset": "Replace the current quote and its edits? Save a copy first if you need it.",
+      "blank": "Start fresh",
+      "name": "Customer or business name",
+      "foreman": "Weekly call with site supervisor",
+      "included": "Included",
+      "excluded": "Outside scope",
+      "skip": "Unanswered",
+      "off": "No extra work",
+      "check": "Confirm the volume to include this work.",
+      "minute": "min",
+      "counts": {
+        "light": "Cars and bakkies",
+        "heavy": "Tractors and trucks",
+        "equipment": "Other equipment",
+        "trailers": "Trailers and implements",
+        "sites": "Sites",
+        "documents": "Documents / month",
+        "readings": "Readings / month",
+        "bookings": "Bookings / month",
+        "jobs": "Jobs / month",
+        "quotes": "Requests / month",
+        "drivers": "Drivers to call / month",
+        "checks": "Checks to review / month",
+        "routes": "Routes / month",
+        "changes": "Route changes / month",
+        "trips": "Trips / month",
+        "fuel": "Fuel entries / month",
+        "tanks": "Tanks or accounts",
+        "stock": "Different stock items",
+        "movements": "Stock entries / month",
+        "invoices": "Invoices / month",
+        "visit": "Minutes on site",
+        "travel": "Return travel in minutes"
+      },
+      "staffTip": "No employee phones? Choose the weekly supervisor call for one five-minute call per site.",
+      "jobTip": "Tracking covers opening, one follow-up and closure. Managed jobs also include cost entry and approval.",
+      "travelTip": "Use the return time for one person per site. Add distance charges separately in the detailed editor.",
+      "paperTip": "Count paper slips or photos you receive. Leave out invoices already captured elsewhere.",
+      "setupTip": "Setup is charged once. Only quote an import after checking a sample file.",
+      "estimate": "Starting estimates at R500 per staff-hour. Check time, travel and service limits before you share.",
+      "open": "Needs confirmation",
+      "fill": "Leave unanswered services out",
+      "more": "Other services",
+      "show": "Show all 96 service decisions",
+      "edit": "Adjust quantities or add work",
+      "notes": "Call notes for your team only",
+      "details": "Quote details",
+      "reviewTip": "Check the work below. Change an answer to update its services. Use the detailed editor for special requests.",
+      "empty": "Choose a service or load an example to see a price.",
+      "emptyReview": "Enter the customer name and include at least one priced item.",
+      "excludedTip": "Unanswered items carry no charge. Confirm them or leave them out before issuing a quote.",
+      "yes": "Yes",
+      "no": "No",
+      "perMonth": "per month",
+      "customerPreview": "See customer version",
+      "tax": "Check VAT and discounts",
+      "prices": "Price summary",
+      "visitZero": "Travel time is set to zero. Confirm the site is local or add travel time.",
+      "handoff": "Your detailed changes are included. If you change an answer, check the affected items again.",
+      "exampleNote": "Example answers are filled in. Confirm them with the customer.",
+      "monthly": "Month",
+      "once": "One-off setup",
+      "first": "First month",
+      "editAnswer": "Change",
+      "recheck": "Check these quantities before issuing the quote.",
+      "zero": "Exclude the area or supply its missing quantities.",
+      "questions": {
+        "fleet": {
+          "short": "Fleet",
+          "ask": "How many vehicles, machines and sites do you have?",
+          "hint": "Enter totals across all sites. Count each item once."
+        },
+        "setup": {
+          "short": "Setup",
+          "ask": "Do you already have a list of all your machines and vehicles?",
+          "a0": "Ready to use",
+          "a1": "Import one file",
+          "a2": "Build from scratch"
+        },
+        "paper": {
+          "short": "Paperwork",
+          "ask": "What paperwork would you like us to capture each month?",
+          "a0": "Client handles it",
+          "a1": "File documents",
+          "a2": "Papers and readings"
+        },
+        "maintenance": {
+          "short": "Servicing",
+          "ask": "Who keeps track of service dates and books the work?",
+          "a0": "Client handles it",
+          "a1": "Track due dates",
+          "a2": "Track and book"
+        },
+        "jobs": {
+          "short": "Repairs",
+          "ask": "When something breaks, how much of the repair admin should we take over?",
+          "a0": "None",
+          "a1": "Track jobs",
+          "a2": "Manage job cards"
+        },
+        "quotes": {
+          "short": "Suppliers",
+          "ask": "Would you like us to get repair or parts quotes for you?",
+          "a0": "Client handles it",
+          "a1": "Request quotes",
+          "a2": "Request and chase"
+        },
+        "drivers": {
+          "short": "Staff",
+          "ask": "How should we get updates from the people using the vehicles?",
+          "a0": "No follow-up",
+          "a1": "Supervisor weekly",
+          "a2": "Drivers monthly",
+          "a3": "Review checks",
+          "a4": "Monthly calls and checks"
+        },
+        "trips": {
+          "short": "Trips",
+          "ask": "How much help do you need organising trips?",
+          "a0": "None",
+          "a1": "Plan routes",
+          "a2": "Schedule and dispatch",
+          "a3": "Both"
+        },
+        "fuel": {
+          "short": "Fuel",
+          "ask": "Who records diesel or petrol and checks the totals?",
+          "a0": "Client handles it",
+          "a1": "Check totals",
+          "a2": "Capture and check"
+        },
+        "stock": {
+          "short": "Parts",
+          "ask": "Should we keep an eye on parts and supplies running low?",
+          "a0": "No",
+          "a1": "Review shortages",
+          "a2": "Also log stock use"
+        },
+        "finance": {
+          "short": "Costs",
+          "ask": "What would you like checked before month end?",
+          "a0": "Nothing",
+          "a1": "Invoices",
+          "a2": "Spending vs budget",
+          "a3": "Both"
+        },
+        "report": {
+          "short": "Updates",
+          "ask": "How would you like us to keep you informed?",
+          "a0": "App only",
+          "a1": "Monthly call",
+          "a2": "Monthly report",
+          "a3": "Report and weekly list"
+        },
+        "visit": {
+          "short": "Site visits",
+          "ask": "Should we come out once a month to go through things with you?",
+          "a0": "Remote only",
+          "a1": "Visit each site",
+          "hint": "Travel time is billed at R500/h. Enter total travel there and back per site."
+        }
+      },
+      "countHelp": "Use a typical month. Count only work handed to Fleetwise.",
+      "approx": "Estimated time"
+    }
   }
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { CallGuide } from "./call-guide";
+import { startCall } from "@/lib/dfy-quotes/call";
 import Link from "next/link";
 import {
   useActionState,
@@ -590,20 +592,37 @@ export function QuoteBuilder({
   savedId,
   savedNotice = false,
   failed = false,
+  portable,
 }: {
   locale: Lang;
   initial: QuoteDraft;
   savedId?: string;
   savedNotice?: boolean;
   failed?: boolean;
+  portable?: (q: QuoteDraft) => ReactNode;
 }) {
-  const [q, setQ] = useState(initial),
+  const [q, setQ] = useState(() =>
+      !savedId &&
+      !initial.call &&
+      !initial.lines.length &&
+      !initial.extras.length &&
+      !initial.customer
+        ? startCall("blank", locale)
+        : initial,
+    ),
     [message, setMessage] = useState("");
+  const [step, setStep] = useState(savedId || initial.customer ? 3 : 0);
+  const [guided, setGuided] = useState(!!q.call);
+  const inCall = guided && !!q.call;
+  function switchMode() {
+    setGuided(!guided);
+    window.scrollTo(0, 0);
+  }
   const [saveState, saveAction] = useActionState(saveDfyQuote, {
     error: false,
   });
   const r = useMemo(() => calculateQuote(q), [q]);
-  const dirty = JSON.stringify(q) !== JSON.stringify(initial),
+  const dirty = JSON.stringify(parseQuote(q)) !== JSON.stringify(initial),
     selected = new Set(q.lines.map((l) => l.service));
   function apply(next: QuoteDraft) {
     const checked = parseQuote(next);
@@ -614,7 +633,11 @@ export function QuoteBuilder({
   function preset(key: Preset | "blank") {
     if ((dirty || savedId) && !window.confirm(t("dfy.resetConfirm", locale)))
       return;
-    const next = key === "blank" ? blankQuote() : quotePreset(key, locale);
+    const next = q.call
+      ? startCall(key, locale)
+      : key === "blank"
+        ? blankQuote()
+        : quotePreset(key, locale);
     apply({
       ...next,
       customer: q.customer,
@@ -661,7 +684,7 @@ export function QuoteBuilder({
     });
   }
   function saveCheck(event: FormEvent<HTMLFormElement>) {
-    if (!q.customer) {
+    if (!q.customer.trim()) {
       event.preventDefault();
       setMessage(t("dfy.saveError", locale));
     }
@@ -967,7 +990,7 @@ export function QuoteBuilder({
                           </Button>
                         </div>
                       </div>
-                      {l.service !== "custom" ? (
+                      {l.service !== "foreman" && l.service !== "custom" ? (
                         <Disclosure
                           summary={t("dfy.internal", locale)}
                           variant="inline"
@@ -1041,10 +1064,30 @@ export function QuoteBuilder({
       </Card>
     </div>
   );
+  const submit = (
+    <>
+      <form action={saveAction} onSubmit={saveCheck}>
+        <RequestIdInput action="admin:dfy-quote" />
+        <input type="hidden" name="document" value={JSON.stringify(q)} />
+        <input type="hidden" name="previous_id" value={savedId ?? ""} />
+        <SubmitButton className="w-full">{t("dfy.save", locale)}</SubmitButton>
+      </form>
+      <p className="mt-3 text-sm text-sand-600">{t("dfy.pdfHelp", locale)}</p>
+      {savedId && !dirty ? (
+        <DownloadLink
+          href={`/api/admin/quotes/${savedId}/pdf`}
+          labels={downloadLabels(locale)}
+          className="mt-4 inline-flex min-h-12 items-center font-semibold text-brand-700 underline"
+        >
+          {t("dfy.pdf", locale)}
+        </DownloadLink>
+      ) : null}
+    </>
+  );
   return (
     <PageContainer>
       <PageHeader
-        title={t("dfy.title", locale)}
+        title={t(inCall ? "dfy.call.title" : "dfy.title", locale)}
         lead={t("dfy.rateHelp", locale)}
         locale={locale}
         back={{ href: "/admin/quotes", label: t("dfy.back", locale) }}
@@ -1065,107 +1108,124 @@ export function QuoteBuilder({
           {t("dfy.savedNotice", locale)}
         </p>
       ) : null}
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="contents xl:block xl:min-w-0 xl:space-y-5">
-          <Card>
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <CardTitle>{q.customer || t("dfy.new", locale)}</CardTitle>
-                <p className="mt-2 text-sm text-sand-600">
-                  {r.assets} {t("dfy.assetCount", locale)} · {q.lines.length}{" "}
-                  {t("dfy.rows", locale)}
-                </p>
-              </div>
-              <span className="text-xs text-sand-600">
-                {t(
-                  dirty || !savedId ? "dfy.unsaved" : "dfy.savedState",
-                  locale,
-                )}
-              </span>
-            </div>
-            <div className="mt-4 flex flex-wrap gap-2">
+      {inCall ? (
+        <CallGuide
+          q={q}
+          r={r}
+          locale={locale}
+          step={step}
+          onStep={setStep}
+          onChange={(next) => {
+            setQ(next);
+            setMessage("");
+          }}
+          advanced={switchMode}
+          actions={submit}
+          editor={
+            <>
               {editCustomer}
-              {editFleet}
               {commercial}
-            </div>
-            <Disclosure
-              className="mt-4"
-              defaultOpen={!savedId}
-              summary={t("dfy.choosePreset", locale)}
-            >
-              <p className="mb-3 text-sm text-sand-600">
-                {t("dfy.presetHelp", locale)}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {(["small", "lodge", "fleetPreset", "blank"] as const).map(
-                  (p) => (
-                    <Button
-                      key={p}
-                      variant="secondary"
-                      onClick={() => preset(p)}
-                    >
-                      {t(`dfy.${p}`, locale)}
-                    </Button>
-                  ),
-                )}
-              </div>
-            </Disclosure>
-          </Card>
-          <div className="min-w-0 order-last xl:order-none">
-            <Tabs
-              tabs={[
-                {
-                  key: "services",
-                  label: t("dfy.servicesTitle", locale),
-                  content: serviceContent,
-                },
-                {
-                  key: "preview",
-                  label: t("dfy.preview", locale),
-                  content: <QuotePreview q={q} r={r} locale={locale} />,
-                },
-                {
-                  key: "benefits",
-                  label: t("dfy.benefits", locale),
-                  content: <Benefits locale={locale} />,
-                },
-              ]}
-            />
+            </>
+          }
+          preview={<QuotePreview q={q} r={r} locale={locale} />}
+          benefits={<Benefits locale={locale} />}
+          warnings={warnings}
+          portable={portable?.(q)}
+        />
+      ) : (
+        <>
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            {q.call && (
+              <Button onClick={switchMode}>{t("dfy.call.back", locale)}</Button>
+            )}
+            {portable?.(q)}
           </div>
-        </div>
-        <aside className="min-w-0 space-y-4 xl:sticky xl:top-20">
-          <Summary q={q} r={r} locale={locale} />
-          <Card>
-            <form action={saveAction} onSubmit={saveCheck}>
-              <RequestIdInput action="admin:dfy-quote" />
-              <input type="hidden" name="document" value={JSON.stringify(q)} />
-              <input type="hidden" name="previous_id" value={savedId ?? ""} />
-              <SubmitButton className="w-full">
-                {t("dfy.save", locale)}
-              </SubmitButton>
-            </form>
-            <p className="mt-3 text-sm text-sand-600">
-              {t("dfy.pdfHelp", locale)}
-            </p>
-            {savedId && !dirty ? (
-              <DownloadLink
-                href={`/api/admin/quotes/${savedId}/pdf`}
-                labels={downloadLabels(locale)}
-                className="mt-4 inline-flex min-h-12 items-center font-semibold text-brand-700 underline"
-              >
-                {t("dfy.pdf", locale)}
-              </DownloadLink>
-            ) : null}
-            <Link
-              href="/admin/quotes"
-              className="mt-3 inline-flex min-h-12 items-center text-sm text-sand-600 underline"
-            >
-              {t("dfy.saved", locale)}
-            </Link>
-          </Card>
-          <p className="text-xs text-sand-600">{t("dfy.basisNote", locale)}</p>
-        </aside>
-      </div>
+          <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+            <div className="contents xl:block xl:min-w-0 xl:space-y-5">
+              <Card>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <CardTitle>{q.customer || t("dfy.new", locale)}</CardTitle>
+                    <p className="mt-2 text-sm text-sand-600">
+                      {r.assets} {t("dfy.assetCount", locale)} ·{" "}
+                      {q.lines.length} {t("dfy.rows", locale)}
+                    </p>
+                  </div>
+                  <span className="text-xs text-sand-600">
+                    {t(
+                      dirty || !savedId ? "dfy.unsaved" : "dfy.savedState",
+                      locale,
+                    )}
+                  </span>
+                </div>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {editCustomer}
+                  {editFleet}
+                  {commercial}
+                </div>
+                <Disclosure
+                  className="mt-4"
+                  defaultOpen={!q.call && !savedId}
+                  summary={t("dfy.choosePreset", locale)}
+                >
+                  <p className="mb-3 text-sm text-sand-600">
+                    {t("dfy.presetHelp", locale)}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {(["small", "lodge", "fleetPreset", "blank"] as const).map(
+                      (p) => (
+                        <Button
+                          key={p}
+                          variant="secondary"
+                          onClick={() => preset(p)}
+                        >
+                          {t(`dfy.${p}`, locale)}
+                        </Button>
+                      ),
+                    )}
+                  </div>
+                </Disclosure>
+              </Card>
+              <div className="min-w-0 order-last xl:order-none">
+                <Tabs
+                  tabs={[
+                    {
+                      key: "services",
+                      label: t("dfy.servicesTitle", locale),
+                      content: serviceContent,
+                    },
+                    {
+                      key: "preview",
+                      label: t("dfy.preview", locale),
+                      content: <QuotePreview q={q} r={r} locale={locale} />,
+                    },
+                    {
+                      key: "benefits",
+                      label: t("dfy.benefits", locale),
+                      content: <Benefits locale={locale} />,
+                    },
+                  ]}
+                />
+              </div>
+            </div>
+            <aside className="min-w-0 space-y-4 xl:sticky xl:top-20">
+              <Summary q={q} r={r} locale={locale} />
+              <Card>
+                {submit}
+                <Link
+                  href="/admin/quotes"
+                  className="mt-3 inline-flex min-h-12 items-center text-sm text-sand-600 underline"
+                >
+                  {t("dfy.saved", locale)}
+                </Link>
+              </Card>
+              <p className="text-xs text-sand-600">
+                {t("dfy.basisNote", locale)}
+              </p>
+            </aside>
+          </div>
+        </>
+      )}
     </PageContainer>
   );
 }

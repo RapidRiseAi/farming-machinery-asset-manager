@@ -10321,6 +10321,186 @@
     "duplicate": "Dupliseer",
     "floorWarning": "Onder die gepubliseerde beginprys van R2 500 per maand of R170 per voertuig. Bevestig ’n beperkte proeflopie of ooreengekome uitsondering voordat jy die kwotasie deel.",
     "pilot": "Die eienaar verskaf lesings en foto’s van die papierwerk. Ons gaan diensdatums na, liasseer die ooreengekome rekords en wys die eienaar wat volgende aandag nodig het.",
-    "internal": "Notas vir tydskatting"
+    "internal": "Notas vir tydskatting",
+    "call": {
+      "title": "Kwoteer tydens ’n oproep",
+      "lead": "Vra die vrae soos geskryf. Kies die naaste antwoord en pas die getalle aan. Slegs gekose werk word geprys.",
+      "start": "Vloot en rekords",
+      "work": "Daaglikse werk",
+      "support": "Ondersteuning",
+      "review": "Hersien kwotasie",
+      "advanced": "Volledige redigeerder",
+      "back": "Terug na oproep",
+      "next": "Gaan voort",
+      "previous": "Terug",
+      "live": "Maandelikse raming",
+      "answered": "van 13 beantwoord",
+      "restart": "Nuwe oproep",
+      "examples": "Begin vinnig",
+      "reset": "Vervang die huidige kwotasie en veranderings? Stoor eers ’n kopie as jy dit benodig.",
+      "blank": "Begin van voor af",
+      "name": "Kliënt of besigheid se naam",
+      "foreman": "Weeklikse oproep aan toesighouer",
+      "included": "Ingesluit",
+      "excluded": "Buite bestek",
+      "skip": "Onbeantwoord",
+      "off": "Geen ekstra werk",
+      "check": "Bevestig die getal om dié werk in te sluit.",
+      "minute": "min",
+      "counts": {
+        "light": "Motors en bakkies",
+        "heavy": "Trekkers en vragmotors",
+        "equipment": "Ander toerusting",
+        "trailers": "Sleepwaens en implemente",
+        "sites": "Persele",
+        "documents": "Dokumente per maand",
+        "readings": "Lesings per maand",
+        "bookings": "Besprekings per maand",
+        "jobs": "Werke per maand",
+        "quotes": "Versoeke per maand",
+        "drivers": "Bestuurders per maand",
+        "checks": "Inspeksies per maand",
+        "routes": "Roetes per maand",
+        "changes": "Roeteveranderings per maand",
+        "trips": "Ritte per maand",
+        "fuel": "Brandstofinskrywings per maand",
+        "tanks": "Tenks of rekeninge",
+        "stock": "Verskillende voorraaditems",
+        "movements": "Voorraadinskrywings per maand",
+        "invoices": "Fakture per maand",
+        "visit": "Minute op perseel",
+        "travel": "Retoerreis in minute"
+      },
+      "staffTip": "Geen selfone nie? Kies een weeklikse oproep van vyf minute per perseel aan die toesighouer.",
+      "jobTip": "Opvolg sluit oopmaak, een opvolg en afsluiting in. Bestuur sluit ook koste en goedkeuring in.",
+      "travelTip": "Gebruik die retoertyd vir een persoon per perseel. Voeg afstandskoste apart by in die volledige redigeerder.",
+      "paperTip": "Tel strokies of foto’s wat jy ontvang. Laat fakture uit wat reeds vasgelê is.",
+      "setupTip": "Opstel is eenmalig. Kwoteer vir invoer nadat jy ’n voorbeeldlêer nagegaan het.",
+      "estimate": "Aanvanklike ramings teen R500 per personeeluur. Gaan tyd, reis en diensgrense na voor jy deel.",
+      "open": "Moet bevestig word",
+      "fill": "Laat onbeantwoorde dienste uit",
+      "more": "Ander dienste",
+      "show": "Wys al 96 dienskeuses",
+      "edit": "Pas getalle aan of voeg werk by",
+      "notes": "Oproepnotas net vir jou span",
+      "details": "Kwotasiebesonderhede",
+      "reviewTip": "Gaan die werk hieronder na. Verander ’n antwoord om dienste aan te pas. Gebruik die volledige redigeerder vir spesiale versoeke.",
+      "empty": "Kies ’n diens of laai ’n voorbeeld om ’n prys te sien.",
+      "emptyReview": "Vul die kliënt se naam in en sluit minstens een geprysde item in.",
+      "excludedTip": "Onbeantwoorde items kos niks. Bevestig dit of laat dit uit voordat jy kwoteer.",
+      "yes": "Ja",
+      "no": "Nee",
+      "perMonth": "per maand",
+      "customerPreview": "Sien kliëntweergawe",
+      "tax": "Kontroleer BTW en afslag",
+      "prices": "Prysoorsig",
+      "visitZero": "Reistyd is nul. Bevestig dat die perseel plaaslik is of voeg reistyd by.",
+      "handoff": "Jou veranderings is ingesluit. Gaan die betrokke items weer na as jy ’n antwoord verander.",
+      "exampleNote": "Voorbeeldantwoorde is ingevul. Bevestig dit met die kliënt.",
+      "monthly": "Maand",
+      "once": "Eenmalige opstel",
+      "first": "Eerste maand",
+      "editAnswer": "Verander",
+      "recheck": "Gaan hierdie getalle na voor jy die kwotasie uitreik.",
+      "zero": "Sluit die afdeling uit of verskaf die ontbrekende getalle.",
+      "questions": {
+        "fleet": {
+          "short": "Vloot",
+          "ask": "Hoeveel voertuie, masjiene en persele het julle?",
+          "hint": "Gebruik die totaal vir alle persele. Tel elke bate een keer."
+        },
+        "setup": {
+          "short": "Opstel",
+          "ask": "Het julle reeds ’n lys van al die masjiene en voertuie?",
+          "a0": "Gereed",
+          "a1": "Voer een lêer in",
+          "a2": "Stel die lys op"
+        },
+        "paper": {
+          "short": "Papierwerk",
+          "ask": "Watter papierwerk moet ons elke maand vaslê?",
+          "a0": "Kliënt doen dit",
+          "a1": "Liasseer dokumente",
+          "a2": "Dokumente en lesings"
+        },
+        "maintenance": {
+          "short": "Dienste",
+          "ask": "Wie hou die diensdatums dop en reël besprekings?",
+          "a0": "Kliënt doen dit",
+          "a1": "Hou datums dop",
+          "a2": "Datums en besprekings"
+        },
+        "jobs": {
+          "short": "Herstelwerk",
+          "ask": "Hoeveel van die administrasie moet ons met herstelwerk oorneem?",
+          "a0": "Geen",
+          "a1": "Volg werk op",
+          "a2": "Bestuur werkkaarte"
+        },
+        "quotes": {
+          "short": "Verskaffers",
+          "ask": "Moet ons kwotasies vir onderdele of herstelwerk aanvra?",
+          "a0": "Kliënt doen dit",
+          "a1": "Vra aan",
+          "a2": "Vra aan en volg op"
+        },
+        "drivers": {
+          "short": "Personeel",
+          "ask": "Hoe moet ons by die mense wat die voertuie gebruik opvolg?",
+          "a0": "Geen opvolg",
+          "a1": "Toesighouer weekliks",
+          "a2": "Bestuurders maandeliks",
+          "a3": "Gaan inspeksies na",
+          "a4": "Maandelikse oproepe en inspeksies"
+        },
+        "trips": {
+          "short": "Ritte",
+          "ask": "Hoeveel hulp het julle met ritte nodig?",
+          "a0": "Geen",
+          "a1": "Beplan roetes",
+          "a2": "Skeduleer en stuur uit",
+          "a3": "Albei"
+        },
+        "fuel": {
+          "short": "Brandstof",
+          "ask": "Wie teken diesel of petrol aan en gaan die totale na?",
+          "a0": "Kliënt doen dit",
+          "a1": "Gaan totale na",
+          "a2": "Teken aan en kontroleer"
+        },
+        "stock": {
+          "short": "Onderdele",
+          "ask": "Moet ons kyk watter voorrade en onderdele min raak?",
+          "a0": "Nee",
+          "a1": "Gaan tekorte na",
+          "a2": "Teken ook verbruik aan"
+        },
+        "finance": {
+          "short": "Koste",
+          "ask": "Wat moet ons voor maandeinde nagaan?",
+          "a0": "Niks",
+          "a1": "Fakture",
+          "a2": "Uitgawes teen begroting",
+          "a3": "Albei"
+        },
+        "report": {
+          "short": "Terugvoer",
+          "ask": "Hoe moet ons jou op hoogte hou?",
+          "a0": "Net die toepassing",
+          "a1": "Maandelikse oproep",
+          "a2": "Maandverslag",
+          "a3": "Verslag en weeklys"
+        },
+        "visit": {
+          "short": "Besoeke",
+          "ask": "Moet ons een keer per maand kom om sake met jou deur te gaan?",
+          "a0": "Net afstandsdiens",
+          "a1": "Besoek elke perseel",
+          "hint": "Reistyd kos R500 per uur. Gebruik die totale retoertyd per perseel."
+        }
+      },
+      "countHelp": "Gebruik ’n gewone maand. Tel slegs werk wat Fleetwise oorneem.",
+      "approx": "Geskatte tyd"
+    }
   }
 }

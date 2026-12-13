@@ -2,6 +2,12 @@
 
 Open **Rapid Rise > Done-for-You quotes > New quote**. A prospect needs no Fleetwise account. Each save creates a new version. Download the customer PDF from the version you intend to offer. Quotes have no effect on subscriptions, entitlements, invoices or payment collection.
 
+## On a call
+
+New quotes open with 13 prompts in three sections. Enter a customer name, choose a comparable example or start blank, then read the prompts aloud. Use totals for all sites. Selecting a responsibility adds its routine tasks, while specialist work stays outside the scope until selected in the detailed editor. Confirm every example volume. The supervisor option assumes one five-minute call each week per site and does not require an employee phone.
+
+Review unanswered areas and missing volumes. Use **Leave unanswered services out** only when those areas are outside the agreed scope. Review the price and the included work, search the 96 service decisions and make exceptions in **Detailed editor**. Check the customer preview. Call notes are internal and never printed in the PDF. Existing versions without a questionnaire still open in the detailed editor.
+
 ## First conversation
 
 Ask to see a recent job that took too long to close. Who logged the fault, got approval, chased the workshop and matched the invoice? Find out what the client wants to keep doing. For an established operation, pick one handover that currently needs chasing. Agree which system holds the original record and test a sample export before budgeting for ongoing imports.

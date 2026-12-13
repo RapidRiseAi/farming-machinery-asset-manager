@@ -78,9 +78,26 @@ const lineSchema = z.object({
   people: number(50).int().min(1),
   humanPercent: number(100),
 });
+export const callSchema = z.object({
+  // -1 is unanswered, 0 means the customer handles this area.
+  notes: z.string().max(2000).optional(),
+  example: z.boolean().optional(),
+  choices: z.array(z.number().int().min(-1).max(4)).length(12),
+  bookings: count,
+  quotes: count,
+  changes: count,
+  invoices: count,
+  visit: count.max(1440),
+  travel: count.max(1440),
+  tanks: count,
+  movements: count,
+  readings: count,
+});
+export type CallAnswers = z.infer<typeof callSchema>;
 const draftSchema = z
   .object({
     version: z.literal(QUOTE_VERSION),
+    call: callSchema.optional(),
     customer: text(160),
     contact: text(200),
     reference: text(80),
