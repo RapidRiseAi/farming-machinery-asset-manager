@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { t, type Lang } from "@/lib/i18n";
 import { rands, parseRandsToCents } from "@/lib/money";
 import { Button } from "@/components/ui/button";
@@ -8,6 +8,8 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { DialogForm, useDialogForm } from "@/components/ui/dialog-form";
+import { ChevronDownIcon } from "@/components/ui/icons";
+import { groupFor, questions } from "@/lib/dfy-quotes/call";
 import { SERVICES } from "@/lib/dfy-quotes/catalogue";
 import {
   CATEGORIES,
@@ -235,7 +237,10 @@ const supervisor = {
   basis: "sites" as const,
   frequency: "weekly" as const,
 };
-const entries = [...pricedServices, supervisor];
+const entries = [...pricedServices, supervisor].map((service) => ({
+  ...service,
+  question: groupFor({ service: service.id, category: service.category }),
+}));
 export function defaultPrice(service: string, prices: PriceList): ServicePrice {
   return (
     prices[service] ?? {
@@ -244,6 +249,8 @@ export function defaultPrice(service: string, prices: PriceList): ServicePrice {
   );
 }
 export function ServicePrices({
+  byQuestion,
+  changeOrder,
   locale,
   prices,
   save,
@@ -255,20 +262,104 @@ export function ServicePrices({
   save: (value: PriceList) => void;
   back: () => void;
   storageError: boolean;
+  byQuestion: boolean;
+  changeOrder: (byQuestion: boolean) => void;
 }) {
   const [filter, setFilter] = useState(""),
-    [category, setCategory] = useState("");
+    [section, setSection] = useState(""),
+    [collapsed, setCollapsed] = useState<string[]>([]);
+  const id = useId();
   const tr = (key: string) => t("dfy.prices." + key, locale);
   const title = (id: string) =>
     t(
       id === "foreman" ? "dfy.call.foreman" : "dfy.services." + id + ".title",
       locale,
     );
-  const rows = entries.filter(
-    (s) =>
-      (category === "" || category === s.category) &&
-      title(s.id).toLowerCase().includes(filter.trim().toLowerCase()),
-  );
+
+  const options = byQuestion
+    ? questions.map((key, i) => ({
+        key,
+        label:
+          tr("question") +
+          " " +
+          (i + 1) +
+          " · " +
+          t("dfy.call.questions." + key + ".short", locale),
+        prompt: t("dfy.call.questions." + key + ".ask", locale),
+      }))
+    : CATEGORIES.map((key) => ({
+        key,
+        label: t("dfy.categories." + key, locale),
+        prompt: "",
+      }));
+  const term = filter.trim().toLowerCase();
+  const groups = options
+    .filter((g) => !section || section === g.key)
+    .map((g) => ({
+      ...g,
+      rows: entries.filter(
+        (s) =>
+          (byQuestion ? s.question : s.category) === g.key &&
+          title(s.id).toLowerCase().includes(term),
+      ),
+    }))
+    .filter((g) => g.rows.length);
+  const allClosed = groups.every((g) => collapsed.includes(g.key));
+  function renderRow(s: (typeof entries)[number]) {
+    const initial = defaultPrice(s.id, prices);
+    const amount = labourAmount(
+      initial.minutes,
+      1,
+      100,
+      initial.pricing,
+    ).amount;
+    const rate =
+      initial.pricing?.mode === "unit"
+        ? initial.minutes
+          ? (amount * 60) / initial.minutes
+          : 0
+        : (initial.pricing?.cents ?? DFY_HOURLY_CENTS);
+    return (
+      <li
+        key={s.id}
+        className="flex flex-wrap items-center justify-between gap-3 py-4"
+      >
+        <div className="min-w-0 flex-[1_1_260px]">
+          <p className="font-semibold">
+            {title(s.id)}{" "}
+            {prices[s.id] && (
+              <span className="ml-2 text-xs text-brand-ink">{tr("saved")}</span>
+            )}
+          </p>
+          <p className="mt-1 text-sm text-ink-muted">
+            {t("dfy.categories." + s.category, locale)} ·{" "}
+            {t("dfy.basisOptions." + s.basis, locale)}
+          </p>
+        </div>
+        <div className="text-sm">
+          <strong>
+            {rands(amount)} {tr("each")}
+          </strong>
+          <p className="text-ink-muted">
+            {decimal(initial.minutes)} min · {rands(rate)}/h
+          </p>
+        </div>
+        <PriceEditor
+          locale={locale}
+          title={title(s.id)}
+          initial={initial}
+          reset={{ minutes: s.minutes }}
+          apply={(value) => {
+            const next = { ...prices };
+            if (value.minutes === s.minutes && !value.pricing)
+              delete next[s.id];
+            else next[s.id] = value;
+            save(next);
+          }}
+        />
+      </li>
+    );
+  }
   return (
     <Card>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
@@ -283,6 +374,42 @@ export function ServicePrices({
           {tr("storageError")}
         </p>
       )}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div
+          role="group"
+          aria-label={tr("order")}
+          className="flex flex-wrap items-center gap-2"
+        >
+          <span className="text-sm font-semibold">{tr("order")}</span>
+          {[true, false].map((mode) => (
+            <Button
+              key={String(mode)}
+              size="sm"
+              variant={mode === byQuestion ? "primary" : "secondary"}
+              aria-pressed={mode === byQuestion}
+              onClick={() => {
+                if (mode === byQuestion) return;
+                setSection("");
+                setCollapsed([]);
+                changeOrder(mode);
+              }}
+            >
+              {tr(mode ? "byQuestion" : "byCategory")}
+            </Button>
+          ))}
+        </div>
+        {groups.length > 0 && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() =>
+              setCollapsed(allClosed ? [] : groups.map((g) => g.key))
+            }
+          >
+            {tr(allClosed ? "expand" : "collapse")}
+          </Button>
+        )}
+      </div>
       <div className="mb-4 grid gap-3 sm:grid-cols-2">
         <label className="text-sm font-semibold">
           {t("dfy.search", locale)}
@@ -290,88 +417,84 @@ export function ServicePrices({
             type="search"
             className="mt-1"
             value={filter}
-            onChange={(e) => setFilter(e.target.value)}
+            onChange={(e) => {
+              setFilter(e.target.value);
+              setCollapsed([]);
+            }}
           />
         </label>
         <label className="text-sm font-semibold">
-          {tr("category")}
+          {tr(byQuestion ? "show" : "category")}
           <Select
             className="mt-1"
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
+            value={section}
+            onChange={(e) => {
+              setSection(e.target.value);
+              setCollapsed([]);
+            }}
           >
-            <option value="">{tr("all")}</option>
-            {CATEGORIES.map((k) => (
-              <option key={k} value={k}>
-                {t("dfy.categories." + k, locale)}
+            <option value="">{tr(byQuestion ? "allQuestions" : "all")}</option>
+            {options.map((g) => (
+              <option key={g.key} value={g.key}>
+                {g.label}
               </option>
             ))}
           </Select>
         </label>
       </div>
-      <p className="mb-3 text-sm text-ink-muted">
-        {t("dfy.travelPolicy", locale)}
-      </p>
-      {!rows.length && <p>{tr("noMatches")}</p>}
-      <ul className="divide-y divide-sand-200">
-        {rows.map((s) => {
-          const initial = defaultPrice(s.id, prices);
-          const amount = labourAmount(
-            initial.minutes,
-            1,
-            100,
-            initial.pricing,
-          ).amount;
-          const rate =
-            initial.pricing?.mode === "unit"
-              ? initial.minutes
-                ? (amount * 60) / initial.minutes
-                : 0
-              : (initial.pricing?.cents ?? DFY_HOURLY_CENTS);
-          return (
-            <li
-              key={s.id}
-              className="flex flex-wrap items-center justify-between gap-3 py-4"
-            >
-              <div className="min-w-0 flex-[1_1_260px]">
-                <p className="font-semibold">
-                  {title(s.id)}{" "}
-                  {prices[s.id] && (
-                    <span className="ml-2 text-xs text-brand-ink">
-                      {tr("saved")}
-                    </span>
+      {!groups.length && <p role="status">{tr("noMatches")}</p>}
+      {groups.map((g) => {
+        const closed = collapsed.includes(g.key);
+        const heading = id + g.key;
+        return (
+          <section
+            key={g.key}
+            aria-labelledby={heading}
+            className="border-t border-edge-mid"
+          >
+            <h3>
+              <button
+                type="button"
+                className="focus-ring flex w-full items-center justify-between gap-3 bg-brand-tint px-3 py-3 text-left text-brand-ink hover:bg-brand-100"
+                aria-expanded={!closed}
+                aria-controls={heading + "-rows"}
+                onClick={() =>
+                  setCollapsed((old) =>
+                    closed ? old.filter((k) => k !== g.key) : [...old, g.key],
+                  )
+                }
+              >
+                <span className="min-w-0">
+                  <span className="block font-semibold" id={heading}>
+                    {g.label}
+                  </span>
+                  {g.prompt && !closed && (
+                    <span className="mt-1 block text-sm">{g.prompt}</span>
                   )}
+                </span>
+                <span className="flex shrink-0 items-center gap-2 text-sm font-semibold">
+                  <span className="sr-only">{tr("items")} </span>
+                  {g.rows.length}
+                  <ChevronDownIcon className={closed ? "" : "rotate-180"} />
+                </span>
+              </button>
+            </h3>
+            <div id={heading + "-rows"} hidden={closed} className="px-3">
+              {g.key === "fleet" && (
+                <p className="pt-3 text-sm text-ink-muted">{tr("fleetHelp")}</p>
+              )}
+              {(g.key === "visit" || g.key === "visits") && (
+                <p className="pt-3 text-sm text-ink-muted">
+                  {t("dfy.travelPolicy", locale)}
                 </p>
-                <p className="mt-1 text-sm text-ink-muted">
-                  {t("dfy.categories." + s.category, locale)} ·{" "}
-                  {t("dfy.basisOptions." + s.basis, locale)}
-                </p>
-              </div>
-              <div className="text-sm">
-                <strong>
-                  {rands(amount)} {tr("each")}
-                </strong>
-                <p className="text-ink-muted">
-                  {decimal(initial.minutes)} min · {rands(rate)}/h
-                </p>
-              </div>
-              <PriceEditor
-                locale={locale}
-                title={title(s.id)}
-                initial={initial}
-                reset={{ minutes: s.minutes }}
-                apply={(value) => {
-                  const next = { ...prices };
-                  if (value.minutes === s.minutes && !value.pricing)
-                    delete next[s.id];
-                  else next[s.id] = value;
-                  save(next);
-                }}
-              />
-            </li>
-          );
-        })}
-      </ul>
+              )}
+              <ul className="divide-y divide-sand-200">
+                {g.rows.map(renderRow)}
+              </ul>
+            </div>
+          </section>
+        );
+      })}
     </Card>
   );
 }

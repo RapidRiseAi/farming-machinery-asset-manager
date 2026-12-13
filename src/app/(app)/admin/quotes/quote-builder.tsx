@@ -698,12 +698,14 @@ export function QuoteBuilder({
   adminId?: string;
 }) {
   const [book, setBook] = useState(false);
+  const [byQuestion, setByQuestion] = useState(true);
   const [prices, setPrices] = useState<PriceList>({});
   const [storageError, setStorageError] = useState(false);
   const key = "fleetwise.dfy.prices.v1." + (adminId ?? "offline");
   useEffect(() => {
     try {
       setPrices(readPrices(localStorage.getItem(key)));
+      setByQuestion(localStorage.getItem(key + ".order") !== "category");
     } catch {
       setStorageError(true);
     }
@@ -1180,6 +1182,18 @@ export function QuoteBuilder({
         <ServicePrices
           locale={locale}
           prices={prices}
+          byQuestion={byQuestion}
+          changeOrder={(questionsFirst) => {
+            setByQuestion(questionsFirst);
+            try {
+              localStorage.setItem(
+                key + ".order",
+                questionsFirst ? "question" : "category",
+              );
+            } catch {
+              setStorageError(true);
+            }
+          }}
           storageError={storageError}
           save={savePrices}
           back={() => {

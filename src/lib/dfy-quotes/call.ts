@@ -144,6 +144,14 @@ export function missing(q: QuoteDraft, key: Question): boolean {
 export function groupFor(
   line: Pick<QuoteLine, "service" | "category">,
 ): Question {
+  // Fleet counts set quantities. These optional fleet-wide tasks are never
+  // added by counting vehicles or sites. Record creation belongs to setup.
+  if (
+    ["discovery", "records", "asset_change", "multi_site"].includes(
+      line.service,
+    )
+  )
+    return "fleet";
   if (line.service === "booking") return "maintenance";
   if (
     [
@@ -161,7 +169,6 @@ export function groupFor(
   if (line.service === "invoice_check") return "finance";
   if (line.service === "check_review" || line.service === "foreman")
     return "drivers";
-  if (line.service === "records") return "maintenance";
   const groups = {
     setup: "setup",
     records: "paper",

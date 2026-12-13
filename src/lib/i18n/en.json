@@ -10542,7 +10542,17 @@
       "badPrice": "Enter a non-negative rand amount with up to two decimals.",
       "over": "Above the R500/hour limit. Lower the price or check the actual time required.",
       "limited": "The workload changed. Some prices were capped at R500/hour. Check the affected services.",
-      "noMatches": "No services match. Try a different search."
+      "noMatches": "No services match. Try a different search.",
+      "order": "Group by",
+      "byQuestion": "Question order",
+      "byCategory": "Category",
+      "question": "Question",
+      "allQuestions": "All 13 questions",
+      "show": "Show question",
+      "collapse": "Collapse all",
+      "expand": "Expand all",
+      "fleetHelp": "Fleet and site counts set quantities. These services are optional. Creating new asset records is under question 2.",
+      "items": "Services"
     },
     "sheet": {
       "prepared": "Prepared for",

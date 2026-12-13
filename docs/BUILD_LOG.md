@@ -7383,3 +7383,16 @@ guides for the rest plus the test logins (four emails sent through Resend, all d
   translation, design and dash checks passed. Verified PDF pages, desktop
   and 390px mobile flows after rebuilding the local calculator. No deployment
   or live database changes.
+
+## 13 December 2026 | Service prices in call order
+
+- The default price list follows the 13 prompts with numbered headings,
+  dividers, per-section counts, folding and a single-question filter.
+  Category grouping remains available. The browser stores the choice per admin.
+- Grouped the four optional fleet-wide services under question 1. Entering
+  fleet counts alone still costs zero. New records stay with question 2.
+- All 33 quote tests passed plus typecheck, scoped ESLint, translation parity,
+  design and dash checks. Chromium verified 96 editable items, both orders,
+  search, collapse, filter, saved price retention, reset, reload, desktop and
+  390px mobile layouts. Quote, custom work and promotion flows also passed.
+- Rebuilt both portable HTML files. No deployment or database change.

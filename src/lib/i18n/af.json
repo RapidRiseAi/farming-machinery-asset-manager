@@ -10542,7 +10542,17 @@
       "badPrice": "Vul ’n nie-negatiewe randbedrag met tot twee desimale in.",
       "over": "Bo die perk van R500 per uur. Verlaag die prys of gaan die werklike tyd na.",
       "limited": "Die werklading het verander. Sommige pryse is tot R500 per uur beperk. Gaan die betrokke dienste na.",
-      "noMatches": "Geen dienste pas nie. Probeer ’n ander soektog."
+      "noMatches": "Geen dienste pas nie. Probeer ’n ander soektog.",
+      "order": "Groepeer volgens",
+      "byQuestion": "Vraagvolgorde",
+      "byCategory": "Kategorie",
+      "question": "Vraag",
+      "allQuestions": "Al 13 vrae",
+      "show": "Wys vraag",
+      "collapse": "Vou alles toe",
+      "expand": "Vou alles oop",
+      "fleetHelp": "Die aantal bates en terreine bepaal hoeveelhede. Hierdie dienste is opsioneel. Nuwe baterekords val onder vraag 2.",
+      "items": "Dienste"
     },
     "sheet": {
       "prepared": "Opgestel vir",

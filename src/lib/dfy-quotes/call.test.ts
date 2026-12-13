@@ -125,3 +125,41 @@ test("switching to readings only never bills old paperwork or removes custom wor
   assert.ok(!q.lines.some((l) => l.service === "meter_capture"));
   assert.equal(q.lines.filter((l) => l.service === "custom").length, 1);
 });
+
+test("all 13 service price sections have editable work and match the prompts that add it", () => {
+  const rows = SERVICES.filter((s) => s.id !== "travel").map((s) => ({
+    ...s,
+    service: s.id,
+  }));
+  const groups = questions.map((k) => rows.filter((s) => groupFor(s) === k));
+  assert.ok(groups.every((g) => g.length > 0));
+  assert.equal(new Set(groups.flat().map((s) => s.id)).size, rows.length);
+  assert.ok(groups[0].some((s) => s.id === "asset_change"));
+  assert.ok(groups[1].some((s) => s.id === "light_setup"));
+  const blank = startCall("blank", "en");
+  const fleet = change(blank, updateCount(blank, "light", 4));
+  assert.equal(fleet.lines.length, 0);
+  for (const [index, key] of questions.entries()) {
+    if (!index) continue;
+    const seed = startCall("fleetPreset", "en");
+    const answers = [0, 2, 2, 2, 2, 2, 4, 3, 2, 2, 3, 3, 1];
+    seed.call!.choices = Array(12).fill(0);
+    seed.lines = [];
+    for (const k of [
+      "bookings",
+      "quotes",
+      "invoices",
+      "movements",
+      "readings",
+    ] as const)
+      seed.call![k] = 5;
+    const answered = change(seed, answer(seed, key, answers[index]));
+    assert.ok(answered.lines.length, key);
+    for (const item of answered.lines)
+      assert.equal(groupFor(item), key, item.service);
+  }
+  assert.equal(
+    groupFor({ service: "foreman", category: "drivers" }),
+    "drivers",
+  );
+});
