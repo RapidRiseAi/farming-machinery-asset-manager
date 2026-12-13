@@ -1,5 +1,11 @@
 "use client";
 import { useId, useRef, useState, type ReactNode } from "react";
+import { PriceEditor, defaultPrice } from "./service-prices";
+import {
+  priceNewQuote,
+  setLinePrice,
+  type PriceList,
+} from "@/lib/dfy-quotes/prices";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -15,7 +21,7 @@ import {
   type QuoteCalculation,
 } from "@/lib/dfy-quotes/model";
 import {
-  duration,
+  labourLabel,
   distanceLabel,
   lineDetail,
   taxLabel,
@@ -59,6 +65,8 @@ const hints: Partial<Record<Question, string>> = {
 };
 const stages = ["start", "work", "support", "review"];
 type Props = {
+  prices: PriceList;
+  openBook: ReactNode;
   q: QuoteDraft;
   r: QuoteCalculation;
   locale: Lang;
@@ -74,6 +82,8 @@ type Props = {
   portable?: ReactNode;
 };
 export function CallGuide({
+  prices,
+  openBook,
   q,
   r,
   locale,
@@ -117,7 +127,7 @@ export function CallGuide({
   }
   function update(next: QuoteDraft) {
     try {
-      const revised = reviseCall(q, next, locale);
+      const revised = reviseCall(q, next, locale, prices);
       parseQuote(revised);
       calculateQuote(revised);
       onChange(revised);
@@ -139,7 +149,7 @@ export function CallGuide({
     )
       return;
     setFilter("");
-    const next = startCall(p, locale);
+    const next = priceNewQuote(startCall(p, locale), prices);
     onChange(
       p === "blank"
         ? next
@@ -364,9 +374,9 @@ export function CallGuide({
               {group(k).map((l) => (
                 <div
                   key={l.id}
-                  className="flex justify-between gap-3 py-1 text-sm"
+                  className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm"
                 >
-                  <div>
+                  <div className="min-w-0 flex-[1_1_205px]">
                     {l.title}
                     <div className="text-xs text-ink-muted">
                       {lineDetail(l, q, locale)}
@@ -378,6 +388,22 @@ export function CallGuide({
                       {l.oneOff ? tr("once") : tr("perMonth")}
                     </p>
                   </div>
+                  <PriceEditor
+                    title={l.title}
+                    locale={locale}
+                    line={l}
+                    initial={l}
+                    reset={
+                      l.service === "custom"
+                        ? { minutes: l.minutes }
+                        : defaultPrice(l.service, prices)
+                    }
+                    apply={(p) => {
+                      const changed = setLinePrice(q, l.id, p);
+                      calculateQuote(changed);
+                      onChange(changed);
+                    }}
+                  />
                 </div>
               ))}
             </div>
@@ -478,6 +504,7 @@ export function CallGuide({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="max-w-xl text-sm text-ink-muted">{tr("lead")}</p>
         <div className="flex flex-wrap gap-1">
+          {openBook}
           {portable}
           <Button size="sm" variant="ghost" onClick={advanced}>
             {tr("advanced")}
@@ -564,8 +591,7 @@ export function CallGuide({
               {rands(summary)}
             </p>
             <p className="text-sm text-ink-muted">
-              {duration(r.monthlyMinutes)} × R500/h ={" "}
-              {rands(r.monthlyLabourCents)}
+              {labourLabel(r, false, locale)} = {rands(r.monthlyLabourCents)}
               <br />
               {distanceLabel(q.monthlyKm)} = {rands(r.monthlyTravelCents)}
             </p>

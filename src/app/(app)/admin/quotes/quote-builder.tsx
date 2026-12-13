@@ -2,8 +2,17 @@
 
 import { CallGuide } from "./call-guide";
 import { startCall } from "@/lib/dfy-quotes/call";
+import { PriceEditor, ServicePrices, defaultPrice } from "./service-prices";
+import {
+  priceNewQuote,
+  withPrice,
+  setLinePrice,
+  readPrices,
+  type PriceList,
+} from "@/lib/dfy-quotes/prices";
 import Link from "next/link";
 import {
+  useEffect,
   useActionState,
   useId,
   useMemo,
@@ -57,8 +66,8 @@ import { saveDfyQuote } from "./actions";
 import {
   decimal,
   lineDetail,
+  labourLabel,
   distanceLabel,
-  duration,
   totals,
   taxLabel,
 } from "@/lib/dfy-quotes/presentation";
@@ -313,10 +322,12 @@ function LineEditor({
 function ServicePicker({
   locale,
   selected,
+  prices,
   onAdd,
 }: {
   locale: Lang;
   selected: Set<string>;
+  prices: PriceList;
   onAdd: (id: string) => void;
 }) {
   const [search, setSearch] = useState(""),
@@ -372,7 +383,8 @@ function ServicePicker({
                   {t(`dfy.services.${s.id}.scope`, locale)}
                 </p>
                 <p className="mt-2 text-xs text-sand-600">
-                  {s.minutes} min · {t(`dfy.basisOptions.${s.basis}`, locale)} ·{" "}
+                  {defaultPrice(s.id, prices).minutes} min ·{" "}
+                  {t(`dfy.basisOptions.${s.basis}`, locale)} ·{" "}
                   {t(`dfy.frequencies.${s.frequency}`, locale)}
                 </p>
               </div>
@@ -410,7 +422,7 @@ function Summary({
         {rands(r.standard.grossCents)}
       </p>
       <p className="mt-2 text-sm text-sand-600">
-        {duration(r.monthlyMinutes)} × R500/h = {rands(r.monthlyLabourCents)}
+        {labourLabel(r, false, locale)} = {rands(r.monthlyLabourCents)}
         <br />
         {distanceLabel(q.monthlyKm)} = {rands(r.monthlyTravelCents)}
       </p>
@@ -565,6 +577,7 @@ export function QuoteBuilder({
   savedNotice = false,
   failed = false,
   portable,
+  adminId,
 }: {
   locale: Lang;
   initial: QuoteDraft;
@@ -572,7 +585,40 @@ export function QuoteBuilder({
   savedNotice?: boolean;
   failed?: boolean;
   portable?: (q: QuoteDraft) => ReactNode;
+  adminId?: string;
 }) {
+  const [book, setBook] = useState(false);
+  const [prices, setPrices] = useState<PriceList>({});
+  const [storageError, setStorageError] = useState(false);
+  const key = "fleetwise.dfy.prices.v1." + (adminId ?? "offline");
+  useEffect(() => {
+    try {
+      setPrices(readPrices(localStorage.getItem(key)));
+    } catch {
+      setStorageError(true);
+    }
+  }, [key]);
+  function savePrices(value: PriceList) {
+    setPrices(value);
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+      setStorageError(false);
+    } catch {
+      setStorageError(true);
+    }
+  }
+  const openBook = (
+    <Button
+      variant="secondary"
+      size="sm"
+      onClick={() => {
+        setBook(true);
+        window.scrollTo(0, 0);
+      }}
+    >
+      {t("dfy.prices.title", locale)}
+    </Button>
+  );
   const [q, setQ] = useState(() =>
       !savedId &&
       !initial.call &&
@@ -612,7 +658,7 @@ export function QuoteBuilder({
         ? blankQuote()
         : quotePreset(key, locale);
     apply({
-      ...next,
+      ...priceNewQuote(next, prices),
       customer: q.customer,
       contact: q.contact,
       reference: q.reference,
@@ -627,7 +673,10 @@ export function QuoteBuilder({
           ...q,
           lines: [
             ...q.lines,
-            serviceLine(service, locale, crypto.randomUUID()),
+            withPrice(
+              serviceLine(service, locale, crypto.randomUUID()),
+              prices,
+            ),
           ],
         });
     } catch {
@@ -663,6 +712,7 @@ export function QuoteBuilder({
   }
   const warnings = quoteWarnings(q);
   if (q.previousPricing) warnings.push("legacyPricing");
+  if (r.lines.some((l) => l.limited)) warnings.push("prices.limited");
   if (r.lines.some((l) => l.cents === 0)) warnings.push("zeroWarning");
   const editCustomer = (
     <DialogForm
@@ -873,6 +923,7 @@ export function QuoteBuilder({
           <ServicePicker
             locale={locale}
             selected={selected}
+            prices={prices}
             onAdd={addService}
           />
         </DialogForm>
@@ -921,6 +972,18 @@ export function QuoteBuilder({
                           </p>
                         </div>
                         <div className="flex flex-wrap gap-1">
+                          <PriceEditor
+                            title={l.title}
+                            locale={locale}
+                            line={l}
+                            initial={l}
+                            reset={
+                              l.service === "custom"
+                                ? { minutes: l.minutes }
+                                : defaultPrice(l.service, prices)
+                            }
+                            apply={(p) => apply(setLinePrice(q, l.id, p))}
+                          />
                           <LineEditor
                             line={l}
                             locale={locale}
@@ -1035,8 +1098,21 @@ export function QuoteBuilder({
           {t("dfy.savedNotice", locale)}
         </p>
       ) : null}
-      {inCall ? (
+      {book ? (
+        <ServicePrices
+          locale={locale}
+          prices={prices}
+          storageError={storageError}
+          save={savePrices}
+          back={() => {
+            setBook(false);
+            window.scrollTo(0, 0);
+          }}
+        />
+      ) : inCall ? (
         <CallGuide
+          prices={prices}
+          openBook={openBook}
           q={q}
           r={r}
           locale={locale}
@@ -1065,6 +1141,7 @@ export function QuoteBuilder({
             {q.call && (
               <Button onClick={switchMode}>{t("dfy.call.back", locale)}</Button>
             )}
+            {openBook}
             {portable?.(q)}
           </div>
           <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">

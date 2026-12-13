@@ -67,7 +67,15 @@ const distance = number(100_000).refine((km) =>
   Number.isInteger(Number((km * 100).toFixed(8))),
 );
 const text = (max: number) => z.string().trim().max(max);
+const money = number(1_000_000_000).int();
+export const pricingSchema = z.discriminatedUnion("mode", [
+  z.object({ mode: z.literal("hour"), cents: number(DFY_HOURLY_CENTS).int() }),
+  z.object({ mode: z.literal("unit"), cents: money }),
+  z.object({ mode: z.literal("total"), cents: money }),
+]);
+export type Pricing = z.infer<typeof pricingSchema>;
 const lineSchema = z.object({
+  pricing: pricingSchema.optional(),
   id: text(80).min(1),
   service: text(80).min(1),
   category: z.enum(CATEGORIES),
@@ -90,7 +98,7 @@ export const callSchema = z.object({
   quotes: count,
   changes: count,
   invoices: count,
-  visit: count.max(1440),
+  visit: number(1440),
 
   tanks: count,
   movements: count,
@@ -242,6 +250,27 @@ function tax(amount: number, q: QuoteDraft) {
   return { netCents: amount - vat, vatCents: vat, grossCents: amount };
 }
 
+// Unit prices are for a fully handled item. A partial workload reduces
+// both billable minutes and the portion of that unit price charged.
+export function labourAmount(
+  minutes: number,
+  occurrences: number,
+  humanPercent: number,
+  pricing?: Pricing,
+) {
+  const share = humanPercent / 100;
+  const staffMinutes = minutes * occurrences * share;
+  const cap = (staffMinutes * DFY_HOURLY_CENTS) / 60;
+  const quoted =
+    pricing?.mode === "unit"
+      ? pricing.cents * occurrences * share
+      : pricing?.mode === "total"
+        ? pricing.cents
+        : (staffMinutes * (pricing?.cents ?? DFY_HOURLY_CENTS)) / 60;
+  const amount = Math.min(quoted, cap);
+  return { staffMinutes, amount, limited: quoted - cap > 0.000001 };
+}
+
 /** Sole calculation path for browser, saved snapshots and customer PDF. */
 export function calculateQuote(value: QuoteDraft) {
   const q = parseQuote(value);
@@ -249,13 +278,18 @@ export function calculateQuote(value: QuoteDraft) {
     const units = unitsFor(q, line);
     const occurrences =
       units * line.repeats * frequencyFactor(line.frequency, q.workingDays);
-    const minutes = (occurrences * line.minutes * line.humanPercent) / 100;
+    const price = labourAmount(
+      line.minutes,
+      occurrences,
+      line.humanPercent,
+      line.pricing,
+    );
     return {
       ...line,
       units,
       occurrences,
-      staffMinutes: minutes,
-      cents: Math.floor((minutes * DFY_HOURLY_CENTS) / 60),
+      ...price,
+      cents: Math.floor(price.amount),
       oneOff: line.frequency === "once",
     };
   });
@@ -266,18 +300,11 @@ export function calculateQuote(value: QuoteDraft) {
   // Round each pool once. Award the remaining cents to the largest fractional
   // remainders so splitting a service into multiple lines cannot increase its price.
   for (const pool of [monthly, setup]) {
-    const ideal = (l: (typeof lines)[number]) =>
-      (l.staffMinutes * DFY_HOURLY_CENTS) / 60;
     const missing =
-      Math.floor(
-        Number(
-          ((sum(pool, (l) => l.staffMinutes) * DFY_HOURLY_CENTS) / 60).toFixed(
-            7,
-          ),
-        ),
-      ) - sum(pool, (l) => l.cents);
+      Math.floor(Number(sum(pool, (l) => l.amount).toFixed(7))) -
+      sum(pool, (l) => l.cents);
     const ordered = [...pool].sort(
-      (a, b) => ideal(b) - b.cents - (ideal(a) - a.cents),
+      (a, b) => b.amount - b.cents - (a.amount - a.cents),
     );
     for (const row of ordered.slice(0, missing)) row.cents++;
   }

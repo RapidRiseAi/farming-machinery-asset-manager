@@ -1,4 +1,5 @@
 import { t, type Lang } from "@/lib/i18n";
+import { rands } from "@/lib/money";
 import type { QuoteCalculation, QuoteDraft } from "./model";
 
 // Stable across browsers with different ICU data.
@@ -21,6 +22,16 @@ export function duration(minutes: number) {
 export function distanceLabel(km: number) {
   return `${decimal(km)} km × R5/km`;
 }
+export function labourLabel(r: QuoteCalculation, once: boolean, locale: Lang) {
+  const minutes = once ? r.setupMinutes : r.monthlyMinutes;
+  const lines = r.lines.filter((l) => l.oneOff === once);
+  return (
+    duration(minutes) +
+    (lines.some((l) => l.pricing)
+      ? " · " + t("dfy.prices.itemRates", locale)
+      : " × R500/h")
+  );
+}
 export function lineDetail(
   l: QuoteCalculation["lines"][number],
   q: QuoteDraft,
@@ -38,7 +49,13 @@ export function lineDetail(
       : "",
     `${decimal(l.minutes)} min ${t("dfy.each", locale)}`,
     l.humanPercent !== 100 ? `${decimal(l.humanPercent)}% Fleetwise` : "",
-    `${duration(l.staffMinutes)} × R500/h`,
+    l.limited
+      ? `${duration(l.staffMinutes)} × R500/h`
+      : l.pricing?.mode === "unit"
+        ? `${duration(l.staffMinutes)} · ${rands(l.pricing.cents)} ${t("dfy.each", locale)}`
+        : l.pricing?.mode === "total"
+          ? `${duration(l.staffMinutes)} · ${t("dfy.prices.fixed", locale)}`
+          : `${duration(l.staffMinutes)} × ${l.pricing ? rands(l.pricing.cents) : "R500"}/h`,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -61,10 +78,7 @@ export function totals(q: QuoteDraft, r: QuoteCalculation, locale: Lang) {
   };
   if (r.monthlyLabourCents)
     rows.push([
-      t("dfy.labour", locale) +
-        " · " +
-        duration(r.monthlyMinutes) +
-        " × R500/h",
+      t("dfy.labour", locale) + " · " + labourLabel(r, false, locale),
       r.monthlyLabourCents,
     ]);
   if (q.monthlyKm)
@@ -84,10 +98,7 @@ export function totals(q: QuoteDraft, r: QuoteCalculation, locale: Lang) {
   }
   if (r.setupLabourCents)
     rows.push([
-      t("dfy.setupLabour", locale) +
-        " · " +
-        duration(r.setupMinutes) +
-        " × R500/h",
+      t("dfy.setupLabour", locale) + " · " + labourLabel(r, true, locale),
       r.setupLabourCents,
     ]);
   if (q.setupKm)

@@ -8,6 +8,7 @@ import {
   type QuoteLine,
   type CallAnswers,
 } from "./model";
+import { withPrice, type PriceList } from "./prices";
 import { quotePreset, serviceLine, type Preset } from "./presets";
 
 export const questions = [
@@ -255,6 +256,7 @@ export function reviseCall(
   prev: QuoteDraft,
   next: QuoteDraft,
   locale: Lang,
+  prices: PriceList = {},
 ): QuoteDraft {
   const old = recommendations(prev, locale),
     fresh = recommendations(next, locale);
@@ -269,10 +271,22 @@ export function reviseCall(
         ...(before.minutes !== row.minutes ? { minutes: row.minutes } : {}),
         ...(before.quantity !== row.quantity ? { quantity: row.quantity } : {}),
       });
-    } else if (!before && !manual.some((l) => l.service === row.service))
-      lines.push(row);
+    } else if (!before && !manual.some((l) => l.service === row.service)) {
+      const added = withPrice(row, prices);
+      // An explicit on-site duration takes priority when restoring a zero-minute visit.
+      if (row.service === "site_visit" && prev.call?.visit !== next.call?.visit)
+        added.minutes = row.minutes;
+      lines.push(added);
+    }
   }
-  return { ...next, lines: [...lines, ...manual] };
+  const site = lines.find((l) => l.service === "site_visit");
+  return {
+    ...next,
+    ...(site && next.call
+      ? { call: { ...next.call, visit: site.minutes } }
+      : {}),
+    lines: [...lines, ...manual],
+  };
 }
 
 export function startCall(preset: Preset | "blank", locale: Lang): QuoteDraft {

@@ -23,6 +23,10 @@ Ask to see a recent job that took too long to close. Who logged the fault, got a
 
 ## Pricing
 
+Use **Service prices** to search the catalogue and save usual minutes and hourly or unit prices. These defaults are local to the current browser and admin. They apply to new quotes and newly added services. Existing lines and saved drafts keep their own values.
+
+In **Review quote** or **Detailed editor**, select **Edit price** on a service. Enter minutes per item and change one money field. The last price entered sets the calculation. A unit price scales with occurrences and the share handled by Fleetwise. A fixed monthly or one-off line total stays fixed up to the R500/hour ceiling. **Reset price** returns that line to the catalogue default. An introductory discount is applied after all recurring labour prices.
+
 The service rows start with editable planning estimates. Measure a sample and adjust them. A line uses quantity × rounds × frequency × minutes × share handled by Fleetwise. Charge at most R500 per hour of work. People working together share the same hour. Round each labour subtotal down to cents, then allocate the remaining whole cents to the lines with the largest fractional remainders. The per-asset figure is the gross standard monthly price divided by the number of assets.
 
 A weekly line uses 52/12 weeks per month. A daily line uses the working days field, so enter the volume **per working day**. Use a manual quantity when the same workload field would need two different periods. Quarterly and annual work are averaged monthly. Reserved dispatch coverage may overlap with individual route work.

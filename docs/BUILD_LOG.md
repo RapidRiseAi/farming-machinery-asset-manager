@@ -7335,3 +7335,17 @@ guides for the rest plus the test logins (four emails sent through Resend, all d
   dash checks clean. Chromium verified three examples, a separate 12.5 km setup
   trip, saved draft reload, mobile widths and PDF output. The supervisor example
   shows R505.55 labour plus R200 for 40 km. Hosted release remains pending.
+
+## 13 December 2026 | Editable service defaults and quote prices
+
+- Added a searchable service price list with per-browser defaults, scoped by admin
+  for the app. Quote lines retain individual minutes and an optional hourly, unit
+  or fixed price. The calculation caps each at R500/h, preserves R5/km distance
+  billing and applies the introductory discount only after labour pricing.
+- Chromium on desktop and a 390px viewport verified a default of 6 min at R400/h
+  and an override of R35.50 per document. The saved draft and rendered PDF both
+  showed R71 for two documents. A R600 hourly entry was blocked. Zero, reset,
+  reload, guided and detailed editing and the standard examples passed.
+- 1,491 tests passed locally, plus typecheck, scoped ESLint, translation, design
+  and dash checks. The final on-site time precedence change was checked with
+  the 25 pricing tests and both browser flows. No hosted release or live DB change.

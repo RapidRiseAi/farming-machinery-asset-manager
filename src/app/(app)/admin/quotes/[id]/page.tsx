@@ -31,6 +31,7 @@ export default async function SavedQuotePage({
   return (
     <QuoteBuilder
       key={id}
+      adminId={admin.id}
       locale={admin.lang}
       initial={parseQuote(row.document)}
       savedId={id}

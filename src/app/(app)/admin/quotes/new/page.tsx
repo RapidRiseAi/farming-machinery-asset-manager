@@ -11,6 +11,7 @@ export default async function NewQuotePage({
     sp = await searchParams;
   return (
     <QuoteBuilder
+      adminId={admin.id}
       locale={admin.lang}
       initial={blankQuote()}
       failed={!!(sp.invalid || sp.error)}
