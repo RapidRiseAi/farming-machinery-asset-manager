@@ -1,7 +1,8 @@
 import { z } from "zod";
 
-/** Agreed customer billing rate per staff-hour. */
+/** Agreed customer billing rate per hour of work, regardless of how many people share the task. */
 export const DFY_HOURLY_CENTS = 50_000;
+export const KM_CENTS = 500;
 export const QUOTE_VERSION = 1;
 export const BASIS = [
   "manual",
@@ -62,7 +63,9 @@ export const AUDIENCES = [
 
 const number = (max: number) => z.number().finite().min(0).max(max);
 const count = number(100_000).int();
-const money = number(100_000_000).int();
+const distance = number(100_000).refine((km) =>
+  Number.isInteger(Number((km * 100).toFixed(8))),
+);
 const text = (max: number) => z.string().trim().max(max);
 const lineSchema = z.object({
   id: text(80).min(1),
@@ -75,7 +78,7 @@ const lineSchema = z.object({
   frequency: z.enum(FREQUENCIES),
   repeats: number(1_000),
   minutes: number(10_080),
-  people: number(50).int().min(1),
+
   humanPercent: number(100),
 });
 export const callSchema = z.object({
@@ -88,7 +91,7 @@ export const callSchema = z.object({
   changes: count,
   invoices: count,
   visit: count.max(1440),
-  travel: count.max(1440),
+
   tanks: count,
   movements: count,
   readings: count,
@@ -126,28 +129,17 @@ const draftSchema = z
     }),
     workingDays: number(31).int().min(1),
     lines: z.array(lineSchema).max(160),
-    extras: z
-      .array(
-        z.object({
-          id: text(80).min(1),
-          label: text(160).min(1),
-          quantity: number(100_000),
-          unitCents: money,
-          frequency: z.enum(["monthly", "once"]),
-        }),
-      )
-      .max(30),
-    allowancePercent: number(50),
+    monthlyKm: distance.default(0),
+    setupKm: distance.default(0),
+    previousPricing: z.boolean().optional(),
     discountPercent: number(100),
     discountMonths: number(36).int(),
-    taxMode: z.enum(["none", "exclusive", "inclusive"]),
+    taxMode: z.enum(["none", "inclusive"]),
     taxPercent: number(30),
   })
   .superRefine((q, ctx) => {
     if (new Set(q.lines.map((l) => l.id)).size !== q.lines.length)
       ctx.addIssue({ code: "custom", message: "duplicate_lines" });
-    if (new Set(q.extras.map((l) => l.id)).size !== q.extras.length)
-      ctx.addIssue({ code: "custom", message: "duplicate_extras" });
     if (q.discountPercent > 0 && q.discountMonths === 0)
       ctx.addIssue({ code: "custom", message: "promotion_duration" });
     if (q.taxMode !== "none" && q.taxPercent === 0)
@@ -155,9 +147,28 @@ const draftSchema = z
   });
 export type QuoteDraft = z.infer<typeof draftSchema>;
 export type QuoteLine = z.infer<typeof lineSchema>;
-export type QuoteExtra = QuoteDraft["extras"][number];
 
 export function parseQuote(value: unknown): QuoteDraft {
+  // Import prior drafts without charging old travel time or guessing distance.
+  // Keep the entered labour times, but retire headcount, markups and flat fees.
+  if (value && typeof value === "object") {
+    const input = value as Record<string, unknown>;
+    const legacy =
+      input.monthlyKm === undefined ||
+      input.taxMode === "exclusive" ||
+      !!input.allowancePercent ||
+      (Array.isArray(input.extras) && input.extras.length > 0);
+    const parsed = draftSchema.parse({
+      ...input,
+      ...(legacy ? { previousPricing: true } : {}),
+      taxMode: input.taxMode === "exclusive" ? "none" : input.taxMode,
+    });
+    if (parsed.lines.some((l) => l.service === "travel")) {
+      parsed.lines = parsed.lines.filter((l) => l.service !== "travel");
+      parsed.previousPricing = true;
+    }
+    return parsed;
+  }
   return draftSchema.parse(value);
 }
 export function blankQuote(): QuoteDraft {
@@ -186,8 +197,8 @@ export function blankQuote(): QuoteDraft {
     },
     workingDays: 22,
     lines: [],
-    extras: [],
-    allowancePercent: 0,
+    monthlyKm: 0,
+    setupKm: 0,
     discountPercent: 0,
     discountMonths: 0,
     taxMode: "none",
@@ -225,18 +236,10 @@ export function frequencyFactor(
 }
 function tax(amount: number, q: QuoteDraft) {
   const vat =
-    q.taxMode === "none"
-      ? 0
-      : Math.round(
-          q.taxMode === "inclusive"
-            ? (amount * q.taxPercent) / (100 + q.taxPercent)
-            : (amount * q.taxPercent) / 100,
-        );
-  return {
-    netCents: q.taxMode === "inclusive" ? amount - vat : amount,
-    vatCents: vat,
-    grossCents: q.taxMode === "exclusive" ? amount + vat : amount,
-  };
+    q.taxMode === "inclusive"
+      ? Math.round((amount * q.taxPercent) / (100 + q.taxPercent))
+      : 0;
+  return { netCents: amount - vat, vatCents: vat, grossCents: amount };
 }
 
 /** Sole calculation path for browser, saved snapshots and customer PDF. */
@@ -246,8 +249,7 @@ export function calculateQuote(value: QuoteDraft) {
     const units = unitsFor(q, line);
     const occurrences =
       units * line.repeats * frequencyFactor(line.frequency, q.workingDays);
-    const minutes =
-      (occurrences * line.minutes * line.people * line.humanPercent) / 100;
+    const minutes = (occurrences * line.minutes * line.humanPercent) / 100;
     return {
       ...line,
       units,
@@ -257,10 +259,6 @@ export function calculateQuote(value: QuoteDraft) {
       oneOff: line.frequency === "once",
     };
   });
-  const extras = q.extras.map((e) => ({
-    ...e,
-    cents: Math.round(e.quantity * e.unitCents),
-  }));
   const monthly = lines.filter((l) => !l.oneOff),
     setup = lines.filter((l) => l.oneOff);
   const sum = <T>(rows: T[], get: (row: T) => number) =>
@@ -271,8 +269,13 @@ export function calculateQuote(value: QuoteDraft) {
     const ideal = (l: (typeof lines)[number]) =>
       (l.staffMinutes * DFY_HOURLY_CENTS) / 60;
     const missing =
-      Math.round((sum(pool, (l) => l.staffMinutes) * DFY_HOURLY_CENTS) / 60) -
-      sum(pool, (l) => l.cents);
+      Math.floor(
+        Number(
+          ((sum(pool, (l) => l.staffMinutes) * DFY_HOURLY_CENTS) / 60).toFixed(
+            7,
+          ),
+        ),
+      ) - sum(pool, (l) => l.cents);
     const ordered = [...pool].sort(
       (a, b) => ideal(b) - b.cents - (ideal(a) - a.cents),
     );
@@ -280,42 +283,27 @@ export function calculateQuote(value: QuoteDraft) {
   }
   const monthlyLabourCents = sum(monthly, (l) => l.cents);
   const setupLabourCents = sum(setup, (l) => l.cents);
-  const allowanceCents = Math.round(
-    (monthlyLabourCents * q.allowancePercent) / 100,
-  );
-  const monthlyExtrasCents = sum(
-    extras.filter((e) => e.frequency === "monthly"),
-    (e) => e.cents,
-  );
-  const setupExtrasCents = sum(
-    extras.filter((e) => e.frequency === "once"),
-    (e) => e.cents,
-  );
-  // Promotion applies only to recurring labour and its explicitly agreed allowance.
+  const monthlyTravelCents = Math.round(q.monthlyKm * KM_CENTS);
+  const setupTravelCents = Math.round(q.setupKm * KM_CENTS);
   const discountCents = Math.round(
-    ((monthlyLabourCents + allowanceCents) * q.discountPercent) / 100,
+    (monthlyLabourCents * q.discountPercent) / 100,
   );
-  const standard = tax(
-    monthlyLabourCents + allowanceCents + monthlyExtrasCents,
-    q,
-  );
+  const standard = tax(monthlyLabourCents + monthlyTravelCents, q);
   const introductory = tax(
-    monthlyLabourCents + allowanceCents + monthlyExtrasCents - discountCents,
+    monthlyLabourCents + monthlyTravelCents - discountCents,
     q,
   );
-  const oneOff = tax(setupLabourCents + setupExtrasCents, q);
+  const oneOff = tax(setupLabourCents + setupTravelCents, q);
   const assets = unitsFor(q, { basis: "assets", quantity: 0 });
-  const monthlyMinutes =
-    sum(monthly, (l) => l.staffMinutes) * (1 + q.allowancePercent / 100);
+  const monthlyMinutes = sum(monthly, (l) => l.staffMinutes);
   const setupMinutes = sum(setup, (l) => l.staffMinutes);
   const result = {
     lines,
-    extras,
+
     monthlyLabourCents,
     setupLabourCents,
-    allowanceCents,
-    monthlyExtrasCents,
-    setupExtrasCents,
+    monthlyTravelCents,
+    setupTravelCents,
     discountCents,
     standard,
     introductory,

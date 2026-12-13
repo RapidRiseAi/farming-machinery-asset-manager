@@ -9744,9 +9744,9 @@
     "empty": "No saved quotes yet.",
     "save": "Save quote version",
     "savedNotice": "Quote saved. Download the customer PDF or revise it below.",
-    "rate": "R500 per staff-hour",
-    "rateHelp": "Quote at R500 per staff-hour. Choose an example or build a scope from scratch.",
-    "assumptions": "Check these estimated minutes against the customer’s actual workload before quoting.",
+    "rate": "Labour up to R500/h",
+    "rateHelp": "R500 per hour of work and R5 per kilometre travelled. No minimum charge.",
+    "assumptions": "These are estimates for routine work. Change the minutes to match the work you expect to do.",
     "customer": "Customer",
     "contact": "Contact details",
     "reference": "Your quote reference",
@@ -9756,7 +9756,7 @@
     "serviceHours": "Service hours and response agreement",
     "customerEdit": "Customer and scope",
     "fleetEdit": "Fleet and workload",
-    "commercialEdit": "Allowances, extras and promotion",
+    "commercialEdit": "Travel & discount",
     "edit": "Edit",
     "remove": "Remove",
     "done": "Apply changes",
@@ -9780,13 +9780,12 @@
     "frequency": "How often",
     "repeats": "Rounds per period",
     "minutes": "Minutes per unit per round",
-    "people": "Staff doing the work",
     "humanPercent": "Share needing your team (%)",
-    "lineHelp": "Quantity × rounds × frequency × minutes × staff × human share. Count the same work once. Two staff on a one-hour visit is two staff-hours.",
+    "lineHelp": "Enter minutes per item. One hour shared by the team is one billable hour. Count only the work Fleetwise does.",
     "humanHelp": "Use 100% unless the customer or automation performs a known share. Calls include notes; do not count them again in another task.",
     "monthly": "Monthly",
     "oneOff": "One-off setup / project",
-    "hours": "Staff-hours",
+    "hours": "hours",
     "amount": "Amount",
     "monthlyTotal": "Standard monthly total",
     "introTotal": "Introductory monthly total",
@@ -9794,25 +9793,16 @@
     "perAsset": "Equivalent per asset / month",
     "noAssets": "Add assets to see the equivalent price.",
     "labour": "Monthly labour",
-    "allowance": "Explicit extra labour allowance (%)",
-    "allowanceHelp": "Optional agreed capacity for unplanned work. Defaults to zero. Applies to recurring labour only.",
-    "extras": "Quoted extras",
-    "addExtra": "Add an extra",
-    "extraLabel": "Description",
-    "extraQuantity": "Units (for example return kilometres)",
-    "unitPrice": "Rand per unit",
-    "extrasHelp": "App access is included with no additional fee by default. Add only explicitly agreed software, travel-distance, materials or provider charges. Travel staff-time is a service line.",
     "promotion": "Recurring labour discount (%)",
     "promotionMonths": "Number of introductory months",
-    "promotionHelp": "Discount applies to recurring labour and its allowance, not setup or extras. The normal monthly price follows afterwards.",
+    "promotionHelp": "Discounts apply to monthly labour only. Travel and setup stay at their quoted amounts.",
     "taxMode": "VAT treatment for entered amounts",
     "taxPercent": "VAT rate (%)",
     "taxNone": "No VAT added",
-    "taxExclusive": "Add VAT to entered prices",
     "taxInclusive": "Entered prices already include VAT",
     "vat": "VAT",
     "subtotal": "Subtotal before VAT",
-    "priceBasis": "All entered rates and extras use the selected VAT treatment. Confirm it before sharing.",
+    "priceBasis": "If VAT applies, show it within the quoted amount. The total stays the same.",
     "benefits": "Benefits to explain",
     "benefitsHelp": "Use the relevant talking points. Discuss actual gaps and measure the result; do not promise unverified savings or integrations.",
     "preview": "Customer quote preview",
@@ -9838,7 +9828,6 @@
     "basisNote": "Weekly work uses 52 weeks over 12 months. Quarterly and annual work are averaged monthly. Setup is charged once.",
     "estimateNote": "Please confirm the scope and estimates before acceptance. We agree any additional work with you in advance.",
     "duration": "months, then the standard monthly total",
-    "allowanceLine": "Agreed additional labour capacity",
     "discountLine": "Introductory labour discount",
     "rows": "services selected",
     "back": "Back to quotes",
@@ -9961,7 +9950,7 @@
       },
       "training": {
         "title": "Initial team training",
-        "scope": "Per session; count trainers, not attendees, as staff."
+        "scope": "Count session time once for the whole group."
       },
       "import_prepare": {
         "title": "Prepare a spreadsheet import",
@@ -10157,7 +10146,7 @@
       },
       "driver_brief": {
         "title": "Brief a driver or team",
-        "scope": "Per briefing; actual staff attendance, not number of listeners."
+        "scope": "Count session time once for the whole group."
       },
       "driver_docs": {
         "title": "Review driver-document expiry list",
@@ -10257,7 +10246,7 @@
       },
       "owner_meeting": {
         "title": "Review results with the owner",
-        "scope": "Per meeting, separate from report preparation; include only attending staff."
+        "scope": "Time spent meeting, excluding work already covered by the site review."
       },
       "owner_call": {
         "title": "Owner update or approval follow-up",
@@ -10272,8 +10261,8 @@
         "scope": "Manager discussion and agreed walk-through; specialist tasks separately selected must not overlap."
       },
       "travel": {
-        "title": "Travel time",
-        "scope": "Quantity is return journeys; minutes is total return time; staff is people travelling. Kilometres are a separate extra."
+        "title": "Travel distance",
+        "scope": "Travel is R5/km for the full return distance across all sites. Driving time is free. Labour is charged only for work performed."
       },
       "physical_readings": {
         "title": "Collect readings on site",
@@ -10317,9 +10306,7 @@
     "summary": "Price breakdown",
     "months": "months",
     "units": "Quantity",
-    "staff": "staff",
     "duplicate": "Duplicate",
-    "floorWarning": "Below the published starting price of R2 500 per month or R170 per vehicle. Confirm a limited pilot or an agreed exception before sharing.",
     "pilot": "The owner supplies readings and sends photos of the paperwork. We review what is due, file the agreed records and flag the next actions for the owner.",
     "internal": "Estimating notes",
     "call": {
@@ -10368,15 +10355,15 @@
         "stock": "Different stock items",
         "movements": "Stock entries / month",
         "invoices": "Invoices / month",
-        "visit": "Minutes on site",
-        "travel": "Return travel in minutes"
+        "visit": "Working minutes per site",
+        "monthlyKm": "Total return km / month, all sites"
       },
       "staffTip": "No employee phones? Choose the weekly supervisor call for one five-minute call per site.",
       "jobTip": "Tracking covers opening, one follow-up and closure. Managed jobs also include cost entry and approval.",
-      "travelTip": "Use the return time for one person per site. Add distance charges separately in the detailed editor.",
+      "travelTip": "Count only time working on site. Enter the full monthly distance once, including the return trip. A 20 km drive each way is 40 km or R200.",
       "paperTip": "Count paper slips or photos you receive. Leave out invoices already captured elsewhere.",
       "setupTip": "Setup is charged once. Only quote an import after checking a sample file.",
-      "estimate": "Starting estimates at R500 per staff-hour. Check time, travel and service limits before you share.",
+      "estimate": "Labour at R500/h for the team. Travel at R5/km only. Confirm estimated minutes before sharing.",
       "open": "Needs confirmation",
       "fill": "Leave unanswered services out",
       "more": "Other services",
@@ -10392,9 +10379,9 @@
       "no": "No",
       "perMonth": "per month",
       "customerPreview": "See customer version",
-      "tax": "Check VAT and discounts",
+      "tax": "Discount and VAT",
       "prices": "Price summary",
-      "visitZero": "Travel time is set to zero. Confirm the site is local or add travel time.",
+      "visitZero": "Travel is R0. Confirm there is no travel to bill or enter the return kilometres.",
       "handoff": "Your detailed changes are included. If you change an answer, check the affected items again.",
       "exampleNote": "Example answers are filled in. Confirm them with the customer.",
       "monthly": "Month",
@@ -10496,11 +10483,19 @@
           "ask": "Should we come out once a month to go through things with you?",
           "a0": "Remote only",
           "a1": "Visit each site",
-          "hint": "Travel time is billed at R500/h. Enter total travel there and back per site."
+          "hint": "Count only time working on site. Enter the full monthly distance once, including the return trip. A 20 km drive each way is 40 km or R200."
         }
       },
       "countHelp": "Use a typical month. Count only work handed to Fleetwise.",
       "approx": "Estimated time"
-    }
+    },
+    "travelTitle": "Travel distance",
+    "travelPolicy": "Travel is R5/km for the full return distance across all sites. Driving time is free. Labour is charged only for work performed.",
+    "monthlyTravel": "Monthly travel",
+    "setupTravel": "One-off travel",
+    "setupKm": "One-off travel (total return km)",
+    "setupLabour": "One-off labour",
+    "each": "each",
+    "legacyPricing": "Earlier draft repriced. Driving time, staff multipliers, markups and separate fees were removed. Check kilometres, labour estimates and VAT before issuing."
   }
 }

@@ -4,6 +4,23 @@ import type { QuoteCalculation, QuoteDraft } from "./model";
 // Stable across browsers with different ICU data.
 export const decimal = (n: number) =>
   String(Number(n.toFixed(3))).replace(".", ",");
+export function duration(minutes: number) {
+  const s = Math.round(minutes * 60),
+    h = Math.floor(s / 3600),
+    m = Math.floor(s / 60) % 60;
+  return (
+    [
+      h ? h + " h" : "",
+      m || (h && s % 60) ? m + " min" : "",
+      s % 60 ? (s % 60) + " s" : "",
+    ]
+      .filter(Boolean)
+      .join(" ") || "0 min"
+  );
+}
+export function distanceLabel(km: number) {
+  return `${decimal(km)} km × R5/km`;
+}
 export function lineDetail(
   l: QuoteCalculation["lines"][number],
   q: QuoteDraft,
@@ -15,12 +32,13 @@ export function lineDetail(
       : t(`dfy.basisOptions.${l.basis}`, locale);
   const period = t(`dfy.frequencies.${l.frequency}`, locale);
   return [
-    `${units}   ${decimal(l.units)} × ${decimal(l.repeats)}   ·   ${period}`,
+    `${units}  ${decimal(l.units)}${l.repeats === 1 ? "" : " × " + decimal(l.repeats)}  ·  ${period}`,
     l.frequency === "working_day"
       ? `${q.workingDays} ${t("dfy.workingDays", locale)}`
       : "",
-    `${decimal(l.minutes)} min × ${l.people} ${t("dfy.staff", locale)}`,
+    `${decimal(l.minutes)} min ${t("dfy.each", locale)}`,
     l.humanPercent !== 100 ? `${decimal(l.humanPercent)}% Fleetwise` : "",
+    `${duration(l.staffMinutes)} × R500/h`,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -28,7 +46,7 @@ export function lineDetail(
 export function taxLabel(q: QuoteDraft, locale: Lang) {
   return q.taxMode === "none"
     ? t("dfy.taxNone", locale)
-    : `${t(q.taxMode === "inclusive" ? "dfy.taxInclusive" : "dfy.taxExclusive", locale)} (${decimal(q.taxPercent)}%)`;
+    : `${t("dfy.taxInclusive", locale)} (${decimal(q.taxPercent)}%)`;
 }
 export function totals(q: QuoteDraft, r: QuoteCalculation, locale: Lang) {
   const rows: [string, number][] = [];
@@ -41,12 +59,18 @@ export function totals(q: QuoteDraft, r: QuoteCalculation, locale: Lang) {
       add("vat", v.vatCents);
     }
   };
-  if (r.monthlyLabourCents) add("labour", r.monthlyLabourCents);
-  if (r.monthlyExtrasCents) add("extras", r.monthlyExtrasCents);
-  if (r.allowanceCents)
+  if (r.monthlyLabourCents)
     rows.push([
-      `${t("dfy.allowanceLine", locale)} (${decimal(q.allowancePercent)}%)`,
-      r.allowanceCents,
+      t("dfy.labour", locale) +
+        " · " +
+        duration(r.monthlyMinutes) +
+        " × R500/h",
+      r.monthlyLabourCents,
+    ]);
+  if (q.monthlyKm)
+    rows.push([
+      t("dfy.monthlyTravel", locale) + " · " + distanceLabel(q.monthlyKm),
+      r.monthlyTravelCents,
     ]);
   vat(r.standard);
   add("monthlyTotal", r.standard.grossCents);
@@ -58,6 +82,19 @@ export function totals(q: QuoteDraft, r: QuoteCalculation, locale: Lang) {
     vat(r.introductory);
     add("introTotal", r.introductory.grossCents);
   }
+  if (r.setupLabourCents)
+    rows.push([
+      t("dfy.setupLabour", locale) +
+        " · " +
+        duration(r.setupMinutes) +
+        " × R500/h",
+      r.setupLabourCents,
+    ]);
+  if (q.setupKm)
+    rows.push([
+      t("dfy.setupTravel", locale) + " · " + distanceLabel(q.setupKm),
+      r.setupTravelCents,
+    ]);
   if (r.oneOff.grossCents) vat(r.oneOff);
   add("oneOff", r.oneOff.grossCents);
   add("firstMonth", r.firstMonthCents);

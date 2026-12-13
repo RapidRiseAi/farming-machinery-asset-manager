@@ -21,7 +21,6 @@ const line = (change: Partial<QuoteLine> = {}): QuoteLine => ({
   frequency: "monthly",
   repeats: 1,
   minutes: 60,
-  people: 1,
   humanPercent: 100,
   ...change,
 });
@@ -31,7 +30,7 @@ test("one staff hour is exactly R500; a blank quote has no minimum or hidden app
   q.lines = [line()];
   assert.equal(calculateQuote(q).standard.grossCents, 50_000);
 });
-test("asset counts, frequency, people and customer contribution determine staff-hours", () => {
+test("asset counts, frequency and customer contribution determine billable time", () => {
   const q = blankQuote();
   q.assets.light = 10;
   q.lines = [
@@ -39,17 +38,17 @@ test("asset counts, frequency, people and customer contribution determine staff-
       basis: "vehicles",
       frequency: "weekly",
       minutes: 6,
-      people: 2,
+
       humanPercent: 50,
     }),
   ];
   const r = calculateQuote(q);
-  assert.equal(r.monthlyMinutes, 260);
-  assert.equal(r.standard.grossCents, 216_667);
+  assert.equal(r.monthlyMinutes, 130);
+  assert.equal(r.standard.grossCents, 108_333);
   q.assets.equipment = 50;
   assert.equal(calculateQuote(q).standard.grossCents, r.standard.grossCents);
   q.assets.heavy = 10;
-  assert.equal(calculateQuote(q).standard.grossCents, 433_333);
+  assert.equal(calculateQuote(q).standard.grossCents, 216_666);
 });
 test("daily, quarterly, annual and setup work use different periods", () => {
   const q = blankQuote();
@@ -66,58 +65,47 @@ test("daily, quarterly, annual and setup work use different periods", () => {
   assert.equal(r.oneOff.grossCents, 100_000);
   assert.equal(r.firstMonthCents, 250_000);
 });
-test("promotion discounts recurring labour and explicit allowance, never setup or pass-through extras", () => {
+test("discount only applies to monthly labour. Distance is always R5 per km", () => {
   const q = blankQuote();
   q.lines = [line(), line({ id: "b", frequency: "once" })];
-  q.allowancePercent = 20;
+  q.monthlyKm = 40;
+  q.setupKm = 10.5;
   q.discountPercent = 10;
   q.discountMonths = 3;
-  q.extras = [
-    {
-      id: "x",
-      label: "Travel distance",
-      quantity: 10,
-      unitCents: 500,
-      frequency: "monthly",
-    },
-    {
-      id: "y",
-      label: "Labels",
-      quantity: 1,
-      unitCents: 2_000,
-      frequency: "once",
-    },
-  ];
   const r = calculateQuote(q);
-  assert.equal(r.standard.grossCents, 65_000);
-  assert.equal(r.introductory.grossCents, 59_000);
-  assert.equal(r.oneOff.grossCents, 52_000);
-  assert.equal(r.firstMonthCents, 111_000);
-  assert.equal(r.monthlyMinutes, 72);
+  assert.equal(r.standard.grossCents, 70000);
+  assert.equal(r.introductory.grossCents, 65000);
+  assert.equal(r.oneOff.grossCents, 55250);
+  assert.equal(r.firstMonthCents, 120250);
+  assert.equal(r.monthlyMinutes, 60);
+  assert.throws(() => parseQuote({ ...q, monthlyKm: -1 }));
 });
-test("VAT inclusive and exclusive treatments reconcile net, VAT and gross", () => {
-  const q = blankQuote();
-  q.lines = [line()];
-  q.taxMode = "exclusive";
-  assert.deepEqual(calculateQuote(q).standard, {
-    netCents: 50_000,
-    vatCents: 7_500,
-    grossCents: 57_500,
-  });
+test("prior headcounts, flat charges, travel time, markups and tax additions never inflate an hour", () => {
+  const draft = {
+    ...blankQuote(),
+    taxMode: "exclusive",
+    extras: [{ label: "Travel", unitCents: 150000, quantity: 1 }],
+    allowancePercent: 20,
+    lines: [{ ...line(), people: 3 }, line({ id: "drive", service: "travel" })],
+  };
+  const q = parseQuote(draft);
+  assert.equal(q.previousPricing, true);
+  assert.equal(calculateQuote(q).standard.grossCents, 50000);
+  assert.equal(q.lines.length, 1);
   q.taxMode = "inclusive";
   assert.deepEqual(calculateQuote(q).standard, {
-    netCents: 43_478,
-    vatCents: 6_522,
-    grossCents: 50_000,
+    netCents: 43478,
+    vatCents: 6522,
+    grossCents: 50000,
   });
 });
-test("no assets has no invented per-asset rate; two staff double a site visit", () => {
+test("one site hour costs R500 with no automatic vehicle charge", () => {
   const q = blankQuote();
-  q.lines = [line({ category: "visits", people: 2 })];
-  assert.equal(calculateQuote(q).standard.grossCents, 100_000);
+  q.lines = [line({ category: "visits" })];
+  assert.equal(calculateQuote(q).standard.grossCents, 50000);
   assert.equal(calculateQuote(q).perAssetCents, null);
   q.assets.light = 4;
-  assert.equal(calculateQuote(q).perAssetCents, 25_000);
+  assert.equal(calculateQuote(q).perAssetCents, 12_500);
 });
 test("zero human intervention is free; decimal labour rounds at cents, not whole hours", () => {
   const q = blankQuote();
@@ -161,13 +149,13 @@ test("catalogue covers the required small and large fleet work, with bilingual s
         assert.notEqual(t(k, lang), k);
       }
 });
-test("small farm example is R441.67 for 53 staff-minutes, with no five-vehicle floor", () => {
+test("small farm example is R325 for 39 minutes, with no five-vehicle floor", () => {
   const q = quotePreset("small", "en"),
     r = calculateQuote(q);
   assert.equal(r.assets, 3);
-  assert.equal(r.monthlyMinutes, 53);
-  assert.equal(r.standard.grossCents, 44_167);
-  assert.equal(r.perAssetCents, 14_722);
+  assert.equal(r.monthlyMinutes, 39);
+  assert.equal(r.standard.grossCents, 32_500);
+  assert.equal(r.perAssetCents, 10_833);
   for (const preset of ["lodge", "fleetPreset"] as const)
     assert.ok(
       calculateQuote(quotePreset(preset, "af")).standard.grossCents > 0,
@@ -184,11 +172,11 @@ test("overlapping reserved coverage is called out", () => {
 
 test("line items reconcile to the quoted hours across different asset groups", () => {
   const lodge = calculateQuote(quotePreset("lodge", "en"));
-  assert.equal(lodge.monthlyMinutes, 348);
-  assert.equal(lodge.standard.grossCents, 290000);
+  assert.equal(lodge.monthlyMinutes, 212);
+  assert.equal(lodge.standard.grossCents, 176666);
   assert.equal(
     lodge.lines.reduce((s, l) => s + l.cents, 0),
-    290000,
+    176666,
   );
   const q = blankQuote();
   q.lines = [
@@ -201,19 +189,26 @@ test("line items reconcile to the quoted hours across different asset groups", (
   assert.equal(r.monthlyLabourCents, 2500);
   assert.equal(r.setupLabourCents, 833);
 });
-test("MAX includes a monthly visit per site and a separate return journey", () => {
-  const q = quotePreset("fleetPreset", "en"),
-    r = calculateQuote(q);
-  assert.equal(r.standard.grossCents, 1548333);
+test("a monthly visit is per site but the actual distance is billed once", () => {
+  const q = quotePreset("fleetPreset", "en");
+  q.monthlyKm = 40;
+  const r = calculateQuote(q);
+  assert.equal(r.standard.grossCents, 895833);
+  assert.equal(r.monthlyTravelCents, 20000);
   assert.equal(
     r.lines.find((l) => l.service === "site_visit")?.staffMinutes,
     120,
   );
-  assert.equal(r.lines.find((l) => l.service === "travel")?.staffMinutes, 120);
-  assert.ok(q.lines.every((l) => !l.scope));
+  assert.ok(!r.lines.some((l) => l.service === "travel"));
   q.workload.sites = 3;
-  assert.equal(
-    calculateQuote(q).lines.find((l) => l.service === "travel")?.staffMinutes,
-    180,
-  );
+  assert.equal(calculateQuote(q).monthlyTravelCents, 20000);
+});
+test("no task can raise the hourly rate above R500 and three hours cost R1,500", () => {
+  for (const minutes of [1, 2, 15, 20, 45, 60, 90, 120, 180]) {
+    const q = blankQuote();
+    q.lines = [line({ minutes })];
+    assert.ok(calculateQuote(q).monthlyLabourCents <= (minutes * 50000) / 60);
+    if (minutes === 180)
+      assert.equal(calculateQuote(q).monthlyLabourCents, 150000);
+  }
 });

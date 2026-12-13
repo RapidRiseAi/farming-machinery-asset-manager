@@ -9744,9 +9744,9 @@
     "empty": "Nog geen gestoorde kwotasies nie.",
     "save": "Stoor kwotasieweergawe",
     "savedNotice": "Kwotasie gestoor. Laai die kliënt-PDF af of hersien dit hieronder.",
-    "rate": "R500 per personeeluur",
-    "rateHelp": "Bereken teen R500 per personeeluur. Kies ’n voorbeeld of begin van voor af.",
-    "assumptions": "Kontroleer die geskatte minute teen die kliënt se werklike werklading voordat jy kwoteer.",
+    "rate": "Arbeid tot R500/h",
+    "rateHelp": "R500 per werksuur en R5 per kilometer gereis. Geen minimumfooi nie.",
+    "assumptions": "Aanvanklike skattings vir roetinewerk. Pas die minute aan vir die verwagte werk.",
     "customer": "Kliënt",
     "contact": "Kontakbesonderhede",
     "reference": "Jou kwotasieverwysing",
@@ -9756,7 +9756,7 @@
     "serviceHours": "Diensure en reaksie-ooreenkoms",
     "customerEdit": "Kliënt en omvang",
     "fleetEdit": "Vloot en werklading",
-    "commercialEdit": "Toelaes, ekstras en promosie",
+    "commercialEdit": "Reis en afslag",
     "edit": "Wysig",
     "remove": "Verwyder",
     "done": "Pas veranderings toe",
@@ -9780,13 +9780,12 @@
     "frequency": "Hoe gereeld",
     "repeats": "Rondes per tydperk",
     "minutes": "Minute per eenheid per ronde",
-    "people": "Personeel wat die werk doen",
     "humanPercent": "Aandeel wat julle span benodig (%)",
-    "lineHelp": "Hoeveelheid × rondes × frekwensie × minute × personeel × menslike aandeel. Tel dieselfde werk een keer. Twee persone op ’n uur lange besoek is twee personeelure.",
+    "lineHelp": "Vul minute per item in. ’n Uur wat die span saam werk tel een keer. Tel net die werk wat Fleetwise doen.",
     "humanHelp": "Gebruik 100% tensy die kliënt of outomatisering ’n bekende aandeel doen. Oproepe sluit notas in; moenie dit weer by ’n ander taak tel nie.",
     "monthly": "Maandeliks",
     "oneOff": "Eenmalige opstelwerk / projek",
-    "hours": "Personeelure",
+    "hours": "uur",
     "amount": "Bedrag",
     "monthlyTotal": "Gewone maandtotaal",
     "introTotal": "Inleidende maandtotaal",
@@ -9794,25 +9793,16 @@
     "perAsset": "Ekwivalent per bate / maand",
     "noAssets": "Voeg bates by om die ekwivalente prys te sien.",
     "labour": "Maandelikse arbeid",
-    "allowance": "Uitdruklike ekstra arbeidstoelaag (%)",
-    "allowanceHelp": "Opsionele ooreengekome kapasiteit vir onbeplande werk. Begin by nul. Geld slegs vir herhalende arbeid.",
-    "extras": "Gekwoteerde ekstras",
-    "addExtra": "Voeg ’n ekstra by",
-    "extraLabel": "Beskrywing",
-    "extraQuantity": "Eenhede (byvoorbeeld retoerkilometers)",
-    "unitPrice": "Rand per eenheid",
-    "extrasHelp": "Toepassingstoegang is by verstek ingesluit sonder ekstra fooi. Voeg slegs ooreengekome sagteware-, reisafstand-, materiaal- of verskafferheffings by. Personeel se reistyd is ’n dienslyn.",
     "promotion": "Afslag op herhalende arbeid (%)",
     "promotionMonths": "Aantal inleidende maande",
-    "promotionHelp": "Afslag geld vir herhalende arbeid en die toelaag, nie opstelwerk of ekstras nie. Die gewone maandprys geld daarna.",
+    "promotionHelp": "Afslag geld slegs vir maandelikse arbeid. Reis en opstel bly onveranderd.",
     "taxMode": "BTW-behandeling van ingevoerde bedrae",
     "taxPercent": "BTW-koers (%)",
     "taxNone": "Geen BTW bygevoeg nie",
-    "taxExclusive": "Voeg BTW by ingevoerde pryse",
     "taxInclusive": "Ingevoerde pryse sluit reeds BTW in",
     "vat": "BTW",
     "subtotal": "Subtotaal voor BTW",
-    "priceBasis": "Alle ingevoerde tariewe en ekstras gebruik die gekose BTW-behandeling. Bevestig dit voor deling.",
+    "priceBasis": "Indien BTW van toepassing is, toon dit binne die gekwoteerde bedrag. Die totaal bly dieselfde.",
     "benefits": "Voordele om te verduidelik",
     "benefitsHelp": "Gebruik die toepaslike besprekingspunte. Bespreek werklike gapings en meet die resultaat; moenie ongeverifieerde besparings of integrasies belowe nie.",
     "preview": "Kliëntkwotasievoorskou",
@@ -9838,7 +9828,6 @@
     "basisNote": "Weeklikse werk gebruik 52 weke oor 12 maande. Kwartaallikse en jaarlikse werk word per maand gemiddeld bereken. Opstelkoste is eenmalig.",
     "estimateNote": "Bevestig die werk en tydskattings voor aanvaarding. Ons kom vooraf met jou ooreen oor enige bykomende werk.",
     "duration": "maande, daarna die gewone maandtotaal",
-    "allowanceLine": "Ooreengekome ekstra arbeidskapasiteit",
     "discountLine": "Inleidende arbeidsafslag",
     "rows": "dienste gekies",
     "back": "Terug na kwotasies",
@@ -9961,7 +9950,7 @@
       },
       "training": {
         "title": "Aanvanklike spanopleiding",
-        "scope": "Per sessie; tel opleiers, nie deelnemers nie, as personeel."
+        "scope": "Tel die sessie se tyd een keer vir die hele groep."
       },
       "import_prepare": {
         "title": "Berei ’n sigbladinvoer voor",
@@ -10157,7 +10146,7 @@
       },
       "driver_brief": {
         "title": "Lig ’n bestuurder of span in",
-        "scope": "Per inligtingsessie; werklike personeelbywoning, nie aantal luisteraars nie."
+        "scope": "Tel die sessie se tyd een keer vir die hele groep."
       },
       "driver_docs": {
         "title": "Gaan bestuurdersdokumente se vervaldatums na",
@@ -10257,7 +10246,7 @@
       },
       "owner_meeting": {
         "title": "Bespreek resultate met die eienaar",
-        "scope": "Per vergadering, apart van verslagvoorbereiding; tel slegs personeel wat bywoon."
+        "scope": "Vergadertyd sonder werk wat reeds by die besoek ingesluit is."
       },
       "owner_call": {
         "title": "Eienaarbywerking of goedkeuringsopvolg",
@@ -10272,8 +10261,8 @@
         "scope": "Bestuurdergesprek en ooreengekome deurloop; afsonderlike spesialistake mag nie oorvleuel nie."
       },
       "travel": {
-        "title": "Reistyd",
-        "scope": "Hoeveelheid is retoerritte; minute is totale retoertyd; personeel is reisigers. Kilometers is ’n afsonderlike ekstra."
+        "title": "Reisafstand",
+        "scope": "Reis kos R5/km vir die volle retoerafstand oor alle persele. Reistyd is gratis. Ons hef arbeid net vir werk wat verrig word."
       },
       "physical_readings": {
         "title": "Versamel lesings op die terrein",
@@ -10317,9 +10306,7 @@
     "summary": "Prysberekening",
     "months": "maande",
     "units": "Hoeveelheid",
-    "staff": "personeellede",
     "duplicate": "Dupliseer",
-    "floorWarning": "Onder die gepubliseerde beginprys van R2 500 per maand of R170 per voertuig. Bevestig ’n beperkte proeflopie of ooreengekome uitsondering voordat jy die kwotasie deel.",
     "pilot": "Die eienaar verskaf lesings en foto’s van die papierwerk. Ons gaan diensdatums na, liasseer die ooreengekome rekords en wys die eienaar wat volgende aandag nodig het.",
     "internal": "Notas vir tydskatting",
     "call": {
@@ -10368,15 +10355,15 @@
         "stock": "Verskillende voorraaditems",
         "movements": "Voorraadinskrywings per maand",
         "invoices": "Fakture per maand",
-        "visit": "Minute op perseel",
-        "travel": "Retoerreis in minute"
+        "visit": "Werkminute per perseel",
+        "monthlyKm": "Totale retoerkilometer per maand, alle persele"
       },
       "staffTip": "Geen selfone nie? Kies een weeklikse oproep van vyf minute per perseel aan die toesighouer.",
       "jobTip": "Opvolg sluit oopmaak, een opvolg en afsluiting in. Bestuur sluit ook koste en goedkeuring in.",
-      "travelTip": "Gebruik die retoertyd vir een persoon per perseel. Voeg afstandskoste apart by in die volledige redigeerder.",
+      "travelTip": "Tel slegs werktyd op die perseel. Vul die volle maandelikse retoerafstand een keer in. 20 km elke rigting is 40 km of R200.",
       "paperTip": "Tel strokies of foto’s wat jy ontvang. Laat fakture uit wat reeds vasgelê is.",
       "setupTip": "Opstel is eenmalig. Kwoteer vir invoer nadat jy ’n voorbeeldlêer nagegaan het.",
-      "estimate": "Aanvanklike ramings teen R500 per personeeluur. Gaan tyd, reis en diensgrense na voor jy deel.",
+      "estimate": "Arbeid teen R500/h vir die span. Reis slegs teen R5/km. Bevestig die geskatte minute.",
       "open": "Moet bevestig word",
       "fill": "Laat onbeantwoorde dienste uit",
       "more": "Ander dienste",
@@ -10392,9 +10379,9 @@
       "no": "Nee",
       "perMonth": "per maand",
       "customerPreview": "Sien kliëntweergawe",
-      "tax": "Kontroleer BTW en afslag",
+      "tax": "Afslag en BTW",
       "prices": "Prysoorsig",
-      "visitZero": "Reistyd is nul. Bevestig dat die perseel plaaslik is of voeg reistyd by.",
+      "visitZero": "Reis is R0. Bevestig geen reiskoste of vul die retoerafstand in.",
       "handoff": "Jou veranderings is ingesluit. Gaan die betrokke items weer na as jy ’n antwoord verander.",
       "exampleNote": "Voorbeeldantwoorde is ingevul. Bevestig dit met die kliënt.",
       "monthly": "Maand",
@@ -10496,11 +10483,19 @@
           "ask": "Moet ons een keer per maand kom om sake met jou deur te gaan?",
           "a0": "Net afstandsdiens",
           "a1": "Besoek elke perseel",
-          "hint": "Reistyd kos R500 per uur. Gebruik die totale retoertyd per perseel."
+          "hint": "Tel slegs werktyd op die perseel. Vul die volle maandelikse retoerafstand een keer in. 20 km elke rigting is 40 km of R200."
         }
       },
       "countHelp": "Gebruik ’n gewone maand. Tel slegs werk wat Fleetwise oorneem.",
       "approx": "Geskatte tyd"
-    }
+    },
+    "travelTitle": "Reisafstand",
+    "travelPolicy": "Reis kos R5/km vir die volle retoerafstand oor alle persele. Reistyd is gratis. Ons hef arbeid net vir werk wat verrig word.",
+    "monthlyTravel": "Maandelikse reis",
+    "setupTravel": "Eenmalige reis",
+    "setupKm": "Eenmalige reis (totale retoerkilometer)",
+    "setupLabour": "Eenmalige arbeid",
+    "each": "elk",
+    "legacyPricing": "Vorige konsep herbereken. Reistyd, personeelvermenigvuldigers, opslag en aparte fooie is verwyder. Kontroleer kilometers, tydskattings en BTW."
   }
 }

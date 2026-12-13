@@ -18,7 +18,7 @@ export function serviceLine(
     frequency: service.frequency,
     repeats: 1,
     minutes: service.minutes,
-    people: 1,
+
     humanPercent: 100,
   };
 }
@@ -31,13 +31,7 @@ export function quotePreset(preset: Preset, locale: Lang): QuoteDraft {
     q.requirements = t("dfy.pilot", locale);
     q.assets = { light: 1, heavy: 1, equipment: 1, trailers: 0 };
     q.workload.documents = 2;
-    ids = [
-      "records",
-      "due_review",
-      "document_file",
-      "owner_call",
-      "site_visit",
-    ];
+    ids = ["due_review", "document_file", "owner_call", "site_visit"];
   } else if (preset === "lodge") {
     q.assets = { light: 8, heavy: 0, equipment: 3, trailers: 1 };
     Object.assign(q.workload, {
@@ -51,7 +45,6 @@ export function quotePreset(preset: Preset, locale: Lang): QuoteDraft {
       suppliers: 3,
     });
     ids = [
-      "records",
       "due_review",
       "job_open",
       "job_follow",
@@ -59,7 +52,6 @@ export function quotePreset(preset: Preset, locale: Lang): QuoteDraft {
       "driver_call",
       "monthly_report",
       "site_visit",
-      "travel",
     ];
   } else {
     q.assets = { light: 10, heavy: 20, equipment: 5, trailers: 10 };
@@ -77,7 +69,6 @@ export function quotePreset(preset: Preset, locale: Lang): QuoteDraft {
       stock: 100,
     });
     ids = [
-      "records",
       "due_review",
       "job_open",
       "job_capture",
@@ -90,7 +81,6 @@ export function quotePreset(preset: Preset, locale: Lang): QuoteDraft {
       "weekly_report",
       "monthly_report",
       "site_visit",
-      "travel",
     ];
   }
   q.lines = ids.map((id) =>
@@ -102,11 +92,7 @@ export function quotePreset(preset: Preset, locale: Lang): QuoteDraft {
     );
   if (preset !== "small")
     q.lines = q.lines.map((l) =>
-      l.service === "route_change"
-        ? { ...l, quantity: 8 }
-        : l.service === "travel"
-          ? { ...l, basis: "sites" }
-          : l,
+      l.service === "route_change" ? { ...l, quantity: 8 } : l,
     );
   return q;
 }

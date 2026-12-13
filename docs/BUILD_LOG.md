@@ -7319,3 +7319,19 @@ guides for the rest plus the test logins (four emails sent through Resend, all d
   HTTP requests, including blank and example quotes, customer PDF downloads, saving
   and reopening a draft and all four steps at 390px. Smallholding plus one weekly
   supervisor call measured R622.22. No hosted release or live account testing.
+
+## 13 December 2026 | Labour ceiling and distance-only travel
+
+- Done-for-You quotes now charge the team once per hour at R500, with labour
+  subtotals rounded down to cents. The two distance inputs are total monthly
+  return kilometres and one-off kilometres at R5/km. No travel labour, staff
+  multiplier, allowance, flat fees, minimum charge or additive VAT in quotes.
+  Existing drafts keep their estimated minutes. Review the notice and re-enter
+  travel from distances. No change to published subscriptions or live data.
+- Removed automatic extra record reviews from service reminders. Routine reports
+  consolidate sites. Revised default task times are estimates pending actuals.
+  Smallholding, lodge and MAX have 39, 212 and 1,051 minutes before distance.
+- Local tests 1,487 passed, scoped ESLint, TypeScript, translations, design and
+  dash checks clean. Chromium verified three examples, a separate 12.5 km setup
+  trip, saved draft reload, mobile widths and PDF output. The supervisor example
+  shows R505.55 labour plus R200 for 40 km. Hosted release remains pending.

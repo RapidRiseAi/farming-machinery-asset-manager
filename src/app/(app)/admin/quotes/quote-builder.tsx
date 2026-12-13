@@ -24,7 +24,6 @@ import {
   blankQuote,
   type QuoteDraft,
   type QuoteLine,
-  type QuoteExtra,
   type QuoteCalculation,
 } from "@/lib/dfy-quotes/model";
 import { SERVICES } from "@/lib/dfy-quotes/catalogue";
@@ -58,6 +57,8 @@ import { saveDfyQuote } from "./actions";
 import {
   decimal,
   lineDetail,
+  distanceLabel,
+  duration,
   totals,
   taxLabel,
 } from "@/lib/dfy-quotes/presentation";
@@ -253,7 +254,6 @@ function LineEditor({
             frequency: getText(f, "frequency") as QuoteLine["frequency"],
             repeats: getNumber(f, "repeats"),
             minutes: getNumber(f, "minutes"),
-            people: getNumber(f, "people"),
             humanPercent: getNumber(f, "humanPercent"),
           })
         }
@@ -286,14 +286,7 @@ function LineEditor({
           value={line.minutes}
           max={10080}
         />
-        <NumberField
-          name="people"
-          label={t("dfy.people", locale)}
-          value={line.people}
-          min={1}
-          max={50}
-          step="1"
-        />
+
         <NumberField
           name="humanPercent"
           label={t("dfy.humanPercent", locale)}
@@ -332,6 +325,7 @@ function ServicePicker({
     catId = useId();
   const matches = SERVICES.filter(
     (s) =>
+      s.id !== "travel" &&
       (!category || s.category === category) &&
       `${t(`dfy.services.${s.id}.title`, locale)} ${t(`dfy.services.${s.id}.scope`, locale)}`
         .toLocaleLowerCase()
@@ -416,8 +410,9 @@ function Summary({
         {rands(r.standard.grossCents)}
       </p>
       <p className="mt-2 text-sm text-sand-600">
-        {decimal(r.monthlyMinutes)} min · {decimal(r.monthlyMinutes / 60)}{" "}
-        {t("dfy.hours", locale)} · {t("dfy.rate", locale)}
+        {duration(r.monthlyMinutes)} × R500/h = {rands(r.monthlyLabourCents)}
+        <br />
+        {distanceLabel(q.monthlyKm)} = {rands(r.monthlyTravelCents)}
       </p>
       <div className="mt-5">
         <FactList>
@@ -450,14 +445,7 @@ function Summary({
         </FactList>
       </div>
       <p className="mt-4 text-xs text-sand-600">
-        {t(
-          q.taxMode === "none"
-            ? "dfy.taxNone"
-            : q.taxMode === "inclusive"
-              ? "dfy.taxInclusive"
-              : "dfy.taxExclusive",
-          locale,
-        )}
+        {t(q.taxMode === "none" ? "dfy.taxNone" : "dfy.taxInclusive", locale)}
         {q.taxMode !== "none" ? ` (${q.taxPercent}%)` : ""}
       </p>
     </Card>
@@ -541,23 +529,7 @@ function QuotePreview({
           </ul>
         </div>
       ))}
-      {r.extras.length ? (
-        <div className="mt-5">
-          <h3 className="font-semibold">{t("dfy.extras", locale)}</h3>
-          {r.extras.map((e) => (
-            <p key={e.id} className="mt-2 flex justify-between gap-3 text-sm">
-              <span>
-                {e.label} ({decimal(e.quantity)} × {rands(e.unitCents)}) ·{" "}
-                {t(
-                  e.frequency === "once" ? "dfy.oneOff" : "dfy.monthly",
-                  locale,
-                )}
-              </span>
-              <span>{rands(e.cents)}</span>
-            </p>
-          ))}
-        </div>
-      ) : null}
+      <p className="mt-3 text-sm">{t("dfy.travelPolicy", locale)}</p>
       <div className="mt-5">
         <FactList>
           {totals(q, r, locale).map(([label, amount], i) => (
@@ -605,7 +577,8 @@ export function QuoteBuilder({
       !savedId &&
       !initial.call &&
       !initial.lines.length &&
-      !initial.extras.length &&
+      !initial.monthlyKm &&
+      !initial.setupKm &&
       !initial.customer
         ? startCall("blank", locale)
         : initial,
@@ -677,7 +650,6 @@ export function QuoteBuilder({
           frequency: "monthly",
           repeats: 1,
           minutes: 0,
-          people: 1,
           humanPercent: 100,
         },
       ],
@@ -690,12 +662,7 @@ export function QuoteBuilder({
     }
   }
   const warnings = quoteWarnings(q);
-  if (
-    r.standard.grossCents > 0 &&
-    r.standard.grossCents <
-      Math.max(250000, 17000 * (q.assets.light + q.assets.heavy))
-  )
-    warnings.push("floorWarning");
+  if (q.previousPricing) warnings.push("legacyPricing");
   if (r.lines.some((l) => l.cents === 0)) warnings.push("zeroWarning");
   const editCustomer = (
     <DialogForm
@@ -833,7 +800,8 @@ export function QuoteBuilder({
         onApply={(f) =>
           apply({
             ...q,
-            allowancePercent: getNumber(f, "allowancePercent"),
+            monthlyKm: getNumber(f, "monthlyKm"),
+            setupKm: getNumber(f, "setupKm"),
             discountPercent: getNumber(f, "discountPercent"),
             discountMonths: getNumber(f, "discountMonths"),
             taxMode: getText(f, "taxMode") as QuoteDraft["taxMode"],
@@ -842,13 +810,19 @@ export function QuoteBuilder({
         }
       >
         <NumberField
-          name="allowancePercent"
-          label={t("dfy.allowance", locale)}
-          value={q.allowancePercent}
-          max={50}
+          name="monthlyKm"
+          label={t("dfy.call.counts.monthlyKm", locale)}
+          value={q.monthlyKm}
+          step="0.01"
         />
-        <p className="self-center text-sm text-sand-600">
-          {t("dfy.allowanceHelp", locale)}
+        <NumberField
+          name="setupKm"
+          label={t("dfy.setupKm", locale)}
+          value={q.setupKm}
+          step="0.01"
+        />
+        <p className="text-sm text-sand-600 sm:col-span-2">
+          {t("dfy.travelPolicy", locale)}
         </p>
         <NumberField
           name="discountPercent"
@@ -872,7 +846,7 @@ export function QuoteBuilder({
           value={q.taxMode}
           options={[
             ["none", t("dfy.taxNone", locale)],
-            ["exclusive", t("dfy.taxExclusive", locale)],
+
             ["inclusive", t("dfy.taxInclusive", locale)],
           ]}
         />
@@ -1008,59 +982,12 @@ export function QuoteBuilder({
         )
       )}
       <Card>
-        <CardTitle>{t("dfy.extras", locale)}</CardTitle>
-        <p className="my-3 text-sm text-sand-600">
-          {t("dfy.extrasHelp", locale)}
+        <CardTitle>{t("dfy.travelTitle", locale)}</CardTitle>
+        <p className="my-3 text-sm">{t("dfy.travelPolicy", locale)}</p>
+        <p className="mb-3 text-sm">
+          {distanceLabel(q.monthlyKm)} = {rands(r.monthlyTravelCents)}
         </p>
-        <ExtraEditor
-          locale={locale}
-          onChange={(e) => apply({ ...q, extras: [...q.extras, e] })}
-        />
-        <ul className="mt-3 divide-y divide-sand-200">
-          {q.extras.map((e) => (
-            <li
-              key={e.id}
-              className="flex flex-wrap items-center justify-between gap-3 py-3"
-            >
-              <div>
-                <p className="font-medium">{e.label}</p>
-                <p className="text-sm text-sand-600">
-                  {decimal(e.quantity)} × {rands(e.unitCents)} ·{" "}
-                  {t(
-                    e.frequency === "once" ? "dfy.oneOff" : "dfy.monthly",
-                    locale,
-                  )}
-                </p>
-              </div>
-              <div className="flex gap-2">
-                <ExtraEditor
-                  locale={locale}
-                  initial={e}
-                  onChange={(changed) =>
-                    apply({
-                      ...q,
-                      extras: q.extras.map((row) =>
-                        row.id === e.id ? changed : row,
-                      ),
-                    })
-                  }
-                />
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() =>
-                    apply({
-                      ...q,
-                      extras: q.extras.filter((row) => row.id !== e.id),
-                    })
-                  }
-                >
-                  {t("dfy.remove", locale)}
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
+        {commercial}
       </Card>
     </div>
   );
@@ -1227,66 +1154,5 @@ export function QuoteBuilder({
         </>
       )}
     </PageContainer>
-  );
-}
-
-function ExtraEditor({
-  locale,
-  initial,
-  onChange,
-}: {
-  locale: Lang;
-  initial?: QuoteExtra;
-  onChange: (extra: QuoteExtra) => void;
-}) {
-  return (
-    <DialogForm
-      trigger={t(initial ? "dfy.edit" : "dfy.addExtra", locale)}
-      title={t("dfy.extras", locale)}
-      closeLabel={t("dfy.close", locale)}
-      triggerVariant="secondary"
-      triggerSize="sm"
-    >
-      <Editor
-        locale={locale}
-        onApply={(f) =>
-          onChange({
-            id: initial?.id ?? crypto.randomUUID(),
-            label: getText(f, "label"),
-            quantity: getNumber(f, "quantity"),
-            unitCents: Math.round(getNumber(f, "price") * 100),
-            frequency: getText(f, "frequency") as QuoteExtra["frequency"],
-          })
-        }
-      >
-        <TextField
-          name="label"
-          label={t("dfy.extraLabel", locale)}
-          value={initial?.label ?? ""}
-          max={160}
-        />
-        <SelectField
-          name="frequency"
-          label={t("dfy.frequency", locale)}
-          value={initial?.frequency ?? "monthly"}
-          options={[
-            ["monthly", t("dfy.monthly", locale)],
-            ["once", t("dfy.oneOff", locale)],
-          ]}
-        />
-        <NumberField
-          name="quantity"
-          label={t("dfy.extraQuantity", locale)}
-          value={initial?.quantity ?? 1}
-        />
-        <NumberField
-          name="price"
-          label={t("dfy.unitPrice", locale)}
-          value={(initial?.unitCents ?? 0) / 100}
-          max={1_000_000}
-          step="0.01"
-        />
-      </Editor>
-    </DialogForm>
   );
 }

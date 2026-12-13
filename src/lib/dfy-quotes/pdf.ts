@@ -2,7 +2,7 @@ import { Pdf } from "@/lib/pdf/doc";
 import { t, type Lang } from "@/lib/i18n";
 import { rands } from "@/lib/money";
 import { calculateQuote, type QuoteDraft } from "./model";
-import { decimal, lineDetail, taxLabel, totals } from "./presentation";
+import { duration, lineDetail, taxLabel, totals } from "./presentation";
 
 export async function quotePdf(q: QuoteDraft, locale: Lang, issued: string) {
   const r = calculateQuote(q);
@@ -34,18 +34,17 @@ export async function quotePdf(q: QuoteDraft, locale: Lang, issued: string) {
     [388, 111],
     [false, true],
   );
+  doc.text(label("travelPolicy"), { size: 9, gap: 5 });
   doc.text(label("appIncluded"), { gap: 5 });
   if (q.requirements) doc.text(safe(q.requirements), { gap: 5 });
   for (const once of [false, true]) {
-    const lines = r.lines.filter((l) => l.oneOff === once),
-      extras = r.extras.filter((e) => (e.frequency === "once") === once);
-    if (!lines.length && !extras.length) continue;
+    const lines = r.lines.filter((l) => l.oneOff === once);
+    if (!lines.length) continue;
     doc.reserve(88);
     doc.heading(
       label(once ? "oneOff" : "monthly") +
         "    /    " +
-        decimal(once ? r.setupMinutes : r.monthlyMinutes) +
-        " min",
+        duration(once ? r.setupMinutes : r.monthlyMinutes),
     );
     for (const l of lines) {
       doc.reserve(l.scope || l.title.length > 70 ? 70 : 40);
@@ -53,11 +52,6 @@ export async function quotePdf(q: QuoteDraft, locale: Lang, issued: string) {
       doc.text(lineDetail(l, q, locale), { size: 9, gap: 7 });
       if (l.scope) doc.text(safe(l.scope), { size: 9, gap: 4 });
     }
-    for (const e of extras)
-      doc.text(
-        `${safe(e.label)}    /    ${decimal(e.quantity)} × ${rands(e.unitCents)} = ${rands(e.cents)}`,
-        { gap: 4 },
-      );
   }
   doc.reserve(70);
   doc.hr();

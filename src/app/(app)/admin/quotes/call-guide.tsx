@@ -14,7 +14,12 @@ import {
   type QuoteDraft,
   type QuoteCalculation,
 } from "@/lib/dfy-quotes/model";
-import { decimal, taxLabel } from "@/lib/dfy-quotes/presentation";
+import {
+  duration,
+  distanceLabel,
+  lineDetail,
+  taxLabel,
+} from "@/lib/dfy-quotes/presentation";
 import {
   answer,
   choice,
@@ -53,8 +58,6 @@ const hints: Partial<Record<Question, string>> = {
   visit: "travelTip",
 };
 const stages = ["start", "work", "support", "review"];
-const timeLabel = (n: number) =>
-  `${Math.floor(Math.round(n) / 60)}h ${Math.round(n) % 60} min`;
 type Props = {
   q: QuoteDraft;
   r: QuoteCalculation;
@@ -126,7 +129,8 @@ export function CallGuide({
   function reset(p: "small" | "lodge" | "fleetPreset" | "blank") {
     if (
       (q.lines.length ||
-        q.extras.length ||
+        q.monthlyKm ||
+        q.setupKm ||
         q.call?.notes ||
         r.assets ||
         q.call?.choices.some((v) => v >= 0) ||
@@ -154,7 +158,8 @@ export function CallGuide({
   function groupPrice(k: Question) {
     const rows = group(k);
     const sum = (once: boolean) =>
-      rows.filter((l) => l.oneOff === once).reduce((s, l) => s + l.cents, 0);
+      rows.filter((l) => l.oneOff === once).reduce((s, l) => s + l.cents, 0) +
+      (k === "visit" ? (once ? r.setupTravelCents : r.monthlyTravelCents) : 0);
     return [
       sum(false) ? rands(sum(false)) : "",
       sum(true) ? rands(sum(true)) + " " + tr("once").toLowerCase() : "",
@@ -239,11 +244,10 @@ export function CallGuide({
                     <Input
                       name={field}
                       type="number"
-                      inputMode="numeric"
+                      inputMode={field === "monthlyKm" ? "decimal" : "numeric"}
+                      step={field === "monthlyKm" ? "0.01" : 1}
                       min={0}
-                      max={
-                        field === "visit" || field === "travel" ? 1440 : 100000
-                      }
+                      max={field === "visit" ? 1440 : 100000}
                       placeholder="0"
                       value={count(q, field) || ""}
                       onFocus={(e) => e.currentTarget.select()}
@@ -263,7 +267,12 @@ export function CallGuide({
                 {tr("check")}
               </p>
             )}
-            {k === "visit" && v === 1 && !count(q, "travel") && (
+            {k === "visit" && v === 1 && q.monthlyKm > 0 && (
+              <p className="mt-2 text-sm font-semibold text-brand-ink">
+                {distanceLabel(q.monthlyKm)} = {rands(r.monthlyTravelCents)}
+              </p>
+            )}
+            {k === "visit" && v === 1 && !count(q, "monthlyKm") && (
               <p className="mt-2 text-sm text-ink-muted">{tr("visitZero")}</p>
             )}
             {rows.length > 0 && (
@@ -336,7 +345,7 @@ export function CallGuide({
           {t("dfy." + w, locale)}
         </p>
       ))}
-      {choice(q, "visit") === 1 && !count(q, "travel") && (
+      {choice(q, "visit") === 1 && !count(q, "monthlyKm") && (
         <p className={alert}>{tr("visitZero")}</p>
       )}
       <Card>
@@ -360,23 +369,31 @@ export function CallGuide({
                   <div>
                     {l.title}
                     <div className="text-xs text-ink-muted">
-                      {decimal(l.units)} × {decimal(l.repeats)} ·{" "}
-                      {t("dfy.frequencies." + l.frequency, locale)} ·{" "}
-                      {decimal(l.staffMinutes)} min{" "}
-                      {l.oneOff ? tr("once").toLowerCase() : tr("perMonth")}
+                      {lineDetail(l, q, locale)}
                     </div>
                   </div>
-                  <div className="shrink-0 tabular-nums">{rands(l.cents)}</div>
+                  <div className="shrink-0 text-right tabular-nums">
+                    <strong>{rands(l.cents)}</strong>
+                    <p className="text-xs text-ink-muted">
+                      {l.oneOff ? tr("once") : tr("perMonth")}
+                    </p>
+                  </div>
                 </div>
               ))}
             </div>
           ))}
-        {r.extras.map((e) => (
-          <p key={e.id} className="mt-2 text-sm">
-            {e.label} · {rands(e.cents)} ·{" "}
-            {t("dfy.frequencies." + e.frequency, locale)}
+        {q.monthlyKm > 0 && (
+          <p className="mt-3 text-sm">
+            {t("dfy.monthlyTravel", locale)} · {distanceLabel(q.monthlyKm)} ={" "}
+            {rands(r.monthlyTravelCents)}
           </p>
-        ))}
+        )}
+        {q.setupKm > 0 && (
+          <p className="mt-3 text-sm">
+            {t("dfy.setupTravel", locale)} · {distanceLabel(q.setupKm)} ={" "}
+            {rands(r.setupTravelCents)}
+          </p>
+        )}
         <div className="mt-4">
           <Button
             variant="secondary"
@@ -410,7 +427,10 @@ export function CallGuide({
                       groupFor({ service: s.id, category: s.category }) === k,
                   )
                   .map((s) => {
-                    const enabled = q.lines.some((l) => l.service === s.id);
+                    const enabled =
+                      s.id === "travel"
+                        ? q.monthlyKm + q.setupKm > 0
+                        : q.lines.some((l) => l.service === s.id);
                     return (
                       <p
                         key={s.id}
@@ -544,7 +564,10 @@ export function CallGuide({
               {rands(summary)}
             </p>
             <p className="text-sm text-ink-muted">
-              {timeLabel(r.monthlyMinutes)} · {t("dfy.rate", locale)}
+              {duration(r.monthlyMinutes)} × R500/h ={" "}
+              {rands(r.monthlyLabourCents)}
+              <br />
+              {distanceLabel(q.monthlyKm)} = {rands(r.monthlyTravelCents)}
             </p>
             <div className="my-4 space-y-2 border-y border-edge-mid py-3 text-sm">
               {[

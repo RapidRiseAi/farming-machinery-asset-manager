@@ -27,6 +27,7 @@ export const questions = [
 ] as const;
 export type Question = (typeof questions)[number];
 export type CountKey =
+  | "monthlyKm"
   | keyof QuoteDraft["assets"]
   | keyof QuoteDraft["workload"]
   | Exclude<keyof CallAnswers, "choices" | "notes" | "example">;
@@ -43,7 +44,7 @@ export function emptyCall(): CallAnswers {
     changes: 0,
     invoices: 0,
     visit: 60,
-    travel: 0,
+
     tanks: 1,
     movements: 0,
     readings: 0,
@@ -53,6 +54,7 @@ export function choice(q: QuoteDraft, key: Question) {
   return q.call?.choices[questions.indexOf(key) - 1] ?? -1;
 }
 export function count(q: QuoteDraft, k: CountKey): number {
+  if (k === "monthlyKm") return q.monthlyKm;
   if (k in q.assets) return q.assets[k as keyof QuoteDraft["assets"]];
   if (k in q.workload) return q.workload[k as keyof QuoteDraft["workload"]];
   return (q.call ?? emptyCall())[
@@ -60,6 +62,7 @@ export function count(q: QuoteDraft, k: CountKey): number {
   ];
 }
 export function updateCount(q: QuoteDraft, k: CountKey, v: number): QuoteDraft {
+  if (k === "monthlyKm") return { ...q, monthlyKm: v };
   if (k in q.assets) return { ...q, assets: { ...q.assets, [k]: v } };
   if (k in q.workload) return { ...q, workload: { ...q.workload, [k]: v } };
   return { ...q, call: { ...(q.call ?? emptyCall()), [k]: v } };
@@ -72,6 +75,7 @@ export function answer(
   const call = q.call ?? emptyCall();
   return {
     ...q,
+    ...(key === "visit" && value === 0 ? { monthlyKm: 0 } : {}),
     call: {
       ...call,
       choices: call.choices.map((old, i) =>
@@ -114,7 +118,7 @@ export function fields(key: Question, v: number): CountKey[] {
     case "finance":
       return v === 1 ? ["invoices"] : v === 2 ? [] : ["invoices"];
     case "visit":
-      return ["visit", "travel"];
+      return ["visit", "monthlyKm"];
     default:
       return [];
   }
@@ -127,7 +131,7 @@ export function missing(q: QuoteDraft, key: Question): boolean {
   if (key === "paper" && v === 2)
     return !(count(q, "documents") || count(q, "readings"));
   return fields(key, v).some(
-    (k) => k !== "changes" && k !== "travel" && count(q, k) === 0,
+    (k) => k !== "changes" && k !== "monthlyKm" && count(q, k) === 0,
   );
 }
 
@@ -195,7 +199,6 @@ export function recommendations(q: QuoteDraft, locale: Lang): QuoteLine[] {
   if (n("paper") > 0) add("document_file");
   if (n("paper") === 2) add("meter_capture", { quantity: a.readings });
   if (n("maintenance") > 0) {
-    add("records");
     add("due_review");
   }
   if (n("maintenance") === 2) add("booking", { quantity: a.bookings });
@@ -242,7 +245,6 @@ export function recommendations(q: QuoteDraft, locale: Lang): QuoteLine[] {
   if (n("report") >= 2) add("monthly_report");
   if (n("visit") === 1) {
     add("site_visit", { minutes: a.visit });
-    add("travel", { minutes: a.travel, basis: "sites" });
   }
   return lines;
 }
@@ -287,7 +289,6 @@ export function startCall(preset: Preset | "blank", locale: Lang): QuoteDraft {
         ? [0, 0, 1, 1, 0, 2, 0, 0, 0, 0, 2, 1]
         : [0, 0, 1, 2, 0, 2, 1, 0, 0, 0, 3, 1];
   q.call.visit = preset === "small" ? 20 : 60;
-  q.call.travel = preset === "small" ? 0 : 60;
   q.call.changes = preset === "fleetPreset" ? 8 : 0;
   q.lines = recommendations(q, locale);
   return q;
