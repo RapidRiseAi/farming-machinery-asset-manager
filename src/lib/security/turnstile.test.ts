@@ -202,7 +202,7 @@ test("the widget sits inside each form and posts the field the server reads", ()
   const widget = readFileSync(join(process.cwd(), "src/components/turnstile-widget.tsx"), "utf8");
   assert.doesNotMatch(widget, /response-field/, "the widget keeps Turnstile's default field name");
   assert.match(widget, /render=explicit/);
-  for (const file of ["app/(public)/signup/page.tsx", "app/(public)/become-a-partner/page.tsx", "app/(auth)/login/login-form.tsx"]) {
+  for (const file of ["app/(public)/signup/signup-form.tsx", "app/(public)/become-a-partner/page.tsx", "app/(auth)/login/login-form.tsx"]) {
     const text = readFileSync(join(process.cwd(), "src", file), "utf8");
     const at = text.indexOf("<TurnstileWidget");
     assert.ok(at > text.indexOf("<form") && at < text.indexOf("</form>"), `${file}: the widget must be inside the form`);

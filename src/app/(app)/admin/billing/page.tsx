@@ -270,6 +270,9 @@ export default async function AdminBillingPage({
         infoKey="adminBilling"
         locale={locale}
       />
+      <Link href="/admin/billing/test" className="mb-4 inline-flex min-h-12 items-center font-semibold text-brand-ink underline">
+        {t("adminBilling.testTitle", locale)}
+      </Link>
 
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
       {/* One resolver, shared with the owner's screen. Six of this page's outcomes -

@@ -758,3 +758,35 @@ test("a failure to RECORD the event stops every side effect and asks for a redel
   assert.equal(result.status, 500, "nothing was recorded, so a redelivery genuinely helps");
   assert.equal(settleCalls(db.rpcCalls).length, 0);
 });
+
+for (const mode of ["test", "live"] as const) {
+  for (const event of ["charge.success", "refund.processed", "charge.dispute.create"]) {
+    test(mode + " webhook cannot touch the other ledger for " + event, async () => {
+      const raw = body(event, { refund_reference: "refund-test" });
+      const db = fakeSupabase({ attempt: attemptRow(), rpc: () => ({
+        data: mode === "test" ? "live" : "test", error: null,
+      }) });
+      const p = { ...provider(async () => { throw new Error("must refuse before verification"); }), mode };
+      const result = await handlePaystackWebhook({ rawBody: raw, signature: sign(raw), supabase: db.client, provider: p });
+      assert.equal(result.outcome, "refused");
+      assert.deepEqual(db.rpcCalls.map(c => c.name), ["paystack_farm_mode"]);
+    });
+  }
+}
+test("test event ID does not consume the live event and lookup outages can be retried", async () => {
+  const raw = body("charge.success");
+  let unavailable = true;
+  const db = fakeSupabase({ attempt: attemptRow(), rpc: name =>
+    name !== "paystack_farm_mode" ? { data: null, error: null } : unavailable
+      ? { data: null, error: { message: "unavailable" } } : { data: "live", error: null },
+  });
+  const deliver = (mode: "test" | "live") => handlePaystackWebhook({
+    rawBody: raw, signature: sign(raw), supabase: db.client,
+    provider: { ...provider(async () => ({ ok: true, transaction: txn() })), mode },
+  });
+  assert.equal((await deliver("live")).status, 500);
+  unavailable = false;
+  assert.equal((await deliver("test")).outcome, "refused");
+  assert.equal((await deliver("live")).outcome, "processed");
+  assert.equal(settleCalls(db.rpcCalls).length, 1);
+});

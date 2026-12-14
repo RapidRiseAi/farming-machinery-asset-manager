@@ -62,6 +62,7 @@ import {
   PAYSTACK_BASE_URL,
   chargingEnabled as isChargingEnabled,
   paystackConfig,
+  type PaymentMode,
   redact,
 } from "./config";
 import type {
@@ -96,6 +97,7 @@ const DEFAULT_TIMEOUT_MS = 20_000;
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
 export type PaystackAdapterOptions = {
+  mode?: PaymentMode;
   /** Injected in tests. No test in this repo may be capable of a live charge. */
   fetchImpl?: FetchLike;
   baseUrl?: string;
@@ -285,12 +287,14 @@ export function matchesExpectedCharge(
 
 export class PaystackBillingAdapter implements BillingAdapter, SaasBillingProvider {
   readonly provider = "paystack";
+  readonly mode?: PaymentMode;
 
   private readonly fetchImpl: FetchLike | undefined;
   private readonly baseUrl: string;
   private readonly timeoutMs: number;
 
   constructor(options: PaystackAdapterOptions = {}) {
+    this.mode = options.mode;
     this.fetchImpl = options.fetchImpl;
     this.baseUrl = (options.baseUrl ?? PAYSTACK_BASE_URL).replace(/\/+$/, "");
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
@@ -298,11 +302,11 @@ export class PaystackBillingAdapter implements BillingAdapter, SaasBillingProvid
 
   /** Lazily read, every time. Never cached, the switch has to be answerable now. */
   get enabled(): boolean {
-    return paystackConfig().ok;
+    return paystackConfig(this.mode).ok;
   }
 
   get chargingEnabled(): boolean {
-    return isChargingEnabled();
+    return isChargingEnabled(this.mode);
   }
 
   // == BillingAdapter: deliberately inert for this provider ====================
@@ -471,7 +475,7 @@ export class PaystackBillingAdapter implements BillingAdapter, SaasBillingProvid
 
   /**
    * HMAC-SHA512 of the RAW body, keyed with the secret key, compared timing-safely.
-   * There is no separate webhook secret at Paystack, the signing key IS the API key.
+   * For Paystack's legacy x-paystack-signature header the signing key is the API key.
    *
    * Four refusals before any comparison happens, each for its own reason:
    *   - no signature header at all → an unsigned delivery is never legitimate;
@@ -490,7 +494,7 @@ export class PaystackBillingAdapter implements BillingAdapter, SaasBillingProvid
     if (typeof rawBody !== "string" || rawBody.length === 0) return false;
     if (Buffer.byteLength(rawBody, "utf8") > MAX_WEBHOOK_BODY_BYTES) return false;
 
-    const cfg = paystackConfig();
+    const cfg = paystackConfig(this.mode);
     if (!cfg.ok) return false;
 
     const expected = createHmac("sha512", cfg.secretKey).update(rawBody, "utf8").digest("hex");
@@ -549,7 +553,7 @@ export class PaystackBillingAdapter implements BillingAdapter, SaasBillingProvid
   }
 
   private async request(path: string, init: RequestInit): Promise<ApiResult> {
-    const cfg = paystackConfig();
+    const cfg = paystackConfig(this.mode);
     // Not retryable in the "try again in a minute" sense, but emphatically NOT an answer:
     // our key is missing, so nobody has asked Paystack anything.
     if (!cfg.ok) {
@@ -650,6 +654,11 @@ export class PaystackBillingAdapter implements BillingAdapter, SaasBillingProvid
       };
     }
 
+    // Initialize returns a URL, not a transaction. For charges and verification
+    // the provider's environment must independently match our farm routing.
+    if (this.mode && path !== "/transaction/initialize" && body.data.domain !== this.mode) {
+      return { ok: false, reason: "payment environment mismatch", answered: false, retryable: false };
+    }
     return { ok: true, data: body.data, message };
   }
 }

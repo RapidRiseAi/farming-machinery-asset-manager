@@ -1,3 +1,4 @@
+import { providerForFarm } from "./routing";
 /**
  * SaaS billing, the service-role data layer.
  *
@@ -981,7 +982,7 @@ export async function beginCheckout(
     invoiceId?: string | null;
   },
 ): Promise<CheckoutStart> {
-  const provider = input.provider !== undefined ? input.provider : await getSaasProvider();
+  const provider = input.provider !== undefined ? input.provider : await providerForFarm(supabase, input.farmId);
   if (!provider || !provider.enabled) return { ok: false, code: "billing-unavailable" };
 
   const origin = siteOrigin();
@@ -1029,7 +1030,7 @@ export async function beginCheckout(
   // from a card problem.
   if (amount < PAYSTACK_MIN_CHARGE_CENTS) return { ok: false, code: "billing-below-minimum" };
 
-  let reference = newAttemptReference();
+  let reference = newAttemptReference(provider.mode === "test" ? "FWT" : "FWB");
   let claim = await claimBillingCharge(supabase, {
     invoiceId: invoice.id,
     reference,
@@ -1057,7 +1058,7 @@ export async function beginCheckout(
     if (amount < PAYSTACK_MIN_CHARGE_CENTS) return { ok: false, code: "billing-below-minimum" };
     // A fresh reference as well. The refused claim rolled back and stored nothing, but the
     // reference is the only handle on a charge, and a new one cannot collide with anything.
-    reference = newAttemptReference();
+    reference = newAttemptReference(provider.mode === "test" ? "FWT" : "FWB");
     claim = await claimBillingCharge(supabase, {
       invoiceId: invoice.id,
       reference,
@@ -1082,7 +1083,7 @@ export async function beginCheckout(
     if (typeof blocked === "object") return { ok: true, url: blocked.resume, reference: blocked.reference, invoiceId: invoice.id };
     if (blocked === "paid") return { ok: false, code: "billing-nothing-due" };
     if (blocked === "busy") return { ok: false, code: "billing-in-flight" };
-    reference = newAttemptReference();
+    reference = newAttemptReference(provider.mode === "test" ? "FWT" : "FWB");
     claim = await claimBillingCharge(supabase, {
       invoiceId: invoice.id,
       reference,

@@ -6238,6 +6238,13 @@
     "savedOrderAccepted": "Bestelling aanvaar. Ons stuur vir u die faktuur."
   },
   "adminBilling": {
+    "testTitle": "Paystack-toetsregistrasie",
+    "testStart": "Skep toetsrekening en meld as eienaar aan",
+    "testEmail": "Stoor hierdie aanmeldadres en gebruik ’n unieke toetswagwoord. Hierdie adres kan nie wagwoordherstelboodskappe ontvang nie.",
+    "testExplain": "Gebruik fiktiewe besonderhede. Jy word as administrateur afgemeld en by die nuwe toetsbesigheid aangemeld. Meld eers as administrateur in ’n privaat venster aan om jou huidige sessie te behou.",
+    "testDisabled": "Toetsbetalings is nie beskikbaar nie. Gaan die Paystack-toetssleutel, betalingskakelaar en webadres na voordat jy ’n toetsrekening skep.",
+    "testBanner": "TOETSREKENING · Slegs gesimuleerde betalings. Gebruik Paystack-toetskaarte en fiktiewe data.",
+    "testCards": "Sien Paystack-toetskaarte",
     "title": "Intekeninge",
     "lead": "Op watter plan elke {{org}} is, wat hulle gefaktureer is, en of heffing aangeskakel is.",
     "switchTitle": "Heffingskakelaar",

@@ -6238,6 +6238,13 @@
     "savedOrderAccepted": "Order accepted. We will send you the invoice."
   },
   "adminBilling": {
+    "testTitle": "Paystack test signup",
+    "testStart": "Create test account and switch to owner",
+    "testEmail": "Save this generated login and use a unique test password. This address cannot receive password resets.",
+    "testExplain": "Use fictional details. Submitting signs you out of admin and into a new test business. To keep your admin session, open a private window and sign in as admin there first.",
+    "testDisabled": "Test checkout is unavailable. Check the Paystack test key, billing switch and site address before creating a test account.",
+    "testBanner": "TEST ACCOUNT · Simulated payments only. Use Paystack test cards and fictional data.",
+    "testCards": "View Paystack test cards",
     "title": "Subscriptions",
     "lead": "What every {{org}} is on, what they have been billed, and whether charging is switched on.",
     "switchTitle": "Charging switch",

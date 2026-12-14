@@ -1,7 +1,7 @@
 import { after, NextResponse } from "next/server";
 
 import { MAX_WEBHOOK_BODY_BYTES } from "@/lib/billing/config";
-import { getSaasProvider } from "@/lib/billing/service";
+import { signedProvider } from "@/lib/billing/routing";
 import { handlePaystackWebhook } from "@/lib/billing/webhook";
 import { sendDueReceipts } from "@/lib/billing/receipt";
 import { captureError } from "@/lib/observability";
@@ -79,7 +79,7 @@ export async function POST(request: Request) {
 
   try {
     const supabase = createServiceClient();
-    const provider = await getSaasProvider();
+    const provider = signedProvider(rawBody, signature);
     const result = await handlePaystackWebhook({ rawBody, signature, supabase, provider });
 
     // Email the receipt AFTER answering. Paystack wants a prompt 200 and retries for

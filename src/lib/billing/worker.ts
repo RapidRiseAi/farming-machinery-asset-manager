@@ -1,3 +1,4 @@
+import { configuredProvider, providerForFarm } from "./routing";
 /**
  * SaaS billing, the charging worker and the reconciler.
  *
@@ -48,7 +49,6 @@ import {
   dueBillingCharges,
   getAttemptById,
   invoiceChargeableNow,
-  getSaasProvider,
   newAttemptReference,
   noteReconciliation,
   paymentMethodCredential,
@@ -198,7 +198,7 @@ async function resolveProvider(
   opts: BillingWorkerOptions,
 ): Promise<SaasBillingProvider | null> {
   if (opts.provider !== undefined) return opts.provider;
-  return getSaasProvider();
+  return configuredProvider("live") ?? configuredProvider("test");
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -252,7 +252,7 @@ export async function chargeOneInvoice(
     return { result: "skipped", invoiceId: due.invoice_id, reason: "no-stored-card" };
   }
 
-  const reference = newAttemptReference();
+  const reference = newAttemptReference(provider.mode === "test" ? "FWT" : "FWB");
   const { attemptId, error: claimError } = await claimBillingCharge(supabase, {
     invoiceId: due.invoice_id,
     reference,
@@ -512,7 +512,9 @@ export async function runBillingCharges(
   // it were ever violated, the unique index is what would catch it, not this loop.
   const runOne = async (due: DueCharge): Promise<ChargeOutcome> => {
     try {
-      return await chargeOneInvoice(supabase, provider, due);
+      const scoped = opts.provider !== undefined ? provider : await providerForFarm(supabase, due.farm_id);
+      if (!scoped) return { result: "skipped", invoiceId: due.invoice_id, reason: "provider-unavailable" };
+      return await chargeOneInvoice(supabase, scoped, due);
     } catch (err) {
       // A throw here has already claimed, or has not. Either way the attempt row (if it
       // exists) is `pending` and the reconciler will verify it, which is exactly why the
@@ -591,7 +593,7 @@ export async function retryInvoiceCharge(
   input: { invoiceId: string; farmId: string; kind?: AttemptKind },
   opts: BillingWorkerOptions = {},
 ): Promise<ChargeOutcome> {
-  const provider = await resolveProvider(opts);
+  const provider = opts.provider !== undefined ? opts.provider : await providerForFarm(supabase, input.farmId);
   if (!provider) {
     return { result: "skipped", invoiceId: input.invoiceId, reason: "provider-unavailable" };
   }
@@ -816,7 +818,9 @@ export async function reconcileStuckAttempts(
     summary.checked += 1;
     let outcome: ReconcileOutcome;
     try {
-      outcome = await reconcileAttempt(supabase, provider, attempt);
+      const scoped = opts.provider !== undefined ? provider : await providerForFarm(supabase, attempt.farm_id);
+      outcome = scoped ? await reconcileAttempt(supabase, scoped, attempt)
+        : { result: "still-open", attemptId: attempt.id, reason: "provider-unavailable" };
     } catch (err) {
       outcome = { result: "error", attemptId: attempt.id, reason: redactMessage(err, 240) };
     }
@@ -845,5 +849,7 @@ export async function reconcileAttemptById(
   }
   const attempt = await getAttemptById(supabase, attemptId);
   if (!attempt) return { result: "error", attemptId, reason: "no such attempt" };
-  return reconcileAttempt(supabase, provider, attempt);
+  const scoped = opts.provider !== undefined ? provider : await providerForFarm(supabase, attempt.farm_id);
+  if (!scoped) return { result: "still-open", attemptId, reason: "provider-unavailable" };
+  return reconcileAttempt(supabase, scoped, attempt);
 }

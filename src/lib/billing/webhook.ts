@@ -43,6 +43,7 @@
  * farm.
  */
 
+import { farmPaymentMode } from "./routing";
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -255,7 +256,8 @@ export async function handlePaystackWebhook(input: WebhookInput): Promise<Webhoo
   }
 
   const eventType = (isObject(parsed) ? asString(parsed.event) : null) ?? "unparsed";
-  const dedupeKey = dedupeKeyFor(rawBody, parsed);
+  // Keep existing live idempotency keys, namespace test events separately.
+  const dedupeKey = (provider.mode === "test" ? "test:" : "") + dedupeKeyFor(rawBody, parsed);
 
   // 3 == Persist before any side effect.
   const record = await recordWebhookEvent(supabase, {
@@ -285,6 +287,19 @@ export async function handlePaystackWebhook(input: WebhookInput): Promise<Webhoo
     return { status: 200, outcome: "refused", reason: "malformed payload", eventType };
   }
 
+  // Also guard refunds and disputes, which do not verify a new transaction.
+  async function checkMode(attempt: AttemptRow | null): Promise<WebhookResult | null> {
+    if (!provider?.mode) return null; // injected test doubles
+    try {
+      if (attempt && await farmPaymentMode(supabase, attempt.farm_id) === provider.mode) return null;
+    } catch {
+      await releaseWebhookEvent(supabase, record.id);
+      return { status: 500, outcome: "rejected", reason: "account classification unavailable" };
+    }
+    await finishWebhookEvent(supabase, record.id, { error: "payment account mismatch" });
+    return { status: 200, outcome: "refused", reason: "payment account mismatch", eventType };
+  }
+
   // Money going the other way.
   //
   // A PROCESSED refund moves the ledger (20260911210000): it is recorded as a negative
@@ -307,6 +322,8 @@ export async function handlePaystackWebhook(input: WebhookInput): Promise<Webhoo
       return { status: 500, outcome: "rejected", reason: `attempt lookup failed (${found.error.code ?? "error"})` };
     }
     const attempt = found.attempt;
+    const mismatch = await checkMode(attempt);
+    if (mismatch) return mismatch;
 
     let ledger: string | null = null;
     if (eventType === "refund.processed" && reference) {
@@ -415,6 +432,8 @@ export async function handlePaystackWebhook(input: WebhookInput): Promise<Webhoo
     return { status: 500, outcome: "rejected", reason: `attempt lookup failed (${found.error.code ?? "error"})` };
   }
   const attempt = found.attempt;
+  const mismatch = await checkMode(attempt);
+  if (mismatch) return mismatch;
   if (!attempt) {
     await finishWebhookEvent(supabase, record.id, {
       error: "no payment attempt matches this reference",

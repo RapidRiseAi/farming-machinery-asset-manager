@@ -1,3 +1,4 @@
+import { TestBanner } from "@/components/billing/test-banner";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -73,7 +74,7 @@ export default async function SuspendedPage({
   // was offered Pay now with no amount (review finding app-9). An operator still reads none
   // of it and gets the general sentence instead of the farm's commercial position.
   const bill = canPay ? await payNowFor(createServiceClient(), farmId) : null;
-  const eft = bill?.paying && !bill.settling ? await rapidRiseEft(createServiceClient()) : null;
+  const eft = !profile.is_test && bill?.paying && !bill.settling ? await rapidRiseEft(createServiceClient()) : null;
   // Other invoices still keep the farm paused after this payment: say so, and do not
   // promise that everything comes back with this one (review finding app-4).
   const more = bill !== null && bill.stillOverdueCents > 0;
@@ -87,6 +88,7 @@ export default async function SuspendedPage({
       </div>
 
       <div className="rounded-2xl border border-sand-300 bg-surface p-6">
+        {profile.is_test ? <TestBanner locale={locale} /> : null}
         <h1 className="text-2xl font-semibold tracking-tight text-ink">{t("suspended.title", locale)}</h1>
         <p className="mt-2 text-sand-700">{t(more ? "suspended.leadMany" : "suspended.lead", locale)}</p>
 

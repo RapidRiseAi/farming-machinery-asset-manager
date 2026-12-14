@@ -387,7 +387,7 @@ export default async function BillingPage({
   const offer = retryOffer(payable, attempts);
   // Only with a bill to pay, so the invoice number can be the reference, and never while a
   // card payment is in flight, which could end in paying it twice.
-  const eft = offer.kind === "offer" ? await rapidRiseEft(supabase) : null;
+  const eft = !profile.is_test && offer.kind === "offer" ? await rapidRiseEft(supabase) : null;
 
   // The three tiles at the top of the page. Each only CHOOSES between figures worked out
   // above, the estimate, the retry offer, the billed units, the expiry reading, and the

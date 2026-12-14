@@ -1,3 +1,4 @@
+import { TestBanner } from "@/components/billing/test-banner";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
@@ -107,6 +108,7 @@ export default async function ClosedPage({
       </div>
 
       <div className="rounded-2xl border border-sand-300 bg-surface p-6">
+        {profile.is_test ? <TestBanner locale={locale} /> : null}
         <h1 className="text-2xl font-semibold tracking-tight text-ink">{t("closed.title", locale)}</h1>
         <p className="mt-2 text-sand-700">{t(`closed.reason.${reason}`, locale)}</p>
         {since ? (
