@@ -7501,3 +7501,25 @@ Left undone: manual questions (a PDF text reader); the apex fleet-wise.co.za sti
 domain forwarding step); `LLM_MODEL` still `gpt-5.4-mini` first (it now answers, so credit was
 added); Sentry and UptimeRobot keys are set in production but the admin tiles were not seen by a
 person yet (test logins cannot open /admin); the founder's Firebase key file to delete and rotate.
+
+## 16 December 2026: review of Codex's Paystack test signup; suites that failed every night
+
+- **Codex's `a2b3629e`** (worktree `.fw-dfy-quotes`, never pushed, `20261214090000` not applied):
+  an admin-only Paystack test signup on the live site. A two-step Rapid Rise admin creates a test
+  business (qa-...@fleetwise.test); only enrolled test businesses use the test key, real ones only
+  the live key, decided by `paystack_farm_mode` from the farm's record; FWT- references and a
+  trigger refuse a mismatched attempt; Paystack's `domain` must match; webhooks check the signing
+  key's mode against the business. Sound design. **Four fixes** on branch
+  `review/paystack-test-20261216` (CI green): a LIVE dispute or refund with no matching attempt
+  opens a support case again (it was refused; test fails on the reviewed commit, passes fixed);
+  `start_paystack_test_signup` declared and argued in `billing_subscription.sql` [j]; the missing
+  `apply_pending` probe (a release would have broken every checkout, renewal and webhook); the
+  test banner only on billing, activate, closed and suspended (it was on every screen for the demo
+  logins); the admin action's two writes checked. Not released: production's key is a test key
+  (every webhook event so far is test), so ordinary businesses would lose checkout until the live
+  key is set. The founder was asked (email `01a27bc9`).
+- **Six SQL suites failed every night from 00:00 to 02:00 SAST**: the functions count days in SAST
+  (`20261208120000`) and the suites took today from the UTC session. Found by running every suite
+  at 00:02 SAST; `warranty_claims` fixed in its fixture, the other five set the session timezone;
+  all six pass inside the window, and CI passed inside it. Main = final-dev = `881d7688` (docs and
+  tests only since `a84f2e1e`).
