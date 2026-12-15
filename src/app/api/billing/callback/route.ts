@@ -1,8 +1,9 @@
+import { providerForFarm } from "@/lib/billing/routing";
 import { NextResponse } from "next/server";
 import { unstable_rethrow } from "next/navigation";
 
 import { billingSiteUrl } from "@/lib/billing/config";
-import { getAttemptByReference, getSaasProvider } from "@/lib/billing/service";
+import { getAttemptByReference } from "@/lib/billing/service";
 import { accessibleFarms, effectiveFarmRole, getProfile } from "@/lib/auth";
 import { captureError } from "@/lib/observability";
 
@@ -77,7 +78,7 @@ export async function GET(request: Request) {
     if (attempt.status === "succeeded") return back(request, "paid");
     if (attempt.status === "failed") return back(request, "failed");
 
-    const provider = await getSaasProvider();
+    const provider = await providerForFarm(supabase, attempt.farm_id);
     if (!provider || !provider.enabled) return back(request, "pending");
 
     const verified = await provider.verifyTransaction(attempt.attempt_ref);

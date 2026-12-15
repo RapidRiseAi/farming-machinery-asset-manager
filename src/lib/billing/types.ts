@@ -211,6 +211,7 @@ export type ChargeRequest = {
  * switching the kill switch on must never orphan money that is already in flight.
  */
 export interface SaasBillingProvider {
+  readonly mode?: "test" | "live";
   readonly provider: string;
   /** A real provider is configured (`BILLING_PROVIDER` + a secret key). */
   readonly enabled: boolean;

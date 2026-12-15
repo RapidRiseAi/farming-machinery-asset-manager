@@ -1,5 +1,40 @@
 # Connecting Paystack, the manual steps
 
+## Testing in the same Fleetwise deployment
+
+Apply the paystack_test_signup migration before deploying the matching app. Limit
+the interval between the two releases. Keep the old test key available in the
+hosting secret manager before changing a primary test key to a live key.
+
+- Use PAYSTACK_SECRET_KEY for live payments and PAYSTACK_TEST_SECRET_KEY for tests.
+  A primary test key is accepted for enrolled businesses only if the dedicated key
+  is blank. Public signup, existing real accounts and ordinary demos cannot use it.
+- Use BILLING_PROVIDER=paystack and the canonical HTTPS NEXT_PUBLIC_SITE_URL.
+  BILLING_CHARGING_ENABLED gates new checkouts and renewals in both modes.
+  Turning it on with a live key enables real charges, including eligible renewals.
+  Check pending invoices, stored authorizations and old test data before going live.
+  Do not change this switch simply to run a test alongside a disabled live key.
+- Configure both Paystack webhook URLs as
+  https://app.fleet-wise.co.za/api/billing/paystack/webhook on the live domain.
+  This integration checks Paystack's legacy x-paystack-signature header with the
+  corresponding API secret. Check support before changing signing configuration.
+- Sign in with a verified Rapid Rise admin in a private window. Open Billing,
+  then Paystack test signup. Choose a self-service plan and use fictional details.
+  Save the generated QA login and a unique password. The form signs this window
+  into the test owner. No email verification, referrals or password reset inbox.
+- In activation, use only https://paystack.com/docs/payments/test-payments/ cards.
+  Exercise a decline followed by success. Confirm the admin list shows Test, the
+  owner has a test banner, the subscription becomes active and the test payment
+  appears in Paystack test mode. Check renewals and retries before launch.
+- Test invoices and receipts use the shared database. Filter out test businesses
+  in financial exports. Other integrations and metered usage still run against
+  shared services. Use fictional data and controlled contact details throughout.
+  Disable unused test logins through normal admin controls.
+
+The following sections are the original provider setup notes. The shared deployment
+instructions above supersede their preview-only test flow.
+
+
 Everything in this file is a thing **a person has to do**, outside the codebase. The code
 is built and verified; none of it can move money until the steps below are done
 deliberately.
@@ -59,8 +94,7 @@ Still outstanding, both with tested defaults you can accept or change
    else in test mode meanwhile.
 3. **Get the API keys**: Settings → API Keys & Webhooks. You need the **secret key**
    (`sk_test_…` for now, `sk_live_…` later).
-   - There is **no separate webhook secret**. Paystack signs webhooks with this same
-     secret key. This is the single most common setup confusion.
+   - Fleetwise verifies the x-paystack-signature header using the API secret for the matching mode.
    - We do **not** need the public key. The flow used here is hosted checkout, the
      browser never talks to Paystack's API directly, so no key is exposed to it.
 4. **Confirm recurring is enabled.** Ask Paystack support to confirm **charge

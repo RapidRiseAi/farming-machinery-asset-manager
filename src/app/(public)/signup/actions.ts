@@ -63,7 +63,7 @@ export async function signUp(formData: FormData): Promise<void> {
   // The database path stays for the codes already issued, but nothing here reads one.
   const promoCode = "";
 
-  if (!email || !email.includes("@")) bounce("signup-email");
+  if (!email || !email.includes("@") || /^qa-[a-f0-9]{32}@fleetwise[.]test$/.test(email)) bounce("signup-email");
   if (password.length < 8) bounce("signup-password");
   if (!name) bounce("signup-name");
   if (!farmName) bounce("signup-farm");

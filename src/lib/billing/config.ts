@@ -97,11 +97,19 @@ export function billingCallbackUrl(path: string): string | null {
  * `ok:false` is not an error condition, it is the resting state of a fresh clone, of
  * CI, and of production until the founder switches billing on.
  */
-export function paystackConfig(): PaystackConfig {
+export type PaymentMode = "test" | "live";
+
+export function paystackConfig(mode?: PaymentMode): PaystackConfig {
   if (!providerIsPaystack()) {
     return { ok: false, reason: "billing provider is not paystack" };
   }
-  const secretKey = env("PAYSTACK_SECRET_KEY");
+  const primary = env("PAYSTACK_SECRET_KEY");
+  const secretKey = mode === "test"
+    ? env("PAYSTACK_TEST_SECRET_KEY") || primary
+    : primary;
+  if (mode && !secretKey.startsWith("sk_" + mode + "_")) {
+    return { ok: false, reason: "Paystack key missing or wrong mode" };
+  }
   if (!secretKey) {
     return { ok: false, reason: "billing provider key is not configured" };
   }
@@ -121,8 +129,8 @@ export function billingConfigured(): boolean {
  * in. A charge that does not happen is a support ticket; a charge that happens because
  * somebody capitalised a word is money taken from a farmer by accident.
  */
-export function chargingEnabled(): boolean {
-  if (!billingConfigured()) return false;
+export function chargingEnabled(mode?: PaymentMode): boolean {
+  if (!paystackConfig(mode).ok) return false;
   return env("BILLING_CHARGING_ENABLED") === "true";
 }
 
@@ -164,6 +172,8 @@ export function redact(text: string): string {
   if (cfg.ok && cfg.secretKey.length >= 8) {
     out = out.split(cfg.secretKey).join("[redacted]");
   }
+  const testKey = env("PAYSTACK_TEST_SECRET_KEY");
+  if (testKey.length >= 8) out = out.split(testKey).join("[redacted]");
   out = out.replace(/\bsk_(?:test|live)_[A-Za-z0-9]+/g, "sk_[redacted]");
   out = out.replace(/\bAUTH_[A-Za-z0-9]+/g, "AUTH_[redacted]");
   out = out.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[email redacted]");

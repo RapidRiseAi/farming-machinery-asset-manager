@@ -1328,6 +1328,9 @@ end $$;
 do $$
 declare
   v_app_fns text[] := array[
+    -- Paystack test signup (20261214090000): creates an admin's test business and its pending
+    -- subscription. Signed-in on purpose, see v_auth_ok.
+    'start_paystack_test_signup',
     -- The AI and voice ledger (20261004100000) reads billing_settings (margin, limits, the
     -- fallback rate) and billing_payments (has the farm ever paid us money). Reached only
     -- through its service-role public.ai_* wrappers.
@@ -1491,7 +1494,12 @@ declare
   v_auth_ok text[] := array[
     'ex_vat_cents','vat_of_incl_cents','is_farm_billing_admin','billing_active_price',
     'billing_advance_period','billing_card_expiry_on','billing_price_for_subscription',
-    'farm_vehicle_allowance'];
+    'farm_vehicle_allowance',
+    -- Argued for (review 16 Dec 2026): it must run under the admin's own session so the
+    -- database, not the app, decides "is this Rapid Rise, with two-step?" (app.is_rr_admin,
+    -- which includes app.rr_admin_unlocked); its body refuses everyone else, and the suite
+    -- paystack_test_signup.sql proves a one-factor admin and an owner are refused.
+    'start_paystack_test_signup'];
   -- The unscoped app.farm_billing_gate helper is service-only; browser sessions
   -- reach the public wrapper, which checks access to the requested farm first.
   -- Reachable by the service role directly. Everything else in `app` is reached ONLY

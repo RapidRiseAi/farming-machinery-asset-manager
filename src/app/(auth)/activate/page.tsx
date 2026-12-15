@@ -1,3 +1,4 @@
+import { TestBanner } from "@/components/billing/test-banner";
 import { redirect } from "next/navigation";
 
 import { APP_NAME } from "@/lib/env";
@@ -109,7 +110,7 @@ export default async function ActivatePage({
   // Rapid Rise's EFT details (20261105100000), for a quoted customer who pays by transfer:
   // shown beside the invoice number as the reference, and only to somebody who may pay. A
   // failed read shows card payment only rather than an error.
-  const eft = svc && invoice ? await rapidRiseEft(svc) : null;
+  const eft = !profile.is_test && svc && invoice ? await rapidRiseEft(svc) : null;
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-6 p-6">
@@ -119,6 +120,7 @@ export default async function ActivatePage({
       </div>
 
       <div className="rounded-2xl border border-sand-300 bg-surface p-6">
+        {profile.is_test ? <TestBanner locale={locale} /> : null}
         <h1 className="text-2xl font-semibold tracking-tight text-ink">{t("activate.title", locale)}</h1>
         <p className="mt-2 text-sand-700">{t("activate.lead", locale)}</p>
 
