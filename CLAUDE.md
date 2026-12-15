@@ -74,7 +74,8 @@ Supabase auth shim, applies every migration in order, then runs the RLS isolatio
 
 ## Current state
 
-**Release update, 2026-12-15:** production carries the founder's 12 Dec requests (open request 24):
+**Release update, 2026-12-15:** production is `a84f2e1e` (CI green), every migration through
+`20261215091000` applied. It carries the founder's 12 Dec requests (open request 24):
 assistant chats (`20261212100000`), document reading (flag released), parts and fuel by kind of
 action, WhatsApp buttons, read ticks and typing, push that wakes a sleeping phone, WhatsApp photos on
 job cards (`20261212090000`); every flag released except `manual_questions`. Main also carries

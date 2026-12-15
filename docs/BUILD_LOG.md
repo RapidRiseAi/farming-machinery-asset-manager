@@ -7485,6 +7485,17 @@ route-server price, six decisions, and "make all features available for all acco
 - **Main moved on 13 Dec without this log:** eight commits of Done-for-You quotes (`df9e2471` to
   `6ed226c4`, migrations `20261212190000` and `20261213192940`, both applied: dry run says nothing
   pending). Reviewed separately.
+- **The Done-for-You work left CI red from 13 Dec, and production with a broken closure.**
+  `admin_dfy_prices.previous_revision` is a GENERATED self-reference, and `close_farm_permanently`'s
+  clean-up assigns null to every foreign key column, which Postgres refuses outright: every closure
+  failed (proven on production in a raise-rollback block on Rivierplaas). `20261215090000` checks a
+  key on a generated column instead of clearing it; the same block then ran the closure to the end
+  (3 619 rows) and rolled back, Rivierplaas untouched. Behind that suite, `audit_redaction.sql`
+  failed too: both DFY tables audit with no rule (`20261215091000`, scope rapid_rise). Each fails
+  without its migration and passes with it; every suite passes on PGlite and CI is green again.
+- **Released `a84f2e1e`** (CI green, both migrations applied and probed, Vercel Ready, error log
+  empty). Live: the PDF says "9 635 hours"; /checklists offers Rivierplaas only its own "Daily
+  pre-use inspection". The founder's report was emailed (Resend `01a27bad`, delivered).
 
 Left undone: manual questions (a PDF text reader); the apex fleet-wise.co.za still parked (the
 domain forwarding step); `LLM_MODEL` still `gpt-5.4-mini` first (it now answers, so credit was
