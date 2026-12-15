@@ -7416,6 +7416,7 @@ guides for the rest plus the test logins (four emails sent through Resend, all d
   errors and security checks. Browser checks covered offline edits, files,
   promotions and PDFs, with shared-save conflicts tested using a simulated
   server response. Live signed-in admin click testing remains outstanding.
+
 ## 12 to 15 December 2026: the founder's tests (open request 24), assistant chats, document reading
 
 The founder's message of 12 Dec (memory `fleetwise-open-requests`, item 24): bugs from his own
