@@ -44,6 +44,7 @@ const PROBES = {
   // The watchdog's live sign-in probe and its alert emails.
   // Draws priced from their tank, a draw's reading as a reading, SAST days in farm functions.
   "20261208220000": "select to_regprocedure('app.workshop_link_connected()') is not null and exists (select 1 from pg_trigger where tgname = 'workshop_links_connected' and tgrelid = 'public.workshop_links'::regclass)",
+  "20261214090000": "select to_regclass('app.paystack_test_signups') is not null and to_regprocedure('public.paystack_farm_mode(uuid)') is not null and exists (select 1 from pg_trigger where tgname = 'guard_paystack_attempt')",
   "20261215091000": "select (select count(*) from app.audit_table_rules where table_name in ('admin_dfy_quotes', 'admin_dfy_prices')) = 2",
   "20261215090000": "select coalesce(obj_description('public.close_farm_permanently(uuid,uuid)'::regprocedure, 'pg_proc') like '%20261215090000%', false)",
   "20261212100000": "select exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'ai_interactions' and column_name = 'chat_id') and to_regclass('public.ai_interactions_chat_idx') is not null",

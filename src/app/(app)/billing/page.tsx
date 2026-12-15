@@ -1,3 +1,4 @@
+import { TestBanner } from "@/components/billing/test-banner";
 import Link from "next/link";
 
 import { requireRole, currentFarmId } from "@/lib/auth";
@@ -183,7 +184,14 @@ export default async function BillingPage({
 
   // The kit header: title alone on its row, the quiet "What is this?" beneath it, then
   // the lead, so the summary tiles still start within the first screen at 360px.
-  const header = <PageHeader title={t("billing.title", locale)} lead={t("billing.lead", locale)} infoKey="billing" locale={locale} />;
+  // A test account is told it pays with test cards where it pays, not on every screen
+  // (review 16 Dec 2026: the demo farms are test accounts that never pay).
+  const header = (
+    <>
+      {profile.is_test ? <TestBanner locale={locale} /> : null}
+      <PageHeader title={t("billing.title", locale)} lead={t("billing.lead", locale)} infoKey="billing" locale={locale} />
+    </>
+  );
 
   if (!farmId) {
     return (

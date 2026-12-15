@@ -1,4 +1,3 @@
-import { TestBanner } from "@/components/billing/test-banner";
 import { redirect } from "next/navigation";
 import { cookies, headers } from "next/headers";
 import Link from "next/link";
@@ -985,7 +984,6 @@ export default async function AppLayout({
           {temporaryContractor ? <TemporaryLoginBanner locale={locale} /> : null}
           {/* Not while Rapid Rise looks at a customer: the device would be the admin's own. */}
           {supporting ? null : <PushPrompt locale={locale} userId={profile.id} nativeReady={nativePushConfigured()} />}
-        {profile.is_test ? <TestBanner locale={locale} /> : null}
         {children}
         </main>
       </div>

@@ -290,6 +290,10 @@ export async function handlePaystackWebhook(input: WebhookInput): Promise<Webhoo
   // Also guard refunds and disputes, which do not verify a new transaction.
   async function checkMode(attempt: AttemptRow | null): Promise<WebhookResult | null> {
     if (!provider?.mode) return null; // injected test doubles
+    // Nothing of ours matches: a LIVE event goes on as before (a dispute still opens a case,
+    // with its deadline; an unknown charge is refused below). A TEST event can never concern
+    // a real business, so it is refused here.
+    if (!attempt && provider.mode === "live") return null;
     try {
       if (attempt && await farmPaymentMode(supabase, attempt.farm_id) === provider.mode) return null;
     } catch {

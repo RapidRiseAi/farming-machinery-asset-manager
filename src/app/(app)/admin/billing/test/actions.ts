@@ -55,11 +55,14 @@ export async function createTestOwner(email: string, form: FormData) {
     if (!check.error && !check.data) await service.auth.admin.deleteUser(owner.id);
     fail();
   }
-  await Promise.all([
+  // Checked: a business without its company type or the terms accepted is not the business the
+  // admin filled in (CLAUDE.md: a write before a success is checked).
+  const [typeSet, termsSet] = await Promise.all([
     service.from("farms").update({ company_type: company }).eq("id", farm).eq("is_test", true),
     service.from("users").update({ terms_accepted_at: new Date().toISOString(), terms_version: TERMS_VERSION })
       .eq("id", owner.id).eq("is_test", true),
   ]);
+  if (typeSet.error || termsSet.error) fail();
   // No referral, email verification or outbound welcome message for this synthetic owner.
   // Replace only this device's session. No admin tokens are passed to the new user.
   const signedOut = await browser.auth.signOut({ scope: "local" });
