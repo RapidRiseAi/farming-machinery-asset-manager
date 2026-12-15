@@ -7416,3 +7416,76 @@ guides for the rest plus the test logins (four emails sent through Resend, all d
   errors and security checks. Browser checks covered offline edits, files,
   promotions and PDFs, with shared-save conflicts tested using a simulated
   server response. Live signed-in admin click testing remains outstanding.
+## 12 to 15 December 2026: the founder's tests (open request 24), assistant chats, document reading
+
+The founder's message of 12 Dec (memory `fleetwise-open-requests`, item 24): bugs from his own
+tests, UI asks for parts, fuel, checklists and both chats, WhatsApp asks, document reading, the
+route-server price, six decisions, and "make all features available for all accounts".
+
+- **His bugs, each traced to a cause (`c5835c4c`).** No push when a colleague reported a problem:
+  sent with normal urgency, which Android holds while the phone sleeps; now `Urgency: high`
+  (`WEB_PUSH_URGENCY`, test). WhatsApp photo on the fault but not on the job card:
+  `app.storage_object_visible` cast the second folder to uuid and failed on WhatsApp's paths;
+  `20261212090000` parses each folder on its own and lets workshop users through the attachment
+  (suite `whatsapp_photo_reads.sql`, fails without the migration); proven on production, the owner
+  sees the photo. WhatsApp linking went back to "prepare connection": the form re-showed after a
+  successful link; now a QR, "Open in WhatsApp" and "Open in WhatsApp Business" on Android
+  (intent by package), a connected state, and a real button on /account ("Link WhatsApp" or
+  "Manage WhatsApp" under "Connected: <phone>"). Checklist editing on a PC was behind "...": now
+  "Edit questions" or "Copy to change it" on each. Read aloud kept loading after the voice stopped:
+  the Speech SDK's audio-end event never fired and the screen waited 120 s; a playback watch ends
+  it 2.5 s after the sound stops, and the button becomes "Stop reading". Hands-free "already busy"
+  after transcribing: a finished recognition still held the slot; it is stopped first.
+- **WhatsApp asks (`45be82d8`).** Read ticks and the typing indicator while the AI thinks
+  (`markReadAndTyping`); a CONFIRM/REJECT line becomes two buttons, two or three short options
+  become buttons, up to ten a list (`lib/whatsapp/interactive.ts`, 6 tests); taps arrive as text.
+  The founder's fault "a fault: Report a new priblem with a car" was him typing the option's text:
+  buttons end that.
+- **Document reading (`81d7fb3f`), founder decision 4 "complete only".** The assistant's own model
+  through the AI Gateway (`openai/gpt-4.1-mini`, `gateway-reader.ts`) reads photos and PDFs into
+  the import review, metered per business like every AI call. Flag `document_extraction` released
+  12 Dec after the deploy. `manual_questions` stays off: it needs a PDF text reader, not built.
+- **Parts and fuel by kind of action (`d811fc4b`, `a55bf02d`).** One `ActionBar`: the main action,
+  then recording, then setting up, then "Go to" links. Parts: Receive stock, Take out for a job,
+  Count stock (`/parts/count`, by bin, books only the differences), Add a part (live duplicate
+  warning, "Save and add another") and Add many parts (paste lines, duplicates skipped); tabs On the
+  shelf, Needed, Catalogue. Fuel: Diesel went out first. "Go to" links on a vehicle's servicing tab
+  and a job card. Checklist PDF download. Staff chat bar like WhatsApp (`7e0a6cac`): paperclip and
+  microphone in the bar, a voice note in two taps.
+- **Founder setup confirmed:** Firebase variables in, Android 1.3.0 built with FCM (CI said project
+  fleetwise-45185, fixed test key), shared as a test build and set as latest (minimum 1.0.0).
+  "All features for all accounts": every flag released except `manual_questions`.
+- **Released `dbc8ff9f`** (CI green, Vercel Ready, error log empty), then `document_extraction`.
+- **Assistant chats (`92af0a23`, `08b69021`), `20261212100000` applied.** `ai_interactions.chat_id`,
+  no chats table (a chat is exactly as private, erasable and exportable as its exchanges). The
+  memory reads the chat's last six exchanges, however old; WhatsApp and the earlier conversation
+  keep twenty minutes and three. Chats in a sidebar (PC) and a sheet (phone), the conversation as
+  the page, a "typing" bubble, a type bar pinned above the tab bar with Hands-free and quick actions
+  as chips and the microphone beside the box. Tests: `chats.test.ts`, `chat-memory.test.ts`.
+  **Released `9a87ba85`** (CI green, Vercel Ready, log empty). Measured live as the Rivierplaas
+  test owner, 15/15 at 1366 and 390 px: the address becomes the chat's own, a reload keeps it, the
+  follow-up "And which of those is the oldest one?" was answered by the AI about "the vehicles with
+  reported problems" (both rows carry chat `10004b2f`), New chat starts empty, nothing wider than
+  390 px, the bar sits above the tab bar. Two test chats are left on Rivierplaas.
+- **"Limit 0, yet chat answered" (b).** Not a leak: Rivierplaas had no monthly limit until 09:52
+  (none chosen means nothing paid runs), so read aloud was refused while the 09:51 question was
+  answered from FLEETWISE's own records (route tier 1, no AI); paid AI answered from 09:53, after
+  R20 was set. The wording was wrong, though: voice now says no limit has been chosen
+  (`85c968d1`, the server already sent `budget: "unset"`). Locally every AI turn is refused as
+  "limit reached" because the pulled `LLM_MODEL` is `[SENSITIVE]` and the ledger cannot price it.
+- **Decisions recorded:** refunds (BILLING §11b, confirmed, no terms change); deals per business
+  already exist (`billing_discounts`, admin farm page); no Founding Farmer offer now; SCOPE §12 and
+  §13 amended to the real boundary.
+- **15 Dec, found while checking the live PDF.** "9?635?hours": WinAnsi has no U+202F, so every PDF
+  number with a thin space printed "?" (`04f5a8c2`, `sanitize`, 3 tests). And no fault was raised
+  for oil "No" and condition 2 because the driver filled in the FLEETWISE starter of the same name,
+  not the business's own copy with the rules; a business's copy now replaces the starter in the
+  lists to fill in (`6c3be65c`, 3 tests).
+- **Main moved on 13 Dec without this log:** eight commits of Done-for-You quotes (`df9e2471` to
+  `6ed226c4`, migrations `20261212190000` and `20261213192940`, both applied: dry run says nothing
+  pending). Reviewed separately.
+
+Left undone: manual questions (a PDF text reader); the apex fleet-wise.co.za still parked (the
+domain forwarding step); `LLM_MODEL` still `gpt-5.4-mini` first (it now answers, so credit was
+added); Sentry and UptimeRobot keys are set in production but the admin tiles were not seen by a
+person yet (test logins cannot open /admin); the founder's Firebase key file to delete and rotate.

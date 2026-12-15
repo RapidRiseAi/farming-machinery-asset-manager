@@ -3,7 +3,7 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { must } from "@/lib/supabase/must";
 import { t } from "@/lib/i18n";
-import { isChecklistFieldType, type ChecklistFieldType } from "@/lib/checklists";
+import { isChecklistFieldType, type ChecklistFieldType, ownCopiesReplaceStarters } from "@/lib/checklists";
 import { Card } from "@/components/ui/card";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { withTab } from "@/components/ui/tabs-url";
@@ -12,7 +12,7 @@ import { isUuid } from "@/lib/ids";
 
 type Machine = { id: string; farm_id: string; name: string; type: string; meter_type: string; current_reading: number | null };
 type FieldRow = { id: string; sort_order: number; field_type: string; label: string; required: boolean; help_text: string | null; config: Record<string, unknown> | null };
-type TplRow = { id: string; name: string; description: string | null; machine_type: string | null; checklist_template_fields: FieldRow[] | null };
+type TplRow = { id: string; farm_id: string | null; name: string; description: string | null; machine_type: string | null; checklist_template_fields: FieldRow[] | null };
 
 export default async function NewMachineChecklistPage({
   params,
@@ -42,12 +42,13 @@ export default async function NewMachineChecklistPage({
   // A failed read would offer no checklists to fill, as if the farm had none.
   const data = must(await supabase
     .from("checklist_templates")
-    .select("id, name, description, machine_type, checklist_template_fields!checklist_template_fields_template_fk(id, sort_order, field_type, label, required, help_text, config)")
+    .select("id, farm_id, name, description, machine_type, checklist_template_fields!checklist_template_fields_template_fk(id, sort_order, field_type, label, required, help_text, config)")
     .is("deleted_at", null)
     .is("checklist_template_fields.deleted_at", null)
     .or(`machine_type.eq.${machine.type},machine_type.is.null`)
     .order("name"), "checklist-new:templates");
-  const rows = (data as TplRow[] | null) ?? [];
+  // The business's own copy of a starter replaces it (ownCopiesReplaceStarters, 15 Dec 2026).
+  const rows = ownCopiesReplaceStarters((data as TplRow[] | null) ?? [], machine.farm_id);
 
   const templates: FormTemplate[] = rows.map((r) => ({
     id: r.id,

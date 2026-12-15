@@ -74,6 +74,12 @@ Supabase auth shim, applies every migration in order, then runs the RLS isolatio
 
 ## Current state
 
+**Release update, 2026-12-15:** production carries the founder's 12 Dec requests (open request 24):
+assistant chats (`20261212100000`), document reading (flag released), parts and fuel by kind of
+action, WhatsApp buttons, read ticks and typing, push that wakes a sleeping phone, WhatsApp photos on
+job cards (`20261212090000`); every flag released except `manual_questions`. Main also carries
+Codex's Done-for-You quotes (13 Dec, `20261213192940`). Details: `docs/BUILD_LOG.md`, "12 to 15 December 2026".
+
 **Release update, 2026-12-11:** production is `adba0fee` (CI green), every migration through
 `20261211130000` applied: phone notifications that work (Web Push card and test, Android app push
 ready for Firebase: `FCM_SERVICE_ACCOUNT_JSON` in Vercel and `GOOGLE_SERVICES_JSON` in GitHub, app
@@ -213,7 +219,8 @@ lives in [`docs/FLEETWISE_STATUS_CHECKLIST.md`](docs/FLEETWISE_STATUS_CHECKLIST.
   confirmed set, email has sent.)
 - **Decide what a part-refund means for a period already supplied.** This blocks the SaaS
   negative-payment model; the partner side already has one at `0422`.
-- **`SCOPE.md` §13 no longer matches the product.** Parts and accounting shipped, and store
+- **Superseded 2026-12-12:** SCOPE §12 and §13 now record the real boundary (founder decision 6).
+  ~~**`SCOPE.md` §13 no longer matches the product.**~~ Parts and accounting shipped, and store
   apps plus offline sync are now requested. Record the real boundary before building
   `docs/NATIVE_APP_AND_OFFLINE_PLAN.md` or the gaps in
   `docs/FEATURE_GAP_REVIEW_2026-09-19.md`.
@@ -244,7 +251,8 @@ lives in [`docs/FLEETWISE_STATUS_CHECKLIST.md`](docs/FLEETWISE_STATUS_CHECKLIST.
   Farm", with an owner, two machines and a job card, created by `scripts/seed_test_farm.mjs`
   so the screens could be walked. `node scripts/seed_test_farm.mjs --remove` deletes exactly
   what it made, by id.
-- **`billing_promo_codes` ships empty and no Founding Farmer code exists.** The engine can
+- **Decided 2026-12-12:** no Founding Farmer offer at launch; deals are per business (Rapid Rise
+  sets the subscription discount). ~~**`billing_promo_codes` ships empty and no Founding Farmer code exists.**~~ The engine can
   give the rate `SCOPE.md` §12 promises; how many places and at what rate is a decision
   nobody has made. Inventing one would be inventing a price.
 

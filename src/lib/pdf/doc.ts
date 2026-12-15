@@ -24,13 +24,18 @@ const TABLE_GUTTER = 5;
 // Characters pdf-lib's WinAnsi encoding can't render → safe replacements.
 const MAP: Record<string, string> = { "→": "->", "←": "<-", "•": "-", "ℓ": "L", "☑": "[x]", "☐": "[ ]", "✓": "x", "🚜": "" };
 const EXTRA = new Set([0x2018, 0x2019, 0x201c, 0x201d, 0x2013, 0x2014, 0x2026, 0x2022, 0x20ac, 0x2122]);
+// The narrow and thin spaces `num()`/`meterReading()` put between thousands and before a unit
+// (U+202F, U+2009, U+2007...) are not in WinAnsi: they printed as "9?635?hours" (12 Dec 2026).
+// They become the no-break space WinAnsi has, so a number still never breaks across a line.
+const SPACES = /[ -   ]/;
 
 /** Replace glyphs outside WinAnsi so drawText never throws. */
-function sanitize(s: string | null | undefined): string {
+export function sanitize(s: string | null | undefined): string {
   if (s == null) return "";
   let out = "";
   for (const ch of String(s)) {
     if (ch in MAP) { out += MAP[ch]; continue; }
+    if (SPACES.test(ch)) { out += " "; continue; }
     const code = ch.codePointAt(0) ?? 0;
     out += (code >= 0x20 && code <= 0x7e) || (code >= 0xa0 && code <= 0xff) || EXTRA.has(code) ? ch : "?";
   }

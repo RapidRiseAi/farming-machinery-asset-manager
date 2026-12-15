@@ -433,6 +433,10 @@ It is deliberately narrow:
 > does not refund unused time; every refund request is looked at by a person, and the law's own
 > rights are not taken away. An owner can no longer end a subscription at once from /billing
 > (`billing-cancel-immediate`); ending it at once stays Rapid Rise's, after an agreed refund.
+> **Confirmed by the founder, 12 December 2026:** "no refunds, they just continue to have access;
+> refunds are only disputed if service promises don't get met." That is the policy below and the
+> terms as they stand (cancel: access to the end of the period, no refund of unused time; "if we fail
+> to provide the service properly, tell us and we will fix it, or refund you"). No terms change.
 **Founder decision, 12 September 2026, the whole policy.**
 
 Money only goes back when a person decides it should, one case at a time. The two ordinary
