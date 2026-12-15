@@ -74,6 +74,13 @@ Supabase auth shim, applies every migration in order, then runs the RLS isolatio
 
 ## Current state
 
+**Release update, 2026-12-16:** production is `6f856f50` (CI green), every migration through
+`20261214090000` applied: Codex's Paystack test signup with the review fixes (Admin, Billing, Paystack
+test signup; only enrolled test businesses use the test key, real ones only the live key). **Production's
+`PAYSTACK_SECRET_KEY` is a TEST key** (every webhook event so far is test), so real businesses cannot
+start a checkout until it holds the live key; put the test key in `PAYSTACK_TEST_SECRET_KEY` FIRST.
+EstiaanTTG (renews 27 Dec) and Social Sprint Studios paid only with test cards.
+
 **Release update, 2026-12-15:** production is `a84f2e1e` (CI green), every migration through
 `20261215091000` applied. It carries the founder's 12 Dec requests (open request 24):
 assistant chats (`20261212100000`), document reading (flag released), parts and fuel by kind of
