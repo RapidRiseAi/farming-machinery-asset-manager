@@ -296,3 +296,7 @@ breaks, and readings from 0 to 999,999,999.9 km with at most one decimal place. 
 and location allow 200 characters; notes allow 2,000. The parser and database validate
 submitted data; the UI exposes the stop limit. These are not a paid route calculation or
 a commercial history-retention limit. No route/map provider is called for written stops.
+
+### Managed service pricing
+
+The admin price file and server save use `dfyPriceBookBytes` (100,000 bytes) to bound JSON processing. This internal limit applies to the full catalogue.

@@ -374,6 +374,7 @@ export default async function AppLayout({
   // server-side; hiding a nav item is not access control.
   const billing: NavItemData = { href: "/billing", label: t("nav.billing", locale), icon: "card" };
   const adminBilling: NavItemData = { href: "/admin/billing", label: t("nav.adminBilling", locale), icon: "repeat" };
+  const adminQuotes: NavItemData = { href: "/admin/quotes", label: t("dfy.title", locale), icon: "documents" };
   // What voice and AI cost against what farms were billed, and what needs a person (docs/AI_USAGE.md).
   const adminAi: NavItemData = { href: "/admin/ai", label: t("nav.adminAi", locale), icon: "mic" };
   // The owner's AI and voice page: this month's use and cost by person, and the limits at
@@ -407,7 +408,7 @@ export default async function AppLayout({
   const adminUsage: NavItemData = { href: "/admin/usage", label: t("nav.adminUsage", locale), icon: "receipt" };
   const adminTemplates: NavItemData = { href: "/admin/templates", label: t("nav.adminTemplates", locale), icon: "documents" };
   const adminAppVersion: NavItemData = { href: "/admin/app-version", label: t("nav.adminAppVersion", locale), icon: "settings" };
-  const rapidRiseItems: NavItemData[] = [adminOverview, adminSupport, adminIdeas, adminAnnouncements, adminNudges, adminReferrals, admin, adminBilling, adminEconomics, adminAi, adminPartners, adminFeatures, adminEquipmentReviews, adminRetention, adminUsage, adminTemplates, adminDriverIntegrations, adminAppVersion, adminSecurity];
+  const rapidRiseItems: NavItemData[] = [adminOverview, adminSupport, adminIdeas, adminAnnouncements, adminNudges, adminReferrals, admin, adminQuotes, adminBilling, adminEconomics, adminAi, adminPartners, adminFeatures, adminEquipmentReviews, adminRetention, adminUsage, adminTemplates, adminDriverIntegrations, adminAppVersion, adminSecurity];
   // Reached from the account menu and the palette, not listed in the sidebar: the menu
   // on the row that names you is where people look for their own account.
   const yourAccount: NavItemData = { href: "/account", label: t("nav.account", locale), icon: "settings" };

@@ -5,7 +5,7 @@ change the table in code and regenerate; `src/lib/limits-catalogue.test.ts` fail
 Media sizes are decimal (1 MB = 1,000,000 bytes) unless a limit says MiB. docs/LIMITS.md explains
 the reasoning, the provider facts and how files travel.
 
-82 limits. "Shown" means the limit is stated to customers (help, plan pages, error messages).
+83 limits. "Shown" means the limit is stated to customers (help, plan pages, error messages).
 
 ## Commercial limits (what a plan or decision promises)
 
@@ -28,6 +28,7 @@ the reasoning, the provider facts and how files travel.
 
 | Name | Value | Shown | Why |
 |---|---|---|---|
+| `dfyPriceBookBytes` | 100 kB (100 000 bytes) |  | Maximum JSON size for managed service price imports and shared saves. |
 | `chatBodyChars` | 8 000 chars | yes | Maximum text per staff chat message; split longer messages. |
 | `chatRequestBytes` | 100 kB (100 000 bytes) | yes | Bound streamed chat JSON including multibyte message text and member identifiers. |
 | `chatMembers` | 100 count | yes | Maximum active members per group, not a subscription seat limit. |

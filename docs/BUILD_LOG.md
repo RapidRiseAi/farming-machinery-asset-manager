@@ -7291,3 +7291,128 @@ guides for the rest plus the test logins (four emails sent through Resend, all d
   log empty), then `app.upload_settings.enforce_reserved_paths` switched ON: the three uploads still
   store and finish, and a direct write with a person's session into a locked bucket is now refused
   (403). `billing_change_quota` (no caller) is left for a tidy-up.
+
+## 13 December 2026 | Done-for-You quotes in the Rapid Rise admin area
+
+- Added a customer quote builder at /admin/quotes with 96 editable service estimates,
+  a R500 staff-hour rate, versioned saves, bilingual PDFs and role-specific sales notes.
+  See [DFY_QUOTES.md](DFY_QUOTES.md). Billing and entitlements are unchanged.
+- The three illustrative workloads total 53, 348 and 1,858 staff-minutes per month.
+  Their prices are R441.67, R2,900.00 and R15,483.33. Rates below the published
+  starting price prompt a review. All task times are assumptions pending pilot data.
+- Applied 359 migrations locally in PGlite, including 20261212190000. The new
+  admin_dfy_quotes.sql suite passed for verified admins, owners, lower assurance,
+  denied updates and spoofed authorship. No production migration or deployment.
+- Local tests passed 1,480/1,480, plus TypeScript, scoped ESLint, design, dash,
+  translation coverage and parity. Next built all four routes with placeholder public
+  settings and an existing route-planner ref warning. Chromium exercised the editor
+  with a simulated save, checked 390px width and downloaded the three example PDFs
+  offline. Authenticated saving and download against hosted Supabase remain untested.
+
+## 13 December 2026 | Guided Done-for-You calls
+
+- New quotes start with 13 questions, conditional volumes and a live staff-time estimate.
+  The review groups all 96 services, with advanced edits available. Answers and private notes
+  use optional fields in the existing quote JSON. No additional SQL changes.
+- Local suite 1,485 passed. TypeScript, targeted ESLint, both translation checks,
+  design lint and dash sweep passed. Tested the standalone build in Chromium with no
+  HTTP requests, including blank and example quotes, customer PDF downloads, saving
+  and reopening a draft and all four steps at 390px. Smallholding plus one weekly
+  supervisor call measured R622.22. No hosted release or live account testing.
+
+## 13 December 2026 | Labour ceiling and distance-only travel
+
+- Done-for-You quotes now charge the team once per hour at R500, with labour
+  subtotals rounded down to cents. The two distance inputs are total monthly
+  return kilometres and one-off kilometres at R5/km. No travel labour, staff
+  multiplier, allowance, flat fees, minimum charge or additive VAT in quotes.
+  Existing drafts keep their estimated minutes. Review the notice and re-enter
+  travel from distances. No change to published subscriptions or live data.
+- Removed automatic extra record reviews from service reminders. Routine reports
+  consolidate sites. Revised default task times are estimates pending actuals.
+  Smallholding, lodge and MAX have 39, 212 and 1,051 minutes before distance.
+- Local tests 1,487 passed, scoped ESLint, TypeScript, translations, design and
+  dash checks clean. Chromium verified three examples, a separate 12.5 km setup
+  trip, saved draft reload, mobile widths and PDF output. The supervisor example
+  shows R505.55 labour plus R200 for 40 km. Hosted release remains pending.
+
+## 13 December 2026 | Editable service defaults and quote prices
+
+- Added a searchable service price list with per-browser defaults, scoped by admin
+  for the app. Quote lines retain individual minutes and an optional hourly, unit
+  or fixed price. The calculation caps each at R500/h, preserves R5/km distance
+  billing and applies the introductory discount only after labour pricing.
+- Chromium on desktop and a 390px viewport verified a default of 6 min at R400/h
+  and an override of R35.50 per document. The saved draft and rendered PDF both
+  showed R71 for two documents. A R600 hourly entry was blocked. Zero, reset,
+  reload, guided and detailed editing and the standard examples passed.
+- 1,491 tests passed locally, plus typecheck, scoped ESLint, translation, design
+  and dash checks. The final on-site time precedence change was checked with
+  the 25 pricing tests and both browser flows. No hosted release or live DB change.
+
+## 13 December 2026 | Call prompts, custom work and branded customer quotes
+
+- Rewrote the 13 prompts and added examples in English and Afrikaans. The
+  paperwork choices now cover documents, meter readings or both.
+- Added a custom item form in the guided and detailed editors with volume,
+  frequency, scope, minutes and hourly, unit or fixed pricing. The review
+  groups this work separately and supports edits and removal.
+- Rendered branded A4 quotes with the Fleetwise mark, itemised work, travel,
+  one-off and recurring prices and service terms. Verified that private
+  call notes are absent from the PDF text. Reviewed English and Afrikaans
+  pages visually, including a two-page MAX example.
+- Chromium desktop and 390px checks covered draft reload, editing, rate
+  limits, removal and PDF download. Two 30-minute items at R400/h added
+  R400 once to R575/month including 40 km, giving R975 for month one.
+- 1,494 tests passed, including 28 quote tests. TypeScript, scoped ESLint,
+  design, translation and dash checks passed. Rebuilt the portable calculator,
+  call sheet and examples locally. No hosted release or database changes.
+
+## 13 December 2026 | Quote discounts and promotions
+
+- Added a named offer editor to both quote modes. Monthly and one-off labour
+  accept separate percentage or rand discounts. The monthly discount can
+  run for 1 to 36 months or continue indefinitely. The shortcuts are optional.
+- Applied discounts to labour after item pricing. Capped fixed deductions at
+  the relevant labour amount. Travel remains R5/km. The customer preview
+  and PDF show the savings, dates by month number and applicable prices.
+- Verified an example at R537.50 for months 1 to 3, R575 from month 4 and
+  R512.50 total savings including R400 waived once. Tested removal, draft
+  reload, inclusive VAT, fixed amounts and changes to scope.
+- 1,498 tests passed including 32 quote tests. TypeScript, scoped ESLint,
+  translation, design and dash checks passed. Verified PDF pages, desktop
+  and 390px mobile flows after rebuilding the local calculator. No deployment
+  or live database changes.
+
+## 13 December 2026 | Service prices in call order
+
+- The default price list follows the 13 prompts with numbered headings,
+  dividers, per-section counts, folding and a single-question filter.
+  Category grouping remains available. The browser stores the choice per admin.
+- Grouped the four optional fleet-wide services under question 1. Entering
+  fleet counts alone still costs zero. New records stay with question 2.
+- All 33 quote tests passed plus typecheck, scoped ESLint, translation parity,
+  design and dash checks. Chromium verified 96 editable items, both orders,
+  search, collapse, filter, saved price retention, reset, reload, desktop and
+  390px mobile layouts. Quote, custom work and promotion flows also passed.
+- Rebuilt both portable HTML files. No deployment or database change.
+
+## 13 December 2026 | Shared managed-service pricing
+
+- Reconciled 96 pasted services by name, basis and unit amount at R500/h.
+  Applied 71 changed time estimates. Kept the 5-minute supervisor call distinct
+  from 3-minute driver calls. Added a one-minute manual forward. Scheduled
+  deliveries, self-service and standby have no managed labour charge.
+- Reviewed the report worker, CSV and workbook downloads, stock shortages,
+  failed-check job creation and workflow scopes. These are estimates of
+  active minutes. Live customer tasks have not been timed.
+- Added immutable shared price revisions for verified admins, validation and
+  stale-save handling. Import and export use a complete JSON price book.
+  Existing quote snapshots and local offline drafts keep their own prices.
+- Applied both additive quote migrations to the linked Supabase project.
+  Read back revision 1 and verified all 97 entries, RLS and grants. Tested
+  migration order and admin isolation on PGlite. No customer billing changed.
+- 1,501 tests passed, plus typecheck, build, scoped lint, design, translation,
+  errors and security checks. Browser checks covered offline edits, files,
+  promotions and PDFs, with shared-save conflicts tested using a simulated
+  server response. Live signed-in admin click testing remains outstanding.
