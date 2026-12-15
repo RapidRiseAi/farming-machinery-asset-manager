@@ -65,3 +65,21 @@ export function isChecklistValueEmpty(
   if (fieldType === "photo") return !hasPhoto;
   return valueText == null || valueText.trim() === "";
 }
+
+/**
+ * A business's own copy of a FLEETWISE starter checklist replaces the starter in the lists to
+ * fill in (15 Dec 2026). A copy keeps the starter's name and vehicle type, so both used to be
+ * offered side by side as "Daily pre-use inspection", and on 12 Dec Rivierplaas's driver filled
+ * in the starter, which has no fault rules, instead of the business's own copy, which raises a
+ * fault for low oil: nothing was raised. A starter (no business) is left out when `farmId` has a
+ * checklist of the same name and type; without a business (Rapid Rise, a partner) nothing is.
+ */
+export function ownCopiesReplaceStarters<T extends { farm_id: string | null; name: string; machine_type: string | null }>(
+  templates: T[],
+  farmId: string | null,
+): T[] {
+  if (!farmId) return templates;
+  const key = (t: T) => `${t.name.trim().toLocaleLowerCase()}|${t.machine_type ?? ""}`;
+  const own = new Set(templates.filter((t) => t.farm_id === farmId).map(key));
+  return templates.filter((t) => t.farm_id !== null || !own.has(key(t)));
+}

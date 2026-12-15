@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { errorMessage } from "@/lib/errors";
 import { currentFarmId, requireProfile } from "@/lib/auth";
+import { ownCopiesReplaceStarters } from "@/lib/checklists";
 import { createClient } from "@/lib/supabase/server";
 import { must } from "@/lib/supabase/must";
 import { t } from "@/lib/i18n";
@@ -77,7 +78,9 @@ export default async function ChecklistsPage({ searchParams }: { searchParams: P
       .order("name"),
     canFill ? recentQ : Promise.resolve({ data: [], error: null }),
   ]);
-  const templates = (must(tplRes, "checklists:templates") as TemplateRow[] | null) ?? [];
+  // The business's own copy of a starter replaces it (ownCopiesReplaceStarters): two lists with
+  // one name were filled in the wrong way round on 12 Dec 2026.
+  const templates = ownCopiesReplaceStarters((must(tplRes, "checklists:templates") as TemplateRow[] | null) ?? [], farmId);
   const recent = (must(recentRes, "checklists:recent") as RecentRow[] | null) ?? [];
 
   // A global row is editable only by RR admin; a farm row by that farm's crew (RLS also enforces).
