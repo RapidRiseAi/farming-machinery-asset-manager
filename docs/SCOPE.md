@@ -303,11 +303,37 @@ Build estimate: ~1 week, reusing machines, QR, meter readings, attachments, repo
 
 All tiers: unlimited users, free setup visit + QR kit + training (Founding Farmers), WhatsApp alerts included, diesel module included when released. Month-to-month, cancel anytime (confidence signal). First month free after install. External workshops: free accounts (they are the data engine and a referral channel, every workshop serves many farms).
 
+> **Amended 12 December 2026 (founder decisions 2 and 3).** There is no Founding Farmer offer at
+> launch; one may come later. Deals are negotiated per business: Rapid Rise sets a discount (a
+> percentage or a fixed amount) on that business's subscription in the admin, and can change it at
+> any time (`20260920150000_billing_discounts.sql`). No refunds for unused time: cancelling stops
+> the next renewal and access runs to the end of the paid period; money goes back only when the
+> service promised was not delivered (`docs/BILLING.md` §11b).
+
 **Unit economics sanity check:** hosting + WhatsApp + tools ≈ R50-R150/farm/month at this scale → 90%+ gross margin; 20 farms ≈ R30k/m on the founding mix.
 
 ---
 
 ## 13. Out of Scope for v1 (say no, protect the timeline)
+
+> **Amended 12 December 2026 (founder: "yes, update SCOPE to match").** The paragraph after this
+> box is the ORIGINAL v1 boundary, kept as it was written. The product grew past it on the founder's
+> requests, and this is the boundary that is true now.
+>
+> **In the product now:** parts and stock (catalogue, shelf stock, receiving deliveries, taking out
+> for a job, stock counts, orders, suppliers); documents and money for partner workshops and their
+> clients (quotes, invoices, credit and debit notes, statements, payments) and FLEETWISE's own
+> subscription billing; the Android app (test builds now, Google Play at launch); offline capture
+> (readings and voice kept on the phone and sent when there is signal); driver activity, trips, the
+> map and routes from phones, with hardware trackers as a quoted service Rapid Rise switches on; the
+> voice assistant with chats, the WhatsApp assistant (text, voice notes, photos, buttons and lists)
+> and document reading (photos and PDFs read into the import review); staff chat; checklists with a
+> PDF; fuel tanks, cards and transfers; phone notifications (web and Android).
+>
+> **Still out:** an iPhone app; full offline sync (offline capture only); automated anomaly
+> detection; crop, livestock and labour modules; integrations with accounting and co-op systems
+> (Sage, Xero, John Deere Ops Center); more than two languages. Questions over asset manuals are
+> built behind the `manual_questions` flag and wait for a PDF text reader.
 
 GPS/telemetry hardware and live tracking; automated anomaly detection (v1 ships simple recurring-cost counts instead); full parts-inventory/stock module (parts live on job cards only); invoicing/accounting (export CSV for the accountant instead); crop/livestock/labour modules; iOS/Android store apps; full offline sync; integrations (co-op systems, Sage, John Deere Ops Center); more than 2 languages.
 
