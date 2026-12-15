@@ -157,8 +157,10 @@ begin
   -- farm posts the claim is the day they will remember to record it.
   insert into public.warranty_claims
     (farm_id, machine_id, job_card_id, status, submitted_on, claimed_ex_vat_cents, supplier)
+  -- Sixty days before today IN SOUTH AFRICA: the chase counts in SAST (20261208120000), so a UTC
+  -- date here made it 61 between 00:00 and 02:00 SAST and failed the suite for two hours a day.
   values ('ac000000-0000-4000-8000-000000000001', 'ac200000-0000-4000-8000-000000000001',
-          'ac300000-0000-4000-8000-000000000006', 'submitted', current_date - 60, 50000,
+          'ac300000-0000-4000-8000-000000000006', 'submitted', (now() at time zone 'Africa/Johannesburg')::date - 60, 50000,
           'Dealer while still open');
 end $$;
 
