@@ -1,3 +1,6 @@
+-- Today in South Africa (16 Dec 2026): the functions count days in SAST (20261208120000), so a
+-- UTC session date here made the suite fail every night between 00:00 and 02:00 SAST.
+set timezone = 'Africa/Johannesburg';
 -- A fuel draw and its driver-usage log are one write, or they are nothing.
 --
 -- The action used to insert the issue and then the usage log, never reading the second

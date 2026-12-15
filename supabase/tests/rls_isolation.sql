@@ -1,3 +1,6 @@
+-- Today in South Africa (16 Dec 2026): the functions count days in SAST (20261208120000), so a
+-- UTC session date here made the suite fail every night between 00:00 and 02:00 SAST.
+set timezone = 'Africa/Johannesburg';
 -- rls_isolation.sql, the tenancy/RLS correctness gate (Scope ground rule #3).
 --
 -- Proves, for EVERY table, that:
@@ -7984,25 +7987,28 @@ end $$;
 -- Future and current/newer decreasing readings fail. An older historical reading is
 -- retained as history but cannot regress machines.current_reading/current_reading_date.
 do $$ declare blocked_future boolean := false; blocked_low boolean := false;
-              historical_id uuid; before_reading numeric; before_date date; begin
+              historical_id uuid; before_reading numeric; before_date date;
+              -- Today in South Africa, as record_meter_reading decides it: the UTC date made
+              -- "tomorrow" today between 00:00 and 02:00 SAST (seen 16 Dec 2026, 00:09).
+              v_today date := (now() at time zone 'Africa/Johannesburg')::date; begin
   perform _t_login('8a100000-0000-4000-8000-000000000001');
   begin
     perform public.record_meter_reading(
       '8a000000-0000-4000-8000-000000000002',
-      '8a200000-0000-4000-8000-000000000003', 220, current_date + 1, null
+      '8a200000-0000-4000-8000-000000000003', 220, v_today + 1, null
     );
   exception when invalid_parameter_value then blocked_future := true; end;
   begin
     perform public.record_meter_reading(
       '8a000000-0000-4000-8000-000000000002',
-      '8a200000-0000-4000-8000-000000000003', 199, current_date, null
+      '8a200000-0000-4000-8000-000000000003', 199, v_today, null
     );
   exception when invalid_parameter_value then blocked_low := true; end;
   select current_reading, current_reading_date into before_reading, before_date
     from machines where id = '8a200000-0000-4000-8000-000000000003';
   historical_id := public.record_meter_reading(
     '8a000000-0000-4000-8000-000000000002',
-    '8a200000-0000-4000-8000-000000000003', 180, current_date - 2, null
+    '8a200000-0000-4000-8000-000000000003', 180, v_today - 2, null
   );
   if not blocked_future or not blocked_low or historical_id is null
      or (select current_reading from machines where id = '8a200000-0000-4000-8000-000000000003') <> before_reading

@@ -1,4 +1,7 @@
 \set ON_ERROR_STOP on
+-- Today in South Africa (16 Dec 2026): the functions count days in SAST (20261208120000), so a
+-- UTC session date here made the suite fail every night between 00:00 and 02:00 SAST.
+set timezone = 'Africa/Johannesburg';
 -- Diesel by voice (20261009090000): a confirmed log_fuel proposal becomes a fuel draw
 -- through record_fuel_issue, the eleven-key drafts of the other commands keep working,
 -- and litres or a tank on anything else is refused.
