@@ -1,3 +1,6 @@
+-- Today in South Africa (16 Dec 2026): the functions count days in SAST (20261208120000), so a
+-- UTC session date here made the suite fail every night between 00:00 and 02:00 SAST.
+set timezone = 'Africa/Johannesburg';
 -- A mistyped meter reading must be undoable, and a replaced meter must be recordable.
 --
 -- Section (b) is the trap itself, reproduced: type 12500 where 1250 was meant, and every
