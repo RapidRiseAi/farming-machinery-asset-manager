@@ -7523,3 +7523,12 @@ person yet (test logins cannot open /admin); the founder's Firebase key file to 
   at 00:02 SAST; `warranty_claims` fixed in its fixture, the other five set the session timezone;
   all six pass inside the window, and CI passed inside it. Main = final-dev = `881d7688` (docs and
   tests only since `a84f2e1e`).
+- **Released 16 Dec, founder: "yes you can release".** Review branch merged (`6f856f50`, CI green),
+  `20261214090000` applied (the new probe listed it pending first), Vercel Ready, error log empty.
+  Live: an unsigned webhook gets 401; Rivierplaas's dashboard has no banner and /billing has it.
+  Proven on production in a raise-rollback block: an admin with aal1 is refused, with aal2 gets
+  "[TEST] Review check" (is_test, mode test, subscription pending); nothing left behind. Real
+  businesses are mode live (2), test ones none (2). Found: EstiaanTTG and Social Sprint Studios are
+  "real" businesses whose only payments were Paystack TEST charges (domain test); with a test key
+  in the live slot their renewals are now skipped instead of "succeeding" on a test card.
+  Not exercised: the hosted test checkout itself (needs the founder's two-step admin login).
