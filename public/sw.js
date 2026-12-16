@@ -49,14 +49,13 @@ self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "clear-data") {
     // A different person, or a different farm, nothing cached for the last one may be
     // shown to this one. Warm again afterwards so offline still works for them.
-    const paths = Array.isArray(event.data.paths)
-      ? event.data.paths.filter((p) => typeof p === "string" && p.startsWith("/"))
-      : [];
-    event.waitUntil(clearData().then(() => (paths.length ? warmOnce(paths, { force: true }) : undefined)));
+    const paths = cleanPaths(event.data.paths);
+    const detail = cleanPaths(event.data.detail);
+    event.waitUntil(clearData().then(() => (paths.length ? warmOnce(paths, { force: true, detail }) : undefined)));
     return;
   }
   if (event.data && event.data.type === "warm" && Array.isArray(event.data.paths)) {
-    event.waitUntil(warmOnce(event.data.paths.filter((p) => typeof p === "string" && p.startsWith("/"))));
+    event.waitUntil(warmOnce(cleanPaths(event.data.paths), { detail: cleanPaths(event.data.detail) }));
   }
 });
 
@@ -104,17 +103,117 @@ const WARM_COOLDOWN_MS = 30 * 60 * 1000;
 let warming = null;
 let lastWarmAt = 0;
 
-function warmOnce(paths, { force = false } = {}) {
+/*
+ * The detail screens (every vehicle, open and recent job cards and problems, a partner's documents
+ * and clients) are kept too: offline-first, phase 1 (16 Dec 2026, the founder: "this should
+ * technically be an offline app"). There can be hundreds, so each is fetched again only when its
+ * copy is older than DETAIL_MAX_AGE_MS, at most DETAIL_BUDGET of them per warm, oldest first; the
+ * rest wait for the next warm. The list comes from /api/offline/routes, read as the person.
+ */
+const DETAIL_MAX_AGE_MS = 6 * 60 * 60 * 1000;
+const DETAIL_BUDGET = 80;
+const FIRST_PAGES = 6;
+/*
+ * A copy older than this is not shown offline: a lost phone kept away from signal must not
+ * show the business's records for ever. Two weeks without any signal is far past a normal stretch
+ * in the field; the next connection refreshes everything.
+ */
+const OFFLINE_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;
+
+/*
+ * A page kept for offline needs its own program files too. The worker fetches pages it warms
+ * itself, so the browser never loaded their scripts; offline, the missing chunk failed to load and
+ * read as a new release ("FLEETWISE was updated"), not as the vehicle. So with each page it keeps,
+ * it keeps the build files the page names (they never change under one name), once each.
+ */
+async function keepAssets(html, seen) {
+  const shell = await caches.open(SHELL_CACHE);
+  const data = await caches.open(DATA_CACHE);
+  const wanted = [];
+  // Script and style files: named in full in the page, or as "static/chunks/..." in Next's own page data.
+  // (A route's own file sits under its folder name, "app/(app)/machines/%5Bid%5D/page-…js": the
+  // brackets belong to the name, so only quotes, spaces, a backslash or a tag end one.)
+  for (const m of html.matchAll(/\/_next\/static\/[^"'\s\\<>]+/g)) wanted.push([m[0], shell]);
+  for (const m of html.matchAll(/["']static\/(?:chunks|css|media)\/[^"'\s\\<>]+/g)) wanted.push(["/_next/" + m[0].slice(1), shell]);
+  // The page's own pictures (the logo, icons) from this site.
+  for (const m of html.matchAll(/(?:src|href)="(\/(?!\/)[^"?#]+\.(?:png|svg|webp|jpe?g|ico))"/g)) wanted.push([m[1], data]);
+  for (const [raw, cache] of wanted) {
+    const asset = raw.replace(/&amp;/g, "&");
+    if (seen.has(asset)) continue;
+    seen.add(asset);
+    if (await cache.match(asset)) continue;
+    try {
+      const res = await fetch(asset, { credentials: "same-origin", priority: "low" });
+      if (res && res.ok) await cache.put(asset, res.clone());
+    } catch {
+      return; // no signal: the next warm finishes it
+    }
+  }
+}
+
+async function keepPage(cache, path, res, seen) {
+  await cache.put(path, res.clone());
+  try {
+    await keepAssets(await res.clone().text(), seen);
+  } catch {
+    /* the page is kept; its files follow on the next warm */
+  }
+}
+
+function cleanPaths(list) {
+  return Array.isArray(list) ? list.filter((p) => typeof p === "string" && p.startsWith("/") && !p.startsWith("//")) : [];
+}
+
+function cachedAt(res) {
+  const when = Date.parse((res && res.headers.get("date")) || "");
+  return Number.isFinite(when) ? when : 0;
+}
+
+/** Young enough to show offline. A copy with no date (none should lack one) is given the benefit. */
+function fresh(res) {
+  const at = cachedAt(res);
+  return !at || Date.now() - at < OFFLINE_MAX_AGE_MS;
+}
+
+async function warmDetail(paths, seen = new Set()) {
+  if (!paths.length) return;
+  const cache = await caches.open(DATA_CACHE);
+  const now = Date.now();
+  const due = [];
+  for (const path of paths) {
+    const held = await cache.match(path);
+    const age = held ? now - cachedAt(held) : Infinity;
+    if (age >= DETAIL_MAX_AGE_MS) due.push({ path, age });
+  }
+  due.sort((a, b) => b.age - a.age);
+  for (const { path } of due.slice(0, DETAIL_BUDGET)) {
+    if (requiresLiveAccess(new URL(path, self.location.origin).pathname)) continue;
+    try {
+      const res = await fetch(path, { credentials: "same-origin", priority: "low" });
+      if (res && res.ok && !res.redirected && !isAttachment(res)) await keepPage(cache, path, res, seen);
+    } catch {
+      return; // no signal: the rest wait for the next warm
+    }
+  }
+}
+
+function warmOnce(paths, { force = false, detail = [] } = {}) {
   if (warming) return warming;
   if (!force && Date.now() - lastWarmAt < WARM_COOLDOWN_MS) return Promise.resolve();
-  warming = warmPaths(paths).finally(() => {
+  // The first few menu pages (the phone's tabs come first in the list), then the detail screens,
+  // then the rest of the menu: a vehicle matters more offline than the accounting pages.
+  const seen = new Set();
+  warming = warmPaths(paths.slice(0, FIRST_PAGES), seen)
+    .then(() => warmDetail(detail, seen))
+    .then(() => warmPaths(paths.slice(FIRST_PAGES), seen))
+    .finally(() => {
     lastWarmAt = Date.now();
     warming = null;
   });
   return warming;
 }
 
-async function warmPaths(paths) {
+async function warmPaths(paths, seen = new Set()) {
   const cache = await caches.open(DATA_CACHE);
   for (const path of paths) {
     if (requiresLiveAccess(new URL(path, self.location.origin).pathname)) continue;
@@ -133,7 +232,7 @@ async function warmPaths(paths) {
        */
       // Low priority: the page the person is looking at always goes first.
       const res = await fetch(path, { credentials: "same-origin", priority: "low" });
-      if (res && res.ok && !res.redirected) await cache.put(path, res.clone());
+      if (res && res.ok && !res.redirected) await keepPage(cache, path, res, seen);
     } catch {
       /* no signal, or the route declined, try again next time the app opens */
     }
@@ -173,14 +272,14 @@ async function networkFirstNav(request, url) {
     // Exact URL first, then the same path without its query, a filtered list offline is
     // better served by the unfiltered one it was reached from than by nothing.
     const cached = (await cache.match(request)) || (await cache.match(url.pathname));
-    if (cached) return cached;
+    if (cached && fresh(cached)) return cached;
 
     // A launch with no signal has no screen of its own to show, so hand over the last
     // real one we hold.
     if (LAUNCH_PATHS.includes(url.pathname)) {
       for (const path of APP_FALLBACKS) {
         const alt = await cache.match(path);
-        if (alt) return alt;
+        if (alt && fresh(alt)) return alt;
       }
     }
 

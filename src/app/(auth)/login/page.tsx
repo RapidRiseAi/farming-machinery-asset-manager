@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { LoginForm } from "./login-form";
+import { ForgetOfflineCopies } from "@/components/offline/forget-offline-copies";
 import { t } from "@/lib/i18n";
 import { deviceLocale } from "@/lib/locale";
 import { turnstileWidget } from "@/lib/security/turnstile";
@@ -89,6 +90,7 @@ export default async function LoginPage({
 
   return (
     <PublicShell locale={locale} width="full">
+      <ForgetOfflineCopies />
       {/* The website's contact-page split: its headline on the green, the form on cream. */}
       <SplitLayout
         aside={

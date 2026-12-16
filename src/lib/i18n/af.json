@@ -2228,7 +2228,8 @@
       "account": "Nie gestoor nie: dit is deur 'n ander rekening op hierdie foon opgeneem. Teken as daardie rekening in om dit te stuur.",
       "review": "Nog nie gestoor nie: iemand moet daarna kyk (dit is verander nadat dit eers gestuur is). Dit word hier bewaar.",
       "conflict": "Gestoor, maar dit verskil van 'n nuwer rekord (byvoorbeeld 'n latere lesing). Gaan die {{asset}} na en stel dit daar reg indien nodig."
-    }
+    },
+    "snapshot": "Jy is vanlyn. Dit is die kopie van hierdie skerm wat op jou foon gehou word, soos dit was om {time}. Dit werk self by sodra jy weer aanlyn is."
   },
   "meterSource": {
     "app": "In-toep",

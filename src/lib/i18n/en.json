@@ -2228,7 +2228,8 @@
       "account": "Not saved: this was captured by another account on this phone. Sign in as that account to send it.",
       "review": "Not saved yet: it needs a person to look at it (it was changed after it was first sent). It is kept here.",
       "conflict": "Saved, but it disagrees with a newer record (for example a later reading). Check the {{asset}} and correct it there if needed."
-    }
+    },
+    "snapshot": "You are offline. This is the copy of this screen kept on your phone, as it was at {time}. It updates by itself when you are back online."
   },
   "meterSource": {
     "app": "In-app",
