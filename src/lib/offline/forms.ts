@@ -22,6 +22,7 @@ import { enqueue } from "./queue";
 import type { FormEntry, QueuedMutation } from "./types";
 import { fetchWithTimeout } from "@/lib/fetch-timeout";
 import { newRequestId } from "@/lib/request-id";
+import { lastSubmitted, needsSignalNow, summaryOfLastSubmit, trackSubmits } from "./form-summary";
 
 /** Fired on window when a save was kept on the phone (the shell shows a note). */
 export const KEPT_OFFLINE_EVENT = "fleetwise:kept-offline";
@@ -139,6 +140,12 @@ export function replayOutcome(res: { status: number; redirect: string | null; te
     // Signed out meanwhile: keep it until the same person is back.
     if (url && url.pathname.startsWith("/login")) return { state: "transient" };
     const error = url?.searchParams.get("error");
+    // The same save is still running on the server (it got there before the signal went, and runOnce
+    // holds the request id): not a refusal, the next try gets its answer.
+    if (error === "still-saving") return { state: "transient" };
+    // What the save asked for is already so (sent, voided, settled): by this save itself, whose first
+    // try got there before the signal went, or by someone else meanwhile. Nothing is left to do.
+    if (error === "already-sent" || error === "already-void" || error === "already-settled") return { state: "applied" };
     if (error) return { state: "refused", code: error };
     return { state: "applied" };
   }
@@ -208,6 +215,7 @@ let installed = false;
 export function installOfflineActions(onKept: () => void): void {
   if (installed || typeof window === "undefined") return;
   installed = true;
+  trackSubmits();
   const original = window.fetch.bind(window);
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const actionId = typeof input === "string" || input instanceof URL ? header(init, ACTION_HEADER) : null;
@@ -219,8 +227,9 @@ export function installOfflineActions(onKept: () => void): void {
       if (!(failure instanceof TypeError)) throw failure;
       const name = readActionNames()?.actions[actionId] ?? null;
       const body = keepBody(init?.body);
-      if (needsSignal(name) || !body) throw failure;
       const url = new URL(String(input) || window.location.href, window.location.href);
+      // The build's names are empty on Vercel, so the page and the form decide too (form-summary.ts).
+      if (needsSignal(name) || needsSignalNow(url.pathname, lastSubmitted()) || !body) throw failure;
       const m: QueuedMutation = {
         client_id: newRequestId(),
         actor_id: storedActorId(),
@@ -234,6 +243,7 @@ export function installOfflineActions(onKept: () => void): void {
         form_path: `${url.pathname}${url.search}`,
         form_tree: header(init, TREE_HEADER) ?? undefined,
         form_title: (document.querySelector("[role=dialog] h2")?.textContent || document.title || "").trim().slice(0, 120),
+        form_summary: summaryOfLastSubmit(),
         ...(body.entries ? { form_entries: body.entries } : { form_text: body.text }),
       };
       try {

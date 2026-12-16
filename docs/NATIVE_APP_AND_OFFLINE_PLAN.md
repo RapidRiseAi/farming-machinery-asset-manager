@@ -188,8 +188,26 @@ saving, office work included. Built in phases, each released when it works:
    name; a `?error=` redirect, a returned `{ error }` or a failure is kept on `/queue` in words. A
    first design read the action id from a `$ACTION_ID_` field, which React writes only when the
    SERVER renders the form: forms in dialogs (most of them) have none.
-3. **See your own offline entries** on the screens before they have synced (a "waiting to send"
-   layer over the kept copy).
-4. **Office work offline**: quotes, invoices, payments, accounting. Numbers are given when a
-   document is SENT (20261209170000), so two phones never take one number; a payment replay is
-   idempotent; conflicts go to review.
+3. **See your own offline entries (built 17 Dec).** `WaitingHere` lists the person's own saves still on
+   the phone on the screens they belong to: the page a save was made on, any page whose address names a
+   record the save names (a vehicle, a job card: the uuid is in both), and a field capture's list
+   (`belongsHere`). Each shows what was filled in as the screen showed it: when a save is kept, the form
+   that sent it is read for its labels and shown values (a select's chosen option, never its id;
+   `describeForm`, form-summary.ts). Once sent, the screen reloads and the service worker keeps a fresh
+   copy of the pages the save changed (`refresh` message), so offline they no longer show the old values.
+   Which saves need signal now is decided by the page and the form too (`data-needs-signal` on signing
+   out; the payment, two-step, admin and support pages), because on Vercel the build's action names are
+   empty.
+4. **Office work offline (built 17 Dec).** Quotes and invoices still in play (draft, sent, accepted,
+   part paid, or from the last 45 days) and work requests are kept on the phone, for the business too.
+   "New document" takes its lines, so a whole quote or invoice is ONE save, which is what makes one
+   possible offline (its draft does not exist until the save arrives, so its page cannot take lines one
+   by one). Numbers are given when a document is SENT (20261209170000), so two phones never take one
+   number. Every create, send and payment that can run twice runs once per request (`runOnce`; new
+   clients and client vehicles added 17 Dec), so a save that reached the server before the signal went
+   and is then sent again is applied once. A replay that meets "still saving" waits and tries again; one
+   that finds the work already done (already sent, voided, settled) counts as done. Anything else
+   FLEETWISE refuses waits on /queue with the reason in words. Not done: a record created offline cannot
+   be opened before it syncs (its screen comes from the server), and edits are last-writer-wins.
+   Server action ids are stable across releases since `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` was fixed in
+   Vercel production (17 Dec), so a save kept before a release is still sent after it.

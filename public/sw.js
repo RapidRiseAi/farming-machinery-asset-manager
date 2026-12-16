@@ -54,6 +54,12 @@ self.addEventListener("message", (event) => {
     event.waitUntil(clearData().then(() => (paths.length ? warmOnce(paths, { force: true, detail }) : undefined)));
     return;
   }
+  // A save made offline has just been sent: keep a fresh copy of the screens it changed now
+  // (offline-first, phase 3), so offline they show it rather than how they were before.
+  if (event.data && event.data.type === "refresh" && Array.isArray(event.data.paths)) {
+    event.waitUntil(refreshPages(cleanPaths(event.data.paths).slice(0, 12)));
+    return;
+  }
   if (event.data && event.data.type === "warm" && Array.isArray(event.data.paths)) {
     event.waitUntil(warmOnce(cleanPaths(event.data.paths), { detail: cleanPaths(event.data.detail) }));
   }
@@ -193,6 +199,20 @@ async function warmDetail(paths, seen = new Set()) {
       if (res && res.ok && !res.redirected && !isAttachment(res)) await keepPage(cache, path, res, seen);
     } catch {
       return; // no signal: the rest wait for the next warm
+    }
+  }
+}
+
+async function refreshPages(paths) {
+  const cache = await caches.open(DATA_CACHE);
+  const seen = new Set();
+  for (const path of paths) {
+    if (requiresLiveAccess(new URL(path, self.location.origin).pathname)) continue;
+    try {
+      const res = await fetch(path, { credentials: "same-origin" });
+      if (res && res.ok && !res.redirected && !isAttachment(res)) await keepPage(cache, path, res, seen);
+    } catch {
+      return; // the signal went again: the next warm refreshes them
     }
   }
 }

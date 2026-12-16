@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { parseRandsToCents } from "@/lib/money";
 import { createServiceClient } from "@/lib/supabase/service";
 import { requireRole } from "@/lib/auth";
+import { runOnce } from "@/lib/request-claim";
 import { classifyFailure, errorCode } from "@/lib/action-errors";
 import { captureError } from "@/lib/observability";
 
@@ -52,57 +53,66 @@ async function ownWorkshopId(): Promise<string> {
 // == The book =================================================================
 
 export async function createClientRecord(formData: FormData) {
-  const workshopId = await ownWorkshopId();
-  const name = String(formData.get("name") ?? "").trim();
-  if (!name) redirect("/contractor/clients?error=need-name");
+  // Once per request (offline-first, phase 4): a save kept on a phone and sent again, or a retry
+  // after a lost answer, must not make the same record twice.
+  return runOnce(
+    formData,
+    "clients:create",
+    async () => {
+      const workshopId = await ownWorkshopId();
+      const name = String(formData.get("name") ?? "").trim();
+      if (!name) redirect("/contractor/clients?error=need-name");
 
-  const supabase = await createClient();
+      const supabase = await createClient();
 
-  /*
-   * "Add to my book" on a farm this partner is ALREADY connected to must produce a
-   * connected record, not a stray unlinked one filed under "everyone else", that was
-   * the whole point of the control. The farm id is taken from the form but VERIFIED
-   * against a live active link before it is used, so a hand-edited value cannot bind a
-   * record to a farm the partner does not serve.
-   */
-  const claimedFarm = String(formData.get("farm_id") ?? "").trim();
-  let linkedFarmId: string | null = null;
-  if (claimedFarm) {
-    const { data: link, error: linkError } = await supabase
-      .from("workshop_links")
-      .select("farm_id")
-      .eq("workshop_id", workshopId)
-      .eq("farm_id", claimedFarm)
-      .eq("status", "active")
-      .is("deleted_at", null)
-      .maybeSingle();
-    // Unread is not "not connected": saving on it would file the stray unlinked record above.
-    if (linkError) redirect(`/contractor/clients?error=${errorCode(linkError, "app/contractor/clients/actions:createClientRecord:link")}`);
-    linkedFarmId = (link as { farm_id: string } | null)?.farm_id ?? null;
-  }
+      /*
+       * "Add to my book" on a farm this partner is ALREADY connected to must produce a
+       * connected record, not a stray unlinked one filed under "everyone else", that was
+       * the whole point of the control. The farm id is taken from the form but VERIFIED
+       * against a live active link before it is used, so a hand-edited value cannot bind a
+       * record to a farm the partner does not serve.
+       */
+      const claimedFarm = String(formData.get("farm_id") ?? "").trim();
+      let linkedFarmId: string | null = null;
+      if (claimedFarm) {
+        const { data: link, error: linkError } = await supabase
+          .from("workshop_links")
+          .select("farm_id")
+          .eq("workshop_id", workshopId)
+          .eq("farm_id", claimedFarm)
+          .eq("status", "active")
+          .is("deleted_at", null)
+          .maybeSingle();
+        // Unread is not "not connected": saving on it would file the stray unlinked record above.
+        if (linkError) redirect(`/contractor/clients?error=${errorCode(linkError, "app/contractor/clients/actions:createClientRecord:link")}`);
+        linkedFarmId = (link as { farm_id: string } | null)?.farm_id ?? null;
+      }
 
-  const { data, error } = await supabase
-    .from("partner_clients")
-    .insert({
-      workshop_id: workshopId,
-      name,
-      farm_id: linkedFarmId,
-      link_status: linkedFarmId ? "linked" : "unlinked",
-      linked_at: linkedFarmId ? new Date().toISOString() : null,
-      contact_name: s(formData, "contact_name"),
-      phone: s(formData, "phone"),
-      whatsapp: s(formData, "whatsapp"),
-      email: s(formData, "email"),
-      address: s(formData, "address"),
-      notes: s(formData, "notes"),
-    })
-    .select("id")
-    .single();
+      const { data, error } = await supabase
+        .from("partner_clients")
+        .insert({
+          workshop_id: workshopId,
+          name,
+          farm_id: linkedFarmId,
+          link_status: linkedFarmId ? "linked" : "unlinked",
+          linked_at: linkedFarmId ? new Date().toISOString() : null,
+          contact_name: s(formData, "contact_name"),
+          phone: s(formData, "phone"),
+          whatsapp: s(formData, "whatsapp"),
+          email: s(formData, "email"),
+          address: s(formData, "address"),
+          notes: s(formData, "notes"),
+        })
+        .select("id")
+        .single();
 
-  if (error) redirect(`/contractor/clients?error=${errorCode(error, "app/contractor/clients/actions:createClientRecord")}`);
-  revalidatePath("/contractor/clients");
-  // Land on the new record WITH the confirmation, so the save is not silent.
-  redirect(`/contractor/clients/${(data as { id: string }).id}?saved=1`);
+      if (error) redirect(`/contractor/clients?error=${errorCode(error, "app/contractor/clients/actions:createClientRecord")}`);
+      revalidatePath("/contractor/clients");
+      // Land on the new record WITH the confirmation, so the save is not silent.
+      return `/contractor/clients/${(data as { id: string }).id}?saved=1`;
+    },
+    { whileRunning: "/contractor/clients?error=still-saving" },
+  );
 }
 
 export async function updateClientRecord(formData: FormData) {
@@ -152,28 +162,37 @@ export async function removeClientRecord(formData: FormData) {
 // == The notebook vehicles ====================================================
 
 export async function addClientVehicle(formData: FormData) {
-  const workshopId = await ownWorkshopId();
-  const clientId = String(formData.get("client_id") ?? "");
-  const name = String(formData.get("name") ?? "").trim();
-  if (!clientId || !name) redirect(`/contractor/clients/${clientId}?error=need-name`);
+  // Once per request (offline-first, phase 4): a save kept on a phone and sent again, or a retry
+  // after a lost answer, must not make the same record twice.
+  return runOnce(
+    formData,
+    "clients:add-vehicle",
+    async () => {
+      const workshopId = await ownWorkshopId();
+      const clientId = String(formData.get("client_id") ?? "");
+      const name = String(formData.get("name") ?? "").trim();
+      if (!clientId || !name) redirect(`/contractor/clients/${clientId}?error=need-name`);
 
-  const yearRaw = Number.parseInt(String(formData.get("year") ?? ""), 10);
-  const supabase = await createClient();
-  const { error } = await supabase.from("partner_client_vehicles").insert({
-    workshop_id: workshopId,
-    client_id: clientId,
-    name,
-    make: s(formData, "make"),
-    model: s(formData, "model"),
-    reg_no: s(formData, "reg_no"),
-    serial_no: s(formData, "serial_no"),
-    year: Number.isFinite(yearRaw) && yearRaw > 1900 && yearRaw < 2200 ? yearRaw : null,
-    notes: s(formData, "notes"),
-  });
+      const yearRaw = Number.parseInt(String(formData.get("year") ?? ""), 10);
+      const supabase = await createClient();
+      const { error } = await supabase.from("partner_client_vehicles").insert({
+        workshop_id: workshopId,
+        client_id: clientId,
+        name,
+        make: s(formData, "make"),
+        model: s(formData, "model"),
+        reg_no: s(formData, "reg_no"),
+        serial_no: s(formData, "serial_no"),
+        year: Number.isFinite(yearRaw) && yearRaw > 1900 && yearRaw < 2200 ? yearRaw : null,
+        notes: s(formData, "notes"),
+      });
 
-  if (error) redirect(`/contractor/clients/${clientId}?error=${errorCode(error, "app/contractor/clients/actions:addClientVehicle")}`);
-  revalidatePath(`/contractor/clients/${clientId}`);
-  redirect(`/contractor/clients/${clientId}?added=1`);
+      if (error) redirect(`/contractor/clients/${clientId}?error=${errorCode(error, "app/contractor/clients/actions:addClientVehicle")}`);
+      revalidatePath(`/contractor/clients/${clientId}`);
+      return `/contractor/clients/${clientId}?added=1`;
+    },
+    { whileRunning: `/contractor/clients/${String(formData.get("client_id") ?? "")}?error=still-saving` },
+  );
 }
 
 export async function removeClientVehicle(formData: FormData) {

@@ -2234,7 +2234,12 @@
     "formKept": "Saved on this phone. It sends itself as soon as you have signal; nothing more to do.",
     "form_changed": "This form changed in an update since it was saved. Open the screen again and enter it once more.",
     "form_failed": "FLEETWISE could not save this. Check the record on its screen, then enter it again if it is missing.",
-    "form_page_gone": "The screen this was entered on no longer exists (it may have been removed). Check the record, then remove this copy."
+    "form_page_gone": "The screen this was entered on no longer exists (it may have been removed). Check the record, then remove this copy.",
+    "waitingTitle": "Saved on this phone, not sent yet",
+    "waitingHere": "Saved on this phone, waiting to send ({count})",
+    "waitingHelp": "It sends by itself when there is signal. Until then this screen may still show how things were before.",
+    "waitingAll": "See everything waiting",
+    "waitingMore": "See {count} more waiting"
   },
   "meterSource": {
     "app": "In-app",
@@ -3924,7 +3929,13 @@
     "receivedUploadTitle": "Record a supplied document",
     "receivedUploadBody": "Attach the supplier's document and enter its printed total. The supplier remains the issuer; the amount is recorded against this work.",
     "supplierNumber": "Supplier document number",
-    "supplierNumberHint": "Enter the quote or invoice number printed by the supplier."
+    "supplierNumberHint": "Enter the quote or invoice number printed by the supplier.",
+    "newLines": "Lines",
+    "newLinesHint": "Optional. Add them now, so the whole quote is one save (also without signal), or later on the draft.",
+    "newLineAdd": "Add a line",
+    "newLineRemove": "Remove line {n}",
+    "newLineN": "Line {n}",
+    "newLinesInclVat": "These prices include VAT"
   },
   "partnerSettings": {
     "title": "My business",
@@ -6021,7 +6032,9 @@
     "transferFuture": "A move cannot be dated in the future.",
     "stockCountInvalid": "A count must be a number of 0 or more.",
     "stockCountEmpty": "Type at least one count before saving.",
-    "partsBulkEmpty": "Paste at least one line with a part number."
+    "partsBulkEmpty": "Paste at least one line with a part number.",
+    "tooManyLines": "A new quote or invoice takes at most 50 lines here. Save it, then add the rest on the draft.",
+    "linesNotSaved": "The draft was saved but its lines were not. Open the draft and add them there."
   },
   "billing": {
     "title": "Billing",

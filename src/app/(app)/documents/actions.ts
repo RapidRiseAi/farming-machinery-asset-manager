@@ -10,7 +10,7 @@ import type { Role } from "@/lib/auth";
 import { parseRandsToCents, exVatCents } from "@/lib/money";
 import { percentToBps } from "@/lib/format";
 import { brandingFrom, snapshotOf } from "@/lib/branding";
-import { defaultDueDate, dueAfterIssueChange, type DocKind, type DocLineKind } from "@/lib/partner-docs";
+import { defaultDueDate, dueAfterIssueChange, newDocumentLines, type DocKind, type DocLineKind } from "@/lib/partner-docs";
 import { runOnce } from "@/lib/request-claim";
 import { errorCode } from "@/lib/action-errors";
 
@@ -305,6 +305,11 @@ export async function createDocument(formData: FormData) {
 
       const termsDays = await termsDaysFor(supabase, profile.workshop_id, kind, recipient, branding, "/documents");
 
+      // Lines typed on the form itself (17 Dec 2026): a whole quote in one save, which is also what
+      // makes one possible offline. Checked before anything is written.
+      const typed = newDocumentLines(formData, branding.defaultVatRateBps, parseRandsToCents, exVatCents);
+      if ("error" in typed) redirect(`/documents?error=${typed.error}`);
+
       const { data, error } = await supabase
         .from("partner_documents")
         .insert({
@@ -324,12 +329,27 @@ export async function createDocument(formData: FormData) {
           terms: branding.terms,
           created_by: profile.id,
         })
-        .select("id")
+        .select("id, farm_id")
         .single();
 
       if (error) redirect(`/documents?error=${errorCode(error, "app/documents/actions:createDocument")}`);
+      const created = data as { id: string; farm_id: string | null };
+      if (typed.lines.length) {
+        // One insert, so the lines go in together or not at all; the 0381 triggers total them.
+        const { error: linesError } = await supabase.from("partner_document_lines").insert(
+          typed.lines.map((line, i) => ({ ...line, farm_id: created.farm_id, document_id: created.id, sort_order: i })),
+        );
+        if (linesError) {
+          // A draft without the lines it was made with is not what was asked for. It has no number
+          // yet (numbers are given when sent), so it goes, and the save can simply be tried again.
+          const { error: undoError } = await supabase.from("partner_documents")
+            .update({ deleted_at: new Date().toISOString(), deleted_by: profile.id }).eq("id", created.id);
+          if (undoError) return `/documents/${created.id}?error=lines-not-saved`;
+          redirect(`/documents?error=${errorCode(linesError, "app/documents/actions:createDocument")}`);
+        }
+      }
       revalidatePath("/documents");
-      return `/documents/${(data as { id: string }).id}`;
+      return `/documents/${created.id}`;
     },
     { whileRunning: "/documents?error=still-saving" },
   );

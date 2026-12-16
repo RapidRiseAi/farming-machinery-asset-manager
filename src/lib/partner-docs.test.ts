@@ -101,3 +101,35 @@ test("an invoice settled by a credit note is Paid, and the client's total is not
   // Paid in full the ordinary way still owes nothing.
   assert.equal(customerMoney([doc("invoice", "paid", 100000, 100000), other]).owedCents, 100000);
 });
+
+test("a new document's own form takes its lines, so a whole quote is one save (offline too)", async () => {
+  const { newDocumentLines, NEW_DOC_MAX_LINES } = await import("./partner-docs");
+  const { parseRandsToCents, exVatCents } = await import("./money");
+  const fd = new FormData();
+  const row = (d: string, k: string, q: string, p: string) => {
+    fd.append("line_description", d); fd.append("line_kind", k); fd.append("line_qty", q); fd.append("line_unit_price", p);
+  };
+  row("Brake pads", "part", "2", "450,00");
+  row("", "part", "1", "");
+  row("Fitting", "labour", "0", "R1 150");
+  row("Odd", "nonsense", "x", "abc");
+  assert.deepEqual(newDocumentLines(fd, 1500, parseRandsToCents, exVatCents), {
+    lines: [
+      { kind: "part", description: "Brake pads", qty: 2, unit_price_cents: 45000 },
+      { kind: "labour", description: "Fitting", qty: 1, unit_price_cents: 115000 },
+      { kind: "part", description: "Odd", qty: 1, unit_price_cents: 0 },
+    ],
+  });
+  fd.append("lines_incl_vat", "on");
+  const incl = newDocumentLines(fd, 1500, parseRandsToCents, exVatCents);
+  assert.ok("lines" in incl);
+  assert.equal(incl.lines[0].unit_price_cents, 39130);
+  // A price with no description is a mistake, not a line; an empty form has no lines.
+  const bad = new FormData();
+  bad.append("line_description", " "); bad.append("line_unit_price", "10");
+  assert.deepEqual(newDocumentLines(bad, 1500, parseRandsToCents, exVatCents), { error: "need-description" });
+  assert.deepEqual(newDocumentLines(new FormData(), 1500, parseRandsToCents, exVatCents), { lines: [] });
+  const many = new FormData();
+  for (let i = 0; i <= NEW_DOC_MAX_LINES; i++) { many.append("line_description", `L${i}`); many.append("line_unit_price", "1"); }
+  assert.deepEqual(newDocumentLines(many, 1500, parseRandsToCents, exVatCents), { error: "too-many-lines" });
+});

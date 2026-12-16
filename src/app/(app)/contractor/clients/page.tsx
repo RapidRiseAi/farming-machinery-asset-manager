@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { errorMessage } from "@/lib/errors";
+import { RequestIdInput } from "@/components/ui/request-id-input";
 import { redirect } from "next/navigation";
 import { requireProfile, homePathFor } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -173,6 +174,7 @@ export default async function PartnerClientsPage({
             closeLabel={t("ui.close", locale)}
           >
             <form action={createClientRecord}>
+              <RequestIdInput action="clients:create" />
               <DialogFields>
                 <div className="sm:col-span-2">
                   <TextField name="name" label={t("clients.name", locale)} required />
@@ -218,6 +220,7 @@ export default async function PartnerClientsPage({
                 <span className="font-medium text-sand-900">{l.farm?.name}</span>
                 <Badge tone="ok">{t("clients.connected", locale)}</Badge>
                 <form action={createClientRecord} className="ml-auto">
+                  <RequestIdInput action="clients:create" />
                   <input type="hidden" name="name" value={l.farm?.name ?? ""} />
                   {/* The farm id, so the new record is created CONNECTED rather than
                       filed under "everyone else". The action re-checks it against a live

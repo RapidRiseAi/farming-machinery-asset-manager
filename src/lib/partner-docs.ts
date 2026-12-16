@@ -344,3 +344,49 @@ export function isUnnumbered(number: string | null | undefined): boolean {
 export function shownNumber(number: string | null | undefined, unnumbered: string): string {
   return isUnnumbered(number) ? unnumbered : (number as string);
 }
+
+/** A line typed on "New quote" / "New invoice", before the document exists (17 Dec 2026). */
+export type NewDocLine = { kind: DocLineKind; description: string; qty: number; unit_price_cents: number };
+
+/** At most this many lines on a new document's own form; more are added on the document. */
+export const NEW_DOC_MAX_LINES = 50;
+
+/**
+ * The lines typed on the new-document form, so a whole quote or invoice can be made in ONE save
+ * (offline-first, phase 4: offline the draft does not exist yet, so its page cannot take lines one by
+ * one; the save is kept on the phone and sent whole). The same rules as adding a line to a draft: a
+ * description is needed, a missing or unreadable price is R0, a quantity that is not positive is 1,
+ * prices typed VAT-inclusive are stored ex-VAT. A row left completely empty is not a line.
+ * `parsePrice` and `exVat` are lib/money's, passed in so this stays free of it.
+ */
+export function newDocumentLines(
+  fd: Pick<FormData, "getAll" | "get">,
+  vatRateBps: number,
+  parsePrice: (input: string) => number | null,
+  exVat: (inclCents: number, rateBps: number) => number,
+): { lines: NewDocLine[] } | { error: "need-description" | "too-many-lines" } {
+  const text = (name: string) => fd.getAll(name).map((v) => (typeof v === "string" ? v : ""));
+  const descriptions = text("line_description");
+  const kinds = text("line_kind");
+  const qtys = text("line_qty");
+  const prices = text("line_unit_price");
+  const inclVat = fd.get("lines_incl_vat") != null;
+  const lines: NewDocLine[] = [];
+  for (let i = 0; i < descriptions.length; i++) {
+    const description = descriptions[i].trim();
+    const price = (prices[i] ?? "").trim();
+    if (!description && !price) continue;
+    if (!description) return { error: "need-description" };
+    const kind = (DOC_LINE_KINDS as readonly string[]).includes(kinds[i] ?? "") ? (kinds[i] as DocLineKind) : "part";
+    const qty = Number.parseFloat(qtys[i] ?? "1");
+    const cents = parsePrice(price);
+    lines.push({
+      kind,
+      description,
+      qty: Number.isFinite(qty) && qty > 0 ? qty : 1,
+      unit_price_cents: cents == null || cents < 0 ? 0 : inclVat ? exVat(cents, vatRateBps) : cents,
+    });
+  }
+  if (lines.length > NEW_DOC_MAX_LINES) return { error: "too-many-lines" };
+  return { lines };
+}

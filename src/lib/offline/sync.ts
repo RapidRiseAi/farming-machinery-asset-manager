@@ -40,6 +40,31 @@ function dispatch(name: string, detail?: unknown) {
   }
 }
 
+/** The screens a sent save changed: the page it was made on and the records it names. */
+export function pagesTouched(m: Pick<QueuedMutation, "form_path" | "fields">): string[] {
+  const out: string[] = [];
+  if (m.form_path) out.push(m.form_path.split("?")[0] || "/");
+  const f = m.fields ?? {};
+  if (f.machine_id) out.push(`/machines/${f.machine_id}`);
+  if (f.job_card_id) out.push(`/jobcards/${f.job_card_id}`);
+  return out;
+}
+
+/**
+ * Ask the service worker to keep a fresh copy of the screens a sent save changed (offline-first,
+ * phase 3): the copy it kept is from before the save, and offline it would show the old values
+ * again until the next warm, hours later.
+ */
+function refreshKeptCopies(paths: Set<string>): void {
+  if (!paths.size || typeof navigator === "undefined" || !navigator.serviceWorker?.controller) return;
+  if (typeof window !== "undefined") paths.add(window.location.pathname);
+  try {
+    navigator.serviceWorker.controller.postMessage({ type: "refresh", paths: [...paths].slice(0, 12) });
+  } catch {
+    /* the next warm refreshes them */
+  }
+}
+
 async function safeCount(): Promise<number> {
   try {
     return await pendingCount();
@@ -61,6 +86,7 @@ export async function flush(): Promise<{ applied: number; remaining: number }> {
   flushing = true;
   dispatch("fleetwise:syncing");
   let applied = 0;
+  const touched = new Set<string>();
   try {
     const items = await listMutations();
     for (const m of items) {
@@ -74,6 +100,7 @@ export async function flush(): Promise<{ applied: number; remaining: number }> {
         }
         await dequeue(m.client_id);
         applied += 1;
+        pagesTouched(m).forEach((p) => touched.add(p));
         continue;
       }
       let res: Response;
@@ -100,6 +127,7 @@ export async function flush(): Promise<{ applied: number; remaining: number }> {
         }
         await dequeue(m.client_id);
         applied += 1;
+        pagesTouched(m).forEach((p) => touched.add(p));
       } else if (res.status === 429 || res.status >= 500) {
         break; // transient, keep queued, retry later
       } else {
@@ -108,6 +136,7 @@ export async function flush(): Promise<{ applied: number; remaining: number }> {
     }
   } finally {
     flushing = false;
+    refreshKeptCopies(touched);
     dispatch("fleetwise:flushed", { applied });
   }
   return { applied, remaining: await safeCount() };

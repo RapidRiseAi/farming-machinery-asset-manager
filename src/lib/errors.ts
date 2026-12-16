@@ -213,6 +213,9 @@ const CODE_KEYS: Record<string, string> = {
   "a-valid-email-is-required": "errors.needEmail",
   "a-valid-email-is-required-to-invite": "errors.needEmail",
   "need-description": "errors.needDescription",
+  // New quote / invoice with its lines in one save (17 Dec 2026).
+  "too-many-lines": "errors.tooManyLines",
+  "lines-not-saved": "errors.linesNotSaved",
   "task-is-required": "errors.needDescription",
   "empty-note": "errors.needDescription",
   "pick-a-machine-and-describe-the-problem": "errors.needFault",
