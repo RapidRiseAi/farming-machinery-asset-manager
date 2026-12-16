@@ -28,7 +28,10 @@ test("after a release the kept save is sent under the new id of the same action"
   const names = { build: "b2", actions: { new9: "src/app/(app)/fuel/actions.ts#recordDraw" } };
   assert.equal(currentActionId({ form_action: "src/app/(app)/fuel/actions.ts#recordDraw", form_action_id: "old1" }, names), "new9");
   assert.equal(currentActionId({ form_action: null, form_action_id: "new9" }, names), "new9");
-  assert.equal(currentActionId({ form_action: "src/gone.ts#x", form_action_id: "old1" }, names), null);
+  // Unknown by name, or no names at all (Vercel): the id it had is tried; the server says if it is gone.
+  assert.equal(currentActionId({ form_action: "src/gone.ts#x", form_action_id: "old1" }, names), "old1");
+  assert.equal(currentActionId({ form_action: null, form_action_id: "old1" }, null), "old1");
+  assert.deepEqual(replayOutcome({ status: 404, redirect: null, text: "Server action not found.", notFound: true }), { state: "refused", code: "form_changed" });
 });
 
 test("the server's answer: a refusal is kept for review, a blip is tried again, a save is done", () => {

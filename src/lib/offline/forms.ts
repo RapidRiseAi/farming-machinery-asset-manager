@@ -105,12 +105,16 @@ export function bodyOf(m: Pick<QueuedMutation, "form_entries" | "form_text">): B
   return m.form_text ?? "";
 }
 
-/** The current build's id for a kept save's action: by its stable name, else the id it had. */
-export function currentActionId(m: Pick<QueuedMutation, "form_action" | "form_action_id">, names: ActionNames): string | null {
-  if (m.form_action) {
+/**
+ * The id to send a kept save with: the current build's id for its stable name when the names are
+ * known, else the id it was made with. (On Vercel each function holds only its own actions' names,
+ * so the list can be empty: the id it had is then tried, and the server says if it no longer exists.)
+ */
+export function currentActionId(m: Pick<QueuedMutation, "form_action" | "form_action_id">, names: ActionNames | null): string | null {
+  if (m.form_action && names) {
     for (const [id, name] of Object.entries(names.actions)) if (name === m.form_action) return id;
   }
-  return m.form_action_id && names.actions[m.form_action_id] ? m.form_action_id : null;
+  return m.form_action_id ?? null;
 }
 
 export type ReplayResult = { state: "applied" } | { state: "transient" } | { state: "refused"; code: string };
@@ -120,7 +124,9 @@ export type ReplayResult = { state: "applied" } | { state: "transient" } | { sta
  * header ("/jobcards/1?error=line-locked;push"); `text` the answer's body, where a returned
  * `{ error }` shows as the action's result.
  */
-export function replayOutcome(res: { status: number; redirect: string | null; text: string }): ReplayResult {
+export function replayOutcome(res: { status: number; redirect: string | null; text: string; notFound?: boolean }): ReplayResult {
+  // The action is no longer in FLEETWISE (renamed or removed in a release since it was saved).
+  if (res.notFound) return { state: "refused", code: "form_changed" };
   if (res.status === 429 || res.status === 502 || res.status === 503 || res.status === 504) return { state: "transient" };
   const target = (res.redirect ?? "").split(";")[0];
   if (target) {
@@ -155,7 +161,6 @@ export function replayOutcome(res: { status: number; redirect: string | null; te
 /** Send one kept save, as itself, with the current build's id for its action. */
 export async function replayForm(m: QueuedMutation, fetchImpl: typeof fetch = fetch): Promise<ReplayResult> {
   const names = await refreshActionNames(fetchImpl);
-  if (!names) return { state: "transient" };
   const id = currentActionId(m, names);
   if (!id) return { state: "refused", code: "form_changed" };
   let res: Response;
@@ -177,7 +182,12 @@ export async function replayForm(m: QueuedMutation, fetchImpl: typeof fetch = fe
     return { state: "transient" };
   }
   const text = await res.text().catch(() => "");
-  return replayOutcome({ status: res.status, redirect: res.headers.get("x-action-redirect"), text });
+  return replayOutcome({
+    status: res.status,
+    redirect: res.headers.get("x-action-redirect"),
+    text,
+    notFound: res.headers.get("x-nextjs-action-not-found") === "1",
+  });
 }
 
 function header(init: RequestInit | undefined, name: string): string | null {
