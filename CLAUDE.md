@@ -74,6 +74,11 @@ Supabase auth shim, applies every migration in order, then runs the RLS isolatio
 
 ## Current state
 
+**Release update, 2026-12-17:** production is `2525584b` (CI green), no new migration: offline-first phases 3
+and 4 (your waiting saves shown on their screens, `WaitingHere`; quotes and invoices with their lines in one save,
+office records kept offline) and server action ids stable across releases (`NEXT_SERVER_ACTIONS_ENCRYPTION_KEY`
+fixed in Vercel production). Details: `docs/BUILD_LOG.md`, "17 December 2026".
+
 **Release update, 2026-12-16 (night):** production is `73c546ca` (CI green), every migration through
 `20261216160000` applied: offline-first phase 2, every save works offline (`lib/offline/forms.ts`;
 Vercel trims each function's action manifest, so saves replay with the id they were made with), staff chat
@@ -512,8 +517,10 @@ will bite again.
   under both; "deterministic pick" in a comment is not one.
 
 **Environment and deploys**
-- **Every build renames the site's form actions** (Next.js 15), so a page left open across
-  a release fails on its next form. `DeployWatch` reloads such a page on return or offers
+- **Every build renamed the site's form actions** (Next.js 15) until 2026-12-17, when a fixed
+  `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` went into Vercel production (the ids are salted with it; never
+  rotate or remove it lightly: every page open and every save kept on a phone would then fail as
+  "form changed"). Before that a page left open across a release failed on its next form. `DeployWatch` reloads such a page on return or offers
   Reload; keep it mounted in the root layout. The Android app's own version is
   `native/version.json` only, enforced through `/admin/app-version` (docs/ANDROID.md).
 - **Never resolve a promise to a Capacitor plugin.** Its proxy answers every property as a

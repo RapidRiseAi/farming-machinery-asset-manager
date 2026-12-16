@@ -7689,3 +7689,40 @@ The founder tested the 12 to 15 December release and sent four screenshots.
   (start page cookie /machines); the test mechanic's delivered position went 0 to 16 on opening the
   dashboard (the owner's had moved the same way); the owner's messages show one tick while two
   members have not opened FLEETWISE since. Production error log empty (30 minutes).
+
+## 17 December 2026: offline-first phases 3 and 4, stable action ids (open request 28)
+
+- **A fixed `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` in Vercel production** (the founder's yes, 17 Dec;
+  32 random bytes, Sensitive, created through the API, never shown). Next 15 salts every server
+  action id with this key (`serverReferenceHashSalt`); without it a build machine with no cache draws
+  a new one. Measured locally, three builds with the build cache's key file deleted before each: two
+  with the same key gave the same id for all 377 actions, one without it gave the same id for none.
+  From the first build with the key (`2525584b`) a save kept on a phone before a release is sent after
+  it, and a page left open across a release keeps working. An action renamed or moved still changes
+  its id (it is a different action), which the replay reports as "form changed". The live
+  `createDocument` id under the key is `40146db4…77dea`: the next release should show the same one.
+- **Phase 3, your waiting saves on their screens.** `WaitingHere` (in the app layout, under the
+  offline note) lists the person's own saves still on the phone on the page they were made on, on any
+  page whose address names a record the save names, and a field capture on its list. When a save is
+  kept, the form that sent it is read for its labels and shown values (a capture-phase submit listener
+  remembers it; a select's chosen option, never its id; the required "*" dropped), so it reads
+  "New reading (hours): 4003", not `machine_id`. /queue uses the same words. After a sync the service
+  worker re-keeps the pages the save changed (`refresh` message). Signing out is marked
+  `data-needs-signal`, and the payment, two-step, admin and support pages never keep a save: on Vercel
+  the action names are empty, so the earlier name rule never applied there.
+- **Phase 4, office work offline.** Quotes and invoices still in play (draft, sent, accepted, part
+  paid, or from the last 45 days) and work requests are kept for offline use, on the business side
+  too. "New document" takes its lines (`newDocumentLines`, one insert; if the lines fail the new
+  draft is removed, as it has no number yet), so a whole quote or invoice is one save, the only way to
+  make one offline. New clients and client vehicles now run once per request (`runOnce`). A replay that
+  meets "still saving" tries again; one that finds the work already sent, voided or settled counts as
+  done. Not done: a record made offline cannot be opened before it syncs, and edits are
+  last-writer-wins.
+- Gates: TS 1538 pass, 0 fail; i18n parity and keys, dashes, errors, design lint clean; lint 0 on 24
+  changed files; security inventory unchanged (no migration). Local Chrome (network cut): the partner's
+  two-line quote was kept, shown in the card, sent on signal (R1 380, both lines); a reading on the
+  Claas Lexion showed on its page (removed from the phone, never sent); an offline sign out was not kept.
+- **Released `2525584b`** (CI `49933488956` green; Vercel Ready; no migration). The same checks on the
+  live site as Agri Trek and Rivierplaas's owner: quote kept, card, sent, R1 380 with both lines (the
+  test draft was then removed); the reading card on the Claas Lexion (no reading reached the database);
+  sign out offline not kept. Production error log empty.
