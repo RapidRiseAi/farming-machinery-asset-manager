@@ -7532,3 +7532,37 @@ person yet (test logins cannot open /admin); the founder's Firebase key file to 
   "real" businesses whose only payments were Paystack TEST charges (domain test); with a test key
   in the live slot their renewals are now skipped instead of "succeeding" on a test card.
   Not exercised: the hosted test checkout itself (needs the founder's two-step admin login).
+
+## 16 December 2026 (afternoon): the founder's test round (open request 25)
+
+The founder tested the 12 to 15 December release and sent four screenshots.
+
+- **A WhatsApp photo was still invisible, on the fault and on its job card.** The attachment row
+  and the stored file were both there. `storage.objects` has TWO read rules: the permissive one
+  (`app.storage_object_visible`, fixed 12 Dec in `20261212090000`) and a RESTRICTIVE one,
+  "financial objects disclosure" (`app.storage_cost_visible`, `20260908112728`), which cast the
+  second folder to a uuid in the same block as the farm; `whatsapp` is not a uuid, so it refused
+  the file to everyone, the owner included. On 12 Dec only the first function was tested, not a
+  read of the object as the person. **`20261216090000`** reads the two folders apart; suite
+  `whatsapp_photo_reads.sql` (c) asserts the cost gate too and fails without the migration.
+  Proven on production as the test owner: WhatsApp photos visible 0 before, 2 after.
+- **A fault has its own page, `/faults/[id]`** (founder: see the details before opening a job
+  card): the photo large, what is wrong, who reported it, then Open a job card. Alerts
+  (`notificationUrl`), the dashboard, the driver home, a machine's page and WhatsApp link to it;
+  fault actions return to it. A job card shows the reporter's photo under What was wrong.
+- **WhatsApp**: a question was printed twice (the question is its field's label); a pick of more
+  than ten (13 vehicles) fell back to typed numbers, now a list page of nine and a More row that
+  wraps round, numbered as the whole list; a proposal names the machine once; a saved fault links
+  to its page; the 12-hour assistant OK is explained in the person's language; "Report a fault:
+  X" (a photo's caption) saves X, not "a fault: X".
+- **Checklists**: a partner (contractor) only fills in the business's checklists, by design; the
+  page now says so, and a business's own copy hides the starter for a partner too.
+- **Released `f1e000cd`** (CI green; `20261216090000` applied; Vercel Ready). Live: the Hilux
+  fault page and its job card show the photo.
+- **The assistant and staff chat laid out as ChatGPT and WhatsApp; fuel and parts as action
+  tiles** (`9359dc91`). Read ticks in staff chat need each member's read position:
+  **`20261216100000`** adds it to `chat_room` (suite `staff_chat.sql`, fails without it). Fuel's
+  three activity cards became one Recent activity list; flagged draws show only when there are
+  any. Checked on a local production build at 390 and 1366 px, light and dark.
+- Answered: EstiaanTTG and Social Sprint Studios are TEST accounts (no real customers yet). Not
+  changed: making them test businesses changes their two people's accounts; asked first.
