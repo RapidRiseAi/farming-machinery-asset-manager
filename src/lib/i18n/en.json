@@ -7297,7 +7297,7 @@
     "connect": "Connect WhatsApp",
     "notificationsConsent": "Send me Fleetwise work notifications on WhatsApp.",
     "assistantConsent": "Let me use my Fleetwise assistant through this WhatsApp number.",
-    "privacy": "WhatsApp messages are processed by Meta and Fleetwise. Requests that need AI also use the AI providers described in Fleetwise. Use a private number, not a shared work phone. Do not forward the connection message. Assistant access lasts 12 hours; reconnect your number every 30 days.",
+    "privacy": "WhatsApp messages are processed by Meta and Fleetwise. Requests that need AI also use the AI providers described in Fleetwise. Use a private number, not a shared work phone. Do not forward the connection message. One OK lets the assistant answer for a month (12 hours on a test account) and keeps the number connected. If the phone is lost or stolen, report it in FLEETWISE to block it at once.",
     "begin": "Prepare connection",
     "verifyInstructions": "Open WhatsApp and send the prepared message from this number. Then come back here and confirm. The connection request expires in 10 minutes.",
     "open": "Open WhatsApp",
