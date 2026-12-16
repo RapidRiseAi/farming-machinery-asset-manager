@@ -35,6 +35,8 @@ test("after a release the kept save is sent under the new id of the same action"
 });
 
 test("the server's answer: a refusal is kept for review, a blip is tried again, a save is done", () => {
+  assert.deepEqual(replayOutcome({ status: 303, redirect: "/documents/1?error=still-saving;push", text: "" }), { state: "transient" });
+  assert.deepEqual(replayOutcome({ status: 303, redirect: "/documents/1?error=already-sent;push", text: "" }), { state: "applied" });
   assert.deepEqual(replayOutcome({ status: 200, redirect: "/jobcards/1?saved=1;push", text: "" }), { state: "applied" });
   assert.deepEqual(replayOutcome({ status: 200, redirect: "/jobcards/1?error=line-locked;push", text: "" }), { state: "refused", code: "line-locked" });
   assert.deepEqual(replayOutcome({ status: 503, redirect: null, text: "" }), { state: "transient" });

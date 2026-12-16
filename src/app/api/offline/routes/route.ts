@@ -21,7 +21,10 @@ export async function GET() {
   const since = new Date(Date.now() - 45 * 86_400_000).toISOString();
   // One business for its own people; every business a partner reaches for a partner (row security).
   const own = farmId ? { farm_id: farmId } : {};
-  const [machines, jobs, faults, documents, clients] = await Promise.all([
+  // Office work offline (phase 4): every quote and invoice still in play (a payment is recorded on an
+  // invoice from months ago), not only recent ones; the business side too, where row security lets it.
+  const inPlay = `status.in.(draft,sent,accepted,part_paid),created_at.gte.${since}`;
+  const [machines, jobs, faults, documents, clients, work] = await Promise.all([
     db.from("machines").select("id").is("deleted_at", null).not("status", "in", "(retired,sold)").match(own)
       .order("name").limit(300),
     db.from("job_cards").select("id").is("deleted_at", null).match(own)
@@ -30,12 +33,14 @@ export async function GET() {
     db.from("faults").select("id").is("deleted_at", null).match(own)
       .or(`status.in.(open,in_job,scheduled),created_at.gte.${since}`)
       .order("created_at", { ascending: false }).limit(150),
-    profile.role === "workshop"
-      ? db.from("partner_documents").select("id").is("deleted_at", null).gte("created_at", since).order("created_at", { ascending: false }).limit(100)
-      : Promise.resolve({ data: [], error: null }),
+    db.from("partner_documents").select("id").is("deleted_at", null).match(own).or(inPlay)
+      .order("created_at", { ascending: false }).limit(profile.role === "workshop" ? 150 : 60),
     profile.role === "workshop"
       ? db.from("partner_clients").select("id").is("deleted_at", null).order("name").limit(100)
       : Promise.resolve({ data: [], error: null }),
+    db.from("work_requests").select("id").is("deleted_at", null).match(own)
+      .or(`status.in.(requested,viewed,quoted,accepted,in_progress,completed),created_at.gte.${since}`)
+      .order("created_at", { ascending: false }).limit(60),
   ]);
   const rows: OfflineRows = {
     machines: (machines.data ?? []) as { id: string }[],
@@ -43,6 +48,7 @@ export async function GET() {
     faults: (faults.data ?? []) as { id: string }[],
     documents: (documents.data ?? []) as { id: string }[],
     clients: (clients.data ?? []) as { id: string }[],
+    work: (work.data ?? []) as { id: string }[],
   };
   return NextResponse.json({ paths: offlineDetailPaths(rows) }, { headers: { "Cache-Control": "private, no-store" } });
 }

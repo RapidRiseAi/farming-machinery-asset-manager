@@ -6,6 +6,8 @@ export type OfflineRows = {
   faults: { id: string }[];
   documents: { id: string }[];
   clients: { id: string }[];
+  /** Work requests (both sides), from offline-first phase 4. */
+  work?: { id: string }[];
 };
 
 /** At most this many detail screens per person: a big fleet must not turn every warm into a crawl. */
@@ -15,7 +17,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * The addresses, most used first: every vehicle, the job cards and problems still open or from the
- * last weeks, and a partner's recent documents and clients. Only well-formed ids become addresses.
+ * last weeks, the quotes and invoices still in play, work requests, and a partner's clients. Only
+ * well-formed ids become addresses.
  */
 export function offlineDetailPaths(rows: OfflineRows): string[] {
   const out: string[] = [];
@@ -26,6 +29,7 @@ export function offlineDetailPaths(rows: OfflineRows): string[] {
   add("/jobcards", rows.jobs);
   add("/faults", rows.faults);
   add("/documents", rows.documents);
+  add("/work", rows.work ?? []);
   add("/contractor/clients", rows.clients);
   return [...new Set(out)].slice(0, OFFLINE_DETAIL_MAX);
 }

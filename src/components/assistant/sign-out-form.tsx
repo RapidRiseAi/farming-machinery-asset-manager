@@ -26,6 +26,8 @@ export function AssistantSafeSignOutForm({
     <form
       action={action}
       className={className}
+      // Signing out is never kept for later (offline-first): it goes now or fails as it always did.
+      data-needs-signal
       onSubmit={(event) => {
         if (clearingRef.current) return;
         event.preventDefault();

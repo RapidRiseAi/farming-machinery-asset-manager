@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { errorMessage } from "@/lib/errors";
+import { RequestIdInput } from "@/components/ui/request-id-input";
 import { notFound, redirect } from "next/navigation";
 import { requireProfile, homePathFor, currentWorkshop } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -566,6 +567,7 @@ export default async function PartnerClientPage({
               closeLabel={t("ui.close", locale)}
             >
               <form action={addClientVehicle}>
+                <RequestIdInput action="clients:add-vehicle" />
                 <input type="hidden" name="client_id" value={client.id} />
                 <DialogFields>
                   <div className="sm:col-span-2">

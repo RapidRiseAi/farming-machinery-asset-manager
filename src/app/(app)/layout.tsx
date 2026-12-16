@@ -49,6 +49,7 @@ import { CommandPalette, SearchButton, type CommandAction } from "@/components/u
 import { WarmRoutes } from "@/components/offline/warm-routes";
 import { OfflineSnapshot } from "@/components/offline/offline-snapshot";
 import { OfflineForms } from "@/components/offline/offline-forms";
+import { WaitingHere } from "@/components/offline/waiting-here";
 import { ChatDelivered } from "@/components/chat/chat-delivered";
 import { NativePushTaps, NativeSession } from "@/components/native/native-shell";
 import { PushPrompt } from "@/components/push/push-prompt";
@@ -1007,6 +1008,8 @@ export default async function AppLayout({
           <OfflineForms build={process.env.NEXT_PUBLIC_BUILD_COMMIT ?? process.env.NEXT_PUBLIC_BUILD_DATE ?? "dev"} kept={t("offline.formKept", locale)} closeLabel={t("ui.close", locale)} />
           {/* A screen shown from the copy kept on this phone says when it was made (offline-first). */}
           <OfflineSnapshot renderedAt={new Date().toISOString()} label={t("offline.snapshot", locale)} lang={locale.startsWith("af") ? "af-ZA" : "en-ZA"} />
+          {/* Your own saves still on the phone, on the screens they belong to (offline-first, phase 3). */}
+          <WaitingHere locale={locale} />
           <Tour steps={tourFor(profile.role)} locale={locale} homePath={homeHref} userId={profile.id} />
           {temporaryContractor ? <TemporaryLoginBanner locale={locale} /> : null}
           {/* Not while Rapid Rise looks at a customer: the device would be the admin's own. */}

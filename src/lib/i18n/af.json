@@ -2234,7 +2234,12 @@
     "formKept": "Op hierdie foon gestoor. Dit stuur self sodra jy sein het; jy hoef niks meer te doen nie.",
     "form_changed": "Hierdie vorm het in 'n opdatering verander sedert dit gestoor is. Maak die skerm weer oop en voer dit nog een keer in.",
     "form_failed": "FLEETWISE kon dit nie stoor nie. Kyk na die rekord op sy skerm, en voer dit weer in as dit ontbreek.",
-    "form_page_gone": "Die skerm waarop dit ingevoer is, bestaan nie meer nie (dit is dalk verwyder). Kyk na die rekord en verwyder dan hierdie kopie."
+    "form_page_gone": "Die skerm waarop dit ingevoer is, bestaan nie meer nie (dit is dalk verwyder). Kyk na die rekord en verwyder dan hierdie kopie.",
+    "waitingTitle": "Op hierdie foon gestoor, nog nie gestuur nie",
+    "waitingHere": "Op hierdie foon gestoor, wag om te stuur ({count})",
+    "waitingHelp": "Dit stuur self wanneer daar sein is. Tot dan wys hierdie skerm dalk nog hoe dit voorheen was.",
+    "waitingAll": "Sien alles wat wag",
+    "waitingMore": "Sien nog {count} wat wag"
   },
   "meterSource": {
     "app": "In-toep",
@@ -3924,7 +3929,13 @@
     "receivedUploadTitle": "Teken 'n ontvangde dokument aan",
     "receivedUploadBody": "Heg die verskaffer se dokument aan en voer die gedrukte totaal in. Die verskaffer bly die uitreiker; die bedrag word teen hierdie werk aangeteken.",
     "supplierNumber": "Verskaffer se dokumentnommer",
-    "supplierNumberHint": "Voer die kwotasie- of faktuurnommer in wat die verskaffer gedruk het."
+    "supplierNumberHint": "Voer die kwotasie- of faktuurnommer in wat die verskaffer gedruk het.",
+    "newLines": "Lyne",
+    "newLinesHint": "Opsioneel. Voeg hulle nou by, dan is die hele kwotasie een stoor (ook sonder sein), of later op die konsep.",
+    "newLineAdd": "Voeg 'n lyn by",
+    "newLineRemove": "Verwyder lyn {n}",
+    "newLineN": "Lyn {n}",
+    "newLinesInclVat": "Hierdie pryse sluit BTW in"
   },
   "partnerSettings": {
     "title": "My besigheid",
@@ -6021,7 +6032,9 @@
     "transferFuture": "'n Skuif kan nie in die toekoms gedateer word nie.",
     "stockCountInvalid": "'n Telling moet 'n getal van 0 of meer wees.",
     "stockCountEmpty": "Tik ten minste een telling voor jy stoor.",
-    "partsBulkEmpty": "Plak ten minste een reël met 'n onderdeelnommer."
+    "partsBulkEmpty": "Plak ten minste een reël met 'n onderdeelnommer.",
+    "tooManyLines": "'n Nuwe kwotasie of faktuur neem hier hoogstens 50 lyne. Stoor dit en voeg die res op die konsep by.",
+    "linesNotSaved": "Die konsep is gestoor, maar sy lyne nie. Maak die konsep oop en voeg hulle daar by."
   },
   "billing": {
     "title": "Rekening",

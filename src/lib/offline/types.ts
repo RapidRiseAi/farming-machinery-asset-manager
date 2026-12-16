@@ -56,4 +56,6 @@ export type QueuedMutation = {
   /** The page's router state when it was saved, sent back with it. */
   form_tree?: string;
   form_title?: string;
+  /** What the person filled in, as the screen showed it (label, value), to show it while it waits. */
+  form_summary?: [string, string][];
 };
