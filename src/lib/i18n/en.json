@@ -990,7 +990,8 @@
     "tileMoveHint": "From one tank to another",
     "tileDipHint": "Check what is really in it",
     "activityTitle": "Recent activity",
-    "activityInto": "Came into {tank}"
+    "activityInto": "Came into {tank}",
+    "activityMove": "{from} into {to}"
   },
   "machine": {
     "kitQty": "Quantity",
@@ -2748,8 +2749,8 @@
     "promptDone": "Alerts are on for this device."
   },
   "parts": {
-    "title": "Parts catalogue",
-    "subtitle": "Part numbers, suppliers and typical prices for your {{assets}}.",
+    "title": "Parts",
+    "subtitle": "What is on the shelf, what the next services need, and every part you use.",
     "search": "Search",
     "searchPlaceholder": "Part no, description, category…",
     "add": "Add part",

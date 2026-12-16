@@ -139,12 +139,20 @@ export function ChatRoomClient({id,user,locale}:{id:string;user:string;locale:La
   // Newest at the bottom, as in any messaging app: open on the latest message, and follow a new
   // one when it is yours or you were already reading at the bottom. Loading earlier messages
   // adds at the top and leaves the place you were reading where it is.
-  const lastShown=useRef<string|null>(null),atBottom=useRef(true);
+  const lastShown=useRef<string|null>(null),atBottom=useRef(true),listRef=useRef<HTMLOListElement>(null);
+  const hasRoom=room!==null;
   useEffect(()=>{
     const look=()=>{atBottom.current=window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-240;};
     look();window.addEventListener("scroll",look,{passive:true});
-    return()=>window.removeEventListener("scroll",look);
-  },[]);
+    // A photo or voice note that loads after the scroll made the conversation taller and slid the
+    // newest message under the type bar (16 Dec 2026): while reading at the bottom, stay there.
+    const list=listRef.current;
+    const grow=list&&typeof ResizeObserver!=="undefined"?new ResizeObserver(()=>{
+      if(atBottom.current){const root=document.scrollingElement??document.documentElement;root.scrollTo({top:root.scrollHeight});}
+    }):null;
+    if(list&&grow)grow.observe(list);
+    return()=>{window.removeEventListener("scroll",look);grow?.disconnect();};
+  },[hasRoom]);
   useEffect(()=>{
     const last=messages[messages.length-1];
     if(!last||last.id===lastShown.current)return;
@@ -203,7 +211,7 @@ export function ChatRoomClient({id,user,locale}:{id:string;user:string;locale:La
           and not as more cards on the page. */}
       <section aria-label={t("chat.messages",locale)} className="-mx-4 min-w-0 rounded-none bg-surface-sunken px-3 py-4 [background-image:radial-gradient(rgb(127_127_127/0.12)_1px,transparent_1px)] [background-size:16px_16px] sm:mx-0 sm:rounded-3xl sm:px-5">
         {more&&messages.length?<div className="mb-3 flex justify-center"><Button variant="secondary" size="sm" loading={task.busy} onClick={()=>void task.run(()=>load(messages[0].sequence))}>{t("chat.older",locale)}</Button></div>:null}
-        <ol className="flex min-w-0 flex-col">
+        <ol ref={listRef} className="flex min-w-0 flex-col">
           {rows.map(row=>{
             const message=row.message,mine=message.sender_id===user;
             const name=names.get(message.sender_id)??t("chat.formerMember",locale);

@@ -311,8 +311,8 @@ export default async function FuelPage({
     })),
     ...transfers.slice(0, 20).map((mv): Activity => ({
       key: `t-${mv.id}`, date: mv.date, kind: "move", litres: Number(mv.litres),
-      title: t("fuel.moveLine", locale)
-        .replace("{litres}", litres(Number(mv.litres)))
+      // The litres stand on the right, as every row has them; the title says where it went.
+      title: t("fuel.activityMove", locale)
         .replace("{from}", tankName.get(mv.from_tank_id) ?? "-")
         .replace("{to}", tankName.get(mv.to_tank_id) ?? "-"),
       detail: [mv.note ?? ""], money: null, flagged: false, transfer: mv.id,
@@ -764,7 +764,7 @@ export default async function FuelPage({
                       {a.flagged ? <StatusBadge tone="danger" shape="triangle" label={t("fuel.flagged", locale)} /> : null}
                     </div>
                     {a.transfer && canManage ? (
-                      <ActionMenu title={a.title} label={t("common.actions", locale)} closeLabel={closeLabel} trigger={t("common.actions", locale)}>
+                      <ActionMenu title={a.title} label={t("common.actions", locale)} closeLabel={closeLabel}>
                         <ConfirmDialog
                           action={deleteFuelTransfer}
                           triggerLook="menuItem"

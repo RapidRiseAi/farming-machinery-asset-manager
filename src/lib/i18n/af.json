@@ -990,7 +990,8 @@
     "tileMoveHint": "Van een tenk na 'n ander",
     "tileDipHint": "Kyk wat regtig in is",
     "activityTitle": "Onlangse aktiwiteit",
-    "activityInto": "In {tank} ingekom"
+    "activityInto": "In {tank} ingekom",
+    "activityMove": "{from} na {to}"
   },
   "machine": {
     "kitQty": "Hoeveelheid",
@@ -2748,8 +2749,8 @@
     "promptDone": "Waarskuwings is aan vir hierdie toestel."
   },
   "parts": {
-    "title": "Onderdelekatalogus",
-    "subtitle": "Onderdeelnommers, verskaffers en tipiese pryse vir jou {{assets}}.",
+    "title": "Onderdele",
+    "subtitle": "Wat op die rak is, wat die volgende dienste nodig het, en elke onderdeel wat jy gebruik.",
     "search": "Soek",
     "searchPlaceholder": "Onderdeelnr, beskrywing, kategorie…",
     "add": "Voeg onderdeel by",

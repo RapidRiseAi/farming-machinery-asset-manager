@@ -338,13 +338,15 @@ export default async function PartsPage({ searchParams }: { searchParams: Promis
       {/* The one thing on this screen that changes what somebody does today: a callout with its
           own button, not a red underlined sentence in the page's lead (16 Dec 2026). */}
       {showStore && shortCount > 0 ? (
-        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-callout-warn-edge bg-callout-warn-bg px-4 py-3" data-parts-short="">
+        <div className="flex flex-col gap-3 rounded-2xl border border-callout-warn-edge bg-callout-warn-bg px-4 py-3 sm:flex-row sm:items-center" data-parts-short="">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
           <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface text-lg text-status-due"><WarningIcon /></span>
           <p className="min-w-0 flex-1 text-sm font-medium text-callout-warn-ink">
             {t(shortCount === 1 ? "reorder.headlineOne" : "reorder.headline", locale)
               .replace("{count}", num(shortCount, 0))
               .replace("{days}", num(lookaheadDays, 0))}
           </p>
+          </div>
           <Link href="?view=needed" className={buttonVariants({ variant: "secondary", size: "sm" })}>{t("parts.seeShort", locale)}</Link>
         </div>
       ) : null}
