@@ -65,6 +65,8 @@ const config: Config = {
       colors: {
         // == Primary: FleetWise Green. 600 is the exact brand hex and carries
         //    buttons, headings and navigation. White on it = 8.75:1.
+        // The read ticks in staff chat: bright mint on the green "mine" bubble (20261216160000).
+        tick: { read: "#7be3a3" },
         brand: {
           50: "#e8f2ec",
           100: "#c9e2d5",

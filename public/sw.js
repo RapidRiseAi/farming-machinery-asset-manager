@@ -370,7 +370,12 @@ self.addEventListener("push", (event) => {
     badge: "/badge-96.png",
     data: { url: data.url || "/notifications" },
   };
-  event.waitUntil(self.registration.showNotification(title, options));
+  // A staff chat message reached this phone: tell FLEETWISE, so the sender sees two grey ticks
+  // (20261216160000). Best effort; the app says it again when it next opens.
+  const delivered = typeof options.data.url === "string" && options.data.url.startsWith("/chat/")
+    ? fetch("/api/chat/delivered", { method: "POST", credentials: "same-origin" }).catch(() => undefined)
+    : Promise.resolve();
+  event.waitUntil(Promise.all([self.registration.showNotification(title, options), delivered]));
 });
 
 self.addEventListener("notificationclick", (event) => {

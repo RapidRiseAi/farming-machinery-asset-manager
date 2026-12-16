@@ -9183,7 +9183,8 @@
     "sent": "Sent",
     "takePhoto": "Take a photo",
     "voicePlay": "Play the voice note",
-    "voicePause": "Pause the voice note"
+    "voicePause": "Pause the voice note",
+    "delivered": "Delivered"
   },
   "manualDrive": {
     "discardDraft": "Discard this draft and start again",

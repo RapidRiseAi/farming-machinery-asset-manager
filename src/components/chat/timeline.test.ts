@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ChatMessage } from "@/lib/chat/protocol";
-import { chatDayKey, chatDayLabel, chatRows, chatTime, readByEveryone } from "./timeline";
+import { chatDayKey, chatDayLabel, chatRows, chatTime, deliveredToEveryone, readByEveryone } from "./timeline";
 
 const msg = (id: string, sender: string, at: string): ChatMessage => ({
   id, sender_id: sender, sequence: 0, body: id, published_at: at, edited_at: null, deleted_at: null,
@@ -54,4 +54,12 @@ test("two blue ticks only when every other member has read that far", () => {
   assert.equal(readByEveryone(6, members, "me"), false, "b has not read 6");
   assert.equal(readByEveryone(1, [{ id: "me", read: 9 }], "me"), false, "nobody else to read it");
   assert.equal(readByEveryone(1, [{ id: "me" }, { id: "a" }], "me"), false, "no read position is not read");
+});
+
+test("two grey ticks once it reached everyone else, before they read it (20261216160000)", () => {
+  const members = [{ id: "me" }, { id: "a", delivered: 7, read: 3 }, { id: "b", delivered: 6, read: 6 }];
+  assert.equal(deliveredToEveryone(6, members, "me"), true);
+  assert.equal(deliveredToEveryone(7, members, "me"), false, "b's phone has not had 7");
+  assert.equal(deliveredToEveryone(1, [{ id: "me" }], "me"), false, "no one else: never delivered");
+  assert.equal(deliveredToEveryone(5, [{ id: "me" }, { id: "c", read: 5 }], "me"), true, "read means delivered");
 });

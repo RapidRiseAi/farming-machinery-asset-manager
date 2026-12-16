@@ -64,6 +64,13 @@ select pg_temp.login(2);
 select public.chat_send('bc200000-0000-4000-9000-000000000001','bc300000-0000-4000-9000-000000000002','after join');
 select pg_temp.login(4);
 select pg_temp.assert((select count(*)=1 from public.chat_messages),'new member sees later messages');
+-- Delivered ticks (20261216160000): not delivered until the member's FLEETWISE has it, then up to the newest.
+select pg_temp.login(2);
+select pg_temp.assert((select (m->>'delivered')::bigint<(select max(sequence) from public.chat_messages where conversation_id='bc200000-0000-4000-9000-000000000001') from jsonb_array_elements(public.chat_room('bc200000-0000-4000-9000-000000000001')->'members') m where m->>'id'='bc100000-0000-4000-9000-000000000004'),'not delivered before the member''s app has it');
+select pg_temp.login(4);
+select pg_temp.assert(public.chat_mark_delivered()>=1,'opening the app marks what arrived as delivered');
+select pg_temp.assert((select delivered_seq=(select max(sequence) from public.chat_messages) from public.chat_members where user_id='bc100000-0000-4000-9000-000000000004' and conversation_id='bc200000-0000-4000-9000-000000000001'),'delivered up to the newest message, no further');
+select pg_temp.assert(public.chat_mark_delivered()=0,'marking again changes nothing');
 select public.chat_mark_read('bc200000-0000-4000-9000-000000000001',9223372036854775807);
 select pg_temp.assert((select last_read=(select max(sequence) from public.chat_messages) from public.chat_members where user_id='bc100000-0000-4000-9000-000000000004'),'read cursor cannot skip future messages');
 select pg_temp.login(2);

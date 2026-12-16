@@ -67,6 +67,12 @@ export function chatTime(iso: string, lang: string): string {
  * WhatsApp's ticks (16 Dec 2026): a sent message shows one tick, and two blue ticks once every
  * other member has read up to it. A conversation with nobody else in it never reads as read.
  */
+/** Two grey ticks: the message has reached every other member's FLEETWISE (20261216160000). */
+export function deliveredToEveryone(sequence: number, members: { id: string; delivered?: number; read?: number }[], sender: string): boolean {
+  const others = members.filter((m) => m.id !== sender);
+  return others.length > 0 && others.every((m) => Math.max(m.delivered ?? 0, m.read ?? 0) >= sequence);
+}
+
 export function readByEveryone(sequence: number, members: { id: string; read?: number }[], sender: string): boolean {
   const others = members.filter((m) => m.id !== sender);
   return others.length > 0 && others.every((m) => (m.read ?? 0) >= sequence);
