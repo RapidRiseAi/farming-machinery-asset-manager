@@ -24,6 +24,8 @@ type FieldRow = {
 type TemplateRow = {
   id: string;
   farm_id: string | null;
+  workshop_id: string | null;
+  accepted_at: string | null;
   name: string;
   description: string | null;
   machine_type: string | null;
@@ -31,7 +33,7 @@ type TemplateRow = {
 };
 
 export default async function EditChecklistTemplatePage({ params }: { params: Promise<{ id: string }> }) {
-  const profile = await requireRole(["owner", "manager", "mechanic", "rr_admin"]);
+  const profile = await requireRole(["owner", "manager", "mechanic", "rr_admin", "workshop"]);
   const locale = profile.lang;
   const { id } = await params;
   if (!isUuid(id)) notFound();
@@ -40,7 +42,7 @@ export default async function EditChecklistTemplatePage({ params }: { params: Pr
   // A failed read is the error screen, not a 404 for a template that exists.
   const data = must(await supabase
     .from("checklist_templates")
-    .select("id, farm_id, name, description, machine_type, checklist_template_fields!checklist_template_fields_template_fk(sort_order, field_type, label, required, help_text, config, fail_when, fail_threshold, fail_urgency, fail_opens_job)")
+    .select("id, farm_id, workshop_id, accepted_at, name, description, machine_type, checklist_template_fields!checklist_template_fields_template_fk(sort_order, field_type, label, required, help_text, config, fail_when, fail_threshold, fail_urgency, fail_opens_job)")
     .eq("id", id)
     .is("deleted_at", null)
     .is("checklist_template_fields.deleted_at", null)
@@ -51,6 +53,10 @@ export default async function EditChecklistTemplatePage({ params }: { params: Pr
   const isGlobal = tpl.farm_id == null;
   // Global templates are RR-admin-only; a farm template is its own farm's crew.
   if (isGlobal && profile.role !== "rr_admin") redirect("/checklists?error=forbidden");
+  // A partner changes only its own checklist until the business accepts it; the business changes a
+  // partner's checklist once it has accepted it (20261216110000).
+  if (profile.role === "workshop" && (tpl.workshop_id !== profile.workshop_id || tpl.accepted_at)) redirect("/checklists?error=forbidden");
+  if (profile.role !== "workshop" && profile.role !== "rr_admin" && tpl.workshop_id && !tpl.accepted_at) redirect("/checklists?error=forbidden");
 
   const initialFields = (tpl.checklist_template_fields ?? [])
     .filter((f) => isChecklistFieldType(f.field_type))

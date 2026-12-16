@@ -85,3 +85,21 @@ export function ownCopiesReplaceStarters<T extends { farm_id: string | null; nam
   const own = new Set(templates.filter((t) => (farmId === "any" ? t.farm_id !== null : t.farm_id === farmId)).map(key));
   return templates.filter((t) => t.farm_id !== null || !own.has(key(t)));
 }
+
+/**
+ * A partner's checklist the business has not accepted yet is the partner's own (20261216110000):
+ * the partner that wrote it fills it in, and the business sees it under "From your partners" to
+ * accept or remove, not in its lists to fill in. Accepted, it is everybody's at that business.
+ */
+export function usableBy<T extends { workshop_id?: string | null; accepted_at?: string | null }>(
+  templates: T[],
+  /** The viewer's partner business, or null for the business's own people. */
+  workshopId: string | null,
+): T[] {
+  return templates.filter((t) => !t.workshop_id || Boolean(t.accepted_at) || (workshopId != null && t.workshop_id === workshopId));
+}
+
+/** True for a partner's checklist the business has not accepted yet. */
+export function awaitingAcceptance(t: { workshop_id?: string | null; accepted_at?: string | null }): boolean {
+  return Boolean(t.workshop_id) && !t.accepted_at;
+}

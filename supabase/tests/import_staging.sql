@@ -177,6 +177,15 @@ select pg_temp.assert((select provider from public.import_batches where source =
 select pg_temp.assert(pg_temp.raises($q$select public.import_batch_open('ab000000-0000-4000-9000-000000000001','document','scan.pdf',repeat('e',64))$q$, '%import-invalid%')
   and pg_temp.raises($q$select public.import_batch_open('ab000000-0000-4000-9000-000000000001','sheet','s.csv',repeat('f',64),'fake')$q$, '%import-invalid%'),
   '[6] a document must name its reader, and a sheet has none');
+-- == [7] A future date does not hide a reading below the meter (20261216130000) ==================
+-- The founder's mock logbook: "Lugkompressor 2210 h" on 17/12 against a meter at 2219 h was named
+-- only as a future date, because the future date was cleared before the backwards check.
+select public.import_rows_stage((select id from public.import_batches where source = 'document' and farm_id = 'ab000000-0000-4000-9000-000000000001'),
+  jsonb_build_array(jsonb_build_object('row_no',1,'asset','Tractor 1','date','2099-01-01','reading','90','unit','hours')));
+select pg_temp.assert((select issues @> array['date_future','reading_backwards'] and reading_date is null
+                         from public.import_rows where row_no = 1
+                          and batch_id = (select id from public.import_batches where source = 'document' and farm_id = 'ab000000-0000-4000-9000-000000000001')),
+  '[7] a reading below the meter is named even when its date is in the future, and the future date is still not kept');
 reset role;
 select pg_temp.assert(not has_table_privilege('authenticated','public.import_rows','INSERT')
   and not has_table_privilege('authenticated','public.import_batches','UPDATE'), '[6] writes only through the checked functions');

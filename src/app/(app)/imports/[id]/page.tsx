@@ -155,7 +155,7 @@ export default async function ImportReviewPage({ params, searchParams }: {
               <form action={bulkDecideImport}>
                 <input type="hidden" name="batch_id" value={id} />
                 <input type="hidden" name="bulk" value="accept_clean" />
-                <SubmitButton variant="secondary" size="sm">{t("imports.acceptClean", locale).replace("{n}", fmt(waitingClean))}</SubmitButton>
+                <SubmitButton variant="primary" size="sm">{t("imports.acceptClean", locale).replace("{n}", fmt(waitingClean))}</SubmitButton>
               </form>
             ) : null}
             {waiting > 0 ? (

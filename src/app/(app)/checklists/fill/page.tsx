@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { must } from "@/lib/supabase/must";
 import { t } from "@/lib/i18n";
 import { isUuid } from "@/lib/ids";
+import { usableBy } from "@/lib/checklists";
 import { typeLabel } from "@/lib/machine-options";
 
 import { Card } from "@/components/ui/card";
@@ -33,12 +34,14 @@ export default async function FillChecklistPage({
   const templateId = sp.template && isUuid(sp.template) ? sp.template : null;
   const supabase = await createClient();
 
-  const template = templateId
+  const found = templateId
     ? (must(
-        await supabase.from("checklist_templates").select("id, name, machine_type").eq("id", templateId).is("deleted_at", null).maybeSingle(),
+        await supabase.from("checklist_templates").select("id, name, machine_type, farm_id, workshop_id, accepted_at").eq("id", templateId).is("deleted_at", null).maybeSingle(),
         "checklist-fill:template",
-      ) as { id: string; name: string; machine_type: string | null } | null)
+      ) as { id: string; name: string; machine_type: string | null; farm_id: string | null; workshop_id: string | null; accepted_at: string | null } | null)
     : null;
+  // A partner's checklist the business has not accepted is the partner's (20261216110000).
+  const template = found && usableBy([found], profile.role === "workshop" ? profile.workshop_id : null).length > 0 ? found : null;
 
   const farmId = profile.role === "workshop" ? null : await currentFarmId(profile);
   let q = supabase
@@ -49,6 +52,8 @@ export default async function FillChecklistPage({
     .order("name")
     .limit(500);
   if (farmId) q = q.eq("farm_id", farmId);
+  // A business's checklist is filled in on that business's machines (a partner reaches several).
+  else if (template?.farm_id) q = q.eq("farm_id", template.farm_id);
   const all = (must(await q, "checklist-fill:machines") ?? []) as Machine[];
   const machines = template?.machine_type ? all.filter((m) => m.type === template.machine_type) : all;
   const suffix = template ? `?template=${template.id}` : "";

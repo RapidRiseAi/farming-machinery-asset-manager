@@ -19,6 +19,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { sendVerificationEmail } from "@/lib/email/verify";
 import { errorCode } from "@/lib/action-errors";
+import { isUuid } from "@/lib/ids";
 
 /**
  * A person's own account: their name, their address, their password.
@@ -184,4 +185,26 @@ export async function turnOffTwoStep(): Promise<void> {
   }
   revalidatePath("/account");
   redirect("/account?saved=1");
+}
+
+/** Where a phone report may return to (a form value is never a redirect target as it stands). */
+const STOLEN_BACK = new Set(["/account", "/account/whatsapp", "/team"]);
+
+/**
+ * A phone reported lost or stolen is blocked at once (20261216120000, the founder's decision of
+ * 16 Dec 2026): its WhatsApp link ends, phone notifications to the person's devices stop and every
+ * sign-in ends except the one reporting it. The person reports their own; an owner or manager can
+ * report a team member's (the database decides who may).
+ */
+export async function reportPhoneStolen(formData: FormData): Promise<void> {
+  await requireProfile();
+  const wanted = String(formData.get("back") ?? "/account");
+  const back = STOLEN_BACK.has(wanted) ? wanted : "/account";
+  const who = String(formData.get("user_id") ?? "");
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("report_phone_stolen", who && isUuid(who) ? { p_user: who } : {});
+  if (error) redirect(`${back}?error=${errorCode(error, "account:phone-stolen")}`);
+  const r = (data ?? {}) as { whatsapp?: number; devices?: number; sessions?: number };
+  revalidatePath(back);
+  redirect(`${back}?stolen=1&wa=${Number(r.whatsapp) || 0}&dev=${Number(r.devices) || 0}&ses=${Number(r.sessions) || 0}`);
 }

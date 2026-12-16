@@ -10,11 +10,17 @@ import { t, type Lang } from "@/lib/i18n";
 import { errorCode, type DbFailure } from "@/lib/action-errors";
 import { errorMessage } from "@/lib/errors";
 import { captureError } from "@/lib/observability";
+import { isUuid } from "@/lib/ids";
 
 // Who may build/maintain checklist templates: farm crew for their own farm's templates,
-// RR admin for the GLOBAL library. Operators/workshop are read-only here (they fill
-// checklists, they don't design them).
+// RR admin for the GLOBAL library. Operators only fill them in.
 const TEMPLATE_CREW: Role[] = ["owner", "manager", "mechanic", "rr_admin"];
+// A partner writes checklists for a business it works for too, flagged as its own until the
+// business accepts one (20261216110000, the founder's ask of 16 Dec 2026). The database decides
+// which rows a partner may change: its own, unaccepted, for a business it still reaches.
+const TEMPLATE_WRITERS: Role[] = [...TEMPLATE_CREW, "workshop"];
+// Accepting a partner's checklist is the business's decision (the trigger says the same).
+const ACCEPTERS: Role[] = ["owner", "manager", "rr_admin"];
 
 type TemplateFieldPayload = {
   field_type: ChecklistFieldType;
@@ -68,6 +74,8 @@ export type TemplatePayload = {
   name: string;
   description: string | null;
   machine_type: string | null;
+  /** The business a partner writes a new checklist for; ignored for everyone else. */
+  farm_id?: string;
   fields: TemplateFieldPayload[];
 };
 
@@ -141,7 +149,8 @@ function saveFailed(error: DbFailure, where: string, lang: Lang): string {
  * own farm's templates (RLS enforces both).
  */
 export async function saveChecklistTemplate(payload: TemplatePayload): Promise<{ error?: string } | void> {
-  const profile = await requireRole(TEMPLATE_CREW);
+  const profile = await requireRole(TEMPLATE_WRITERS);
+  const partner = profile.role === "workshop";
   const name = payload.name?.trim();
   if (!name) return { error: "Template name is required." };
   const fields = sanitizeFields(payload.fields ?? []);
@@ -155,14 +164,19 @@ export async function saveChecklistTemplate(payload: TemplatePayload): Promise<{
     // Edit: keep the template's existing scope (farm_id); replace its fields.
     const { data: existing, error: existingError } = await supabase
       .from("checklist_templates")
-      .select("id, farm_id")
+      .select("id, farm_id, workshop_id, accepted_at")
       .eq("id", payload.id)
       .is("deleted_at", null)
       .maybeSingle();
     // A failed read is not a deleted template.
     if (existingError) return { error: saveFailed(existingError, "checklists:save:template", profile.lang) };
-    const row = existing as { id: string; farm_id: string | null } | null;
+    const row = existing as { id: string; farm_id: string | null; workshop_id: string | null; accepted_at: string | null } | null;
     if (!row) return { error: "Template not found." };
+    // A partner changes only its own checklist, and only until the business accepts it: after
+    // that it is the business's (the database refuses it too; this says so in words).
+    if (partner && (row.workshop_id !== profile.workshop_id || row.accepted_at)) {
+      return { error: t("checklists.partnerNotYours", profile.lang) };
+    }
 
     const { error: upErr } = await supabase
       .from("checklist_templates")
@@ -190,12 +204,22 @@ export async function saveChecklistTemplate(payload: TemplatePayload): Promise<{
       return { error: saveFailed(insErr, "checklists:save:fields", profile.lang) };
     }
   } else {
-    const farmId = profile.role === "rr_admin" ? null : profile.farm_id;
+    let farmId = profile.role === "rr_admin" ? null : profile.farm_id;
+    if (partner) {
+      // The business must be one this partner reaches (read through its own session).
+      const wanted = typeof payload.farm_id === "string" ? payload.farm_id : "";
+      if (!isUuid(wanted) || !profile.workshop_id) return { error: t("checklists.partnerPickBusiness", profile.lang) };
+      const { data: reach, error: reachError } = await supabase.from("farms").select("id").eq("id", wanted).maybeSingle();
+      if (reachError) return { error: saveFailed(reachError, "checklists:save:partner-farm", profile.lang) };
+      if (!reach) return { error: t("checklists.partnerPickBusiness", profile.lang) };
+      farmId = wanted;
+    }
     if (profile.role !== "rr_admin" && !farmId) return { error: "No farm." };
 
     const { data: created, error: insErr } = await supabase
       .from("checklist_templates")
-      .insert({ farm_id: farmId, name, description, machine_type: machineType, created_by: profile.id })
+      .insert({ farm_id: farmId, name, description, machine_type: machineType, created_by: profile.id,
+        ...(partner ? { workshop_id: profile.workshop_id } : {}) })
       .select("id")
       .single();
     if (insErr || !created) return { error: saveFailed(insErr, "checklists:save:create", profile.lang) };
@@ -210,9 +234,10 @@ export async function saveChecklistTemplate(payload: TemplatePayload): Promise<{
   redirect("/checklists?saved=1");
 }
 
-/** Soft-delete a template and its fields (form action from the templates list). */
+/** Soft-delete a template and its fields (form action from the templates list). A partner removes
+ *  only its own unaccepted checklists (the database decides); the business removes any of its own. */
 export async function deleteChecklistTemplate(formData: FormData) {
-  const profile = await requireRole(TEMPLATE_CREW);
+  const profile = await requireRole(TEMPLATE_WRITERS);
   const id = String(formData.get("id") ?? "");
   if (!id) redirect("/checklists?error=Missing+id");
   const supabase = await createClient();
@@ -300,4 +325,27 @@ export async function duplicateChecklistTemplate(formData: FormData) {
   }
   revalidatePath("/checklists");
   redirect("/checklists?saved=1");
+}
+
+/**
+ * An owner or manager accepts a partner's checklist: it becomes the business's own for good, the
+ * partner can no longer change or remove it, and the business's people fill it in (20261216110000).
+ * The database stamps who and when, and refuses anyone else.
+ */
+export async function acceptPartnerChecklist(formData: FormData) {
+  const profile = await requireRole(ACCEPTERS);
+  const id = String(formData.get("id") ?? "");
+  if (!isUuid(id)) redirect("/checklists?error=Missing+id");
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("checklist_templates")
+    .update({ accepted_at: new Date().toISOString(), accepted_by: profile.id })
+    .eq("id", id)
+    .not("workshop_id", "is", null)
+    .is("accepted_at", null)
+    .select("id");
+  if (error) redirect(`/checklists?error=${errorCode(error, "checklists:accept")}`);
+  if (!data || data.length === 0) redirect("/checklists?error=not_found");
+  revalidatePath("/checklists");
+  redirect("/checklists?accepted=1");
 }

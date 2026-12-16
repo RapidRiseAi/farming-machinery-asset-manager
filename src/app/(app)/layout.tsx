@@ -287,6 +287,8 @@ export default async function AppLayout({
   const parts: NavItemData = { href: "/parts", label: t("nav.parts", locale), icon: "parts" };
   const partners: NavItemData = { href: "/partners", label: t("nav.partners", locale), icon: "partners" };
   const checklists: NavItemData = { href: "/checklists", label: t("nav.checklists", locale), icon: "checklists" };
+  // Import readings sat only behind Machines > More and the founder could not find it (16 Dec 2026).
+  const imports: NavItemData = { href: "/imports", label: t("imports.title", locale), icon: "intray" };
   const work: NavItemData = { href: "/work", label: t("nav.work", locale), icon: "work" };
   // Quotes & invoices (F14). Both sides of the same route: what a partner has issued,
   // what a farm has been sent. Never shown to operators, the RLS policy excludes them.
@@ -484,7 +486,7 @@ export default async function AppLayout({
           {
             key: "fleet",
             label: t("nav.theFleet", locale),
-            items: [machines, faults, jobcards, work, checklists, ...(fuelAllowed ? [fuel] : []), tyres, ...(canParts ? [parts] : [])],
+            items: [machines, faults, jobcards, work, checklists, ...(fuelAllowed ? [fuel] : []), tyres, ...(canParts ? [parts] : []), ...(isManagerPlus ? [imports] : [])],
           },
           {
             key: "road",

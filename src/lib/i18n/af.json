@@ -1647,7 +1647,14 @@
     "inviteLanguageHint": "Begin {{on}} jou {{org}} se taal vir nuwe mense. Hulle kan dit later verander.",
     "invitedAgain": "Hulle is reeds in jou span. Ons het vir hulle 'n nuwe knoppie per e-pos gestuur om aan te meld.",
     "invitedNoEmail": "Hulle is in jou span, maar ons kon hulle nie e-pos nie. Hulle kan op die aanmeldbladsy aanmeld met “{magicLink}”.",
-    "inviteHint": "Ons e-pos vir hulle 'n knoppie om aan te meld. Hulle het nie 'n wagwoord nodig nie."
+    "inviteHint": "Ons e-pos vir hulle 'n knoppie om aan te meld. Hulle het nie 'n wagwoord nodig nie.",
+    "stolenMenu": "Foon verlore of gesteel",
+    "stolenTitle": "Blokkeer {name} se verlore of gesteelde foon?",
+    "stolenIntro": "Doen dit sodra {name} vir jou sê die foon is weg. Hulle meld weer aan op hul nuwe foon.",
+    "stolenEffect1": "Hul WhatsApp word ontkoppel: die assistent en waarskuwings hou op op daardie nommer.",
+    "stolenEffect2": "Foonkennisgewings na hul toestelle hou op.",
+    "stolenEffect3": "Hulle word oral afgemeld, so die verlore foon is uit die volgende keer as dit gebruik word.",
+    "stolenDone": "Geblokkeer. Hul WhatsApp is ontkoppel, hul foonkennisgewings het opgehou en hulle is oral afgemeld."
   },
   "permissions": {
     "title": "Ekstra toegang",
@@ -2977,7 +2984,25 @@
     "fewerOptions": "Minder opsies",
     "failOpensJob": "As dit misluk, maak ook 'n werkkaart oop (die fout gaan reguit na 'n werk wat 'n bestuurder toewys)",
     "copyToEdit": "Kopieer om dit te verander",
-    "partnerFillsOnly": "As vennoot vul jy die kontrolelyste in van die besighede vir wie jy werk. Elke besigheid se eienaar of bestuurder skep en verander sy eie kontrolelyste."
+    "partnerCanWrite": "Jy vul die kontrolelyste in van die besighede vir wie jy werk, en jy kan jou eie vir 'n besigheid skryf. Joune wys as joune totdat die besigheid dit aanvaar; jy kan dit enige tyd gebruik.",
+    "fromPartnersTitle": "Van jou vennote",
+    "fromPartnersLead": "Kontrolelyste wat jou vennote vir jou geskryf het. Aanvaar een om dit vir altyd as jou eie te hou; tot dan vul net daardie vennoot dit in.",
+    "madeBy": "Gemaak deur {partner}",
+    "aPartner": "'n vennoot",
+    "acceptPartner": "Aanvaar as ons s'n",
+    "removePartner": "Verwyder",
+    "removePartnerIntro": "Die vennoot se kontrolelys verlaat jou lys. Kontrolelyste wat reeds daarmee ingevul is, bly in die voertuie se geskiedenis.",
+    "ownerAccepts": "'n Eienaar of bestuurder besluit of dit gehou word.",
+    "partnerAccepted": "Aanvaar. Die kontrolelys is nou joune en almal kan dit invul.",
+    "yoursAccepted": "Joune, aanvaar",
+    "yoursWaiting": "Joune, wag vir die besigheid",
+    "forBusiness": "Vir {business}",
+    "partnerPickBusiness": "Kies die besigheid vir wie hierdie kontrolelys is.",
+    "partnerForBusiness": "Besigheid",
+    "partnerForBusinessHint": "Dit wys daar as deur jou gemaak. Jy kan dit verander totdat die besigheid dit aanvaar.",
+    "partnerNotYours": "Hierdie kontrolelys behoort nou aan die besigheid, so net die besigheid kan dit verander.",
+    "partnerBuilderHint": "Skryf 'n kontrolelys vir 'n besigheid vir wie jy werk. Jy kan dit dadelik invul; die besigheid besluit of dit as sy eie gehou word.",
+    "partnerNoBusiness": "Jy is nog nie aan 'n besigheid gekoppel nie. 'n Besigheid koppel jou eers as sy vennoot."
   },
   "attachmentKind": {
     "photo": "Foto",
@@ -6762,7 +6787,16 @@
     "whatsappConnected": "Gekoppel: {phone}",
     "whatsappNotConnected": "Nie gekoppel nie",
     "whatsappLink": "Koppel WhatsApp",
-    "whatsappManage": "Bestuur WhatsApp"
+    "whatsappManage": "Bestuur WhatsApp",
+    "stolenTitle": "Verlore of gesteelde foon",
+    "stolenWhy": "Blokkeer 'n verlore of gesteelde foon dadelik hier. WhatsApp hou op om vir jou te antwoord, foonkennisgewings hou op en die foon word afgemeld. Die toestel wat jy hiervoor gebruik, bly aangemeld.",
+    "stolenButton": "Meld my foon verlore of gesteel",
+    "stolenConfirmTitle": "Blokkeer jou verlore of gesteelde foon?",
+    "stolenEffect1": "WhatsApp word ontkoppel: die assistent en waarskuwings hou op op daardie nommer.",
+    "stolenEffect2": "Foonkennisgewings na jou toestelle hou op. Skakel dit weer aan op jou nuwe foon.",
+    "stolenEffect3": "Elke ander aanmelding eindig, so die verlore foon is afgemeld die volgende keer as dit gebruik word.",
+    "stolenConfirm": "Blokkeer die foon",
+    "stolenDone": "Geblokkeer. WhatsApp is ontkoppel, foonkennisgewings het opgehou en die verlore foon is afgemeld. Meld aan en koppel WhatsApp weer op jou nuwe foon."
   },
   "verify": {
     "verified": {
@@ -7258,7 +7292,6 @@
     "off": "Af",
     "expires": "Koppeling verval (SAST)",
     "assistantUntil": "Assistent gemagtig tot (SAST)",
-    "authorize": "Magtig assistent vir 12 uur",
     "disconnect": "Ontkoppel WhatsApp",
     "replace": "Verander nommer, {{org}} of voorkeure",
     "connect": "Koppel WhatsApp",
@@ -7332,8 +7365,12 @@
     "listFromTop": "Wys weer 1 tot 9",
     "pickOrName": "Kies een, of tik die naam.",
     "orStartOver": "Of tik NEW om oor te begin.",
-    "needsAuthorize": "Vir jou veiligheid het WhatsApp-antwoorde elke 12 uur 'n vinnige OK in FLEETWISE nodig. Tik om toe te laat, en stuur dan weer jou boodskap: {url}",
-    "faultSaved": "Fout aangemeld op {machine}. Sien dit in FLEETWISE: {url}"
+    "needsAuthorize": "Vir jou veiligheid het WhatsApp-antwoorde weer jou OK in FLEETWISE nodig. Tik om toe te laat en stuur dan jou boodskap weer: {url}",
+    "faultSaved": "Fout aangemeld op {machine}. Sien dit in FLEETWISE: {url}",
+    "authorizeMonth": "Laat die assistent toe vir 'n maand",
+    "authorize12h": "Laat die assistent toe vir 12 uur",
+    "spanMonth": "Een OK laat die assistent vir 'n maand op hierdie nommer antwoord. As die foon verlore raak of gesteel word, blokkeer dit dadelik hieronder.",
+    "span12h": "Op 'n toetsrekening hou een OK 12 uur."
   },
   "interaction": {
     "working": "Besig",
@@ -9111,7 +9148,9 @@
     "noPeople": "Niemand gevind nie.",
     "readAll": "Deur almal gelees",
     "sent": "Gestuur",
-    "takePhoto": "Neem 'n foto"
+    "takePhoto": "Neem 'n foto",
+    "voicePlay": "Speel die stemnota",
+    "voicePause": "Onderbreek die stemnota"
   },
   "manualDrive": {
     "discardDraft": "Gooi hierdie konsep weg en begin weer",

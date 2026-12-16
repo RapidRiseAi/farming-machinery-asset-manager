@@ -1,3 +1,4 @@
+import { usableBy } from "@/lib/checklists";
 import Link from "next/link";
 import { Photo } from "@/components/ui/photo";
 import { redirect } from "next/navigation";
@@ -164,10 +165,11 @@ export default async function DriverHomePage({
   let checklistAnyType = false;
   if (moduleOn(farmSettings, "checklists") && shown.length > 0) {
     const tpl = soft(
-      await supabase.from("checklist_templates").select("machine_type").is("deleted_at", null).limit(500),
+      await supabase.from("checklist_templates").select("machine_type, workshop_id, accepted_at").is("deleted_at", null).limit(500),
       "driver:checklist-templates",
-    ) as { machine_type: string | null }[] | null;
-    for (const r of tpl ?? []) {
+    ) as { machine_type: string | null; workshop_id: string | null; accepted_at: string | null }[] | null;
+    // A partner's checklist the business has not accepted is not the driver's (20261216110000).
+    for (const r of usableBy(tpl ?? [], null)) {
       if (r.machine_type == null) checklistAnyType = true;
       else checklistTypes.add(r.machine_type);
     }
