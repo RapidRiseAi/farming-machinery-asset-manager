@@ -7566,3 +7566,50 @@ The founder tested the 12 to 15 December release and sent four screenshots.
   any. Checked on a local production build at 390 and 1366 px, light and dark.
 - Answered: EstiaanTTG and Social Sprint Studios are TEST accounts (no real customers yet). Not
   changed: making them test businesses changes their two people's accounts; asked first.
+
+## 16 December 2026 (evening): partner checklists, a month of WhatsApp, the chat bars (open request 26)
+
+- **EstiaanTTG and Social Sprint Studios are test businesses** (founder: "yes"). On production in
+  one fenced transaction (`app.test_fence = 'off'`, direct session): both farms and their one owner
+  each `is_test`, both enrolled in `app.paystack_test_signups` (so `app.paystack_farm_mode` answers
+  `test` and renewals use `PAYSTACK_TEST_SECRET_KEY`), an `audit_log` row `farm_test_mark` each. A
+  dry run in a raise-rollback block first. Their app mail now goes only to the test inboxes.
+- **Partners write checklists** (`20261216110000`): `checklist_templates.workshop_id` (the partner
+  that wrote it, fenced with `fence_farm_workshop`), `accepted_at`/`accepted_by`. A partner writes
+  one for a business it still reaches, changes or removes it until the business accepts it, and
+  fills it in either way; the business sees it under "From your partners" (not in its lists to
+  fill in) with Accept as ours / Remove. Accepting is an owner's or manager's (a trigger, so every
+  write path) and is stamped by the database; the partner flag never moves. Suite
+  `partner_checklists.sql` (fails without the migration; mutants: a mechanic accepting, the
+  partner editing after acceptance, both caught). The machine's checklist picker now offers only
+  that machine's business's lists and the library (a partner reaches several businesses).
+- **WhatsApp: a month per OK on a real account, 12 hours on a test one** (`20261216120000`,
+  `app.whatsapp_assistant_span`, not callable directly: it would tell anyone whether an account is
+  test); an OK carries the number's 30-day link along. **Report my phone lost or stolen**
+  (`public.report_phone_stolen`, on /account, /account/whatsapp and a team member's row for an
+  owner or manager): ends the WhatsApp link (marked `stolen_reported_at`), soft-deletes the
+  person's push devices and deletes their `auth.sessions` except the reporting one; logged.
+  Proven on production that a deleted session is refused at once: a throwaway sign-in on a test
+  login answered `/auth/v1/user` 200, then 403 `session_not_found` once its session row was gone
+  (the app's middleware asks `getUser()` on every page). Suite `whatsapp_stolen_phone.sql`
+  (fails without the migration; mutants caught).
+- **Document reading**: the founder's mock logbook row "Lugkompressor 2210 h" (meter at 2219 h)
+  dated in the future was named only as a future date: the future date was cleared before the
+  backwards check. `20261216130000` keeps it for the comparison; `import_staging.sql` [7].
+  Import readings is now in The fleet menu (owners and managers) and "Accept the rows with no
+  problem" is the primary button.
+- **Staff chat and assistant bars** (the founder: too much space under the type bar, the
+  background cut behind it): the cause was `shadow-pop`, a 30px black halo in dark mode, plus
+  main's 7rem phone padding leaving a strip of plain page under the bar. The chat's type bar now
+  sits on a strip of the same wallpaper (fixed to the screen, so the dots line up) right above
+  the tab bar; the edit arrow is inside the bubble; a voice note has its own player. The
+  assistant's shortcuts open from "+" (they were cut off behind the microphone), Hands-free is a
+  round button, the header rule is gone. Checked on a local production build at 390 and 1366 px,
+  light and dark.
+- **Released `ada8dceb`** (CI `49852583802` green; `20261216110000`, `120000`, `130000` applied, dry
+  run listed them, every probe true; Vercel Ready; production error log empty 15 minutes after).
+  Proven on production through the person's own policies: the test partner (Agri Trek) wrote
+  "Brake and tyre check (Agri Trek)" for Rivierplaas (4 questions, LEFT unaccepted for the founder
+  to accept); in a rolled-back block the mechanic was refused (`checklist-accept-owner`) and the
+  owner's accept was stamped with the time and the owner. Live at 390 px dark: the chat bar on
+  the wallpaper above the tab bar, the assistant's "+" bar, "From your partners" for the owner.
