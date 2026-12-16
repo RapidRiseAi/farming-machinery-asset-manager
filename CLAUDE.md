@@ -74,8 +74,9 @@ Supabase auth shim, applies every migration in order, then runs the RLS isolatio
 
 ## Current state
 
-**Release update, 2026-12-16 (evening):** production is `ada8dceb` (CI green), every migration
-through `20261216130000` applied: partners write checklists a business accepts (`20261216110000`), the
+**Release update, 2026-12-16 (evening):** production is `00f0645a` (CI green), every migration
+through `20261216140000` applied (people choose how long WhatsApp may answer; conversations own the
+phone's top bar, `TopBarSlot`): partners write checklists a business accepts (`20261216110000`), the
 WhatsApp assistant a month per OK on real accounts and 12 hours on test ones, with "report my phone lost or
 stolen" (`20261216120000`), a reading below the meter named even with a future date (`20261216130000`), the
 chat and assistant bars fixed. EstiaanTTG and Social Sprint Studios are now test businesses (Paystack test
