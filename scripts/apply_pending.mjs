@@ -52,7 +52,8 @@ const PROBES = {
   "20261216130000": "select coalesce(obj_description('public.import_rows_stage(uuid,jsonb)'::regprocedure, 'pg_proc') like '%20261216130000%', false)",
   "20261216120000": "select to_regprocedure('public.report_phone_stolen(uuid)') is not null and to_regprocedure('app.whatsapp_assistant_span(uuid,uuid)') is not null",
   "20261216110000": "select exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'checklist_templates' and column_name = 'accepted_at') and to_regprocedure('app.partner_checklist_editable(uuid)') is not null",
-  "20261216100000": "select coalesce(obj_description('public.chat_room(uuid)'::regprocedure, 'pg_proc') like '%20261216100000%', false)",
+  // 20261216160000 re-made chat_room (read AND delivered) with its own note: either id means read ticks are there.
+  "20261216100000": "select coalesce(obj_description('public.chat_room(uuid)'::regprocedure, 'pg_proc') ~ '20261216100000|20261216160000', false)",
   "20261216090000": "select coalesce(obj_description('app.storage_cost_visible(text,text)'::regprocedure, 'pg_proc') like '%20261216090000%', false)",
   "20261215091000": "select (select count(*) from app.audit_table_rules where table_name in ('admin_dfy_quotes', 'admin_dfy_prices')) = 2",
   "20261215090000": "select coalesce(obj_description('public.close_farm_permanently(uuid,uuid)'::regprocedure, 'pg_proc') like '%20261215090000%', false)",
