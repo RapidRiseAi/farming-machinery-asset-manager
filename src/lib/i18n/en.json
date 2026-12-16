@@ -1873,6 +1873,26 @@
     "reportNeedsVehicle": "There is nothing to report a problem on yet. Add a {{asset}} first, then report problems on it from here.",
     "reportNeedsAssignment": "You can report a problem on the {{assets}} you drive. Ask your manager to assign one to you."
   },
+  "faultView": {
+    "back": "Problems",
+    "allFaults": "All problems",
+    "vehicle": "This vehicle",
+    "photos": "What it looks like",
+    "photoAlt": "Photo of the problem on {machine}",
+    "noPhoto": "No photo was sent with this problem.",
+    "photoUnavailable": "A photo was sent, but it cannot be shown right now. Try again in a minute.",
+    "whatsWrong": "What is wrong",
+    "noDescription": "No description was given.",
+    "status": "Status",
+    "reported": "Reported",
+    "urgency": "How urgent",
+    "sorted": "Sorted out",
+    "source": "Found on",
+    "fromChecklist": "A checklist",
+    "nextHint": "Open a job card when someone is going to fix it. The photo and description go with it.",
+    "details": "Details",
+    "seeFault": "See the problem"
+  },
   "jobcards": {
     "title": "Job cards",
     "new": "New job card",
@@ -2947,7 +2967,8 @@
     "moreOptions": "More options",
     "fewerOptions": "Fewer options",
     "failOpensJob": "When this fails, also open a job card (the fault goes straight into a job for a manager to assign)",
-    "copyToEdit": "Copy to change it"
+    "copyToEdit": "Copy to change it",
+    "partnerFillsOnly": "As a partner you fill in the checklists of the businesses you work for. Each business's owner or manager creates and changes its own checklists."
   },
   "attachmentKind": {
     "photo": "Photo",
@@ -7294,7 +7315,13 @@
     "connectedBody": "FLEETWISE will now use {phone}. You can close this window.",
     "btnConfirm": "Confirm",
     "btnReject": "Discard",
-    "btnChoose": "Choose"
+    "btnChoose": "Choose",
+    "listMore": "Show {from} to {to}",
+    "listFromTop": "Show 1 to 9 again",
+    "pickOrName": "Pick one, or type its name.",
+    "orStartOver": "Or type NEW to start over.",
+    "needsAuthorize": "For your safety, WhatsApp answers need a quick OK in FLEETWISE every 12 hours. Tap to allow, then send your message again: {url}",
+    "faultSaved": "Fault reported on {machine}. See it in FLEETWISE: {url}"
   },
   "interaction": {
     "working": "Working on it",

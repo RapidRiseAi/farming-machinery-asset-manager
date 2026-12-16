@@ -68,3 +68,17 @@ test("an instruction other than the numbers stays in the message", () => {
   const out = whatsappContent(reply) as Interactive;
   assert.ok(out.interactive?.body.text.includes("DISCARD"));
 });
+
+test("a page of a long pick is a list whose last row sends MORE", () => {
+  const page2 = ["Which machine?", ...Array.from({ length: 4 }, (_, i) => `${i + 10}. Machine ${i + 10}`), "MORE. Show 1 to 9 again", "Pick one, or type its name."].join("\n");
+  const out = whatsappContent(page2) as Interactive;
+  assert.equal(out.interactive?.type, "list");
+  const rows = (out.interactive as unknown as { action: { sections: { rows: { id: string; title: string }[] }[] } }).action.sections[0].rows;
+  assert.deepEqual(rows.map((r) => r.id), ["10", "11", "12", "13", "MORE"]);
+  assert.equal(rows[4].title, "Show 1 to 9 again");
+  assert.ok(out.interactive?.body.text.includes("Pick one"), "the hint stays in the message");
+  const page1 = ["Which machine?", ...Array.from({ length: 9 }, (_, i) => `${i + 1}. Machine ${i + 1}`), "MORE. Show 10 to 13"].join("\n");
+  const rows1 = ((whatsappContent(page1) as Interactive).interactive as unknown as { action: { sections: { rows: { id: string }[] }[] } }).action.sections[0].rows;
+  assert.equal(rows1.length, 10);
+  assert.equal(rows1[9].id, "MORE");
+});

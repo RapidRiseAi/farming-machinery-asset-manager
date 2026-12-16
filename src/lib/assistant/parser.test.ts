@@ -213,6 +213,10 @@ test("asking to report a problem starts a report, even shaped as a question, in 
     parseDeterministic("I want to report a problem on my Mercedes truck. It doesn't start.", "en-ZA").description,
     "It doesn't start",
   );
+  // A labelled report (a WhatsApp photo caption arrives as "Report a fault: ..."): the label is
+  // not part of the problem (saved as "a fault: The car broke down" on 16 Dec 2026).
+  assert.equal(parseDeterministic("Report a fault: The car broke down", "en-ZA").description, "The car broke down");
+  assert.equal(parseDeterministic("Rapporteer 'n fout: die bakkie wil nie vat nie", "af-ZA").description, "die bakkie wil nie vat nie");
   // Questions about faults are still reads.
   assert.equal(parseDeterministic("Which faults are open on the tractor?", "en-ZA").intent, null);
 });

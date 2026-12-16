@@ -80,7 +80,7 @@ export default async function ChecklistsPage({ searchParams }: { searchParams: P
   ]);
   // The business's own copy of a starter replaces it (ownCopiesReplaceStarters): two lists with
   // one name were filled in the wrong way round on 12 Dec 2026.
-  const templates = ownCopiesReplaceStarters((must(tplRes, "checklists:templates") as TemplateRow[] | null) ?? [], farmId);
+  const templates = ownCopiesReplaceStarters((must(tplRes, "checklists:templates") as TemplateRow[] | null) ?? [], profile.role === "workshop" ? "any" : farmId);
   const recent = (must(recentRes, "checklists:recent") as RecentRow[] | null) ?? [];
 
   // A global row is editable only by RR admin; a farm row by that farm's crew (RLS also enforces).
@@ -119,6 +119,9 @@ export default async function ChecklistsPage({ searchParams }: { searchParams: P
 
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
       <Flash tone="success" message={sp.saved ? t("ui.saved", locale) : undefined} />
+      {/* A partner fills in the business's checklists but does not write them (16 Dec 2026: the
+          founder, signed in as a partner, looked for Create and found only Fill in). */}
+      <Flash tone="info" message={profile.role === "workshop" ? t("checklists.partnerFillsOnly", locale) : undefined} />
 
       {recent.length > 0 ? (
         <section aria-labelledby="checklists-recent" data-span="full">

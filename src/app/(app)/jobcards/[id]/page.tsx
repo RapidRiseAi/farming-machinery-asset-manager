@@ -284,6 +284,27 @@ export default async function JobCardDetail({ params, searchParams }: {
         <TextBlock label={t("jobcards.qWrong", locale)}>
           {jc.reported_problem?.trim() ? jc.reported_problem : <span className="text-sand-500">{t("jobview.noProblem", locale)}</span>}
         </TextBlock>
+        {/* The reporter's photo and voice note where the work is read, not folded away under
+            documents (16 Dec 2026: the founder opened the card and saw no photo). */}
+        {faultMedia.length > 0 ? (
+          <div className="py-2.5">
+            <p className="mb-2 text-xs font-medium text-sand-500">{t("jobcards.fromFault", locale)}</p>
+            <div className="flex flex-wrap items-start gap-2">
+              {faultMedia.map((m) => m.kind === "voice" ? (
+                <audio key={m.id} controls preload="none" src={m.url} className="h-10 min-w-0 max-w-[260px]" aria-label={t("faults.playVoiceNote", locale)} />
+              ) : (
+                <a key={m.id} href={m.url} target="_blank" rel="noreferrer" className="focus-ring block overflow-hidden rounded-xl ring-1 ring-sand-200">
+                  <Photo src={m.url} alt={t("jobcards.attachment", locale)} size="card" className="h-40 w-52 sm:h-44 sm:w-60" />
+                </a>
+              ))}
+            </div>
+          </div>
+        ) : null}
+        {jc.created_from_fault_id ? (
+          <Link href={`/faults/${jc.created_from_fault_id}`} className="focus-ring inline-flex min-h-[44px] items-center rounded text-sm font-medium text-brand-ink underline">
+            {t("faultView.seeFault", locale)}
+          </Link>
+        ) : null}
         <FactList>
           {external ? <Fact label={t("jobview.doneBy", locale)} value={who} /> : (
             <Fact label={t("jobcards.workflow.assignedWorker", locale)} value={assignee ?? t("jobcards.workflow.unassigned", locale)} muted={!assignee} />
@@ -439,21 +460,7 @@ export default async function JobCardDetail({ params, searchParams }: {
             ) : null)}
           </div>
         ) : null}
-        {faultMedia.length > 0 ? (
-          <div className="mb-3">
-            <p className="mb-2 text-sm font-medium text-sand-700">{t("jobcards.fromFault", locale)}</p>
-            <div className="flex flex-wrap items-center gap-2">
-              {faultMedia.map((m) => m.kind === "voice" ? (
-                <audio key={m.id} controls preload="none" src={m.url} className="h-10 min-w-0 max-w-[260px]" aria-label={t("faults.playVoiceNote", locale)} />
-              ) : (
-                <a key={m.id} href={m.url} target="_blank" rel="noreferrer" className="focus-ring block h-20 w-20 overflow-hidden rounded-lg border border-sand-200">
-                  <Photo src={m.url} alt={t("jobcards.attachment", locale)} size="thumb" className="h-20 w-20" />
-                </a>
-              ))}
-            </div>
-          </div>
-        ) : null}
-        {docCount === 0 && faultMedia.length === 0 ? <p className="mb-3 text-sm text-sand-500">{t("jobcards.noMedia", locale)}</p> : null}
+        {docCount === 0 ? <p className="mb-3 text-sm text-sand-500">{t("jobcards.noMedia", locale)}</p> : null}
         {canMedia ? (
           <DialogForm trigger={t("jobcards.workflow.addDocument", locale)} title={t("jobcards.workflow.addDocument", locale)} description={machine?.name} triggerVariant="secondary" triggerSize="sm" closeLabel={closeLabel} size="md">
             <JobCardMedia actorId={profile.id} jobCardId={id} farmId={jc.farm_id} locale={locale} allowedKinds={canInvoice ? ["invoice"] : external && canWork ? ["photo", "quote"] : ["photo"]} canRecordAmount={canRecordAmount} />

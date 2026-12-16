@@ -76,10 +76,12 @@ export function isChecklistValueEmpty(
  */
 export function ownCopiesReplaceStarters<T extends { farm_id: string | null; name: string; machine_type: string | null }>(
   templates: T[],
-  farmId: string | null,
+  /** The business whose copies count; "any" for a partner, who works from the businesses' lists
+   *  and saw a starter beside the business's own copy (16 Dec 2026). */
+  farmId: string | null | "any",
 ): T[] {
   if (!farmId) return templates;
   const key = (t: T) => `${t.name.trim().toLocaleLowerCase()}|${t.machine_type ?? ""}`;
-  const own = new Set(templates.filter((t) => t.farm_id === farmId).map(key));
+  const own = new Set(templates.filter((t) => (farmId === "any" ? t.farm_id !== null : t.farm_id === farmId)).map(key));
   return templates.filter((t) => t.farm_id !== null || !own.has(key(t)));
 }

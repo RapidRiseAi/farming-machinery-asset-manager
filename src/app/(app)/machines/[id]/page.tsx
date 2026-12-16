@@ -490,7 +490,7 @@ export default async function MachineDetailPage({
       kind: "fault",
       title: f.description ?? t("machine.evFault", locale),
       sub: `${f.urgency ? t(`urgency.${f.urgency}`, locale) : ""}${f.urgency ? " · " : ""}${t(`faultStatus.${f.status}`, locale)}`,
-      href: `/faults#fault-${f.id}`,
+      href: `/faults/${f.id}`,
       open: f.status !== "resolved",
     });
   for (const w of watchAll)

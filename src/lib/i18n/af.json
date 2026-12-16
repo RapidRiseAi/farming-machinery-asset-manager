@@ -1873,6 +1873,26 @@
     "reportNeedsVehicle": "Daar is nog niks om ’n probleem op aan te meld nie. Voeg eers ’n {{asset}} by, en meld dan probleme daarop van hier af aan.",
     "reportNeedsAssignment": "Jy kan ’n probleem aanmeld op die {{assets}} wat jy bestuur. Vra jou bestuurder om een aan jou toe te ken."
   },
+  "faultView": {
+    "back": "Probleme",
+    "allFaults": "Alle probleme",
+    "vehicle": "Hierdie voertuig",
+    "photos": "Hoe dit lyk",
+    "photoAlt": "Foto van die probleem op {machine}",
+    "noPhoto": "Geen foto is saam met hierdie probleem gestuur nie.",
+    "photoUnavailable": "'n Foto is gestuur, maar dit kan nie nou gewys word nie. Probeer weer oor 'n minuut.",
+    "whatsWrong": "Wat is fout",
+    "noDescription": "Geen beskrywing is gegee nie.",
+    "status": "Status",
+    "reported": "Aangemeld",
+    "urgency": "Hoe dringend",
+    "sorted": "Reggemaak",
+    "source": "Gevind op",
+    "fromChecklist": "'n Kontrolelys",
+    "nextHint": "Maak 'n werkkaart oop wanneer iemand dit gaan regmaak. Die foto en beskrywing gaan saam.",
+    "details": "Besonderhede",
+    "seeFault": "Sien die probleem"
+  },
   "jobcards": {
     "title": "Werkkaarte",
     "new": "Nuwe werkkaart",
@@ -2947,7 +2967,8 @@
     "moreOptions": "Meer opsies",
     "fewerOptions": "Minder opsies",
     "failOpensJob": "As dit misluk, maak ook 'n werkkaart oop (die fout gaan reguit na 'n werk wat 'n bestuurder toewys)",
-    "copyToEdit": "Kopieer om dit te verander"
+    "copyToEdit": "Kopieer om dit te verander",
+    "partnerFillsOnly": "As vennoot vul jy die kontrolelyste in van die besighede vir wie jy werk. Elke besigheid se eienaar of bestuurder skep en verander sy eie kontrolelyste."
   },
   "attachmentKind": {
     "photo": "Foto",
@@ -7294,7 +7315,13 @@
     "connectedBody": "FLEETWISE sal nou {phone} gebruik. Jy kan hierdie venster toemaak.",
     "btnConfirm": "Bevestig",
     "btnReject": "Gooi weg",
-    "btnChoose": "Kies"
+    "btnChoose": "Kies",
+    "listMore": "Wys {from} tot {to}",
+    "listFromTop": "Wys weer 1 tot 9",
+    "pickOrName": "Kies een, of tik die naam.",
+    "orStartOver": "Of tik NEW om oor te begin.",
+    "needsAuthorize": "Vir jou veiligheid het WhatsApp-antwoorde elke 12 uur 'n vinnige OK in FLEETWISE nodig. Tik om toe te laat, en stuur dan weer jou boodskap: {url}",
+    "faultSaved": "Fout aangemeld op {machine}. Sien dit in FLEETWISE: {url}"
   },
   "interaction": {
     "working": "Besig",

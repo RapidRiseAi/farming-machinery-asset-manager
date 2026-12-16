@@ -289,3 +289,10 @@ test("an announcement reads as its title and message, and opens only a page on t
   assert.equal(notificationUrl("announcement", { link: "/" }), "/");
   assert.equal(notificationUrl("announcement", {}), "/whats-new");
 });
+
+test("a fault alert opens that fault's own page (16 Dec 2026), the list without an id", () => {
+  const id = "7a0a6baf-56bf-479a-8fa3-c96b1ae8e056";
+  assert.equal(notificationUrl("fault_reported", { fault_id: id, machine_id: "m" }), `/faults/${id}`);
+  assert.equal(notificationUrl("fault_reported", { machine_id: "m" }), "/faults");
+  assert.equal(notificationUrl("fault_reported", { fault_id: "../admin" }), "/faults");
+});

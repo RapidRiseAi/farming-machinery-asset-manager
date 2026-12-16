@@ -164,6 +164,12 @@ function extractFaultDescription(input: string): string | null {
     .replace(/\s+(?:rap?porteer|aanmeld|meld)\s*$/iu, "")
     .trim();
 
+  // "Report a fault: the car broke down" (how a WhatsApp photo's caption arrives, and how
+  // people write): the label before the colon is not part of the problem. It was saved as
+  // "a fault: The car broke down" on 16 Dec 2026.
+  const labelled = value.match(/^(?:(?:a|an|the|'?n|die)\s+)?(?:problem|fault|issue|breakdown|probleem|fout|onklaarraking)\s*[:\-]\s*(.+)$/iu);
+  if (labelled?.[1]?.trim()) return labelled[1].trim();
+
   // "a problem with Bles, it has a flat tyre": the machine reference ends at the comma
   // and the symptom follows it, often in the other language. Without this the whole tail
   // read as the machine reference and the user was asked "What is the problem?" again.

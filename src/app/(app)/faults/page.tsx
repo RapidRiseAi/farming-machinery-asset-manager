@@ -319,7 +319,8 @@ export default async function FaultsPage({
                       the card's full width (7 Dec 2026): on a phone the badge's column squeezed
                       the description into a strip of two or three words a line. */}
                   <div className="flex items-start justify-between gap-3">
-                    <p className="min-w-0 break-words text-base font-bold text-ink">{nameById[f.machine_id] ?? "-"}</p>
+                    {/* The name opens the fault's own page: the photo large, the details, then the job card. */}
+                    <Link href={`/faults/${f.id}`} className="focus-ring min-w-0 break-words rounded text-base font-bold text-ink hover:underline">{nameById[f.machine_id] ?? "-"}</Link>
                     {f.urgency && !resolved ? <UrgencyStatus value={f.urgency} locale={locale} className="shrink-0" /> : null}
                   </div>
                   <div className="min-w-0">
@@ -405,6 +406,7 @@ export default async function FaultsPage({
                         The job-card action stays visible; per-row actions use the same
                         secondary styling as the rest of the list.
                       */}
+                      <Link href={`/faults/${f.id}`} className={buttonVariants({ variant: "ghost", size: "sm" })}>{t("faultView.details", locale)}</Link>
                       {canJob && !f.job_card_id && !requestByFault.has(f.id) ? (
                         <NewJobCard
                           triggerVariant="secondary" triggerSize="sm"
@@ -510,7 +512,7 @@ export default async function FaultsPage({
               <li key={f.id} id={`fault-${f.id}`} className="scroll-mt-24 py-3 first:pt-0">
                 <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-1">
                   <div className="min-w-0">
-                    <p className="font-semibold text-sand-900">{nameById[f.machine_id] ?? "-"}</p>
+                    <Link href={`/faults/${f.id}`} className="focus-ring rounded font-semibold text-sand-900 hover:underline">{nameById[f.machine_id] ?? "-"}</Link>
                     {f.description ? <p className="mt-0.5 break-words text-sm text-sand-700">{f.description}</p> : null}
                     <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-sand-500">
                       <FaultStatus value={f.status} locale={locale} />

@@ -54,7 +54,7 @@ export function buildAttention(d: DashData, locale: Lang, finesAllowed: boolean)
       detail: capitalise((f.description ?? "").trim()) || t(`urgency.${f.urgency ?? "can_work"}`, locale),
       meta: t("dashboard.reportedOn", locale).replace("{when}", relativeDate(f.created_at, locale, now)),
       status: { kind: "urgency", value: f.urgency ?? "can_work" },
-      ctaLabel: t("faults.makeJobCard", locale), ctaHref: `/faults#fault-${f.id}`,
+      ctaLabel: t("faults.makeJobCard", locale), ctaHref: `/faults/${f.id}`,
     });
   }
   for (const l of d.service) {
