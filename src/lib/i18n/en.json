@@ -2203,7 +2203,8 @@
       "add_job_line": "Job-card entry",
       "complete_job": "Job completion",
       "log_fuel": "Diesel draw",
-      "submit_checklist": "Checklist"
+      "submit_checklist": "Checklist",
+      "form": "Saved form"
     },
     "online": "Online",
     "offline": "Offline",
@@ -2229,7 +2230,11 @@
       "review": "Not saved yet: it needs a person to look at it (it was changed after it was first sent). It is kept here.",
       "conflict": "Saved, but it disagrees with a newer record (for example a later reading). Check the {{asset}} and correct it there if needed."
     },
-    "snapshot": "You are offline. This is the copy of this screen kept on your phone, as it was at {time}. It updates by itself when you are back online."
+    "snapshot": "You are offline. This is the copy of this screen kept on your phone, as it was at {time}. It updates by itself when you are back online.",
+    "formKept": "Saved on this phone. It sends itself as soon as you have signal; nothing more to do.",
+    "form_changed": "This form changed in an update since it was saved. Open the screen again and enter it once more.",
+    "form_failed": "FLEETWISE could not save this. Check the record on its screen, then enter it again if it is missing.",
+    "form_page_gone": "The screen this was entered on no longer exists (it may have been removed). Check the record, then remove this copy."
   },
   "meterSource": {
     "app": "In-app",

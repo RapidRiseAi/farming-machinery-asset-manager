@@ -7650,3 +7650,15 @@ The founder tested the 12 to 15 December release and sent four screenshots.
   offline check (Chrome, network cut, as Rivierplaas's owner): 30 detail screens kept within the
   check's window; the Besproeiingspomp 1 vehicle and the Hilux job card opened with no network,
   fully started, with the offline note. Next: phase 2, saving every form offline.
+- **Offline-first, phase 2: every save works offline.** `lib/offline/forms.ts` wraps the page's
+  fetch: a server action that cannot be sent is kept on the phone as React encoded it, under the
+  action's stable name (file and export, from the build's `server-reference-manifest.json`, served
+  by `/api/offline/actions`), and the page gets an empty action answer so the form settles and
+  its dialog closes; with signal the sync loop sends it again under the current build's id for that
+  name. Measured in Chrome (local build, network cut): "Choose your start page" was kept
+  ("src/app/(app)/account/actions.ts#setStartPage"), the dialog closed, "Saved on this phone"
+  showed, "Offline · 1" in the header; back online it sent itself and the start page became
+  /machines. Two dead ends on the way: React writes the `$ACTION_ID_` field only for a form the
+  SERVER drew (dialog forms have none, and the client's action function hides its id), and an
+  empty 200 makes the router throw "An unexpected response was received from the server" (the
+  answer must be `text/x-component`, `0:{"a":"$undefined","f":[]}`).

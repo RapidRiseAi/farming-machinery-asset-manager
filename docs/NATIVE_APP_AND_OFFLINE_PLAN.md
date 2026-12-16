@@ -179,11 +179,15 @@ saving, office work included. Built in phases, each released when it works:
    screen shown from the phone says so, with when it was saved (`OfflineSnapshot`). A copy older
    than 14 days is not shown offline (a lost phone kept away from signal); the sign-in page wipes
    the copies (a phone reported stolen lands there at its next signal).
-2. **Save everything offline.** Every form keeps what was entered on the phone and sends it when
-   signal returns: a stable name per server action (`OFFLINE_ACTIONS`, never the per-build action
-   id), the form's fields and files in the IndexedDB queue, replayed through one route that calls
-   the same action as the person (`runOnce` request ids make a replay that already landed a no-op);
-   a refusal goes to `/queue` for review, never silently away.
+2. **Save everything offline (released 16 Dec).** `lib/offline/forms.ts` wraps the page's fetch: a
+   server action request ("Next-Action" header) that cannot be sent is kept in the IndexedDB queue
+   exactly as React encoded it, under the action's stable name from the build manifest
+   (`/api/offline/actions`: "src/app/(app)/account/actions.ts#setStartPage", never the per-build
+   id), and the page is answered with an empty action result (`KEPT_ANSWER`), so the form settles
+   and its dialog closes. The sync loop posts it again as a fetch action with the CURRENT id for that
+   name; a `?error=` redirect, a returned `{ error }` or a failure is kept on `/queue` in words. A
+   first design read the action id from a `$ACTION_ID_` field, which React writes only when the
+   SERVER renders the form: forms in dialogs (most of them) have none.
 3. **See your own offline entries** on the screens before they have synced (a "waiting to send"
    layer over the kept copy).
 4. **Office work offline**: quotes, invoices, payments, accounting. Numbers are given when a
