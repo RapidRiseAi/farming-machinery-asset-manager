@@ -7679,3 +7679,9 @@ The founder tested the 12 to 15 December release and sent four screenshots.
   `/api/chat/delivered`), two GREEN ticks read (`tick.read` #7be3a3, 5.4:1 on the green bubble).
   `staff_chat.sql` asserts not delivered before, delivered up to the newest after, and no change on
   a second call; it fails without the migration.
+- **Released `73c546ca`** (CI `49904430916`; `20261216160000` applied; Vercel Ready). Found on apply:
+  re-making `chat_room` replaced its note, which was the 20261216100000 probe, so the verifier
+  called that migration missing (a later `--apply` would have re-run it and dropped delivered
+  ticks). Production was right (delivered column, function and `chat_room` all present); the probe
+  now accepts either id. Rule kept: a migration that re-makes a function another migration's probe
+  names by its note must keep that probe true.
