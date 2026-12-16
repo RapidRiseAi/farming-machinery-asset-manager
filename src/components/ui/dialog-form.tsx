@@ -44,6 +44,7 @@ import { useFormStatus } from "react-dom";
 import { Overlay } from "./dialog";
 import { Button, type ButtonSize, type ButtonVariant } from "./button";
 import { menuItemClass } from "./menu-item";
+import { ActionTileBody, actionTileClass } from "./action-tile";
 import { Disclosure } from "./disclosure";
 import { CloseIcon } from "./icons";
 import { cn } from "./cn";
@@ -140,8 +141,10 @@ export type DialogFormProps = {
    * `triggerClassName` cannot fix it: `cn` does not de-duplicate, so button padding
    * and menu-row padding would both land.
    */
-  triggerLook?: "button" | "menuItem";
+  triggerLook?: "button" | "menuItem" | "tile";
   triggerTone?: "default" | "danger";
+  /** For a `tile`: one short line under the label saying what it records. */
+  triggerHint?: ReactNode;
   /**
    * Open on arrival. For a server-rendered page that should land with the dialog up,
    * e.g. step two after a GET step, or a "record one" link carrying `?new=1`. Read
@@ -171,6 +174,7 @@ export function DialogForm({
   size = "lg",
   triggerLook = "button",
   triggerTone = "default",
+  triggerHint,
   defaultOpen = false,
   children,
 }: DialogFormProps) {
@@ -234,7 +238,19 @@ export function DialogForm({
 
   return (
     <>
-      {triggerLook === "menuItem" ? (
+      {triggerLook === "tile" ? (
+        <button
+          ref={triggerRef}
+          type="button"
+          aria-label={triggerLabel}
+          aria-haspopup="dialog"
+          data-retry-key={retryBase}
+          onClick={openDialog}
+          className={actionTileClass(triggerVariant === "primary", triggerClassName)}
+        >
+          <ActionTileBody icon={triggerIcon} label={trigger} hint={triggerHint} primary={triggerVariant === "primary"} />
+        </button>
+      ) : triggerLook === "menuItem" ? (
         <button
           ref={triggerRef}
           type="button"

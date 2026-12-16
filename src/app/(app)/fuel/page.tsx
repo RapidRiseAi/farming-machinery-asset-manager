@@ -38,7 +38,9 @@ import { Flash } from "@/components/ui/flash";
 import { GetStarted } from "@/components/ui/empty-state";
 import { Fact, FactList } from "@/components/ui/facts";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
-import { FuelIcon, PlusIcon } from "@/components/ui/icons";
+import { FuelIcon, InTrayIcon, OutTrayIcon, PlusIcon, RulerIcon, SwapIcon } from "@/components/ui/icons";
+import { cn } from "@/components/ui/cn";
+import type { ReactNode } from "react";
 import { DialogActions, DialogFields, DialogForm, DialogSection } from "@/components/ui/dialog-form";
 import { meterReading, num, shortDate, todayLocal } from "@/lib/format";
 import { RequestIdInput } from "@/components/ui/request-id-input";
@@ -286,6 +288,37 @@ export default async function FuelPage({
   const draweeLabel = (i: Issue) =>
     (i.by_user ? opName.get(i.by_user) : null) ?? i.driver_name ?? "";
 
+  // == Recent activity: deliveries, draws and moves as one statement, newest first ==
+  type Activity = {
+    key: string; date: string; kind: "in" | "out" | "move"; litres: number; title: string;
+    detail: string[]; money: ReactNode; flagged: boolean; transfer: string | null;
+  };
+  const activity: Activity[] = [
+    ...deliveries.slice(0, 20).map((d): Activity => ({
+      key: `d-${d.id}`, date: d.date, kind: "in", litres: d.litres ?? 0,
+      title: t("fuel.activityInto", locale).replace("{tank}", tankName.get(d.tank_id) ?? t("fuel.tank", locale)),
+      detail: [d.supplier ?? "", d.invoice_no ?? ""],
+      money: costsVisible && d.price_per_l_cents != null
+        ? <span className="text-xs tabular-nums text-ink-muted">{rands(Math.round((d.litres ?? 0) * d.price_per_l_cents))}</span> : null,
+      flagged: false, transfer: null,
+    })),
+    ...issues.slice(0, 20).map((i): Activity => ({
+      key: `i-${i.id}`, date: i.date, kind: "out", litres: i.litres ?? 0,
+      title: i.machine_id ? (machineName.get(i.machine_id) ?? t("fines.unknownVehicle", locale)) : t("fuel.farmLevel", locale),
+      detail: [i.activity ? activityLabel(i.activity, locale) : "", draweeLabel(i), tanks.length > 1 ? (tankName.get(i.tank_id) ?? "") : ""],
+      money: costsVisible && i.cost_cents != null ? <FuelCost cents={i.cost_cents} estimated={i.cost_estimated} locale={locale} /> : null,
+      flagged: !!i.anomaly_notified_at, transfer: null,
+    })),
+    ...transfers.slice(0, 20).map((mv): Activity => ({
+      key: `t-${mv.id}`, date: mv.date, kind: "move", litres: Number(mv.litres),
+      title: t("fuel.moveLine", locale)
+        .replace("{litres}", litres(Number(mv.litres)))
+        .replace("{from}", tankName.get(mv.from_tank_id) ?? "-")
+        .replace("{to}", tankName.get(mv.to_tank_id) ?? "-"),
+      detail: [mv.note ?? ""], money: null, flagged: false, transfer: mv.id,
+    })),
+  ].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 15);
+
   /** One tank needs no choosing: say which it is and post it hidden. */
   const tankField = (id: string, defaultValue: string) =>
     tanks.length === 1 ? (
@@ -345,7 +378,9 @@ export default async function FuelPage({
   const drawDialog = tanks.length > 0 && canDraw ? (
           <DialogForm
             trigger={t("fuel.logDraw", locale)}
-            triggerIcon={<PlusIcon />}
+            triggerLook="tile"
+            triggerIcon={<OutTrayIcon />}
+            triggerHint={t("fuel.tileOutHint", locale)}
             title={t("fuel.logDraw", locale)}
             description={t("fuel.logDrawDesc", locale)}
             closeLabel={closeLabel}
@@ -409,6 +444,9 @@ export default async function FuelPage({
           <DialogForm
             trigger={t("fuel.logFill", locale)}
             triggerVariant="secondary"
+            triggerLook="tile"
+            triggerIcon={<InTrayIcon />}
+            triggerHint={t("fuel.tileInHint", locale)}
             title={t("fuel.logFill", locale)}
             description={t("fuel.logFillDesc", locale)}
             closeLabel={closeLabel}
@@ -444,6 +482,9 @@ export default async function FuelPage({
                   <DialogForm
                     trigger={t("fuel.addDip", locale)}
                     triggerVariant="secondary"
+                    triggerLook="tile"
+                    triggerIcon={<RulerIcon />}
+                    triggerHint={t("fuel.tileDipHint", locale)}
                     title={t("fuel.addDip", locale)}
                     description={t("fuel.dipHint", locale)}
                     closeLabel={closeLabel}
@@ -472,6 +513,9 @@ export default async function FuelPage({
                   <DialogForm
                     trigger={t("fuel.moveDiesel", locale)}
                     triggerVariant="secondary"
+                    triggerLook="tile"
+                    triggerIcon={<SwapIcon />}
+                    triggerHint={t("fuel.tileMoveHint", locale)}
                     title={t("fuel.moveDiesel", locale)}
                     description={t("fuel.moveHint", locale)}
                     closeLabel={closeLabel}
@@ -518,6 +562,7 @@ export default async function FuelPage({
 
       {tanks.length > 0 ? (
         <ActionBar
+          tiles
           primary={drawDialog ?? fillDialog}
           record={[drawDialog ? fillDialog : null, moveDialog, dipDialog]}
           setup={[addTankDialog(false)]}
@@ -581,28 +626,32 @@ export default async function FuelPage({
                 }
 
                 return (
-                  <Card key={tk.id}>
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <CardTitle>{tk.name}</CardTitle>
+                  <Card key={tk.id} className="flex flex-col gap-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-tint text-lg text-brand-ink"><FuelIcon /></span>
+                        <div className="min-w-0">
+                          <p className="truncate text-base font-semibold text-ink">{tk.name}</p>
+                          <p className="text-xs text-ink-muted">{t("fuel.balance", locale)}</p>
+                        </div>
+                      </div>
                       {low ? (
                         <StatusBadge tone="warning" shape="triangle" label={t("fuel.runningLow", locale)} />
                       ) : null}
                     </div>
-                    <p className="mt-3 text-sm font-medium text-sand-700">
-                      {t("fuel.balance", locale)}
-                    </p>
-                    <p className="mt-1 text-3xl font-bold tracking-tight tabular-nums text-sand-900">
-                      {litres(bal)}
-                    </p>
+                    <div className="flex items-end justify-between gap-3">
+                      <p className="text-4xl font-bold tracking-tight tabular-nums text-ink">{litres(bal)}</p>
+                      {pct != null ? <p className={cn("pb-1 text-base font-semibold tabular-nums", low ? "text-status-due" : "text-ink-muted")}>{pct}%</p> : null}
+                    </div>
                     {cap && pct != null ? (
-                      <div className="mt-3">
-                        <div className="h-2 overflow-hidden rounded-full bg-sand-100" aria-hidden>
+                      <div>
+                        <div className="h-3 overflow-hidden rounded-full bg-surface-sunken" aria-hidden>
                           <div
-                            className={`h-2 rounded-full ${low ? "bg-status-due" : "bg-brand-500"}`}
+                            className={`h-3 rounded-full ${low ? "bg-status-due" : "bg-brand-500"}`}
                             style={{ width: `${Math.min(100, pct)}%` }}
                           />
                         </div>
-                        <p className="mt-1 text-xs tabular-nums text-sand-600">
+                        <p className="mt-1.5 text-xs tabular-nums text-ink-muted">
                           {t("fuel.ofCapacity", locale)
                             .replace("{n}", num(Math.max(0, bal), 0))
                             .replace("{cap}", num(cap, 0))
@@ -610,68 +659,32 @@ export default async function FuelPage({
                         </p>
                       </div>
                     ) : null}
-                    <FactList className="mt-3 border-t border-sand-100">
-                      <Fact label={t("fuel.delivered", locale)} value={<span className="tabular-nums">{litres(delivered)}</span>} />
-                      <Fact label={t("fuel.issued", locale)} value={<span className="tabular-nums">{litres(issued)}</span>} />
+                    <dl className="grid grid-cols-2 gap-x-3 gap-y-2 border-t border-edge-soft pt-3 sm:grid-cols-3">
+                      <div>
+                        <dt className="text-xs text-ink-muted">{t("fuel.delivered", locale)}</dt>
+                        <dd className="text-sm font-semibold tabular-nums text-ink">{litres(delivered)}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs text-ink-muted">{t("fuel.issued", locale)}</dt>
+                        <dd className="text-sm font-semibold tabular-nums text-ink">{litres(issued)}</dd>
+                      </div>
                       {dippedOn && dipFact ? (
-                        <Fact
-                          label={t("fuel.dipOn", locale).replace("{date}", shortDate(dippedOn, locale))}
-                          value={<span className="tabular-nums">{dipFact.value}</span>}
-                          hint={
-                            dipFact.short ? (
-                              <StatusBadge tone="danger" shape="square" label={dipFact.variance} wrap className="mt-1" />
-                            ) : (
-                              dipFact.variance
-                            )
-                          }
-                        />
+                        <div className="col-span-2 sm:col-span-1">
+                          <dt className="text-xs text-ink-muted">{t("fuel.dipOn", locale).replace("{date}", shortDate(dippedOn, locale))}</dt>
+                          <dd className="text-sm font-semibold tabular-nums text-ink">{dipFact.value}</dd>
+                          {dipFact.short ? (
+                            <StatusBadge tone="danger" shape="square" label={dipFact.variance} wrap className="mt-1" />
+                          ) : (
+                            <p className="text-xs text-ink-muted">{dipFact.variance}</p>
+                          )}
+                        </div>
                       ) : null}
-                    </FactList>
+                    </dl>
                   </Card>
                 );
               })}
             </div>
             <p className="text-xs text-sand-500">{t("fuel.balanceHint", locale)}</p>
-            {transfers.length ? (
-              <Card data-fuel-transfers="">
-                <CardHeader><CardTitle>{t("fuel.movesTitle", locale)}</CardTitle></CardHeader>
-                <ul className="divide-y divide-sand-100">
-                  {transfers.map((mv) => {
-                    const line = t("fuel.moveLine", locale)
-                      .replace("{litres}", litres(Number(mv.litres)))
-                      .replace("{from}", tankName.get(mv.from_tank_id) ?? "-")
-                      .replace("{to}", tankName.get(mv.to_tank_id) ?? "-");
-                    return (
-                      <li key={mv.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                        <div className="min-w-0">
-                          <p className="font-medium text-ink">{line}</p>
-                          <p className="text-xs text-ink-muted">
-                            {shortDate(mv.date, locale)}{mv.note ? ` · ${mv.note}` : ""}
-                          </p>
-                        </div>
-                        {canManage ? (
-                          <ActionMenu title={line} label={t("common.actions", locale)} closeLabel={closeLabel} trigger={t("common.actions", locale)}>
-                            <ConfirmDialog
-                              action={deleteFuelTransfer}
-                              triggerLook="menuItem"
-                              triggerLabel={t("fuel.moveUndo", locale)}
-                              title={t("fuel.moveUndo", locale)}
-                              intro={line}
-                              consequences={[t("fuel.moveUndoEffect", locale)]}
-                              confirmLabel={t("fuel.moveUndoYes", locale)}
-                              cancelLabel={t("confirm.keepIt", locale)}
-                              closeLabel={closeLabel}
-                            >
-                              <input type="hidden" name="id" value={mv.id} />
-                            </ConfirmDialog>
-                          </ActionMenu>
-                        ) : null}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </Card>
-            ) : null}
           </section>
 
           {/* == This month ===================================================== */}
@@ -689,6 +702,89 @@ export default async function FuelPage({
               <Stat label={t("fuel.monthOut", locale)} value={litres(monthOut)} valueClassName="text-xl sm:text-3xl" />
             </StatGrid>
           )}
+
+          {/* Flagged draws: only when there are any (a card saying "none" on every visit was clutter). */}
+          {anomalies.length > 0 ? (
+            <Card className="border-l-4 border-l-status-overdue">
+              <CardHeader><CardTitle>{t("fuel.anomalies", locale)}</CardTitle></CardHeader>
+              <p className="-mt-2 mb-2 text-sm text-ink-muted">{t("fuel.anomalyHint", locale)}</p>
+              <ul className="flex flex-col divide-y divide-edge-soft text-sm">
+                {anomalies.map((i) => (
+                  <li key={i.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
+                    <span className="min-w-0">
+                      <Link href={`/machines/${i.machine_id}`} className="focus-ring rounded font-medium text-brand-ink hover:underline">{machineName.get(i.machine_id ?? "") ?? t("fines.unknownVehicle", locale)}</Link>
+                      <span className="ml-2 tabular-nums text-ink-muted">
+                        {i.meter_reading != null
+                          ? t("fuel.litresAt", locale)
+                              .replace("{litres}", litres(i.litres))
+                              .replace("{reading}", meterReading(i.meter_reading, machineMeter.get(i.machine_id ?? ""), locale))
+                          : litres(i.litres)}
+                      </span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-2">
+                      <span className="text-xs tabular-nums text-ink-muted">{shortDate(i.date, locale)}</span>
+                      <StatusBadge tone="danger" shape="triangle" label={t("fuel.flagged", locale)} />
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ) : null}
+
+          {/* == Recent activity, as a statement ==================================
+              Every litre that moved, newest first, in one list: in (a delivery), out (a draw),
+              moved (between tanks). Three cards of the same kind of row became one, each row
+              with an icon for its kind and the litres signed, as a bank statement shows money. */}
+          <Card data-fuel-activity="">
+            <CardHeader><CardTitle>{t("fuel.activityTitle", locale)}</CardTitle></CardHeader>
+            {activity.length === 0 ? (
+              <p className="text-sm text-ink-muted">{t("fuel.activityNone", locale)}</p>
+            ) : (
+              <ul className="flex flex-col divide-y divide-edge-soft">
+                {activity.map((a) => (
+                  <li key={a.key} className="flex items-center gap-3 py-2.5">
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "grid size-9 shrink-0 place-items-center rounded-full text-base",
+                        a.kind === "in" ? "bg-brand-tint text-brand-ink" : a.kind === "out" ? "bg-accent-tint text-accent-ink" : "bg-surface-sunken text-ink-muted",
+                      )}
+                    >
+                      {a.kind === "in" ? <InTrayIcon /> : a.kind === "out" ? <OutTrayIcon /> : <SwapIcon />}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium text-ink">{a.title}</p>
+                      <p className="truncate text-xs text-ink-muted">{[shortDate(a.date, locale), ...a.detail].filter(Boolean).join(" · ")}</p>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-0.5 text-right">
+                      <span className={cn("text-sm font-semibold tabular-nums", a.kind === "in" ? "text-brand-ink" : "text-ink")}>
+                        {a.kind === "in" ? "+" : a.kind === "out" ? "−" : ""}{litres(a.litres)}
+                      </span>
+                      {a.money}
+                      {a.flagged ? <StatusBadge tone="danger" shape="triangle" label={t("fuel.flagged", locale)} /> : null}
+                    </div>
+                    {a.transfer && canManage ? (
+                      <ActionMenu title={a.title} label={t("common.actions", locale)} closeLabel={closeLabel} trigger={t("common.actions", locale)}>
+                        <ConfirmDialog
+                          action={deleteFuelTransfer}
+                          triggerLook="menuItem"
+                          triggerLabel={t("fuel.moveUndo", locale)}
+                          title={t("fuel.moveUndo", locale)}
+                          intro={a.title}
+                          consequences={[t("fuel.moveUndoEffect", locale)]}
+                          confirmLabel={t("fuel.moveUndoYes", locale)}
+                          cancelLabel={t("confirm.keepIt", locale)}
+                          closeLabel={closeLabel}
+                        >
+                          <input type="hidden" name="id" value={a.transfer} />
+                        </ConfirmDialog>
+                      </ActionMenu>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
 
           {/* Consumption per machine */}
           <Card>
@@ -735,82 +831,6 @@ export default async function FuelPage({
             )}
           </Card>
 
-          {/* Anomalies */}
-          <Card>
-            <CardHeader><CardTitle>{t("fuel.anomalies", locale)}</CardTitle></CardHeader>
-            <p className="-mt-2 mb-2 text-sm text-sand-500">{t("fuel.anomalyHint", locale)}</p>
-            {anomalies.length === 0 ? (
-              <p className="text-sm text-sand-500">{t("fuel.noAnomalies", locale)}</p>
-            ) : (
-              <ul className="flex flex-col divide-y divide-sand-100 text-sm">
-                {anomalies.map((i) => (
-                  <li key={i.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
-                    <span className="min-w-0">
-                      <Link href={`/machines/${i.machine_id}`} className="focus-ring rounded font-medium text-brand-ink hover:underline">{machineName.get(i.machine_id ?? "") ?? t("fines.unknownVehicle", locale)}</Link>
-                      <span className="ml-2 tabular-nums text-sand-500">
-                        {i.meter_reading != null
-                          ? t("fuel.litresAt", locale)
-                              .replace("{litres}", litres(i.litres))
-                              .replace("{reading}", meterReading(i.meter_reading, machineMeter.get(i.machine_id ?? ""), locale))
-                          : litres(i.litres)}
-                      </span>
-                    </span>
-                    <span className="flex shrink-0 items-center gap-2">
-                      <span className="text-xs tabular-nums text-sand-500">{shortDate(i.date, locale)}</span>
-                      <StatusBadge tone="danger" shape="triangle" label={t("fuel.flagged", locale)} />
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-
-          {/* Recent deliveries + draws */}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <Card>
-              <CardHeader><CardTitle>{t("fuel.deliveries", locale)}</CardTitle></CardHeader>
-              {deliveries.length === 0 ? (
-                <p className="text-sm text-sand-500">{t("fuel.noDeliveries", locale)}</p>
-              ) : (
-                <ul className="flex flex-col divide-y divide-sand-100 text-sm">
-                  {deliveries.slice(0, 12).map((d) => (
-                    <li key={d.id} className="flex flex-col gap-0.5 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:py-1.5">
-                      <span className="min-w-0 sm:truncate">
-                        <span className="font-medium tabular-nums text-sand-800">{litres(d.litres)}</span>
-                        <span className="text-sand-500"> · {tankName.get(d.tank_id) ?? t("fuel.tank", locale)}{d.supplier ? ` · ${d.supplier}` : ""}</span>
-                      </span>
-                      <span className="flex shrink-0 flex-wrap items-center gap-2 text-xs text-sand-500">
-                        {costsVisible && d.price_per_l_cents != null ? <span className="tabular-nums">{rands(Math.round((d.litres ?? 0) * d.price_per_l_cents))}</span> : null}
-                        <span className="tabular-nums">{shortDate(d.date, locale)}</span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-            <Card>
-              <CardHeader><CardTitle>{t("fuel.draws", locale)}</CardTitle></CardHeader>
-              {issues.length === 0 ? (
-                <p className="text-sm text-sand-500">{t("fuel.noDraws", locale)}</p>
-              ) : (
-                <ul className="flex flex-col divide-y divide-sand-100 text-sm">
-                  {issues.slice(0, 12).map((i) => (
-                    <li key={i.id} className="flex flex-col gap-0.5 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:py-1.5">
-                      <span className="min-w-0 sm:truncate">
-                        <span className="font-medium tabular-nums text-sand-800">{litres(i.litres)}</span>
-                        <span className="text-sand-500"> · {i.machine_id ? (machineName.get(i.machine_id) ?? t("fines.unknownVehicle", locale)) : t("fuel.farmLevel", locale)}{i.activity ? ` · ${activityLabel(i.activity, locale)}` : ""}{draweeLabel(i) ? ` · ${draweeLabel(i)}` : ""}</span>
-                      </span>
-                      <span className="flex shrink-0 flex-wrap items-center gap-2 text-xs text-sand-500">
-                        {costsVisible && i.cost_cents != null ? <FuelCost cents={i.cost_cents} estimated={i.cost_estimated} locale={locale} /> : null}
-                        {i.anomaly_notified_at ? <StatusBadge tone="danger" shape="triangle" label={t("fuel.flagged", locale)} /> : null}
-                        <span className="tabular-nums">{shortDate(i.date, locale)}</span>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-          </div>
         </>
       )}
     </PageContainer>

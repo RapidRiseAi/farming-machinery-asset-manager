@@ -6,7 +6,7 @@ import { CHAT_BODY, type Draft, type ChatRoom } from "@/lib/chat/protocol";
 import { LIMITS, VOICE_NOTE_MAX_BYTES, VOICE_NOTE_MAX_MS, mediaClassOf } from "@/lib/limits";
 import { stableRequestId, uploadFile } from "@/lib/upload/client";
 import { preferredMimeType } from "@/components/assistant/offline-voice";
-import { CloseIcon, MicIcon, PaperclipIcon, SendIcon, Spinner } from "@/components/ui/icons";
+import { CameraIcon, MicIcon, PaperclipIcon, SendIcon, Spinner, TrashIcon } from "@/components/ui/icons";
 import { ReportPending } from "@/components/ui/pending-guard";
 import { chatRequest, TaskState, useChatTask } from "./shared";
 
@@ -24,6 +24,7 @@ export function MessageBar({ room, user, locale, draft, setDraft, onSent }: {
   const task = useChatTask();
   const box = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const cameraInput = useRef<HTMLInputElement>(null);
   const recorder = useRef<MediaRecorder | null>(null);
   const stream = useRef<MediaStream | null>(null);
   const chunks = useRef<Blob[]>([]);
@@ -120,60 +121,73 @@ export function MessageBar({ room, user, locale, draft, setDraft, onSent }: {
     if (recorder.current?.state === "recording") recorder.current.stop();
   };
 
-  const round = "focus-ring grid size-12 shrink-0 place-items-center rounded-full transition sm:size-10";
+  // WhatsApp's bar (16 Dec 2026): the words in a rounded pill with the paperclip and camera inside
+  // it on the right, and one round green button beside the pill: the microphone, or Send once
+  // something is typed. Recording fills the pill with the timer and a bin to throw it away.
+  const icon = "focus-ring grid size-11 shrink-0 place-items-center rounded-full text-xl text-ink-muted transition-colors hover:text-ink disabled:opacity-50";
+  const big = "focus-ring grid size-12 shrink-0 place-items-center rounded-full bg-brand-600 text-white shadow-btn transition-colors hover:bg-brand-700 disabled:bg-brand-600/40";
   return (
     <div className="sticky bottom-[calc(var(--tabbar-h)+var(--safe-bottom)+0.75rem)] z-20 lg:bottom-4" data-chat-bar="">
       <ReportPending pending={recording || task.busy} />
-      <div className="flex items-end gap-1.5 rounded-3xl border border-edge-soft bg-surface p-1.5 shadow-pop focus-within:border-brand-ink/50">
+      <div className="flex items-end gap-2">
+        <div className="flex min-h-[48px] min-w-0 flex-1 items-end rounded-[24px] border border-edge-soft bg-surface pl-1 pr-1 shadow-pop focus-within:border-brand-ink/40">
+          {recording ? (
+            <>
+              <button type="button" onClick={() => stopRecording(false)} aria-label={t("chat.cancelVoice", locale)} className={icon}>
+                <TrashIcon />
+              </button>
+              <p role="status" className="flex min-h-[48px] flex-1 items-center gap-2 px-2 text-base text-ink">
+                <span className="size-2.5 animate-pulse rounded-full bg-status-overdue" aria-hidden />
+                {t("chat.recordingBar", locale).replace("{time}", `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`)}
+              </p>
+            </>
+          ) : (
+            <>
+              <textarea ref={box} rows={1} value={draft.body} maxLength={CHAT_BODY} aria-label={t("chat.write", locale)} placeholder={t("chat.write", locale)}
+                onChange={(e) => setDraft({ ...draft, body: e.target.value })}
+                onKeyDown={(e) => {
+                  // Enter sends where there is a keyboard and a mouse; on a phone Enter is a new line.
+                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia("(pointer: fine)").matches) {
+                    e.preventDefault();
+                    sendText();
+                  }
+                }}
+                className="max-h-40 min-h-[46px] min-w-0 flex-1 resize-none bg-transparent px-3 py-3 text-base text-ink placeholder:text-ink-subtle focus:outline-none focus-visible:outline-none" />
+              <button type="button" onClick={() => fileInput.current?.click()} disabled={task.busy} aria-label={t("chat.attachFile", locale)} className={icon}>
+                <PaperclipIcon />
+              </button>
+              {empty ? (
+                <button type="button" onClick={() => cameraInput.current?.click()} disabled={task.busy} aria-label={t("chat.takePhoto", locale)} className={icon}>
+                  <CameraIcon />
+                </button>
+              ) : null}
+              <input ref={fileInput} type="file" accept="image/*,application/pdf" className="sr-only" tabIndex={-1} aria-hidden
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (file) void sendFile(file, "file");
+                }} />
+              <input ref={cameraInput} type="file" accept="image/*" capture="environment" className="sr-only" tabIndex={-1} aria-hidden
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (file) void sendFile(file, "file");
+                }} />
+            </>
+          )}
+        </div>
         {recording ? (
-          <>
-            <button type="button" onClick={() => stopRecording(false)} aria-label={t("chat.cancelVoice", locale)}
-              className={`${round} text-ink-muted hover:bg-sand-100`}>
-              <CloseIcon className="text-xl" />
-            </button>
-            <p role="status" className="flex min-h-[48px] flex-1 items-center gap-2 px-2 text-base text-ink sm:min-h-[40px]">
-              <span className="size-2.5 animate-pulse rounded-full bg-status-overdue" aria-hidden />
-              {t("chat.recordingBar", locale).replace("{time}", `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`)}
-            </p>
-            <button type="button" onClick={() => stopRecording(true)} aria-label={t("chat.sendVoice", locale)}
-              className={`${round} bg-brand-600 text-white shadow-btn hover:bg-brand-700`}>
-              <SendIcon className="text-lg" />
-            </button>
-          </>
+          <button type="button" onClick={() => stopRecording(true)} aria-label={t("chat.sendVoice", locale)} className={big}>
+            <SendIcon className="text-lg" />
+          </button>
+        ) : empty ? (
+          <button type="button" onClick={() => void startRecording()} disabled={task.busy} aria-label={t("chat.recordVoice", locale)} className={big}>
+            {task.busy ? <Spinner /> : <MicIcon className="text-xl" />}
+          </button>
         ) : (
-          <>
-            <button type="button" onClick={() => fileInput.current?.click()} disabled={task.busy} aria-label={t("chat.attachFile", locale)}
-              className={`${round} text-ink-muted hover:bg-sand-100 disabled:opacity-50`}>
-              <PaperclipIcon className="text-xl" />
-            </button>
-            <input ref={fileInput} type="file" accept="image/*,application/pdf" className="sr-only" tabIndex={-1} aria-hidden
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                e.target.value = "";
-                if (file) void sendFile(file, "file");
-              }} />
-            <textarea ref={box} rows={1} value={draft.body} maxLength={CHAT_BODY} aria-label={t("chat.write", locale)} placeholder={t("chat.write", locale)}
-              onChange={(e) => setDraft({ ...draft, body: e.target.value })}
-              onKeyDown={(e) => {
-                // Enter sends where there is a keyboard and a mouse; on a phone Enter is a new line.
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia("(pointer: fine)").matches) {
-                  e.preventDefault();
-                  sendText();
-                }
-              }}
-              className="max-h-40 min-h-[48px] flex-1 resize-none bg-transparent px-2 py-3 text-base text-ink placeholder:text-ink-subtle focus:outline-none focus-visible:outline-none sm:min-h-[40px] sm:py-2" />
-            {empty ? (
-              <button type="button" onClick={() => void startRecording()} disabled={task.busy} aria-label={t("chat.recordVoice", locale)}
-                className={`${round} bg-brand-600 text-white shadow-btn hover:bg-brand-700 disabled:bg-brand-600/40`}>
-                {task.busy ? <Spinner /> : <MicIcon className="text-lg" />}
-              </button>
-            ) : (
-              <button type="button" onClick={sendText} disabled={task.busy} aria-label={t("chat.send", locale)}
-                className={`${round} bg-brand-600 text-white shadow-btn hover:bg-brand-700 disabled:bg-brand-600/40`}>
-                {task.busy ? <Spinner /> : <SendIcon className="text-lg" />}
-              </button>
-            )}
-          </>
+          <button type="button" onClick={sendText} disabled={task.busy} aria-label={t("chat.send", locale)} className={big}>
+            {task.busy ? <Spinner /> : <SendIcon className="text-lg" />}
+          </button>
         )}
       </div>
       {micFailed ? <p role="alert" className="mt-1 px-3 text-sm text-status-overdue">{t("chat.recordFailed", locale)}</p> : null}

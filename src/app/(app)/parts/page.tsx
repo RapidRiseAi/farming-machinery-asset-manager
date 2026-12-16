@@ -14,7 +14,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { EmptyState, NoMatches } from "@/components/ui/empty-state";
 import { Flash } from "@/components/ui/flash";
-import { ChecklistIcon, CopyIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
+import { BoxIcon, ChecklistIcon, CopyIcon, OutTrayIcon, PlusIcon, TrashIcon, WarningIcon } from "@/components/ui/icons";
+import { ActionTileBody, actionTileClass } from "@/components/ui/action-tile";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -165,12 +166,14 @@ export default async function PartsPage({ searchParams }: { searchParams: Promis
   const defaultView = q ? "catalogue" : showStore && storeRows.length > 0 ? "shelf" : "catalogue";
   const view = readTab(sp.view, viewKeys) ?? defaultView;
 
-  const quickAdd = (look: "primary" | "setup") => canAdd ? (
+  const quickAdd = (look: "primary" | "setup" | "tile") => canAdd ? (
     <DialogForm
       trigger={t("parts.add", locale)}
       triggerIcon={<PlusIcon />}
-      triggerVariant={look === "primary" ? "primary" : "ghost"}
+      triggerVariant={look === "primary" ? "primary" : look === "tile" ? "secondary" : "ghost"}
       triggerSize={look === "primary" ? "md" : "sm"}
+      triggerLook={look === "tile" ? "tile" : "button"}
+      triggerHint={look === "tile" ? t("parts.tileAddHint", locale) : undefined}
       title={t("parts.add", locale)}
       description={t("parts.quickHint", locale)}
       closeLabel={closeLabel}
@@ -329,31 +332,34 @@ export default async function PartsPage({ searchParams }: { searchParams: Promis
         infoKey="parts"
         locale={locale}
         leadAs="text"
-        lead={
-          <>
-            {t("parts.subtitle", locale)}
-            {showStore && shortCount > 0 ? (
-              // The one thing on this screen that changes what somebody does today.
-              <a href="?view=needed" className="mt-1.5 block font-medium text-status-overdue underline underline-offset-2">
-                {t(shortCount === 1 ? "reorder.headlineOne" : "reorder.headline", locale)
-                  .replace("{count}", num(shortCount, 0))
-                  .replace("{days}", num(lookaheadDays, 0))}
-              </a>
-            ) : null}
-          </>
-        }
+        lead={t("parts.subtitle", locale)}
       />
 
+      {/* The one thing on this screen that changes what somebody does today: a callout with its
+          own button, not a red underlined sentence in the page's lead (16 Dec 2026). */}
+      {showStore && shortCount > 0 ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-callout-warn-edge bg-callout-warn-bg px-4 py-3" data-parts-short="">
+          <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface text-lg text-status-due"><WarningIcon /></span>
+          <p className="min-w-0 flex-1 text-sm font-medium text-callout-warn-ink">
+            {t(shortCount === 1 ? "reorder.headlineOne" : "reorder.headline", locale)
+              .replace("{count}", num(shortCount, 0))
+              .replace("{days}", num(lookaheadDays, 0))}
+          </p>
+          <Link href="?view=needed" className={buttonVariants({ variant: "secondary", size: "sm" })}>{t("parts.seeShort", locale)}</Link>
+        </div>
+      ) : null}
+
       <ActionBar
-        primary={stocking ? <ReceiveDeliveryDialog locale={locale} rows={storeRows} triggerVariant="primary" triggerSize="md" triggerIcon={<PlusIcon />} /> : quickAdd("primary")}
+        tiles={stocking}
+        primary={stocking ? <ReceiveDeliveryDialog locale={locale} rows={storeRows} triggerVariant="primary" triggerIcon={<BoxIcon />} tile /> : quickAdd("primary")}
         record={stocking ? [
-          <TakeOutDialog key="out" locale={locale} rows={storeRows} machines={machines} />,
-          <Link key="count" href="/parts/count" className={buttonVariants({ variant: "secondary" })}>
-            <ChecklistIcon />
-            {t("stock.countTitle", locale)}
+          <TakeOutDialog key="out" locale={locale} rows={storeRows} machines={machines} triggerIcon={<OutTrayIcon />} tile />,
+          <Link key="count" href="/parts/count" className={actionTileClass(false)}>
+            <ActionTileBody icon={<ChecklistIcon />} label={t("stock.countTitle", locale)} hint={t("stock.tileCountHint", locale)} primary={false} />
           </Link>,
+          quickAdd("tile"),
         ] : []}
-        setup={[stocking ? quickAdd("setup") : null, bulkAdd]}
+        setup={[bulkAdd]}
         goTo={showStore ? (
           <GoToLinks label={t("goTo.label", locale)} links={[
             { href: "/orders", label: t("po.nav", locale) },

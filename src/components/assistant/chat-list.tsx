@@ -3,8 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/components/ui/cn";
-import { ChatIcon, PlusIcon } from "@/components/ui/icons";
-import { buttonVariants } from "@/components/ui/button";
+import { ComposeIcon } from "@/components/ui/icons";
 import { EARLIER_CHAT, type ChatSummary } from "@/lib/assistant/chats";
 import { shortDate } from "@/lib/format";
 import { t, type Lang } from "@/lib/i18n";
@@ -33,11 +32,17 @@ export function ChatList({
   onNavigate?: () => void;
 }) {
   return (
-    <nav aria-label={t("assistant.chats.title", locale)} className="flex flex-col gap-3">
-      <Link href="/assistant" onClick={onNavigate} className={cn(buttonVariants({ variant: "secondary" }), "w-full justify-start")}>
-        <PlusIcon aria-hidden />
+    // As ChatGPT lays it out (16 Dec 2026): a quiet "New chat" row, then one line per chat.
+    <nav aria-label={t("assistant.chats.title", locale)} className="flex flex-col gap-2">
+      <Link
+        href="/assistant"
+        onClick={onNavigate}
+        className="focus-ring flex min-h-[44px] items-center gap-2.5 rounded-xl px-3 text-sm font-semibold text-ink transition-colors hover:bg-surface-sunken"
+      >
+        <ComposeIcon aria-hidden className="text-lg" />
         {t("assistant.chats.new", locale)}
       </Link>
+      <p className="px-3 pt-2 text-2xs font-semibold uppercase tracking-wide text-ink-subtle">{t("assistant.chats.title", locale)}</p>
       {chats.length === 0 ? (
         <p className="px-1 text-sm leading-6 text-ink-muted">{t("assistant.chats.none", locale)}</p>
       ) : (
@@ -55,14 +60,13 @@ export function ChatList({
                   onClick={onNavigate}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "focus-ring flex min-h-[48px] items-start gap-2.5 rounded-xl px-3 py-2 text-sm transition-colors",
-                    active ? "bg-brand-tint text-ink" : "text-ink-muted hover:bg-surface-sunken hover:text-ink",
+                    "focus-ring flex min-h-[44px] flex-col justify-center rounded-xl px-3 py-1.5 text-sm transition-colors",
+                    active ? "bg-surface-sunken text-ink" : "text-ink-muted hover:bg-surface-sunken hover:text-ink",
                   )}
                 >
-                  <ChatIcon aria-hidden className={cn("mt-0.5 shrink-0 text-base", active ? "text-brand-ink" : "text-ink-subtle")} />
-                  <span className="min-w-0 flex-1">
-                    <span className={cn("line-clamp-2 break-words", active && "font-semibold")}>{title}</span>
-                    <span className="mt-0.5 block text-2xs text-ink-subtle">
+                  <span className="min-w-0">
+                    <span className={cn("block truncate", active && "font-semibold")}>{title}</span>
+                    <span className="block text-2xs text-ink-subtle">
                       {shortDate(chat.lastAt, locale)}
                       {chat.whatsapp ? ` · ${t("assistant.chats.whatsapp", locale)}` : ""}
                     </span>
@@ -98,7 +102,7 @@ export function QuickActions({
   disabled: boolean;
   onPick: (action: QuickAction) => void;
   locale: Lang;
-  /** A chip that comes first (hands-free). */
+  /** A chip that comes first. */
   leading?: ReactNode;
 }) {
   return (
@@ -114,7 +118,7 @@ export function QuickActions({
           type="button"
           disabled={disabled}
           onClick={() => onPick(action)}
-          className="focus-ring inline-flex min-h-[40px] shrink-0 items-center rounded-full border border-edge-soft bg-surface px-3.5 text-sm font-medium text-ink transition-colors hover:border-brand-300 hover:bg-brand-tint disabled:cursor-not-allowed disabled:opacity-50"
+          className="focus-ring inline-flex min-h-[40px] shrink-0 items-center rounded-full border border-edge-soft bg-surface px-3 text-sm text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
         >
           {action.label}
         </button>

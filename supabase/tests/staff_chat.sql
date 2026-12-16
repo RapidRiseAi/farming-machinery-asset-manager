@@ -67,6 +67,9 @@ select pg_temp.assert((select count(*)=1 from public.chat_messages),'new member 
 select public.chat_mark_read('bc200000-0000-4000-9000-000000000001',9223372036854775807);
 select pg_temp.assert((select last_read=(select max(sequence) from public.chat_messages) from public.chat_members where user_id='bc100000-0000-4000-9000-000000000004'),'read cursor cannot skip future messages');
 select pg_temp.login(2);
+-- Read ticks (20261216100000): the sender sees how far each member has read, and nothing for a stranger.
+select pg_temp.assert((select (m->>'read')::bigint=(select max(sequence) from public.chat_messages) from jsonb_array_elements(public.chat_room('bc200000-0000-4000-9000-000000000001')->'members') m where m->>'id'='bc100000-0000-4000-9000-000000000004'),'a member who read is shown as read');
+select pg_temp.assert((select count(*)=0 from jsonb_array_elements(public.chat_room('bc200000-0000-4000-9000-000000000001')->'members') m where m->>'read' is null),'every member carries a read position');
 select public.chat_manage('bc200000-0000-4000-9000-000000000001','remove','bc100000-0000-4000-9000-000000000003');
 select pg_temp.login(3);
 select pg_temp.assert((select count(*)=0 from public.chat_messages),'removed member reads nothing');

@@ -958,7 +958,7 @@
     "dipOn": "Dipped {date}",
     "variance": "{n} L more than the books",
     "varianceShort": "{n} L short of the books",
-    "activityNone": "Not specified",
+    "activityNone": "Nothing recorded yet.",
     "moreDetails": "Date, driver and activity",
     "lastReading": "Last: {reading} on {date}",
     "lastReadingNoDate": "Last: {reading}",
@@ -984,7 +984,13 @@
     "moveLine": "{litres} from {from} into {to}",
     "moveUndo": "Take this move back",
     "moveUndoEffect": "The litres go back to the first tank, and draws from the second tank are priced again without them.",
-    "moveUndoYes": "Take it back"
+    "moveUndoYes": "Take it back",
+    "tileOutHint": "Into a machine",
+    "tileInHint": "A delivery to a tank",
+    "tileMoveHint": "From one tank to another",
+    "tileDipHint": "Check what is really in it",
+    "activityTitle": "Recent activity",
+    "activityInto": "Came into {tank}"
   },
   "machine": {
     "kitQty": "Quantity",
@@ -2785,7 +2791,9 @@
     "tabShelf": "On the shelf ({n})",
     "tabNeeded": "Needed soon",
     "tabNeededShort": "Needed soon ({n} short)",
-    "tabCatalogue": "Catalogue ({n})"
+    "tabCatalogue": "Catalogue ({n})",
+    "tileAddHint": "New to the catalogue",
+    "seeShort": "See what is short"
   },
   "partnerKind": {
     "mechanic": "Mechanic",
@@ -4625,7 +4633,10 @@
     "countCounted": "Counted",
     "countNotePlaceholder": "Stock count",
     "countSave": "Save the count",
-    "countSaved": "Count saved: {n} parts changed."
+    "countSaved": "Count saved: {n} parts changed.",
+    "tileReceiveHint": "Stock that came in",
+    "tileTakeOutHint": "To a machine or job",
+    "tileCountHint": "What is on the shelf"
   },
   "money": {
     "title": "Money",
@@ -9093,7 +9104,13 @@
     "recordingBar": "Recording {time}",
     "sendVoice": "Send the voice note",
     "attachFile": "Send a photo or PDF",
-    "recordVoice": "Record a voice note"
+    "recordVoice": "Record a voice note",
+    "findChat": "Search chats",
+    "noMatch": "No chat matches that.",
+    "noPeople": "Nobody found.",
+    "readAll": "Read by everyone",
+    "sent": "Sent",
+    "takePhoto": "Take a photo"
   },
   "manualDrive": {
     "discardDraft": "Discard this draft and start again",

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ChatMessage } from "@/lib/chat/protocol";
-import { chatDayKey, chatDayLabel, chatRows, chatTime } from "./timeline";
+import { chatDayKey, chatDayLabel, chatRows, chatTime, readByEveryone } from "./timeline";
 
 const msg = (id: string, sender: string, at: string): ChatMessage => ({
   id, sender_id: sender, sequence: 0, body: id, published_at: at, edited_at: null, deleted_at: null,
@@ -46,4 +46,12 @@ test("day labels: today, yesterday, a weekday this week, then a date", () => {
 test("times are 24-hour SAST", () => {
   assert.equal(chatTime("2026-12-06T20:02:45Z", "en-ZA"), "22:02");
   assert.equal(chatTime("2026-12-06T22:05:00Z", "af-ZA"), "00:05");
+});
+
+test("two blue ticks only when every other member has read that far", () => {
+  const members = [{ id: "me", read: 9 }, { id: "a", read: 7 }, { id: "b", read: 5 }];
+  assert.equal(readByEveryone(5, members, "me"), true);
+  assert.equal(readByEveryone(6, members, "me"), false, "b has not read 6");
+  assert.equal(readByEveryone(1, [{ id: "me", read: 9 }], "me"), false, "nobody else to read it");
+  assert.equal(readByEveryone(1, [{ id: "me" }, { id: "a" }], "me"), false, "no read position is not read");
 });

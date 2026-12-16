@@ -551,6 +551,92 @@ export const SendIcon = (p: IconProps) => (
   </Svg>
 );
 
+/** Send, as chat assistants draw it: an arrow up in a round button (16 Dec 2026). */
+export const ArrowUpIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" />
+  </Svg>
+);
+
+/** Read aloud. */
+export const SpeakerIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" />
+    <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />
+  </Svg>
+);
+
+/** A side panel of chats, opened from a top bar. */
+export const PanelIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="3.5" y="4.5" width="17" height="15" rx="3" />
+    <path d="M9.5 4.5v15" />
+  </Svg>
+);
+
+/** Write something new: a new chat. */
+export const ComposeIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M11 4.5H7a2.5 2.5 0 0 0-2.5 2.5v10A2.5 2.5 0 0 0 7 19.5h10a2.5 2.5 0 0 0 2.5-2.5v-4" />
+    <path d="m17.5 3.5 3 3L13 14l-3.5.5.5-3.5 7.5-7.5Z" />
+  </Svg>
+);
+
+/** Talking back and forth: hands-free voice. */
+export const WaveIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4" />
+  </Svg>
+);
+
+/** Done, both read: the double tick of a read message. */
+export const DoubleCheckIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="m2 12.5 4 4 8.5-9" />
+    <path d="m10.5 15.5 1 1 8.5-9" />
+  </Svg>
+);
+
+/** Came in: an arrow down into a tray. */
+export const InTrayIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12 3.5v10M7.5 9.5 12 14l4.5-4.5" />
+    <path d="M4 14.5v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+  </Svg>
+);
+
+/** Went out: an arrow up out of a tray. */
+export const OutTrayIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12 14V4M7.5 8.5 12 4l4.5 4.5" />
+    <path d="M4 14.5v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+  </Svg>
+);
+
+/** Moved from one place to another. */
+export const SwapIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4.5 8h14M15 4.5 18.5 8 15 11.5" />
+    <path d="M19.5 16h-14M9 12.5 5.5 16 9 19.5" />
+  </Svg>
+);
+
+/** Measured: a dipstick ruler. */
+export const RulerIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="8" y="2.5" width="8" height="19" rx="2" />
+    <path d="M8 7h3M8 11h4M8 15h3M8 19h4" />
+  </Svg>
+);
+
+/** A delivery: a box. */
+export const BoxIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M3.5 7.5 12 3.5l8.5 4v9L12 20.5l-8.5-4v-9Z" />
+    <path d="M3.5 7.5 12 11.5l8.5-4M12 11.5v9" />
+  </Svg>
+);
+
 const iconByName = {
   dashboard: DashboardIcon,
   machines: MachinesIcon,

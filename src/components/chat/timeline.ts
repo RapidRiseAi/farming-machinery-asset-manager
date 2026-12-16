@@ -62,3 +62,12 @@ export function chatDayLabel(day: string, now: Date, lang: string, words: { toda
 export function chatTime(iso: string, lang: string): string {
   return new Intl.DateTimeFormat(lang, { timeZone: ZONE, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
 }
+
+/**
+ * WhatsApp's ticks (16 Dec 2026): a sent message shows one tick, and two blue ticks once every
+ * other member has read up to it. A conversation with nobody else in it never reads as read.
+ */
+export function readByEveryone(sequence: number, members: { id: string; read?: number }[], sender: string): boolean {
+  const others = members.filter((m) => m.id !== sender);
+  return others.length > 0 && others.every((m) => (m.read ?? 0) >= sequence);
+}
