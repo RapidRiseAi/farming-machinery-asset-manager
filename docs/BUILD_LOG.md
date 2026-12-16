@@ -7625,3 +7625,24 @@ The founder tested the 12 to 15 December release and sent four screenshots.
   the phone's top bar (`TopBarSlot`, `#fw-topbar-slot` in the layout): back, the chat's name, its
   tools. The chat bar's words and icons share one centre line; a voice note is one centred row.
   The account picture's menu has Settings. Live-checked at 390 px.
+
+## 16 December 2026 (late): the owner decides WhatsApp's length; offline-first, phase 1 (open request 28)
+
+- **WhatsApp lengths, the owner's call** (`20261216150000`, released `977f80b7`, CI `49880211015`,
+  Vercel Ready, live-checked): any length from an hour to a year, or no end. An owner may choose
+  anything for their own number; no end needs ticking that it is at their own risk
+  (`whatsapp_links.risk_accepted_at`). Everyone else is held to `farms.whatsapp_staff_max_hours`
+  (null a month, N hours, 0 no limit, which only an owner sets, accepting the risk for the business,
+  kept with who and when); lowering it cuts the team's current windows at once, never the owner's.
+  Suite `whatsapp_owner_limits.sql` (mutants: no cap for staff, a manager setting the limit, both
+  caught). The old function signatures were dropped and re-made with defaulted parameters, so the
+  deployed build's calls kept resolving; the 20261216140000 probe was rewritten to name objects the
+  new migration keeps (a probe on a dropped signature would have re-run the old migration).
+- **Offline-first, phase 1: see everything offline** (docs/NATIVE_APP_AND_OFFLINE_PLAN.md,
+  "Offline-first"): `/api/offline/routes` lists the person's detail screens (row security
+  decides); the service worker keeps them (tabs first, then details re-fetched when older than 6 h,
+  80 a warm, then the rest of the menu); `OfflineSnapshot` says when a kept screen was saved;
+  copies older than 14 days are not shown offline; the sign-in page wipes the copies. Measured
+  locally: the server listed 38 detail screens for Rivierplaas's owner; warming from this machine
+  (far from the database) ran about one page every 10 s, so the menu-first order left the details
+  for minutes; the order was changed to tabs, details, rest. Offline in a real browser (Playwright, `setOffline`), three faults found and fixed: a kept page lacked its own scripts (the worker fetched it, the browser never loaded them), so it now keeps the build files each page names, including the route's own file whose name carries brackets ("app/(app)/machines/%5Bid%5D/page-…js", which a first pattern cut short at the bracket); the logo; and a missing file offline read as "FLEETWISE was updated" (global-error now says the screen is not on the phone yet when offline). Then a vehicle opened with no network, fully started, with the offline note and time.

@@ -47,6 +47,7 @@ import { menuItemClass, MENU_CONTROL_ROW } from "@/components/ui/menu-item";
 // client code this shell pulls, and it is one list plus two arrow keys.
 import { CommandPalette, SearchButton, type CommandAction } from "@/components/ui/command-palette";
 import { WarmRoutes } from "@/components/offline/warm-routes";
+import { OfflineSnapshot } from "@/components/offline/offline-snapshot";
 import { NativePushTaps, NativeSession } from "@/components/native/native-shell";
 import { PushPrompt } from "@/components/push/push-prompt";
 import { nativePushConfigured } from "@/lib/push/fcm";
@@ -803,9 +804,10 @@ export default async function AppLayout({
   // screens are there when the signal is not (see WarmRoutes / sw.js).
   const warmPaths = [
     ...new Set(
+      // The tabs first: the worker keeps the first few, then the detail screens, then the rest.
       [
-        ...navItems,
         ...tabItems,
+        ...navItems,
         ...personalItems,
       ].map((i) => i.href),
     ),
@@ -997,6 +999,8 @@ export default async function AppLayout({
           tabIndex={-1}
           className="mx-auto w-full max-w-screen-2xl flex-1 px-4 pb-28 pt-6 focus:outline-none sm:px-6 lg:px-10 lg:pb-12 lg:pt-8"
         >
+          {/* A screen shown from the copy kept on this phone says when it was made (offline-first). */}
+          <OfflineSnapshot renderedAt={new Date().toISOString()} label={t("offline.snapshot", locale)} lang={locale.startsWith("af") ? "af-ZA" : "en-ZA"} />
           <Tour steps={tourFor(profile.role)} locale={locale} homePath={homeHref} userId={profile.id} />
           {temporaryContractor ? <TemporaryLoginBanner locale={locale} /> : null}
           {/* Not while Rapid Rise looks at a customer: the device would be the admin's own. */}

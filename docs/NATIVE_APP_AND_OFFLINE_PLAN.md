@@ -160,3 +160,32 @@ work and an App Store listing that passes review.
   <https://github.com/pwa-builder/pwabuilder/issues/5470>
 - Tauri Windows installers and updater: <https://v2.tauri.app/distribute/windows-installer/>,
   <https://v2.tauri.app/plugin/updater/>
+
+---
+
+## Offline-first, the founder's decision (16 December 2026)
+
+"Make sure everything works offline; this should technically be an offline app but also work online
+in case they want to use a different device and to keep things synced" (open request 28). AI,
+email and WhatsApp need signal by nature; everything else is to work offline: seeing, entering and
+saving, office work included. Built in phases, each released when it works:
+
+1. **See everything offline (released 16 Dec).** Besides the menu pages, the service worker keeps a
+   copy of every detail screen the person can open: each vehicle, the job cards and problems still
+   open or from the last 45 days, a partner's recent documents and clients
+   (`/api/offline/routes`, read as the person, so row security decides; at most 600). Warm order:
+   the first six menu pages (the phone's tabs), then the detail screens (each re-fetched only when
+   its copy is older than 6 hours, at most 80 a warm, oldest first), then the rest of the menu. A
+   screen shown from the phone says so, with when it was saved (`OfflineSnapshot`). A copy older
+   than 14 days is not shown offline (a lost phone kept away from signal); the sign-in page wipes
+   the copies (a phone reported stolen lands there at its next signal).
+2. **Save everything offline.** Every form keeps what was entered on the phone and sends it when
+   signal returns: a stable name per server action (`OFFLINE_ACTIONS`, never the per-build action
+   id), the form's fields and files in the IndexedDB queue, replayed through one route that calls
+   the same action as the person (`runOnce` request ids make a replay that already landed a no-op);
+   a refusal goes to `/queue` for review, never silently away.
+3. **See your own offline entries** on the screens before they have synced (a "waiting to send"
+   layer over the kept copy).
+4. **Office work offline**: quotes, invoices, payments, accounting. Numbers are given when a
+   document is SENT (20261209170000), so two phones never take one number; a payment replay is
+   idempotent; conflicts go to review.

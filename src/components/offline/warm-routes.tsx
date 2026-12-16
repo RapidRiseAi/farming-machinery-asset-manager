@@ -78,7 +78,17 @@ export function WarmRoutes({ paths, contextKey }: { paths: string[]; contextKey:
       } catch {
         /* storage unavailable */
       }
-      controller.postMessage(changed ? { type: "clear-data", paths } : { type: "warm", paths });
+      // The detail screens too (offline-first, phase 1, 16 Dec 2026): every vehicle, the open and
+      // recent job cards and problems, a partner's documents and clients. Asked of the server as
+      // this person, so the list is exactly what they may open; without it the menu pages still warm.
+      void fetch("/api/offline/routes", { credentials: "same-origin", cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : { paths: [] }))
+        .catch(() => ({ paths: [] }))
+        .then((body: { paths?: unknown }) => {
+          if (cancelled) return;
+          const detail = Array.isArray(body.paths) ? body.paths.filter((x): x is string => typeof x === "string") : [];
+          controller.postMessage(changed ? { type: "clear-data", paths, detail } : { type: "warm", paths, detail });
+        });
     };
 
     // Wait for a genuine idle moment: warming must never compete with the page the

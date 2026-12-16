@@ -36,13 +36,17 @@ export default function GlobalError({
   // fault, so not reported; it reloads once by itself, and says so if that did not help.
   // "Try again" cannot cure it (reset() asks for the same missing file); a reload can.
   const stale = !down && isStaleBuildError(error);
+  // With no signal a missing file is not a release: the screen was kept on this phone but a part
+  // it needs was not yet (offline-first, 16 Dec 2026). Say that, and do not reload in a loop.
+  const offline = stale && typeof navigator !== "undefined" && navigator.onLine === false;
   useEffect(() => {
+    if (offline) return;
     if (stale) {
       if (claimStaleReload(sessionStore(), Date.now())) window.location.reload();
       return;
     }
     if (!down) reportClientError(error, "root-layout");
-  }, [error, down, stale]);
+  }, [error, down, stale, offline]);
 
   return (
     <html lang="en">
@@ -85,6 +89,20 @@ export default function GlobalError({
               <p lang="af" style={{ margin: ".75rem 0 0", color: "#6b6356", fontSize: ".95rem", lineHeight: 1.6 }}>
                 FLEETWISE is tydelik onbeskikbaar. Iets aan ons kant antwoord nie. Jou data is veilig,
                 en die stelsel herbegin homself; dit duur gewoonlik &apos;n paar minute. Probeer binnekort weer.
+              </p>
+            </>
+          ) : offline ? (
+            <>
+              <h1 style={{ margin: ".5rem 0 0", fontSize: "1.35rem", lineHeight: 1.3 }}>
+                This screen is not on your phone yet
+              </h1>
+              <p style={{ margin: ".75rem 0 0", color: "#6b6356", fontSize: ".95rem", lineHeight: 1.6 }}>
+                You are offline and part of this screen was not saved on this phone yet. Go back, or
+                open it again when you have signal; it is saved for next time.
+              </p>
+              <p lang="af" style={{ margin: ".75rem 0 0", color: "#6b6356", fontSize: ".95rem", lineHeight: 1.6 }}>
+                Jy is vanlyn en deel van hierdie skerm is nog nie op hierdie foon gestoor nie. Gaan terug,
+                of maak dit weer oop wanneer jy sein het; dit word vir volgende keer gestoor.
               </p>
             </>
           ) : stale ? (
