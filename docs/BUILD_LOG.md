@@ -7662,3 +7662,13 @@ The founder tested the 12 to 15 December release and sent four screenshots.
   SERVER drew (dialog forms have none, and the client's action function hides its id), and an
   empty 200 makes the router throw "An unexpected response was received from the server" (the
   answer must be `text/x-component`, `0:{"a":"$undefined","f":[]}`).
+- **Released `3a9febab`** (CI `49900469916`, after moving CI's Postgres image to
+  `public.ecr.aws/docker/library/postgres:16`: Docker Hub refused every anonymous pull of
+  postgres:16 from the runners, "authentication required" then 429, three attempts). Live check:
+  the save was kept and the note showed, but on signal it was refused as "form_changed":
+  `/api/offline/actions` answered 200 with NO names on Vercel. Vercel gives each function a
+  manifest trimmed to its own actions, so the route sees none (locally it saw all 377). Fixed: the
+  save is sent with the id it was made with when no name maps it, and only Next's
+  `x-nextjs-action-not-found` answer means the action is gone. Across a release the ids change
+  (Next salts them with a per-build key); a fixed `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` in Vercel
+  would keep them stable (asked of the founder, not set).
