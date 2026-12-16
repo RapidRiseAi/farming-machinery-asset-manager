@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { createSingleFlight } from "@/lib/single-flight";
 import { t, type Lang } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
@@ -23,22 +23,36 @@ export function useChatTask() {
 export function TaskState({busy,error,locale}:{busy:boolean;error:boolean;locale:Lang}) {
   return <><ReportPending pending={busy}/>{error?<p role="alert" className="text-sm text-status-overdue">{t("chat.failed",locale)}</p>:null}</>;
 }
-export function PeoplePicker({farm,locale,selected,onChange}:{farm:string;locale:Lang;selected:string[];onChange:(ids:string[])=>void}) {
+/**
+ * Who to talk to, as WhatsApp's contact picker: the staff list is there when it opens, it narrows
+ * as you type (no separate Find button), and each person is a row with their initials. A direct
+ * chat takes one person, so picking another replaces the first.
+ */
+export function PeoplePicker({farm,locale,selected,onChange,single=false}:{farm:string;locale:Lang;selected:string[];onChange:(ids:string[])=>void;single?:boolean}) {
   const [search,setSearch]=useState(""),[people,setPeople]=useState<ChatPerson[]>([]),[more,setMore]=useState(false);
   const task=useChatTask();
-  const load=(append:boolean)=>task.run(async()=>{
-    const result=await chatRequest(`?farm=${farm}&people=1&search=${encodeURIComponent(search)}&offset=${append?people.length:0}`);
-    setPeople(append?[...people,...result.data]:result.data);setMore(result.data.length===CHAT_PAGE);
-  });
+  const {run}=task;
+  const load=useCallback((append:boolean,offset:number,query:string)=>run(async()=>{
+    const result=await chatRequest(`?farm=${farm}&people=1&search=${encodeURIComponent(query)}&offset=${append?offset:0}`);
+    setPeople(old=>append?[...old,...result.data]:result.data);setMore(result.data.length===CHAT_PAGE);
+  }),[farm,run]);
+  useEffect(()=>{const timer=setTimeout(()=>void load(false,0,search),search?250:0);return()=>clearTimeout(timer);},[search,load]);
+  const toggle=(id:string,on:boolean)=>onChange(single?(on?[id]:[]):on?[...selected,id]:selected.filter(x=>x!==id));
   return <div className="flex flex-col gap-3">
     <label className="text-sm font-medium">{t("chat.findPeople",locale)}<Input value={search} onChange={e=>setSearch(e.target.value)} maxLength={120}/></label>
-    <Button variant="secondary" loading={task.busy} onClick={()=>void load(false)}>{t("chat.findPeople",locale)}</Button>
     <TaskState {...task} locale={locale}/>
-    {people.map(person=><label key={person.id} className="flex min-h-[44px] items-center gap-3 text-sm">
-      <input type="checkbox" checked={selected.includes(person.id)} onChange={e=>onChange(e.target.checked?[...selected,person.id]:selected.filter(id=>id!==person.id))}/>{person.name}
-    </label>)}
-    {more?<Button variant="secondary" loading={task.busy} onClick={()=>void load(true)}>{t("chat.more",locale)}</Button>:null}
-    <p className="text-sm text-sand-600">{t("chat.selected",locale).replace("{count}",String(selected.length))}</p>
+    <ul className="flex max-h-72 flex-col overflow-y-auto rounded-xl border border-edge-soft">
+      {people.map(person=>{const on=selected.includes(person.id);return <li key={person.id}>
+        <label className={`flex min-h-[52px] cursor-pointer items-center gap-3 px-3 text-sm ${on?"bg-brand-tint/50":"hover:bg-surface-hover"}`}>
+          <input type={single?"radio":"checkbox"} name="chat-people" className="size-4 accent-brand-600" checked={on} onChange={e=>toggle(person.id,e.target.checked)}/>
+          <ChatAvatar id={person.id} name={person.name}/>
+          <span className="min-w-0 truncate font-medium text-ink">{person.name}</span>
+        </label>
+      </li>;})}
+      {!task.busy&&!people.length?<li className="px-3 py-3 text-sm text-ink-muted">{t("chat.noPeople",locale)}</li>:null}
+    </ul>
+    {more?<Button variant="secondary" loading={task.busy} onClick={()=>void load(true,people.length,search)}>{t("chat.more",locale)}</Button>:null}
+    {!single?<p className="text-sm text-ink-muted">{t("chat.selected",locale).replace("{count}",String(selected.length))}</p>:null}
   </div>;
 }
 

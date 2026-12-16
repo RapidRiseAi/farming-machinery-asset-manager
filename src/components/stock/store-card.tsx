@@ -104,23 +104,23 @@ export function StoreCard({
               return (
                 <li key={r.id} className="flex items-start gap-3 py-3">
                   <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap items-baseline gap-x-2">
-                      <span className="break-all font-mono text-sm font-medium text-sand-900">{r.part_no}</span>
-                      {r.description ? (
-                        <span className="min-w-0 break-words text-sm text-sand-600">{r.description}</span>
-                      ) : null}
+                    <p className="break-words text-sm font-semibold text-ink">{r.description || r.part_no}</p>
+                    <p className="mt-0.5 break-words text-xs text-ink-muted">
+                      {r.description ? <span className="font-mono">{r.part_no}</span> : null}
+                      {r.description && where.length ? " · " : null}
+                      {where.join(" · ")}
                     </p>
-                    <p className="mt-0.5 break-words text-xs text-sand-500">{where.join(" · ")}</p>
                   </div>
 
                   <div className="flex shrink-0 flex-col items-end gap-1">
                     <span
                       className={
-                        tone === "negative"
-                          ? "font-semibold tabular-nums text-status-overdue"
+                        "rounded-full px-2.5 py-1 text-sm font-semibold tabular-nums " +
+                        (tone === "negative"
+                          ? "bg-callout-danger-bg text-status-overdue"
                           : tone === "low"
-                            ? "font-semibold tabular-nums text-status-due"
-                            : "font-semibold tabular-nums text-sand-900"
+                            ? "bg-callout-warn-bg text-status-due"
+                            : "bg-brand-tint text-brand-ink")
                       }
                     >
                       {qtyLabel(r.on_hand, r.unit)}
@@ -270,12 +270,15 @@ export function ReceiveDeliveryDialog({
   triggerVariant = "secondary",
   triggerSize = "sm",
   triggerIcon,
+  tile = false,
 }: {
   locale: Lang;
   rows: StoreRow[];
   triggerVariant?: "primary" | "secondary" | "ghost";
   triggerSize?: "sm" | "md" | "lg";
   triggerIcon?: ReactNode;
+  /** As a quick-action tile on the parts page (16 Dec 2026). */
+  tile?: boolean;
 }) {
   const closeLabel = t("ui.close", locale);
   const cancelLabel = t("common.cancel", locale);
@@ -289,6 +292,8 @@ export function ReceiveDeliveryDialog({
       triggerVariant={triggerVariant}
       triggerSize={triggerSize}
       triggerIcon={triggerIcon}
+      triggerLook={tile ? "tile" : "button"}
+      triggerHint={tile ? t("stock.tileReceiveHint", locale) : undefined}
       title={t("stock.receiveDelivery", locale)}
       description={t("stock.receiveDeliveryHint", locale)}
       closeLabel={closeLabel}
@@ -339,11 +344,13 @@ export function TakeOutDialog({
   rows,
   machines,
   triggerIcon,
+  tile = false,
 }: {
   locale: Lang;
   rows: StoreRow[];
   machines: { id: string; name: string }[];
   triggerIcon?: ReactNode;
+  tile?: boolean;
 }) {
   const closeLabel = t("ui.close", locale);
   const cancelLabel = t("common.cancel", locale);
@@ -353,6 +360,8 @@ export function TakeOutDialog({
       trigger={t("stock.takeOutForJob", locale)}
       triggerVariant="secondary"
       triggerIcon={triggerIcon}
+      triggerLook={tile ? "tile" : "button"}
+      triggerHint={tile ? t("stock.tileTakeOutHint", locale) : undefined}
       title={t("stock.takeOutForJob", locale)}
       description={t("stock.takeOutForJobHint", locale)}
       closeLabel={closeLabel}

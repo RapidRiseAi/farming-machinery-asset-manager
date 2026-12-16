@@ -2,7 +2,7 @@
 
 import { contentRequestId, newRequestId } from "@/lib/request-id";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   createSpeechClient,
   SpeechClientError,
@@ -25,7 +25,7 @@ import { Disclosure } from "@/components/ui/disclosure";
 import { Field } from "@/components/ui/field";
 import { Flash } from "@/components/ui/flash";
 import { Input } from "@/components/ui/input";
-import { ChatIcon, HeadsetIcon, MicIcon, StopIcon, SendIcon } from "@/components/ui/icons";
+import { ArrowUpIcon, ComposeIcon, HeadsetIcon, MicIcon, PanelIcon, SpeakerIcon, StopIcon, WaveIcon } from "@/components/ui/icons";
 import { Sheet } from "@/components/ui/dialog";
 import { ChatList, QuickActions, chatHref, type QuickAction } from "./chat-list";
 import { EARLIER_CHAT, chatTitle, type ChatSummary } from "@/lib/assistant/chats";
@@ -1921,6 +1921,7 @@ export function AssistantClient({
 
   const aboutPanel = (
     <div className="flex flex-col gap-3">
+      {infoButton ? <div className="px-1">{infoButton}</div> : null}
       <p className="px-1 text-xs leading-5 text-ink-muted">
         {t("assistant.manualFallback", locale)}{" "}
         <Link href="/faults" className="font-semibold text-brand-ink underline">
@@ -1981,12 +1982,57 @@ export function AssistantClient({
     </div>
   );
 
+  // The type bar grows with what is typed, up to about eight lines, then scrolls inside; it
+  // shrinks back when a sent message clears it.
+  useLayoutEffect(() => {
+    const box = document.getElementById("assistant-typed") as HTMLTextAreaElement | null;
+    if (!box) return;
+    box.style.height = "auto";
+    box.style.height = `${Math.min(box.scrollHeight, 192)}px`;
+  }, [typedInput]);
+
+  // == How a message looks, as chat assistants show it (founder, 16 Dec 2026: "the same UI
+  // layout and rules as WhatsApp and ChatGPT") ==========================================
+  // What you said: a grey bubble on the right. What the assistant says: plain text on the
+  // left beside its mark, no box, so long answers read like a page rather than a form.
+  const assistantRow = (children: ReactNode) => (
+    <div className="flex min-w-0 items-start gap-3">
+      <span aria-hidden className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-brand-600 text-2xs font-bold tracking-tight text-white">
+        FW
+      </span>
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
+  );
+  const userBubble = (input: string, spoken: boolean, time?: string) => (
+    <div className="flex justify-end">
+      <div className="flex max-w-[85%] flex-col items-end sm:max-w-[75%]">
+        <p className="whitespace-pre-wrap break-words rounded-3xl bg-surface-sunken px-4 py-2.5 text-base leading-6 text-ink">
+          {spoken ? (
+            <>
+              <MicIcon aria-hidden className="mr-1.5 inline align-[-2px] text-base text-ink-muted" />
+              <span className="sr-only">{t("assistant.threadSpoken", locale)}: </span>
+            </>
+          ) : null}
+          {input}
+        </p>
+        {time ? (
+          <p className="mt-1 px-2 text-2xs text-ink-subtle">
+            <time dateTime={time}>{dateTime(time, locale)}</time>
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+  const messageAction =
+    "focus-ring inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2.5 text-sm text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink";
+  const answerText_ = "whitespace-pre-wrap break-words text-base leading-7 text-ink";
+  const roundButton = "focus-ring grid size-11 shrink-0 place-items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-50";
+
   return (
-    <div className="mx-auto grid w-full max-w-6xl gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
+    <div className="mx-auto grid w-full max-w-6xl gap-6 lg:grid-cols-[16rem_minmax(0,1fr)]">
       {/* == Chats (a computer) ==============================================
           Beside the conversation, as in any chat app. On a phone the same list opens as a
-          sheet from the "Chats" button, so the conversation keeps the whole width. The
-          small print lives here too: one tap away, out of the conversation's way. */}
+          sheet from the panel button, so the conversation keeps the whole width. */}
       <aside className="hidden lg:block">
         <div className="sticky top-24 flex max-h-[calc(100dvh-7rem)] flex-col gap-5 overflow-y-auto pb-4 pr-1">
           <ChatList chats={chatList} activeKey={activeChatKey} locale={locale} />
@@ -2005,33 +2051,28 @@ export function AssistantClient({
         </div>
       </Sheet>
 
-      <div className="mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-5">
-        {/* The language sits beside the title, as a setting of the whole screen. The chat's
-            own title sits under it, so it is always clear which conversation this is. */}
-        <header className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex min-w-0 items-start gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              className="mt-1 shrink-0 lg:hidden"
-              aria-haspopup="dialog"
-              aria-expanded={chatsOpen}
-              onClick={() => setChatsOpen(true)}
-            >
-              <ChatIcon aria-hidden />
-              {t("assistant.chats.button", locale)}
-            </Button>
-            <div className="min-w-0">
-              <h1 className="text-2xl font-bold tracking-tight text-sand-900">{t("assistant.title", locale)}</h1>
-              <p className="mt-0.5 line-clamp-1 text-sm font-medium text-ink-muted">{chatHeading}</p>
-              {infoButton ? <div className="mt-1">{infoButton}</div> : null}
-            </div>
+      <div className="mx-auto flex min-h-[calc(100dvh-13rem)] w-full min-w-0 max-w-3xl flex-col gap-6 lg:min-h-[calc(100dvh-8rem)]">
+        {/* A slim bar, as a chat app has: the chats, which chat this is, its language, a new one. */}
+        <header className="flex items-center gap-1.5 border-b border-edge-soft pb-2.5">
+          <button
+            type="button"
+            className="focus-ring grid size-11 shrink-0 place-items-center rounded-xl text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink lg:hidden"
+            aria-haspopup="dialog"
+            aria-expanded={chatsOpen}
+            aria-label={t("assistant.chats.button", locale)}
+            onClick={() => setChatsOpen(true)}
+          >
+            <PanelIcon className="text-xl" />
+          </button>
+          <div className="min-w-0 flex-1 px-1">
+            <h1 className="truncate text-base font-semibold text-ink sm:text-lg">{chatHeading}</h1>
+            <p className="truncate text-xs text-ink-muted">{t("assistant.title", locale)}</p>
           </div>
           <div
             role="group"
             aria-label={t("assistant.languageLabel", locale)}
             aria-describedby="assistant-language-hint"
-            className="inline-flex shrink-0 rounded-xl border border-sand-200 bg-sand-50 p-1"
+            className="inline-flex shrink-0 rounded-full border border-edge-soft bg-surface-sunken p-0.5"
           >
             {(["en-ZA", "af-ZA"] as const).map((language) => (
               <button
@@ -2039,6 +2080,7 @@ export function AssistantClient({
                 type="button"
                 disabled={isListening || isBusy || voiceMode}
                 aria-pressed={speechLanguage === language}
+                aria-label={language === "af-ZA" ? t("assistant.languageShortAf", locale) : t("assistant.languageShortEn", locale)}
                 onClick={() => {
                   operationRef.current += 1;
                   setSpeechLanguage(language);
@@ -2052,15 +2094,23 @@ export function AssistantClient({
                   spokenClarificationRef.current = null;
                 }}
                 className={cn(
-                  "focus-ring min-h-[48px] rounded-lg px-4 text-sm font-semibold transition-colors sm:min-h-[40px]",
-                  speechLanguage === language ? "bg-surface text-brand-ink shadow-xs" : "text-sand-600 hover:bg-white/70",
+                  "focus-ring min-h-[40px] min-w-[44px] rounded-full px-3 text-xs font-bold tracking-wide transition-colors",
+                  speechLanguage === language ? "bg-surface text-brand-ink shadow-xs" : "text-ink-muted hover:text-ink",
                 )}
               >
-                {language === "af-ZA" ? t("assistant.languageShortAf", locale) : t("assistant.languageShortEn", locale)}
+                {language === "af-ZA" ? "AF" : "EN"}
               </button>
             ))}
           </div>
           <p id="assistant-language-hint" className="sr-only">{t("assistant.languageHint", locale)}</p>
+          <Link
+            href="/assistant"
+            aria-label={t("assistant.chats.new", locale)}
+            title={t("assistant.chats.new", locale)}
+            className="focus-ring grid size-11 shrink-0 place-items-center rounded-xl text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink"
+          >
+            <ComposeIcon className="text-xl" />
+          </Link>
         </header>
 
         {/* AI help is on by default, but nobody is heard by an AI before they have been told
@@ -2138,52 +2188,43 @@ export function AssistantClient({
           </Card>
         ) : null}
 
-        {/* == The conversation ================================================
-            The page itself, as in ChatGPT: it scrolls with the page rather than inside a
-            box, and opens at its newest message. */}
+        {/* == A new chat ======================================================
+            One question in the middle of the screen and a few things to say, as ChatGPT
+            opens. They fill the type bar, so the words can be checked before they go. */}
         {emptyChat && !voiceMode ? (
-          // A new chat: what the assistant can do, and a few things to say. They fill the
-          // type bar, so the words can be checked and changed before they are sent.
-          <section className="flex flex-col items-center gap-4 px-2 py-6 text-center sm:py-10">
-            <span aria-hidden className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-tint text-2xl text-brand-ink">
-              <MicIcon />
-            </span>
-            <div>
-              <h2 className="text-lg font-semibold text-ink">{t("assistant.chats.welcomeTitle", locale)}</h2>
-              <p className="mt-1 text-sm leading-6 text-ink-muted">{t("assistant.chats.welcomeBody", locale)}</p>
-            </div>
+          <section className="flex flex-1 flex-col items-center justify-center gap-4 px-2 py-8 text-center">
+            <h2 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{t("assistant.chats.welcomeTitle", locale)}</h2>
+            <p className="max-w-md text-sm leading-6 text-ink-muted">{t("assistant.chats.welcomeBody", locale)}</p>
             {examples.length > 0 ? (
-              <div className="w-full">
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-subtle">{t("assistant.examplesTitle", locale)}</p>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {examples.map((example) => (
-                    <button
-                      key={example}
-                      type="button"
-                      disabled={isBusy || isListening}
-                      onClick={() => setTypedInput(example)}
-                      className="focus-ring min-h-[48px] rounded-2xl border border-edge-soft bg-surface px-4 py-3 text-left text-sm leading-5 text-ink-muted shadow-xs transition-colors hover:border-brand-300 hover:bg-brand-tint hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      “{example}”
-                    </button>
-                  ))}
-                </div>
+              <div className="mt-2 flex max-w-2xl flex-wrap justify-center gap-2">
+                {examples.map((example) => (
+                  <button
+                    key={example}
+                    type="button"
+                    disabled={isBusy || isListening}
+                    onClick={() => setTypedInput(example)}
+                    className="focus-ring min-h-[44px] rounded-2xl border border-edge-soft bg-surface px-4 py-2 text-left text-sm leading-5 text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {example}
+                  </button>
+                ))}
               </div>
             ) : null}
           </section>
         ) : null}
 
+        {/* == The conversation ================================================
+            The page itself, as in ChatGPT: it scrolls with the page rather than inside a
+            box, and opens at its newest message. */}
         {visibleThread.length > 0 ? (
-          <section aria-labelledby="assistant-thread-title" className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-              <h2 id="assistant-thread-title" className="sr-only">
-                {t("assistant.threadTitle", locale)}
-              </h2>
-              {/* True, and worth saying: ai_interactions_sel returns only the
-                  subject's own rows, not a colleague's, not the farm owner's. */}
-              <p className="w-full text-center text-2xs text-ink-subtle">{t("assistant.threadPrivate", locale)}</p>
-            </div>
-            <ol className="flex flex-col gap-5">
+          <section aria-labelledby="assistant-thread-title" className="flex flex-col gap-6">
+            <h2 id="assistant-thread-title" className="sr-only">
+              {t("assistant.threadTitle", locale)}
+            </h2>
+            {/* True, and worth saying: ai_interactions_sel returns only the
+                subject's own rows, not a colleague's, not the farm owner's. */}
+            <p className="text-center text-2xs text-ink-subtle">{t("assistant.threadPrivate", locale)}</p>
+            <ol className="flex flex-col gap-7">
               {threadRows.map((item) => {
                 if (item.kind === "toggle") {
                   // The run is identified by its FIRST entry's id, which is also
@@ -2227,30 +2268,14 @@ export function AssistantClient({
                 const look = THREAD_STATUS_LOOK[shown];
                 const reviewable = shown === "pending" && entry.proposal !== null;
                 return (
-                  <li key={entry.id} className="flex flex-col gap-1.5">
-                    {/* The time heads the exchange it belongs to. */}
-                    <p className="px-1 text-right text-2xs text-ink-subtle">
-                      <time dateTime={entry.createdAt}>{dateTime(entry.createdAt, locale)}</time>
-                    </p>
-                    <div className="flex justify-end">
-                      <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-brand-tint px-4 py-2.5 text-sm leading-6 text-ink">
-                        {entry.channel === "voice" ? (
-                          <>
-                            <MicIcon aria-hidden className="mr-1.5 inline align-[-2px] text-base text-brand-ink" />
-                            <span className="sr-only">{t("assistant.threadSpoken", locale)}: </span>
-                          </>
-                        ) : null}
-                        {entry.input ?? t("assistant.threadNoInput", locale)}
-                      </p>
-                    </div>
-                    <div className="flex justify-start">
-                      <div className="max-w-[85%] rounded-2xl rounded-bl-md border border-edge-soft bg-surface px-4 py-2.5 text-sm leading-6 text-ink shadow-xs">
+                  <li key={entry.id} className="flex flex-col gap-3">
+                    {userBubble(entry.input ?? t("assistant.threadNoInput", locale), entry.channel === "voice", entry.createdAt)}
+                    {assistantRow(
+                      <>
                         {look ? (
                           <StatusBadge label={threadStatusLabel(shown, locale)} tone={look.tone} shape={look.shape} />
                         ) : null}
-                        {entry.response ? (
-                          <p className={cn("whitespace-pre-wrap", look && "mt-1.5")}>{entry.response}</p>
-                        ) : null}
+                        {entry.response ? <p className={cn(answerText_, look && "mt-1.5")}>{entry.response}</p> : null}
                         {entry.href || reviewable ? (
                           <div className="mt-2.5 flex flex-wrap gap-2">
                             {entry.href ? (
@@ -2265,8 +2290,8 @@ export function AssistantClient({
                             ) : null}
                           </div>
                         ) : null}
-                      </div>
-                    </div>
+                      </>,
+                    )}
                   </li>
                 );
               })}
@@ -2277,35 +2302,19 @@ export function AssistantClient({
         {/* == The live exchange ===============================================
             The question being answered, then the assistant "typing" while it works, then
             its answer or the card that asks for more or for a tap to save. */}
-        {liveShowing && liveInput ? (
-          <div className="flex justify-end">
-            <p className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-brand-tint px-4 py-2.5 text-sm leading-6 text-ink">
-              {liveInput.channel === "voice" ? (
-                <>
-                  <MicIcon aria-hidden className="mr-1.5 inline align-[-2px] text-base text-brand-ink" />
-                  <span className="sr-only">{t("assistant.threadSpoken", locale)}: </span>
-                </>
-              ) : null}
-              {liveInput.input}
-            </p>
-          </div>
-        ) : null}
-        {thinking && !voiceMode ? (
-          <div className="flex justify-start">
-            <div className="flex items-center gap-2.5 rounded-2xl rounded-bl-md border border-edge-soft bg-surface px-4 py-3 shadow-xs">
-              <span aria-hidden className="flex gap-1">
-                {[0, 150, 300].map((delay) => (
-                  <span
-                    key={delay}
-                    className="h-2 w-2 animate-bounce rounded-full bg-brand-500"
-                    style={{ animationDelay: `${delay}ms` }}
-                  />
-                ))}
-              </span>
-              <span className="text-sm text-ink-muted">{phaseLabel(phase, locale)}</span>
-            </div>
-          </div>
-        ) : null}
+        {liveShowing && liveInput ? userBubble(liveInput.input, liveInput.channel === "voice") : null}
+        {thinking && !voiceMode
+          ? assistantRow(
+              <div className="flex min-h-[28px] items-center gap-2.5">
+                <span aria-hidden className="flex gap-1">
+                  {[0, 150, 300].map((delay) => (
+                    <span key={delay} className="h-2 w-2 animate-bounce rounded-full bg-brand-500" style={{ animationDelay: `${delay}ms` }} />
+                  ))}
+                </span>
+                <span className="text-sm text-ink-muted">{phaseLabel(phase, locale)}</span>
+              </div>,
+            )
+          : null}
 
         {error ? (
           <div>
@@ -2318,130 +2327,158 @@ export function AssistantClient({
           <p role="status" className="text-sm font-medium text-status-due">{t("assistant.recordingNearLimit", locale)}</p>
         ) : null}
 
-        {turn?.kind === "clarify" ? (
-          <Card>
-            <h2 ref={error ? undefined : resultRegionRef} tabIndex={-1} className="text-base font-semibold text-sand-900">{t("assistant.missingTitle", locale)}</h2>
-            <p className="mt-1 text-sm text-sand-600">{turn.question}</p>
-            {phase === "speaking" ? (
-              <Button className="mt-3" size="sm" variant="secondary" onClick={stopReading} data-stop-reading="">{t("assistant.stopReading", locale)}</Button>
-            ) : (
-              <Button className="mt-3" size="sm" variant="secondary" onClick={() => void readAloud(turn.question)}>{t("assistant.readAloud", locale)}</Button>
-            )}
-            <div className="mt-4 space-y-4">
-              {turn.fields.map((field) => (
-                <Field key={field.name} label={field.label} htmlFor={`assistant-${field.name}`} required>
-                  {field.type === "select" ? (
-                    <Select
-                      id={`assistant-${field.name}`}
-                      value={fieldValues[field.name] ?? ""}
-                      onChange={(event) => setFieldValues((current) => ({ ...current, [field.name]: event.target.value }))}
-                    >
-                      <option value="">{t("assistant.choose", locale)}</option>
-                      {field.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                    </Select>
-                  ) : (
-                    <Input
-                      id={`assistant-${field.name}`}
-                      type={field.type}
-                      min={field.type === "number" ? field.min : undefined}
-                      step={field.type === "number" ? field.step : undefined}
-                      value={fieldValues[field.name] ?? ""}
-                      onChange={(event) => setFieldValues((current) => ({ ...current, [field.name]: event.target.value }))}
-                    />
-                  )}
-                </Field>
-              ))}
-            </div>
-            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <Button variant="ghost" disabled={isBusy} onClick={() => void reset()}>{t("common.cancel", locale)}</Button>
-              <Button loading={phase === "interpreting"} disabled={isBusy && phase !== "interpreting"} onClick={() => void submitClarification()}>{t("assistant.continue", locale)}</Button>
-            </div>
-          </Card>
-        ) : null}
-
-        {turn?.kind === "confirm" ? (
-          <Card className="border-brand-200 bg-brand-tint/30">
-            <h2 ref={error ? undefined : resultRegionRef} tabIndex={-1} className="text-base font-semibold text-sand-900">{turn.proposal.title}</h2>
-            <p className="mt-1 text-sm text-sand-600">{t("assistant.confirmExplain", locale)}</p>
-            <p className="mt-1 text-xs text-sand-500">{t("assistant.proposalExpiry", locale)}</p>
-            {phase === "speaking" ? (
-              <Button className="mt-3" size="sm" variant="secondary" onClick={stopReading} data-stop-reading="">{t("assistant.stopReading", locale)}</Button>
-            ) : (
-              <Button className="mt-3" size="sm" variant="secondary" onClick={() => void readAloud(confirmationSpeechText ?? turn.proposal.title)}>{t("assistant.readAloud", locale)}</Button>
-            )}
-            <dl className="mt-4 divide-y divide-sand-200 rounded-lg border border-sand-200 bg-surface px-4">
-              {turn.proposal.facts.map((fact) => (
-                <div key={fact.label} className="grid gap-1 py-3 sm:grid-cols-[9rem_1fr] sm:gap-4">
-                  <dt className="text-sm font-medium text-sand-500">{fact.label}</dt>
-                  <dd className="whitespace-pre-wrap text-sm font-semibold text-sand-900">{fact.value}</dd>
+        {turn?.kind === "clarify"
+          ? assistantRow(
+              <div className="rounded-2xl border border-edge-soft bg-surface p-4 shadow-xs">
+                <h2 ref={error ? undefined : resultRegionRef} tabIndex={-1} className="text-base font-semibold text-ink">{t("assistant.missingTitle", locale)}</h2>
+                <p className="mt-1 text-base leading-6 text-ink">{turn.question}</p>
+                <div className="mt-4 space-y-4">
+                  {turn.fields.map((field) => (
+                    <Field key={field.name} label={field.label} htmlFor={`assistant-${field.name}`} required>
+                      {field.type === "select" ? (
+                        <Select
+                          id={`assistant-${field.name}`}
+                          value={fieldValues[field.name] ?? ""}
+                          onChange={(event) => setFieldValues((current) => ({ ...current, [field.name]: event.target.value }))}
+                        >
+                          <option value="">{t("assistant.choose", locale)}</option>
+                          {field.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                        </Select>
+                      ) : (
+                        <Input
+                          id={`assistant-${field.name}`}
+                          type={field.type}
+                          min={field.type === "number" ? field.min : undefined}
+                          step={field.type === "number" ? field.step : undefined}
+                          value={fieldValues[field.name] ?? ""}
+                          onChange={(event) => setFieldValues((current) => ({ ...current, [field.name]: event.target.value }))}
+                        />
+                      )}
+                    </Field>
+                  ))}
                 </div>
-              ))}
-            </dl>
-            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <Button variant="secondary" disabled={isBusy && !readingBack} onClick={() => void confirmProposal("reject")}>{t("assistant.doNotSave", locale)}</Button>
-              <Button loading={phase === "committing"} disabled={isBusy && phase !== "committing" && !readingBack} onClick={() => void confirmProposal("confirm")}>{t("assistant.confirmSave", locale)}</Button>
-            </div>
-          </Card>
-        ) : null}
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                  {phase === "speaking" ? (
+                    <button type="button" className={messageAction} onClick={stopReading} data-stop-reading="">
+                      <StopIcon aria-hidden />
+                      {t("assistant.stopReading", locale)}
+                    </button>
+                  ) : (
+                    <button type="button" className={messageAction} onClick={() => void readAloud(turn.question)}>
+                      <SpeakerIcon aria-hidden />
+                      {t("assistant.readAloud", locale)}
+                    </button>
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="ghost" disabled={isBusy} onClick={() => void reset()}>{t("common.cancel", locale)}</Button>
+                    <Button loading={phase === "interpreting"} disabled={isBusy && phase !== "interpreting"} onClick={() => void submitClarification()}>{t("assistant.continue", locale)}</Button>
+                  </div>
+                </div>
+              </div>,
+            )
+          : null}
 
-        {turn?.kind === "needs_consent" && !noticeNeeded && farmAiEnabled ? (
-          <Card className="border-callout-info-edge bg-callout-info-bg/40">
-            <h2 ref={error ? undefined : resultRegionRef} tabIndex={-1} className="text-base font-semibold text-sand-900">{t("assistant.consentTitle", locale)}</h2>
-            <p className="mt-2 text-sm leading-6 text-sand-700">{turn.explanation}</p>
-            <p className="mt-2 text-xs leading-5 text-sand-500">{t("assistant.consentBody", locale)}</p>
-            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <Button variant="secondary" disabled={isBusy} onClick={() => { setTurn(null); setPhase("idle"); }}>{t("assistant.consentSkip", locale)}</Button>
-              <Button loading={consentUpdating} disabled={isBusy && !consentUpdating} onClick={() => void updateAiConsent(true)}>{t("assistant.consentAllow", locale)}</Button>
-            </div>
-          </Card>
-        ) : null}
+        {turn?.kind === "confirm"
+          ? assistantRow(
+              <div className="rounded-2xl border border-brand-200 bg-brand-tint/30 p-4">
+                <h2 ref={error ? undefined : resultRegionRef} tabIndex={-1} className="text-base font-semibold text-ink">{turn.proposal.title}</h2>
+                <p className="mt-1 text-sm text-ink-muted">{t("assistant.confirmExplain", locale)}</p>
+                <dl className="mt-3 divide-y divide-edge-soft rounded-xl border border-edge-soft bg-surface px-4">
+                  {turn.proposal.facts.map((fact) => (
+                    <div key={fact.label} className="grid gap-1 py-3 sm:grid-cols-[9rem_1fr] sm:gap-4">
+                      <dt className="text-sm font-medium text-ink-muted">{fact.label}</dt>
+                      <dd className="whitespace-pre-wrap text-sm font-semibold text-ink">{fact.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="mt-2 text-xs text-ink-subtle">{t("assistant.proposalExpiry", locale)}</p>
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+                  {phase === "speaking" ? (
+                    <button type="button" className={messageAction} onClick={stopReading} data-stop-reading="">
+                      <StopIcon aria-hidden />
+                      {t("assistant.stopReading", locale)}
+                    </button>
+                  ) : (
+                    <button type="button" className={messageAction} onClick={() => void readAloud(confirmationSpeechText ?? turn.proposal.title)}>
+                      <SpeakerIcon aria-hidden />
+                      {t("assistant.readAloud", locale)}
+                    </button>
+                  )}
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="secondary" disabled={isBusy && !readingBack} onClick={() => void confirmProposal("reject")}>{t("assistant.doNotSave", locale)}</Button>
+                    <Button loading={phase === "committing"} disabled={isBusy && phase !== "committing" && !readingBack} onClick={() => void confirmProposal("confirm")}>{t("assistant.confirmSave", locale)}</Button>
+                  </div>
+                </div>
+              </div>,
+            )
+          : null}
 
-        {answerText ? (
-          // The answer, as the assistant's own message. Its heading is for a screen reader
-          // (focus lands on it); a saved change still says so in words you can see.
-          <div className="flex justify-start">
-            <div className="max-w-[92%] rounded-2xl rounded-bl-md border border-callout-ok-edge bg-callout-ok-bg/40 px-4 py-3 shadow-xs">
-              <h2
-                ref={error ? undefined : resultRegionRef}
-                tabIndex={-1}
-                className={completion ? "text-sm font-semibold text-sand-900" : "sr-only"}
-              >
-                {completion
-                  ? confirmedActionRef.current === "reject"
-                    ? t("assistant.threadRejected", locale)
-                    : t("assistant.successTitle", locale)
-                  : t("assistant.answerTitle", locale)}
-              </h2>
-              <p className={cn("whitespace-pre-wrap text-sm leading-6 text-sand-800", completion && "mt-1")}>{answerText}</p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {phase === "speaking" ? (
-                  <Button size="sm" variant="secondary" onClick={stopReading} data-stop-reading="">{t("assistant.stopReading", locale)}</Button>
-                ) : (
-                  <Button size="sm" variant="secondary" onClick={() => void readAloud(answerSpeechText ?? answerText)}>{t("assistant.readAloud", locale)}</Button>
-                )}
-                {turn?.kind === "answer" && turn.action ? (
-                  <Link href={turn.action.href} className={buttonVariants({ size: "sm" })}>{turn.action.label}</Link>
-                ) : null}
-                {completion?.href ? <Link href={completion.href} className={buttonVariants({ size: "sm" })}>{t("assistant.openRecord", locale)}</Link> : null}
-              </div>
-            </div>
-          </div>
-        ) : null}
+        {turn?.kind === "needs_consent" && !noticeNeeded && farmAiEnabled
+          ? assistantRow(
+              <div className="rounded-2xl border border-callout-info-edge bg-callout-info-bg/40 p-4">
+                <h2 ref={error ? undefined : resultRegionRef} tabIndex={-1} className="text-base font-semibold text-ink">{t("assistant.consentTitle", locale)}</h2>
+                <p className="mt-2 text-sm leading-6 text-ink">{turn.explanation}</p>
+                <p className="mt-2 text-xs leading-5 text-ink-muted">{t("assistant.consentBody", locale)}</p>
+                <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                  <Button variant="secondary" disabled={isBusy} onClick={() => { setTurn(null); setPhase("idle"); }}>{t("assistant.consentSkip", locale)}</Button>
+                  <Button loading={consentUpdating} disabled={isBusy && !consentUpdating} onClick={() => void updateAiConsent(true)}>{t("assistant.consentAllow", locale)}</Button>
+                </div>
+              </div>,
+            )
+          : null}
+
+        {answerText
+          ? assistantRow(
+              // The answer, as the assistant's own message. Its heading is for a screen reader
+              // (focus lands on it); a saved change still says so in words you can see.
+              <>
+                <h2
+                  ref={error ? undefined : resultRegionRef}
+                  tabIndex={-1}
+                  className={completion ? "text-sm font-semibold text-ink" : "sr-only"}
+                >
+                  {completion
+                    ? confirmedActionRef.current === "reject"
+                      ? t("assistant.threadRejected", locale)
+                      : t("assistant.successTitle", locale)
+                    : t("assistant.answerTitle", locale)}
+                </h2>
+                <p className={cn(answerText_, completion && "mt-1")}>{answerText}</p>
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  {phase === "speaking" ? (
+                    <button type="button" className={messageAction} onClick={stopReading} data-stop-reading="">
+                      <StopIcon aria-hidden />
+                      {t("assistant.stopReading", locale)}
+                    </button>
+                  ) : (
+                    <button type="button" className={messageAction} onClick={() => void readAloud(answerSpeechText ?? answerText)}>
+                      <SpeakerIcon aria-hidden />
+                      {t("assistant.readAloud", locale)}
+                    </button>
+                  )}
+                  {turn?.kind === "answer" && turn.action ? (
+                    <Link href={turn.action.href} className={buttonVariants({ size: "sm", variant: "secondary" })}>{turn.action.label}</Link>
+                  ) : null}
+                  {completion?.href ? <Link href={completion.href} className={buttonVariants({ size: "sm", variant: "secondary" })}>{t("assistant.openRecord", locale)}</Link> : null}
+                </div>
+              </>,
+            )
+          : null}
 
         {/* == The type bar ======================================================
-            Pinned to the foot of the screen, above the phone's tab bar, as a chat's is. It sits
-            at the end of the page, so at the bottom of the conversation it takes its own place
-            and hides no message. Quick actions are chips above it (hands-free first); the
-            microphone is beside the words, and send is inside the box. Every control is at
-            least 40px, most 48px: this is for someone in a cab wearing gloves. */}
-        <div className="sticky bottom-[calc(var(--tabbar-h)+var(--safe-bottom)+0.75rem)] z-20 lg:bottom-4">
-          <div className="rounded-3xl border border-edge-soft bg-surface/95 p-3 shadow-soft backdrop-blur supports-[backdrop-filter]:bg-surface/85">
+            One rounded box pinned to the foot of the screen, above the phone's tab bar, as
+            ChatGPT has it: the words on top; quick actions, the microphone and Hands-free
+            (or Send, once something is typed) underneath. It sits at the end of the page, so
+            at the bottom of the conversation it hides no message. Every control is at least
+            40px: this is for someone in a cab wearing gloves. */}
+        <div className="sticky bottom-[calc(var(--tabbar-h)+var(--safe-bottom)+0.75rem)] z-20 mt-auto lg:bottom-4">
+          <div className="rounded-[28px] border border-edge-soft bg-surface p-2 shadow-pop">
             {voiceMode ? (
               /* == Hands-free =====================================================
                  Replaces the bar while it runs: one large status mark, what was heard, and
                  the controls a gloved thumb needs. The confirmation card above is untouched,
                  and its tap is still the only way to save. */
-              <div className="flex flex-col items-center gap-3 text-center">
+              <div className="flex flex-col items-center gap-3 p-2 text-center">
                 <div aria-live="polite" aria-atomic="true" className="flex flex-col items-center gap-2">
                   <span
                     aria-hidden
@@ -2461,7 +2498,7 @@ export function AssistantClient({
                   </p>
                 </div>
                 {transcript ? (
-                  <p className="max-h-32 w-full overflow-y-auto whitespace-pre-wrap rounded-xl bg-surface-sunken/60 px-4 py-2.5 text-left text-base leading-7 text-ink">
+                  <p className="max-h-32 w-full overflow-y-auto whitespace-pre-wrap rounded-2xl bg-surface-sunken/60 px-4 py-2.5 text-left text-base leading-7 text-ink">
                     <span className="sr-only">{t("assistant.voice.heard", locale)}: </span>
                     {transcript}
                   </p>
@@ -2485,14 +2522,14 @@ export function AssistantClient({
                 </div>
               </div>
             ) : (
-              <div className="flex flex-col gap-2.5">
+              <div className="flex flex-col gap-1">
                 {/* The state in words: always in the page for a screen reader, on screen only
                     when it is not simply "ready". */}
                 <div
                   aria-live="polite"
                   aria-atomic="true"
                   className={cn(
-                    "flex flex-wrap items-baseline gap-x-2 gap-y-0.5 px-1",
+                    "flex flex-wrap items-baseline gap-x-2 gap-y-0.5 px-3 pt-1",
                     phase === "idle" && online && !voiceNotice && "sr-only",
                   )}
                 >
@@ -2504,7 +2541,7 @@ export function AssistantClient({
                 {/* What was heard, editable before it is acted on. This is the product's
                     real safeguard and it stays exactly where the sending happens. */}
                 {transcript && (pendingTranscript || isListening || phase === "stopping") ? (
-                  <div className="border-b border-edge-soft pb-3">
+                  <div className="mx-1 border-b border-edge-soft px-2 pb-3">
                     <Field
                       label={t("assistant.transcriptLabel", locale)}
                       htmlFor="assistant-transcript"
@@ -2531,71 +2568,38 @@ export function AssistantClient({
                   </div>
                 ) : null}
 
-                <QuickActions
-                  actions={quickActions}
-                  disabled={!canSend || isListening}
-                  onPick={pickQuick}
-                  locale={locale}
-                  leading={
-                    <button
-                      type="button"
-                      disabled={!online || isBusy || isListening}
-                      onClick={startVoiceMode}
-                      className="focus-ring inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border border-brand-300 bg-brand-tint px-3.5 text-sm font-semibold text-brand-ink transition-colors hover:bg-brand-100 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      <HeadsetIcon aria-hidden />
-                      <span>{t("assistant.voice.startShort", locale)}</span>
-                    </button>
-                  }
+                <label htmlFor="assistant-typed" className="sr-only">
+                  {t("assistant.typeLabel", locale)}
+                </label>
+                <textarea
+                  id="assistant-typed"
+                  rows={1}
+                  className="block max-h-48 min-h-[48px] w-full resize-none bg-transparent px-3 py-3 text-base leading-6 text-ink placeholder:text-ink-subtle focus:outline-none focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
+                  value={typedInput}
+                  placeholder={t("assistant.chats.placeholder", locale)}
+                  disabled={isBusy || isListening}
+                  onChange={(event) => setTypedInput(event.target.value)}
+                  onKeyDown={(event) => {
+                    // Enter sends and Shift+Enter breaks the line, which is what every
+                    // assistant does. Ctrl/⌘+Enter is kept because it already worked
+                    // and somebody may have learned it. `isComposing` guards an IME:
+                    // committing a candidate with Enter must not send the message.
+                    if (event.nativeEvent.isComposing) return;
+                    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+                      event.preventDefault();
+                      void submitTyped();
+                      return;
+                    }
+                    if (event.key === "Enter" && !event.shiftKey) {
+                      event.preventDefault();
+                      void submitTyped();
+                    }
+                  }}
                 />
 
-                {/* Typing: one line that grows, Enter to send, send inside the box; the
-                    microphone beside it, the everyday way to ask. */}
-                <div className="flex items-end gap-2">
-                  <div className="relative min-w-0 flex-1">
-                    <label htmlFor="assistant-typed" className="sr-only">
-                      {t("assistant.typeLabel", locale)}
-                    </label>
-                    <Textarea
-                      id="assistant-typed"
-                      rows={1}
-                      className="max-h-40 min-h-[48px] resize-none rounded-2xl py-3 pl-4 pr-14 leading-6"
-                      value={typedInput}
-                      placeholder={t("assistant.chats.placeholder", locale)}
-                      disabled={isBusy || isListening}
-                      onChange={(event) => setTypedInput(event.target.value)}
-                      onKeyDown={(event) => {
-                        // Enter sends and Shift+Enter breaks the line, which is what every
-                        // assistant does. Ctrl/⌘+Enter is kept because it already worked
-                        // and somebody may have learned it. `isComposing` guards an IME:
-                        // committing a candidate with Enter must not send the message.
-                        if (event.nativeEvent.isComposing) return;
-                        if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
-                          event.preventDefault();
-                          void submitTyped();
-                          return;
-                        }
-                        if (event.key === "Enter" && !event.shiftKey) {
-                          event.preventDefault();
-                          void submitTyped();
-                        }
-                      }}
-                    />
-                    <button
-                      type="button"
-                      aria-label={t("assistant.sendTranscript", locale)}
-                      disabled={!typedInput.trim() || !canSend}
-                      onClick={() => void submitTyped()}
-                      className={cn(
-                        "focus-ring absolute bottom-1 right-1 flex h-10 w-10 items-center justify-center rounded-xl text-lg transition-colors",
-                        typedInput.trim() && canSend
-                          ? "bg-brand-600 text-white hover:bg-brand-700 active:bg-brand-800"
-                          : "bg-surface-sunken text-ink-subtle",
-                        "disabled:cursor-not-allowed",
-                      )}
-                    >
-                      <SendIcon />
-                    </button>
+                <div className="flex items-center gap-1.5">
+                  <div className="min-w-0 flex-1">
+                    <QuickActions actions={quickActions} disabled={!canSend || isListening} onPick={pickQuick} locale={locale} />
                   </div>
                   <button
                     type="button"
@@ -2605,15 +2609,34 @@ export function AssistantClient({
                     disabled={isBusy}
                     onClick={() => void (isListening ? stopListening() : startListening())}
                     className={cn(
-                      "focus-ring flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-xl text-white shadow-xs transition-colors",
-                      isListening
-                        ? "animate-pulse bg-status-overdue hover:bg-danger-600"
-                        : "bg-brand-600 hover:bg-brand-700 active:bg-brand-800",
-                      isBusy && "cursor-not-allowed opacity-50",
+                      roundButton,
+                      "text-xl",
+                      isListening ? "animate-pulse bg-status-overdue text-white hover:bg-danger-600" : "text-ink-muted hover:bg-surface-sunken hover:text-ink",
                     )}
                   >
                     {isListening ? <StopIcon aria-hidden /> : <MicIcon aria-hidden />}
                   </button>
+                  {typedInput.trim() ? (
+                    <button
+                      type="button"
+                      aria-label={t("assistant.sendTranscript", locale)}
+                      title={t("assistant.sendTranscript", locale)}
+                      disabled={!canSend}
+                      onClick={() => void submitTyped()}
+                      className={cn(roundButton, "bg-brand-600 text-xl text-white hover:bg-brand-700 active:bg-brand-800")}
+                    >
+                      <ArrowUpIcon />
+                    </button>
+                  ) : (
+                    <Button
+                      disabled={!online || isBusy || isListening}
+                      onClick={startVoiceMode}
+                      leftIcon={<WaveIcon aria-hidden />}
+                      className="shrink-0 rounded-full"
+                    >
+                      {t("assistant.voice.startShort", locale)}
+                    </Button>
+                  )}
                 </div>
               </div>
             )}

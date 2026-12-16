@@ -958,7 +958,7 @@
     "dipOn": "Gepeil {date}",
     "variance": "{n} L meer as die boeke",
     "varianceShort": "{n} L minder as die boeke",
-    "activityNone": "Nie gespesifiseer nie",
+    "activityNone": "Nog niks aangeteken nie.",
     "moreDetails": "Datum, bestuurder en aktiwiteit",
     "lastReading": "Laaste: {reading} op {date}",
     "lastReadingNoDate": "Laaste: {reading}",
@@ -984,7 +984,14 @@
     "moveLine": "{litres} uit {from} na {to}",
     "moveUndo": "Neem hierdie skuif terug",
     "moveUndoEffect": "Die liters gaan terug na die eerste tenk, en trekkings uit die tweede tenk word sonder hulle weer geprys.",
-    "moveUndoYes": "Neem dit terug"
+    "moveUndoYes": "Neem dit terug",
+    "tileOutHint": "In 'n masjien",
+    "tileInHint": "'n Aflewering na 'n tenk",
+    "tileMoveHint": "Van een tenk na 'n ander",
+    "tileDipHint": "Kyk wat regtig in is",
+    "activityTitle": "Onlangse aktiwiteit",
+    "activityInto": "In {tank} ingekom",
+    "activityMove": "{from} na {to}"
   },
   "machine": {
     "kitQty": "Hoeveelheid",
@@ -2742,8 +2749,8 @@
     "promptDone": "Waarskuwings is aan vir hierdie toestel."
   },
   "parts": {
-    "title": "Onderdelekatalogus",
-    "subtitle": "Onderdeelnommers, verskaffers en tipiese pryse vir jou {{assets}}.",
+    "title": "Onderdele",
+    "subtitle": "Wat op die rak is, wat die volgende dienste nodig het, en elke onderdeel wat jy gebruik.",
     "search": "Soek",
     "searchPlaceholder": "Onderdeelnr, beskrywing, kategorie…",
     "add": "Voeg onderdeel by",
@@ -2785,7 +2792,9 @@
     "tabShelf": "Op die rak ({n})",
     "tabNeeded": "Binnekort nodig",
     "tabNeededShort": "Binnekort nodig ({n} kort)",
-    "tabCatalogue": "Katalogus ({n})"
+    "tabCatalogue": "Katalogus ({n})",
+    "tileAddHint": "Nuut in die katalogus",
+    "seeShort": "Sien wat kort"
   },
   "partnerKind": {
     "mechanic": "Werktuigkundige",
@@ -4625,7 +4634,10 @@
     "countCounted": "Getel",
     "countNotePlaceholder": "Voorraadtelling",
     "countSave": "Stoor die telling",
-    "countSaved": "Telling gestoor: {n} onderdele verander."
+    "countSaved": "Telling gestoor: {n} onderdele verander.",
+    "tileReceiveHint": "Voorraad wat ingekom het",
+    "tileTakeOutHint": "Na 'n masjien of werk",
+    "tileCountHint": "Wat op die rak is"
   },
   "money": {
     "title": "Geld",
@@ -9093,7 +9105,13 @@
     "recordingBar": "Neem op {time}",
     "sendVoice": "Stuur die stemnota",
     "attachFile": "Stuur 'n foto of PDF",
-    "recordVoice": "Neem 'n stemnota op"
+    "recordVoice": "Neem 'n stemnota op",
+    "findChat": "Soek kletse",
+    "noMatch": "Geen klets pas nie.",
+    "noPeople": "Niemand gevind nie.",
+    "readAll": "Deur almal gelees",
+    "sent": "Gestuur",
+    "takePhoto": "Neem 'n foto"
   },
   "manualDrive": {
     "discardDraft": "Gooi hierdie konsep weg en begin weer",

@@ -23,19 +23,28 @@ export function ActionBar({
   setup = [],
   goTo,
   className,
+  tiles = false,
 }: {
   primary?: ReactNode;
   record?: ReactNode[];
   setup?: ReactNode[];
   goTo?: ReactNode;
   className?: string;
+  /** The main and record actions are tiles (DialogForm triggerLook="tile"): one even grid,
+   *  two across on a phone, four on a computer (16 Dec 2026). */
+  tiles?: boolean;
 }) {
   const recordItems = record.filter(Boolean);
   const setupItems = setup.filter(Boolean);
   if (!primary && !recordItems.length && !setupItems.length && !goTo) return null;
   return (
     <section className={cn("flex flex-col gap-3", className)} data-action-bar="">
-      {primary || recordItems.length ? (
+      {tiles && (primary || recordItems.length) ? (
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4" data-action-kind="tiles">
+          {primary ? <div className="contents" data-action-kind="primary">{primary}</div> : null}
+          {recordItems.map((item, i) => <div key={i} className="contents">{item}</div>)}
+        </div>
+      ) : primary || recordItems.length ? (
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           {primary ? <div className="[&>*]:w-full sm:[&>*]:w-auto" data-action-kind="primary">{primary}</div> : null}
           {recordItems.length ? (
