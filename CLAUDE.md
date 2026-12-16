@@ -74,6 +74,11 @@ Supabase auth shim, applies every migration in order, then runs the RLS isolatio
 
 ## Current state
 
+**Release update, 2026-12-16 (night):** production is `73c546ca` (CI green), every migration through
+`20261216160000` applied: offline-first phase 2, every save works offline (`lib/offline/forms.ts`;
+Vercel trims each function's action manifest, so saves replay with the id they were made with), staff chat
+delivered ticks. CI pulls Postgres from `public.ecr.aws` (Docker Hub refused anonymous pulls).
+
 **Release update, 2026-12-16 (late):** production is `31aa856f` (CI green), every migration through
 `20261216150000` applied: owners decide WhatsApp's length (any, or no end at their own risk) and the
 team's longest; offline-first phase 1, every screen a person can open kept on the phone
