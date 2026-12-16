@@ -7672,3 +7672,10 @@ The founder tested the 12 to 15 December release and sent four screenshots.
   `x-nextjs-action-not-found` answer means the action is gone. Across a release the ids change
   (Next salts them with a per-build key); a fixed `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` in Vercel
   would keep them stable (asked of the founder, not set).
+- **Staff chat ticks like WhatsApp** (the founder, mid-turn): one tick sent, two grey ticks
+  delivered (new: `chat_members.delivered_seq`, `public.chat_mark_delivered`, `20261216160000`;
+  moved when the person's FLEETWISE opens or comes to the front, every two minutes while in front,
+  and when a chat notification reaches the phone, which the service worker reports to
+  `/api/chat/delivered`), two GREEN ticks read (`tick.read` #7be3a3, 5.4:1 on the green bubble).
+  `staff_chat.sql` asserts not delivered before, delivered up to the newest after, and no change on
+  a second call; it fails without the migration.

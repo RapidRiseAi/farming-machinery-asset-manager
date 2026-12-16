@@ -209,6 +209,8 @@ declare
     'report_phone_stolen',
     -- reading the business's WhatsApp limit to offer the right choices changes nothing (20261216150000)
     'whatsapp_policy',
+    -- a person's own "it reached my phone" position in staff chat writes no business records (20261216160000)
+    'chat_mark_delivered',
     -- Rapid Rise staff
     'admin_customer_costs', 'admin_nudge_preview',
     'admin_client', 'admin_set_user_active', 'ai_admin_month', 'configure_driver_connection',

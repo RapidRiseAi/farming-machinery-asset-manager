@@ -49,6 +49,7 @@ import { CommandPalette, SearchButton, type CommandAction } from "@/components/u
 import { WarmRoutes } from "@/components/offline/warm-routes";
 import { OfflineSnapshot } from "@/components/offline/offline-snapshot";
 import { OfflineForms } from "@/components/offline/offline-forms";
+import { ChatDelivered } from "@/components/chat/chat-delivered";
 import { NativePushTaps, NativeSession } from "@/components/native/native-shell";
 import { PushPrompt } from "@/components/push/push-prompt";
 import { nativePushConfigured } from "@/lib/push/fcm";
@@ -826,6 +827,8 @@ export default async function AppLayout({
       <a href="#main" className="skip-link">
         {t("nav.skipToContent", locale)}
       </a>
+      {/* Chats reaching this person, for the senders' two grey ticks (20261216160000). */}
+      {chatItems.length ? <ChatDelivered /> : null}
       <WarmRoutes paths={warmPaths} contextKey={`${profile.id}:${currentFarm || profile.farm_id || ""}`} />
       <NativeSession ownerId={profile.id} />
       <NativePushTaps />

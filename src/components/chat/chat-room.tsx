@@ -15,7 +15,7 @@ import { UploadField } from "@/components/upload/upload-field";
 import { ChatAvatar, chatRequest, PeoplePicker, personTone, TaskState, useChatTask } from "./shared";
 import { CHAT_WALLPAPER, MessageBar } from "./message-bar";
 import { TopBarSlot } from "@/components/ui/top-bar-slot";
-import { chatDayKey, chatDayLabel, chatRows, chatTime, readByEveryone } from "./timeline";
+import { chatDayKey, chatDayLabel, chatRows, chatTime, deliveredToEveryone, readByEveryone } from "./timeline";
 
 /**
  * A file in a message, shown the way WhatsApp shows it (16 Dec 2026): a photo as the picture, a
@@ -292,10 +292,13 @@ export function ChatRoomClient({id,user,locale}:{id:string;user:string;locale:La
                   <p className={cn("mt-0.5 flex items-center justify-end gap-1.5 text-2xs",mine?"text-white/80":"text-ink-subtle")}>
                     {message.edited_at&&!deleted?<span>{t("chat.edited",locale)}</span>:null}
                     <time dateTime={message.published_at}>{chatTime(message.published_at,lang)}</time>
-                    {/* Ticks, as WhatsApp: one when sent, two blue when everyone else has read it. */}
+                    {/* Ticks, as WhatsApp: one when sent, two grey when it reached everyone else's phone,
+                        two green when everyone else has read it (20261216160000). */}
                     {mine&&!deleted?(readByEveryone(message.sequence,room.members,user)
-                      ?<DoubleCheckIcon className="text-sm text-accent" title={t("chat.readAll",locale)}/>
-                      :<CheckIcon className="text-sm" title={t("chat.sent",locale)}/>):null}
+                      ?<DoubleCheckIcon className="text-sm text-tick-read" title={t("chat.readAll",locale)}/>
+                      :deliveredToEveryone(message.sequence,room.members,user)
+                        ?<DoubleCheckIcon className="text-sm" title={t("chat.delivered",locale)}/>
+                        :<CheckIcon className="text-sm" title={t("chat.sent",locale)}/>):null}
                   </p>
                 </div>
               </li>
