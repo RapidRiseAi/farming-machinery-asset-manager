@@ -74,6 +74,13 @@ Supabase auth shim, applies every migration in order, then runs the RLS isolatio
 
 ## Current state
 
+**Release update, 2026-12-16 (afternoon):** production is `5979b196` (CI green), every migration
+through `20261216100000` applied: WhatsApp photos readable (`20261216090000`: the RESTRICTIVE storage
+rule `app.storage_cost_visible` refused a `whatsapp/` folder; prove storage fixes by reading the object
+as the person), fault pages `/faults/[id]`, WhatsApp lists of all machines, the assistant and staff chat
+laid out as ChatGPT and WhatsApp (read ticks), fuel and parts as action tiles. Details: `docs/BUILD_LOG.md`,
+"16 December 2026 (afternoon)".
+
 **Release update, 2026-12-16:** production is `6f856f50` (CI green), every migration through
 `20261214090000` applied: Codex's Paystack test signup with the review fixes (Admin, Billing, Paystack
 test signup; only enrolled test businesses use the test key, real ones only the live key). **Production's
