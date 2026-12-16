@@ -37,6 +37,7 @@ import {
   GlobeIcon,
   ContrastIcon,
   TextSizeIcon,
+  UserIcon,
 } from "@/components/ui/icons";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { BrandMark, Wordmark } from "@/components/ui/brand-mark";
@@ -689,11 +690,21 @@ export default async function AppLayout({
     dead chips, and /account (name, email, password, preferences) was linked from nowhere
     in the app.
   */
+  // Settings one tap from the account picture, where people look for it (16 Dec 2026, the
+  // founder): the business's settings for an owner or manager, the partner's for a partner, and
+  // the person's own settings for everyone else (then the account row would say the same thing).
+  const settingsHref = isManagerPlus ? "/settings" : isWorkshop ? "/contractor/settings" : "/account";
   const accountMenuRows = (
     <>
-      <Link href="/account" className={menuItemClass()}>
+      {settingsHref === "/account" ? null : (
+        <Link href="/account" className={menuItemClass()}>
+          <UserIcon className="text-xl text-sand-500" aria-hidden />
+          {accountPrefsLabel}
+        </Link>
+      )}
+      <Link href={settingsHref} className={menuItemClass()}>
         <SettingsIcon className="text-xl text-sand-500" aria-hidden />
-        {accountPrefsLabel}
+        {t("nav.settings", locale)}
       </Link>
       {/* The same box, padding and icon column as the link rows above and below (8 Dec 2026):
           these three had no icon and less padding, so their labels sat a column to the left. */}
@@ -942,6 +953,10 @@ export default async function AppLayout({
             {bellLink}
             {avatarMenu}
           </div>
+          {/* A page that is a conversation (staff chat, the assistant) puts its own bar here, over
+              the whole row, as WhatsApp and ChatGPT do: back, the chat's name, its tools
+              (16 Dec 2026). Empty everywhere else. See components/ui/top-bar-slot.tsx. */}
+          <div id="fw-topbar-slot" />
         </header>
 
         {/*

@@ -7297,7 +7297,7 @@
     "connect": "Koppel WhatsApp",
     "notificationsConsent": "Stuur my Fleetwise-werkkennisgewings op WhatsApp.",
     "assistantConsent": "Laat my my Fleetwise-assistent deur hierdie WhatsApp-nommer gebruik.",
-    "privacy": "Meta en Fleetwise verwerk WhatsApp-boodskappe. Versoeke wat AI nodig het, gebruik ook die AI-verskaffers wat in Fleetwise beskryf word. Gebruik jou eie nommer, nie ’n gedeelde werkfoon nie. Moenie die koppelboodskap aanstuur nie. Een OK laat die assistent vir 'n maand antwoord (12 uur op 'n toetsrekening) en hou die nommer gekoppel. As die foon verlore raak of gesteel word, meld dit in FLEETWISE om dit dadelik te blokkeer.",
+    "privacy": "Meta en Fleetwise verwerk WhatsApp-boodskappe. Versoeke wat AI nodig het, gebruik ook die AI-verskaffers wat in Fleetwise beskryf word. Gebruik jou eie nommer, nie ’n gedeelde werkfoon nie. Moenie die koppelboodskap aanstuur nie. Jy kies hoe lank die assistent mag antwoord elke keer as jy dit toelaat, van 12 uur tot 'n maand. As die foon verlore raak of gesteel word, meld dit in FLEETWISE om dit dadelik te blokkeer.",
     "begin": "Berei koppeling voor",
     "verifyInstructions": "Maak WhatsApp oop en stuur die voorbereide boodskap vanaf hierdie nommer. Kom dan hierheen terug en bevestig. Die versoek verval binne 10 minute.",
     "open": "Maak WhatsApp oop",
@@ -7367,10 +7367,14 @@
     "orStartOver": "Of tik NEW om oor te begin.",
     "needsAuthorize": "Vir jou veiligheid het WhatsApp-antwoorde weer jou OK in FLEETWISE nodig. Tik om toe te laat en stuur dan jou boodskap weer: {url}",
     "faultSaved": "Fout aangemeld op {machine}. Sien dit in FLEETWISE: {url}",
-    "authorizeMonth": "Laat die assistent toe vir 'n maand",
-    "authorize12h": "Laat die assistent toe vir 12 uur",
-    "spanMonth": "Een OK laat die assistent vir 'n maand op hierdie nommer antwoord. As die foon verlore raak of gesteel word, blokkeer dit dadelik hieronder.",
-    "span12h": "Op 'n toetsrekening hou een OK 12 uur."
+    "howLong": "Hoe lank mag WhatsApp vir jou antwoord?",
+    "howLongHint": "Daarna vra WhatsApp jou om dit weer hier toe te laat, met een tik. Werkwaarskuwings kom steeds totdat jy ontkoppel.",
+    "for12h": "12 uur",
+    "for24h": "1 dag",
+    "for168h": "1 week",
+    "for720h": "1 maand",
+    "allowAgain": "Laat die assistent toe",
+    "stolenNote": "As hierdie foon ooit verlore raak of gesteel word: maak FLEETWISE op enige ander foon of rekenaar oop en tik Meld my foon verlore of gesteel, op die WhatsApp-blad of onder Rekening. WhatsApp ontkoppel en die foon word dadelik afgemeld. Jou bestuurder kan dit ook vir jou op die Span-blad doen."
   },
   "interaction": {
     "working": "Besig",

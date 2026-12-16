@@ -13,8 +13,11 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("begin"), phone: z.string().max(30), notifications: z.boolean(), assistant: z.boolean() }),
-  z.object({ action: z.literal("finish"), challengeId: z.uuid() }),
-  z.object({ action: z.enum(["disconnect", "authorize"]) }),
+  z.object({ action: z.literal("finish"), challengeId: z.uuid(), hours: z.number().int().optional() }),
+  z.object({ action: z.literal("disconnect") }),
+  // How long the assistant may answer: 12, 24, 168 or 720 hours; anything else is the account's
+  // default in the database (20261216140000).
+  z.object({ action: z.literal("authorize"), hours: z.number().int().optional() }),
 ]);
 function json(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
@@ -60,10 +63,10 @@ export async function POST(request: Request) {
       if (!challenge || challenge.consumed_at) return json({ error: "link_replaced" }, 409);
       if (Date.parse(challenge.expires_at) <= Date.now()) return json({ error: "link_expired" }, 409);
       if (!challenge.verified_at) return json({ error: "message_not_verified" }, 409);
-      const result = await db.rpc("whatsapp_finish_link", { p_challenge: body.challengeId });
+      const result = await db.rpc("whatsapp_finish_link", { p_challenge: body.challengeId, p_hours: body.hours ?? null });
       return result.error ? json({ error: result.error.code === "23505" ? "number_unavailable" : "not_verified" }, 409) : json({ ok: true });
     }
-    const result = await db.rpc("whatsapp_manage_link", { p_action: "authorize" });
+    const result = await db.rpc("whatsapp_manage_link", { p_action: "authorize", p_hours: body.hours ?? null });
     return result.error ? json({ error: "not_allowed" }, 403) : json({ ok: true });
   } catch { return json({ error: "unavailable" }, 503); }
 }
