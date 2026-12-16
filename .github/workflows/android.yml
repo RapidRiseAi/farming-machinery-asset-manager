@@ -94,7 +94,7 @@ jobs:
             echo "signed with: $(node scripts/apk_cert_sha256.mjs android/app/build/outputs/apk/debug/app-debug.apk) (no fixed test key)"
           fi
       # Kept even when a check below fails, so the build can be inspected.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: fleetwise-android-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
