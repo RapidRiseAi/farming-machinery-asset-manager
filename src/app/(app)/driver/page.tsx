@@ -346,7 +346,7 @@ export default async function DriverHomePage({
           <ul className="mt-2 flex flex-col divide-y divide-sand-100">
             {openMine.slice(0, 4).map((f) => (
               <li key={f.id}>
-                <Link href={`/faults#fault-${f.id}`} className="focus-ring flex min-h-[48px] items-center gap-3 rounded py-2.5">
+                <Link href={`/faults/${f.id}`} className="focus-ring flex min-h-[48px] items-center gap-3 rounded py-2.5">
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium text-sand-900">{nameById.get(f.machine_id) ?? "-"}</span>
                     <span className="block truncate text-sm text-sand-500">

@@ -611,7 +611,8 @@ export function notificationUrl(template: string, payload: NotePayload): string 
   if (isNudgeTemplate(template)) return nudgeUrl(template, p);
   if (template === "push_test") return "/account";
   if (template === "staff_chat") return typeof p.href === "string" && /^\/chat\/[0-9a-f-]{36}$/i.test(p.href) ? p.href : "/chat";
-  if (template.startsWith("fault_")) return "/faults";
+  // A fault opens its own page, photo and all (16 Dec 2026); the list when the id is missing.
+  if (template.startsWith("fault_")) return typeof p.fault_id === "string" && /^[0-9a-f-]{36}$/i.test(p.fault_id) ? `/faults/${p.fault_id}` : "/faults";
   // Where the contractor's customers and how long each one lasts are listed.
   if (template.startsWith("access_")) return "/contractor";
   if (template === "contractor_connected" || template === "contractor_more_time" || template === "contractor_asked") return "/partners";

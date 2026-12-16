@@ -164,7 +164,7 @@ export function computeWidget(type: string, s: WidgetSettings, d: DashData, ctx:
         rows: list.slice(0, rows).map((f) => ({
           key: f.id, title: name.get(f.machine_id) ?? "-",
           sub: `${(f.description ?? "").trim() || t(`urgency.${f.urgency ?? "can_work"}`, locale)} · ${relativeDate(f.created_at, locale, now)}`,
-          href: `/faults#fault-${f.id}`,
+          href: `/faults/${f.id}`,
           badge: { label: t(`urgency.${f.urgency ?? "can_work"}`, locale), tone: URGENCY_TONE[f.urgency ?? "can_work"] ?? "neutral" },
         })),
       };

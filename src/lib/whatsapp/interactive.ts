@@ -12,7 +12,10 @@
  * buttons; list button label 20, row title 24, row description 72, at most 10 rows.
  */
 
-const OPTION = /^\s*(\d{1,2})[.)]\s+(.+?)\s*$/;
+const OPTION = /^\s*(\d{1,3})[.)]\s+(.+?)\s*$/;
+/** The last row of one page of a long pick: tapping it sends MORE, as typing it would. */
+const MORE_ID = "MORE";
+const MORE_LINE = /^\s*MORE[.)]\s+(.+?)\s*$/;
 const CONFIRM = /Reply CONFIRM ([A-Z0-9]{4,12}) to save, or REJECT ([A-Z0-9]{4,12}) to discard\.?/;
 /** "Reply 1, 2 or 3." (and the Afrikaans) says how to type a choice: with buttons it is not needed. */
 const REPLY_NUMBERS = /^\s*(?:Reply|Antwoord) \d+(?:, ?\d+)*(?: (?:or|of) \d+)?\.\s*/i;
@@ -48,13 +51,19 @@ export function whatsappContent(reply: string, labels: InteractiveLabels = DEFAU
     };
   }
 
-  // Numbered choices: the lines "1. ...", in order, starting at 1.
+  // Numbered choices: the lines "1. ...", in order. A page of a longer pick starts further on
+  // ("10. ...") and ends with a "MORE. ..." line (conversation.ts), which becomes a row too.
   const lines = reply.split("\n");
   const options: { id: string; label: string }[] = [];
   const rest: string[] = [];
+  const paged = lines.some((l) => MORE_LINE.test(l));
+  let first = 1;
   for (const line of lines) {
     const m = OPTION.exec(line);
-    if (m && Number(m[1]) === options.length + 1) options.push({ id: m[1], label: m[2] });
+    const more = MORE_LINE.exec(line);
+    if (m && options.length === 0 && paged) first = Number(m[1]);
+    if (m && Number(m[1]) === first + options.length && !options.some((o) => o.id === MORE_ID)) options.push({ id: m[1], label: m[2] });
+    else if (more && options.length > 0) options.push({ id: MORE_ID, label: more[1] });
     else {
       const kept = line.replace(REPLY_NUMBERS, "");
       if (kept.trim() || !REPLY_NUMBERS.test(line)) rest.push(kept);

@@ -40,6 +40,23 @@ begin
   if app.storage_object_visible('fault-photos', 'whatsapp/' || v_wa) then
     raise exception '(a) a path that does not start with a business was readable';
   end if;
+  -- storage.objects has a second, RESTRICTIVE read rule; a file is readable only when BOTH pass
+  -- (20261216090000: the cost gate refused every WhatsApp photo, the owner's included).
+  if not app.storage_cost_visible('fault-photos', v_wa) then
+    raise exception '(c) the cost gate refuses the owner a photo sent on WhatsApp';
+  end if;
+  if not app.storage_cost_visible('fault-voice', replace(v_wa, '.jpg', '.ogg')) then
+    raise exception '(c) the cost gate refuses the owner a voice note sent on WhatsApp';
+  end if;
+  if not app.storage_cost_visible('fault-photos', v_id) then
+    raise exception '(c) the cost gate refuses the owner a photo filed under a fault';
+  end if;
+  if app.storage_cost_visible('fault-photos', 'whatsapp/' || v_wa) then
+    raise exception '(c) the cost gate passed a path that does not start with a business';
+  end if;
+  if app.storage_cost_visible('partner-docs', '40000000-0000-4000-8000-000000000001/whatsapp/x.pdf') then
+    raise exception '(c) a partner document without a document id passed the cost gate';
+  end if;
   perform public._40_login('40100000-0000-4000-8000-000000000002');
   if app.storage_object_visible('fault-photos', v_wa) then
     raise exception '(b) another business''s owner can see the photo';

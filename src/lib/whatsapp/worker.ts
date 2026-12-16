@@ -17,7 +17,7 @@ import { markReadAndTyping, sendWhatsApp } from "./client";
 import { whatsappContent } from "./interactive";
 import { holdWhatsAppMessage, recordWhatsAppSent, releaseWhatsAppHold } from "./paid";
 import { UNSUPPORTED_MESSAGE, replyWindowOpen } from "./protocol";
-import { clarificationAnswer, confirmationAction, renderWhatsAppResponse } from "./conversation";
+import { clarificationAnswer, confirmationAction, isMoreRequest, nextListPage, renderWhatsAppResponse } from "./conversation";
 import {
   MAX_IMAGE_BYTES, MAX_VOICE_BYTES, MAX_VOICE_MS, MIN_VOICE_MS, MediaError,
   downloadWhatsAppMedia, expireStagedPhotos, oggOpusDurationMs, releasePhoto, stagePhoto, type ImageMime,
@@ -230,11 +230,11 @@ async function continuePhoto(context: AssistantContext, state: PhotoState, input
       const result = await runTurn(context, step.input);
       if (result.kind === "confirm" || result.kind === "clarify") {
         const note = result.kind === "confirm" ? `\n${t("whatsapp.photoOnConfirm", lang)}` : "";
-        return { text: renderWhatsAppResponse(result, origin) + note, pending: { ...result, attachMediaId: state.mediaId } };
+        return { text: renderWhatsAppResponse(result, origin, { lang }) + note, pending: { ...result, attachMediaId: state.mediaId } };
       }
       // No proposal came of it (a question back, a refusal): the photo keeps waiting.
       return {
-        text: `${renderWhatsAppResponse(result, origin)}\n${t("whatsapp.photoDescribe", lang)}`,
+        text: `${renderWhatsAppResponse(result, origin, { lang })}\n${t("whatsapp.photoDescribe", lang)}`,
         pending: { ...state, stage: "describe" },
       };
     }
@@ -268,7 +268,8 @@ async function continuePhoto(context: AssistantContext, state: PhotoState, input
 async function answer(link: WhatsAppLink, item: Inbox, origin: string): Promise<Reply> {
   const context = await whatsappAssistantContext(link);
   const connect = `${origin}/account/whatsapp`;
-  if (!context) return { text: `WhatsApp assistant access needs authorization in Fleetwise. Open ${connect}`, pending: null };
+  // Assistant access lasts 12 hours by design (whatsapp_manage_link 'authorize'); say why, plainly.
+  if (!context) return { text: t("whatsapp.needsAuthorize", await personLang(link.user_id)).replace("{url}", connect), pending: null };
   const lang = context.profile.lang;
   if (!item.media_kind && item.message_text === UNSUPPORTED_MESSAGE) {
     // A document, video or sticker: no WhatsApp document support is promised (BRIEF 13); the
@@ -313,8 +314,15 @@ async function answerInput(context: AssistantContext, link: WhatsAppLink, item: 
   };
   if (item.media_kind === "image") return receivePhoto(context, link, item, current, origin);
   if (isPhotoState(current)) return continuePhoto(context, current, input, origin);
-  const pending = current as (AssistantTurnResponse & WithPhoto) | null;
+  const pending = current as (AssistantTurnResponse & WithPhoto & { page?: number }) | null;
   const attachMediaId = pending?.attachMediaId;
+  const lang = context.profile.lang;
+  // "More" on a long pick (a WhatsApp list holds ten rows): the next page of the same question.
+  if (pending?.kind === "clarify" && isMoreRequest(input)) {
+    const field = pending.fields[0];
+    const page = nextListPage(pending.page, field?.type === "select" ? field.options.length : 0);
+    return { text: renderWhatsAppResponse(pending, origin, { lang, page }), pending: { ...pending, page } };
+  }
   const action = confirmationAction(input, pending);
   if (action && pending?.kind === "confirm") {
     const result = await confirmAssistantProposal(context, { proposalId: pending.proposal.proposalId, action });
@@ -332,18 +340,22 @@ async function answerInput(context: AssistantContext, link: WhatsAppLink, item: 
         note = t("whatsapp.photoNotKept", context.profile.lang);
       }
     }
-    return { text: note ? `${body.message}\n${note}` : body.message, pending: null };
+    // A saved fault says where to see it: its own page, photo and all (16 Dec 2026).
+    const saved = action === "confirm" && body.ok && body.linkedRecordType === "fault" && body.linkedRecordId
+      ? t("whatsapp.faultSaved", lang).replace("{machine}", pending.proposal.machineName ?? "").replace("{url}", `${origin}/faults/${body.linkedRecordId}`)
+      : body.message;
+    return { text: note ? `${saved}\n${note}` : saved, pending: null };
   }
   if (pending?.kind === "confirm") return {
-    text: renderWhatsAppResponse(pending, origin) + "\nType NEW to start another request.", pending,
+    text: renderWhatsAppResponse(pending, origin, { lang }) + "\nType NEW to start another request.", pending,
   };
   const clarification = pending?.kind === "clarify" ? clarificationAnswer(input, pending) : undefined;
-  if (pending?.kind === "clarify" && !clarification) return { text: renderWhatsAppResponse(pending, origin), pending };
+  if (pending?.kind === "clarify" && !clarification) return { text: renderWhatsAppResponse(pending, origin, { lang, page: pending.page }), pending };
   if (!input.trim()) return { text: "What would you like to ask or record in Fleetwise?", pending: null };
   const result = await runTurn(context, input, clarification ?? undefined, item.media_kind === "audio");
   const next = ["confirm", "clarify"].includes(result.kind)
     ? (attachMediaId ? { ...result, attachMediaId } : result) : null;
-  return { text: renderWhatsAppResponse(result, origin), pending: next };
+  return { text: renderWhatsAppResponse(result, origin, { lang }), pending: next };
 }
 
 export async function processWhatsAppInbox(limit = 1) {

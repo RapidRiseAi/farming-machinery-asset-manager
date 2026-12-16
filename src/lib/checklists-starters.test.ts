@@ -23,3 +23,10 @@ test("a renamed copy does not hide the starter", () => {
   const renamed = { ...copy, name: "Pre-use check (ours)" };
   assert.deepEqual(ownCopiesReplaceStarters([starter, renamed], FARM).map((t) => t.id), ["s", "c"]);
 });
+
+test("for a partner, any business's own copy replaces the starter (16 Dec 2026)", () => {
+  const theirs = { ...copy, id: "o", farm_id: OTHER };
+  assert.deepEqual(ownCopiesReplaceStarters([starter, theirs], "any").map((t) => t.id), ["o"]);
+  const bakkie = { ...copy, id: "b", machine_type: "bakkie" };
+  assert.deepEqual(ownCopiesReplaceStarters([starter, bakkie], "any").map((t) => t.id), ["s", "b"]);
+});

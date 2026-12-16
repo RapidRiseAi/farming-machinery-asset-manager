@@ -5,6 +5,12 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireFarmRole, requireProfile, type Role } from "@/lib/auth";
 import { errorCode } from "@/lib/action-errors";
+import { isUuid } from "@/lib/ids";
+
+/** Where a fault action lands: the fault's own page when pressed there (16 Dec 2026), else the list. */
+function landing(formData: FormData, id: string): string {
+  return formData.get("from") === "detail" && isUuid(id) ? `/faults/${id}` : "/faults";
+}
 
 async function faultContext(id: string, roles: readonly Role[]) {
   const profile = await requireProfile();
@@ -47,9 +53,10 @@ export async function resolveFault(formData: FormData) {
     resolved_at: new Date().toISOString(),
   });
   revalidatePath("/faults");
+  revalidatePath(`/faults/${id}`);
   revalidatePath("/driver");
   // A specific outcome word, so the page says what changed rather than "Saved.".
-  redirect("/faults?saved=resolved");
+  redirect(`${landing(formData, id)}?saved=resolved`);
 }
 
 /**
@@ -62,8 +69,9 @@ export async function reopenFault(formData: FormData) {
   if (!id) redirect("/faults?error=missing-id");
   await updateFaultStatus(id, "open", ["owner", "manager", "mechanic"], { resolved_at: null });
   revalidatePath("/faults");
+  revalidatePath(`/faults/${id}`);
   revalidatePath("/driver");
-  redirect("/faults?saved=reopened");
+  redirect(`${landing(formData, id)}?saved=reopened`);
 }
 
 // == Fault lifecycle transitions (FR-7.3): Open → Acknowledged → In progress ==
@@ -75,7 +83,8 @@ export async function acknowledgeFault(formData: FormData) {
   if (!id) redirect("/faults?error=missing-id");
   await updateFaultStatus(id, "acknowledged", LIFECYCLE_ROLES);
   revalidatePath("/faults");
-  redirect("/faults?saved=acknowledged");
+  revalidatePath(`/faults/${id}`);
+  redirect(`${landing(formData, id)}?saved=acknowledged`);
 }
 
 /** Move a fault to `in_progress` (work started). */
@@ -84,7 +93,8 @@ export async function startFault(formData: FormData) {
   if (!id) redirect("/faults?error=missing-id");
   await updateFaultStatus(id, "in_progress", LIFECYCLE_ROLES);
   revalidatePath("/faults");
-  redirect("/faults?saved=started");
+  revalidatePath(`/faults/${id}`);
+  redirect(`${landing(formData, id)}?saved=started`);
 }
 
 /** Assign (or clear) the fault's owner. A blank/unknown id clears the assignee;
@@ -115,5 +125,6 @@ export async function assignFault(formData: FormData) {
     .maybeSingle();
   if (error || !data) redirect("/faults?error=save-failed");
   revalidatePath("/faults");
-  redirect("/faults?saved=assigned");
+  revalidatePath(`/faults/${id}`);
+  redirect(`${landing(formData, id)}?saved=assigned`);
 }
