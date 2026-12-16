@@ -7685,3 +7685,7 @@ The founder tested the 12 to 15 December release and sent four screenshots.
   ticks). Production was right (delivered column, function and `chat_room` all present); the probe
   now accepts either id. Rule kept: a migration that re-makes a function another migration's probe
   names by its note must keep that probe true.
+- Live after `73c546ca`: an offline save on production was kept, then sent and applied on signal
+  (start page cookie /machines); the test mechanic's delivered position went 0 to 16 on opening the
+  dashboard (the owner's had moved the same way); the owner's messages show one tick while two
+  members have not opened FLEETWISE since. Production error log empty (30 minutes).
