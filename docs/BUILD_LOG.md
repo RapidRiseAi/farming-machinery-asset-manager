@@ -7613,3 +7613,15 @@ The founder tested the 12 to 15 December release and sent four screenshots.
   to accept); in a rolled-back block the mechanic was refused (`checklist-accept-owner`) and the
   owner's accept was stamped with the time and the owner. Live at 390 px dark: the chat bar on
   the wallpaper above the tab bar, the assistant's "+" bar, "From your partners" for the owner.
+- **Later the same evening (open request 27), released `00f0645a`** (CI `49870408093` green;
+  **`20261216140000`** applied, dry run listed it; Vercel Ready; error log empty): people choose
+  how long the WhatsApp assistant may answer (12 hours, a day, a week, a month; the account's
+  default when left out; `whatsapp_finish_link`/`whatsapp_manage_link` gained a defaulted
+  `p_hours`, old call shapes still resolve, `assistant_hours` stored). What runs out is the
+  assistant's permission, not the number's link: an EXPIRED link drops incoming messages in
+  silence (`whatsapp_receive`), so a short link would have made the assistant go quiet with no
+  word; the assistant's window gets the existing "allow again" reply instead. The linking dialog
+  says what to do if the phone is stolen. Staff chat and the assistant now put their own bar over
+  the phone's top bar (`TopBarSlot`, `#fw-topbar-slot` in the layout): back, the chat's name, its
+  tools. The chat bar's words and icons share one centre line; a voice note is one centred row.
+  The account picture's menu has Settings. Live-checked at 390 px.
