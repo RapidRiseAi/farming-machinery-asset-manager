@@ -7,6 +7,7 @@ import { dequeue, enqueue, listMutations, pendingCount } from "./queue";
 import type { QueuedMutation } from "./types";
 import { fetchWithTimeout } from "@/lib/fetch-timeout";
 import { sendCaptureMedia } from "./media";
+import { replayForm } from "./forms";
 
 let flushing = false;
 let armed = false;
@@ -63,6 +64,18 @@ export async function flush(): Promise<{ applied: number; remaining: number }> {
   try {
     const items = await listMutations();
     for (const m of items) {
+      // A kept form is sent as itself, to its own page (forms.ts), not through /api/sync.
+      if (m.type === "form") {
+        const result = await replayForm(m);
+        if (result.state === "transient") break;
+        if (result.state === "refused") {
+          await enqueue({ ...m, sync_error: result.code });
+          continue;
+        }
+        await dequeue(m.client_id);
+        applied += 1;
+        continue;
+      }
       let res: Response;
       try {
         res = await fetchWithTimeout("/api/sync", { method: "POST", body: buildFormData(m) });

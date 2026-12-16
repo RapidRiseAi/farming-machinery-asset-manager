@@ -2203,7 +2203,8 @@
       "add_job_line": "Werkkaartinskrywing",
       "complete_job": "Voltooide werk",
       "log_fuel": "Dieseltrek",
-      "submit_checklist": "Kontrolelys"
+      "submit_checklist": "Kontrolelys",
+      "form": "Gestoorde vorm"
     },
     "online": "Aanlyn",
     "offline": "Vanlyn",
@@ -2229,7 +2230,11 @@
       "review": "Nog nie gestoor nie: iemand moet daarna kyk (dit is verander nadat dit eers gestuur is). Dit word hier bewaar.",
       "conflict": "Gestoor, maar dit verskil van 'n nuwer rekord (byvoorbeeld 'n latere lesing). Gaan die {{asset}} na en stel dit daar reg indien nodig."
     },
-    "snapshot": "Jy is vanlyn. Dit is die kopie van hierdie skerm wat op jou foon gehou word, soos dit was om {time}. Dit werk self by sodra jy weer aanlyn is."
+    "snapshot": "Jy is vanlyn. Dit is die kopie van hierdie skerm wat op jou foon gehou word, soos dit was om {time}. Dit werk self by sodra jy weer aanlyn is.",
+    "formKept": "Op hierdie foon gestoor. Dit stuur self sodra jy sein het; jy hoef niks meer te doen nie.",
+    "form_changed": "Hierdie vorm het in 'n opdatering verander sedert dit gestoor is. Maak die skerm weer oop en voer dit nog een keer in.",
+    "form_failed": "FLEETWISE kon dit nie stoor nie. Kyk na die rekord op sy skerm, en voer dit weer in as dit ontbreek.",
+    "form_page_gone": "Die skerm waarop dit ingevoer is, bestaan nie meer nie (dit is dalk verwyder). Kyk na die rekord en verwyder dan hierdie kopie."
   },
   "meterSource": {
     "app": "In-toep",

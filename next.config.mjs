@@ -28,6 +28,10 @@ const nextConfig = {
   poweredByHeader: false,
   // Keep tracing anchored to this application when a parent folder also has a lockfile.
   outputFileTracingRoot: process.cwd(),
+  // The offline form names route reads the build's own action manifest (offline-first, phase 2).
+  outputFileTracingIncludes: {
+    "/api/offline/actions": ["./.next/server/server-reference-manifest.json", "./.next/BUILD_ID"],
+  },
   // Mobile-first, low-bandwidth: keep the client bundle lean.
   experimental: {
     // The add-vehicle form ferries a client-compressed primary photo (base64 data

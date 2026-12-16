@@ -14,7 +14,13 @@ export type MutationType =
   // machine at first light (20260920120000). Both name a machine and are app captures by
   // a signed-in person; neither is offered on the public QR scope.
   | "log_fuel"
-  | "submit_checklist";
+  | "submit_checklist"
+  // Any other form in the app, kept as it was filled in and sent again, as itself, when there is
+  // signal (offline-first, phase 2, 16 Dec 2026). See forms.ts.
+  | "form";
+
+/** One field of a kept form: a value, or a file with its name. */
+export type FormEntry = [name: string, value: string] | [name: string, file: Blob, filename: string];
 
 export type MutationScope = "app" | "public";
 
@@ -39,4 +45,15 @@ export type QueuedMutation = {
   farm_id?: string;
   /** When it was queued (for ordering + display). */
   queued_at: number;
+  /** A kept save (type "form"): its action's stable name ("src/app/.../actions.ts#addLine"),
+   *  the build's id for it when kept, the page it was sent from, its fields, and its title. */
+  form_action?: string | null;
+  form_action_id?: string;
+  form_path?: string;
+  form_entries?: FormEntry[];
+  /** A save whose body was text (an action called with values, not a form). */
+  form_text?: string;
+  /** The page's router state when it was saved, sent back with it. */
+  form_tree?: string;
+  form_title?: string;
 };
