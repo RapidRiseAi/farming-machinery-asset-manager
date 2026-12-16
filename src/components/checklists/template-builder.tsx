@@ -87,6 +87,7 @@ export function ChecklistTemplateBuilder({
   initialDescription = "",
   initialMachineType = "",
   initialFields,
+  partnerFarms,
 }: {
   mode: "create" | "edit";
   locale: Lang;
@@ -96,8 +97,11 @@ export function ChecklistTemplateBuilder({
   initialDescription?: string;
   initialMachineType?: string;
   initialFields?: BuilderField[];
+  /** A partner writing a new checklist picks which business it is for (20261216110000). */
+  partnerFarms?: { id: string; name: string }[];
 }) {
   const router = useRouter();
+  const [farmId, setFarmId] = useState(partnerFarms?.length === 1 ? partnerFarms[0].id : "");
   const [name, setName] = useState(initialName);
   const [description, setDescription] = useState(initialDescription);
   const [machineType, setMachineType] = useState(initialMachineType);
@@ -137,12 +141,17 @@ export function ChecklistTemplateBuilder({
       setError(t("checklists.everyFieldLabel", locale));
       return;
     }
+    if (partnerFarms && mode === "create" && !farmId) {
+      setError(t("checklists.partnerPickBusiness", locale));
+      return;
+    }
 
     const payload: TemplatePayload = {
       id: templateId,
       name: name.trim(),
       description: description.trim() || null,
       machine_type: machineType || null,
+      farm_id: partnerFarms && mode === "create" ? farmId : undefined,
       fields: fields.map((f) => ({
         field_type: f.field_type,
         label: f.label.trim(),
@@ -184,6 +193,23 @@ export function ChecklistTemplateBuilder({
   return (
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {partnerFarms && mode === "create" ? (
+          <Field
+            label={t("checklists.partnerForBusiness", locale)}
+            htmlFor="tpl-farm"
+            hint={t("checklists.partnerForBusinessHint", locale)}
+            className="sm:col-span-2"
+          >
+            <Select id="tpl-farm" value={farmId} onChange={(e) => setFarmId(e.target.value)}>
+              {partnerFarms.length === 1 ? null : <option value="">{t("checklists.partnerPickBusiness", locale)}</option>}
+              {partnerFarms.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : null}
         <Field label={t("checklists.name", locale)} htmlFor="tpl-name">
           <Input
             id="tpl-name"

@@ -1647,7 +1647,14 @@
     "inviteLanguageHint": "Starts {{on}} your {{org}}'s language for new people. They can change it later.",
     "invitedAgain": "They are already on your team. We emailed them a new button to sign in.",
     "invitedNoEmail": "They are on your team, but we could not email them. They can sign in on the sign-in page with “{magicLink}”.",
-    "inviteHint": "We email them a button to sign in. They do not need a password."
+    "inviteHint": "We email them a button to sign in. They do not need a password.",
+    "stolenMenu": "Phone lost or stolen",
+    "stolenTitle": "Block {name}'s lost or stolen phone?",
+    "stolenIntro": "Do this the moment {name} tells you the phone is gone. They sign in again on their new phone.",
+    "stolenEffect1": "Their WhatsApp is disconnected: the assistant and alerts stop on that number.",
+    "stolenEffect2": "Phone notifications to their devices stop.",
+    "stolenEffect3": "They are signed out everywhere, so the lost phone is out the next time it is used.",
+    "stolenDone": "Blocked. Their WhatsApp is disconnected, their phone notifications have stopped and they are signed out everywhere."
   },
   "permissions": {
     "title": "Extra access",
@@ -2977,7 +2984,25 @@
     "fewerOptions": "Fewer options",
     "failOpensJob": "When this fails, also open a job card (the fault goes straight into a job for a manager to assign)",
     "copyToEdit": "Copy to change it",
-    "partnerFillsOnly": "As a partner you fill in the checklists of the businesses you work for. Each business's owner or manager creates and changes its own checklists."
+    "partnerCanWrite": "You fill in the checklists of the businesses you work for, and you can write your own for a business. Yours shows as yours until the business accepts it; you can use it either way.",
+    "fromPartnersTitle": "From your partners",
+    "fromPartnersLead": "Checklists your partners wrote for you. Accept one to keep it as your own for good; until then only that partner fills it in.",
+    "madeBy": "Made by {partner}",
+    "aPartner": "a partner",
+    "acceptPartner": "Accept as ours",
+    "removePartner": "Remove",
+    "removePartnerIntro": "The partner's checklist leaves your list. Checklists already filled in with it stay on the vehicles' history.",
+    "ownerAccepts": "An owner or manager decides whether to keep it.",
+    "partnerAccepted": "Accepted. The checklist is yours now and everyone can fill it in.",
+    "yoursAccepted": "Yours, accepted",
+    "yoursWaiting": "Yours, waiting for the business",
+    "forBusiness": "For {business}",
+    "partnerPickBusiness": "Choose the business this checklist is for.",
+    "partnerForBusiness": "Business",
+    "partnerForBusinessHint": "It shows there as made by you. You can change it until the business accepts it.",
+    "partnerNotYours": "This checklist belongs to the business now, so only the business can change it.",
+    "partnerBuilderHint": "Write a checklist for a business you work for. You can fill it in straight away; the business decides whether to keep it as its own.",
+    "partnerNoBusiness": "You are not connected to a business yet. A business connects you as its partner first."
   },
   "attachmentKind": {
     "photo": "Photo",
@@ -6762,7 +6787,16 @@
     "whatsappConnected": "Connected: {phone}",
     "whatsappNotConnected": "Not connected",
     "whatsappLink": "Link WhatsApp",
-    "whatsappManage": "Manage WhatsApp"
+    "whatsappManage": "Manage WhatsApp",
+    "stolenTitle": "Lost or stolen phone",
+    "stolenWhy": "Block a lost or stolen phone here straight away. WhatsApp stops answering for you, phone notifications stop and the phone is signed out. The device you use for this stays signed in.",
+    "stolenButton": "Report my phone lost or stolen",
+    "stolenConfirmTitle": "Block your lost or stolen phone?",
+    "stolenEffect1": "WhatsApp is disconnected: the assistant and alerts stop on that number.",
+    "stolenEffect2": "Phone notifications to your devices stop. Turn them on again on your new phone.",
+    "stolenEffect3": "Every other sign-in ends, so the lost phone is signed out the next time it is used.",
+    "stolenConfirm": "Block the phone",
+    "stolenDone": "Blocked. WhatsApp is disconnected, phone notifications have stopped and the lost phone is signed out. Sign in and connect WhatsApp again on your new phone."
   },
   "verify": {
     "verified": {
@@ -7258,7 +7292,6 @@
     "off": "Off",
     "expires": "Connection expires (SAST)",
     "assistantUntil": "Assistant authorized until (SAST)",
-    "authorize": "Authorize assistant for 12 hours",
     "disconnect": "Disconnect WhatsApp",
     "replace": "Change number, {{org}} or preferences",
     "connect": "Connect WhatsApp",
@@ -7332,8 +7365,12 @@
     "listFromTop": "Show 1 to 9 again",
     "pickOrName": "Pick one, or type its name.",
     "orStartOver": "Or type NEW to start over.",
-    "needsAuthorize": "For your safety, WhatsApp answers need a quick OK in FLEETWISE every 12 hours. Tap to allow, then send your message again: {url}",
-    "faultSaved": "Fault reported on {machine}. See it in FLEETWISE: {url}"
+    "needsAuthorize": "For your safety, WhatsApp answers need your OK in FLEETWISE again. Tap to allow, then send your message again: {url}",
+    "faultSaved": "Fault reported on {machine}. See it in FLEETWISE: {url}",
+    "authorizeMonth": "Allow the assistant for a month",
+    "authorize12h": "Allow the assistant for 12 hours",
+    "spanMonth": "One OK lets the assistant answer on this number for a month. If the phone is lost or stolen, block it below straight away.",
+    "span12h": "On a test account one OK lasts 12 hours."
   },
   "interaction": {
     "working": "Working on it",
@@ -9111,7 +9148,9 @@
     "noPeople": "Nobody found.",
     "readAll": "Read by everyone",
     "sent": "Sent",
-    "takePhoto": "Take a photo"
+    "takePhoto": "Take a photo",
+    "voicePlay": "Play the voice note",
+    "voicePause": "Pause the voice note"
   },
   "manualDrive": {
     "discardDraft": "Discard this draft and start again",

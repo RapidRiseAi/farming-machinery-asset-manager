@@ -558,6 +558,21 @@ export const ArrowUpIcon = (p: IconProps) => (
   </Svg>
 );
 
+/** Play a voice note (filled, as a player's button). */
+export const PlayIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" fill="currentColor" stroke="none" />
+  </Svg>
+);
+
+/** Pause a voice note. */
+export const PauseIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="6.5" y="5" width="4" height="14" rx="1.2" fill="currentColor" stroke="none" />
+    <rect x="13.5" y="5" width="4" height="14" rx="1.2" fill="currentColor" stroke="none" />
+  </Svg>
+);
+
 /** Read aloud. */
 export const SpeakerIcon = (p: IconProps) => (
   <Svg {...p}>
@@ -688,6 +703,7 @@ const iconByName = {
   correction: CorrectionIcon,
   card: CardIcon,
   key: KeyIcon,
+  intray: InTrayIcon,
   "chevron-right": ChevronRightIcon,
   "chevron-left": ChevronLeftIcon,
   "chevron-down": ChevronDownIcon,

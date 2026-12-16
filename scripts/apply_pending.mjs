@@ -45,6 +45,9 @@ const PROBES = {
   // Draws priced from their tank, a draw's reading as a reading, SAST days in farm functions.
   "20261208220000": "select to_regprocedure('app.workshop_link_connected()') is not null and exists (select 1 from pg_trigger where tgname = 'workshop_links_connected' and tgrelid = 'public.workshop_links'::regclass)",
   "20261214090000": "select to_regclass('app.paystack_test_signups') is not null and to_regprocedure('public.paystack_farm_mode(uuid)') is not null and exists (select 1 from pg_trigger where tgname = 'guard_paystack_attempt')",
+  "20261216130000": "select coalesce(obj_description('public.import_rows_stage(uuid,jsonb)'::regprocedure, 'pg_proc') like '%20261216130000%', false)",
+  "20261216120000": "select to_regprocedure('public.report_phone_stolen(uuid)') is not null and to_regprocedure('app.whatsapp_assistant_span(uuid,uuid)') is not null",
+  "20261216110000": "select exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'checklist_templates' and column_name = 'accepted_at') and to_regprocedure('app.partner_checklist_editable(uuid)') is not null",
   "20261216100000": "select coalesce(obj_description('public.chat_room(uuid)'::regprocedure, 'pg_proc') like '%20261216100000%', false)",
   "20261216090000": "select coalesce(obj_description('app.storage_cost_visible(text,text)'::regprocedure, 'pg_proc') like '%20261216090000%', false)",
   "20261215091000": "select (select count(*) from app.audit_table_rules where table_name in ('admin_dfy_quotes', 'admin_dfy_prices')) = 2",

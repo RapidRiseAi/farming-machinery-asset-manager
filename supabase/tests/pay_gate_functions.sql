@@ -204,6 +204,9 @@ declare
     -- a person's own phone or browser for notifications, and a test to it: the billing notices of a
     -- stopped business go there too (20261211090000)
     'register_push_device', 'send_test_notification',
+    -- blocking a lost or stolen phone must work for a stopped business too: it writes no business
+    -- records, it ends the person's WhatsApp link, notifications and sign-ins (20261216120000)
+    'report_phone_stolen',
     -- Rapid Rise staff
     'admin_customer_costs', 'admin_nudge_preview',
     'admin_client', 'admin_set_user_active', 'ai_admin_month', 'configure_driver_connection',

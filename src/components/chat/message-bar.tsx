@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@/components/ui/cn";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { t, type Lang } from "@/lib/i18n";
 import { CHAT_BODY, type Draft, type ChatRoom } from "@/lib/chat/protocol";
@@ -18,6 +19,10 @@ import { chatRequest, TaskState, useChatTask } from "./shared";
  * no transcription, no paid provider. Files go through the upload pipeline against the draft, which
  * keeps its id, so a retry after a lost response is the same message.
  */
+/** The conversation's ground: sunken, with a faint dot grid fixed to the screen (so the type bar's
+ *  strip and the conversation behind it line up dot for dot). */
+export const CHAT_WALLPAPER = "bg-surface-sunken bg-fixed [background-image:radial-gradient(rgb(127_127_127/0.12)_1px,transparent_1px)] [background-size:16px_16px]";
+
 export function MessageBar({ room, user, locale, draft, setDraft, onSent }: {
   room: ChatRoom; user: string; locale: Lang; draft: Draft; setDraft: (d: Draft) => void; onSent: () => Promise<void>;
 }) {
@@ -127,10 +132,13 @@ export function MessageBar({ room, user, locale, draft, setDraft, onSent }: {
   const icon = "focus-ring grid size-11 shrink-0 place-items-center rounded-full text-xl text-ink-muted transition-colors hover:text-ink disabled:opacity-50";
   const big = "focus-ring grid size-12 shrink-0 place-items-center rounded-full bg-brand-600 text-white shadow-btn transition-colors hover:bg-brand-700 disabled:bg-brand-600/40";
   return (
-    <div className="sticky bottom-[calc(var(--tabbar-h)+var(--safe-bottom)+0.75rem)] z-20 lg:bottom-4" data-chat-bar="">
+    // A strip of the same wallpaper (fixed to the screen, so its dots line up with the
+    // conversation's) carries the bar: messages pass under it, never show around it, and it
+    // sits right on the tab bar with no band of plain page between (16 Dec 2026).
+    <div className={cn("sticky bottom-[calc(var(--tabbar-h)+var(--safe-bottom))] z-20 -mx-3 mt-2 px-2 pb-2 pt-2 sm:-mx-5 sm:px-3 sm:pb-3 lg:bottom-0", CHAT_WALLPAPER)} data-chat-bar="">
       <ReportPending pending={recording || task.busy} />
       <div className="flex items-end gap-2">
-        <div className="flex min-h-[48px] min-w-0 flex-1 items-end rounded-[24px] border border-edge-soft bg-surface pl-1 pr-1 shadow-pop focus-within:border-brand-ink/40">
+        <div className="flex min-h-[48px] min-w-0 flex-1 items-end rounded-[24px] border border-edge-soft bg-surface pl-1 pr-1 shadow-xs focus-within:border-brand-ink/40">
           {recording ? (
             <>
               <button type="button" onClick={() => stopRecording(false)} aria-label={t("chat.cancelVoice", locale)} className={icon}>

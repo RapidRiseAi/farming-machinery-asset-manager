@@ -266,7 +266,17 @@ Automated chats must offer a route to a person; HELP/HUMAN/SUPPORT links to `/he
 
 Assistant authorization lasts 12 hours and can be renewed from the signed-in account.
 The number link expires after 30 days and requires the linking flow again. STOP or
-Disconnect revokes notifications and assistant access. Notification-only consent
+Disconnect revokes notifications and assistant access.
+**Superseded 16 December 2026 (`20261216120000`, the founder's decision):** one OK allows the
+assistant for 30 days on a real account and 12 hours on a test account
+(`app.whatsapp_assistant_span`); an OK also carries the number's link to at least the end of
+that month. Because a month is long for a phone to answer for its owner, **Report my phone lost
+or stolen** (`/account`, `/account/whatsapp`; an owner or manager can do it for a team member on
+`/team`) calls `public.report_phone_stolen`: the WhatsApp link ends and is marked
+`stolen_reported_at`, phone notifications to the person's devices stop, and every sign-in of
+that person ends except the one reporting (rows in `auth.sessions`; the app asks Supabase Auth
+for the user on every page, so the phone is out on its next tap). Logged in `audit_log` as
+`phone_reported_stolen`. Notification-only consent
 does not permit assistant queries. Unlinked senders receive no account information.
 
 A WhatsApp account is still possession-based: someone with an unlocked phone or

@@ -25,9 +25,10 @@ import { Disclosure } from "@/components/ui/disclosure";
 import { Field } from "@/components/ui/field";
 import { Flash } from "@/components/ui/flash";
 import { Input } from "@/components/ui/input";
-import { ArrowUpIcon, ComposeIcon, HeadsetIcon, MicIcon, PanelIcon, SpeakerIcon, StopIcon, WaveIcon } from "@/components/ui/icons";
+import { ArrowUpIcon, ComposeIcon, HeadsetIcon, MicIcon, PanelIcon, PlusIcon, SpeakerIcon, StopIcon, WaveIcon } from "@/components/ui/icons";
+import { menuItemClass } from "@/components/ui/menu-item";
 import { Sheet } from "@/components/ui/dialog";
-import { ChatList, QuickActions, chatHref, type QuickAction } from "./chat-list";
+import { ChatList, chatHref, type QuickAction } from "./chat-list";
 import { EARLIER_CHAT, chatTitle, type ChatSummary } from "@/lib/assistant/chats";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -345,6 +346,9 @@ export function AssistantClient({
   // == Chats ================================================================
   const [chatList, setChatList] = useState<ChatSummary[]>(chats);
   const [chatsOpen, setChatsOpen] = useState(false);
+  // The quick actions open from the "+" in the type bar, as ChatGPT's tools do (16 Dec 2026): in
+  // the bar itself they were cut off behind the microphone on a phone.
+  const [quickOpen, setQuickOpen] = useState(false);
   const chatIdRef = useRef(chatId);
   chatIdRef.current = chatId;
   // Runs of abandoned attempts the person has chosen to open, by the id of the
@@ -2051,9 +2055,33 @@ export function AssistantClient({
         </div>
       </Sheet>
 
-      <div className="mx-auto flex min-h-[calc(100dvh-13rem)] w-full min-w-0 max-w-3xl flex-col gap-6 lg:min-h-[calc(100dvh-8rem)]">
+      <Sheet
+        open={quickOpen}
+        onClose={() => setQuickOpen(false)}
+        title={t("assistant.quick.title", locale)}
+        closeLabel={t("ui.close", locale)}
+      >
+        <div className="flex flex-col gap-1.5 pb-2">
+          {quickActions.map((action) => (
+            <button
+              key={action.key}
+              type="button"
+              disabled={!canSend || isListening}
+              onClick={() => {
+                setQuickOpen(false);
+                pickQuick(action);
+              }}
+              className={menuItemClass()}
+            >
+              {action.label}
+            </button>
+          ))}
+        </div>
+      </Sheet>
+
+      <div className="mx-auto -mb-[calc(3rem-var(--safe-bottom))] flex min-h-[calc(100dvh-13rem)] w-full min-w-0 max-w-3xl flex-col gap-6 lg:mb-0 lg:min-h-[calc(100dvh-8rem)]">
         {/* A slim bar, as a chat app has: the chats, which chat this is, its language, a new one. */}
-        <header className="flex items-center gap-1.5 border-b border-edge-soft pb-2.5">
+        <header className="flex items-center gap-1.5">
           <button
             type="button"
             className="focus-ring grid size-11 shrink-0 place-items-center rounded-xl text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink lg:hidden"
@@ -2072,7 +2100,7 @@ export function AssistantClient({
             role="group"
             aria-label={t("assistant.languageLabel", locale)}
             aria-describedby="assistant-language-hint"
-            className="inline-flex shrink-0 rounded-full border border-edge-soft bg-surface-sunken p-0.5"
+            className="inline-flex shrink-0 rounded-full bg-surface-sunken p-0.5"
           >
             {(["en-ZA", "af-ZA"] as const).map((language) => (
               <button
@@ -2094,7 +2122,7 @@ export function AssistantClient({
                   spokenClarificationRef.current = null;
                 }}
                 className={cn(
-                  "focus-ring min-h-[40px] min-w-[44px] rounded-full px-3 text-xs font-bold tracking-wide transition-colors",
+                  "focus-ring min-h-[40px] min-w-[40px] rounded-full px-2.5 text-xs font-bold tracking-wide transition-colors",
                   speechLanguage === language ? "bg-surface text-brand-ink shadow-xs" : "text-ink-muted hover:text-ink",
                 )}
               >
@@ -2471,8 +2499,8 @@ export function AssistantClient({
             (or Send, once something is typed) underneath. It sits at the end of the page, so
             at the bottom of the conversation it hides no message. Every control is at least
             40px: this is for someone in a cab wearing gloves. */}
-        <div className="sticky bottom-[calc(var(--tabbar-h)+var(--safe-bottom)+0.75rem)] z-20 mt-auto lg:bottom-4">
-          <div className="rounded-[28px] border border-edge-soft bg-surface p-2 shadow-pop">
+        <div className="sticky bottom-[calc(var(--tabbar-h)+var(--safe-bottom))] z-20 -mx-4 mt-auto bg-surface-raised px-3 pb-2 pt-1 sm:-mx-6 sm:px-5 lg:bottom-0 lg:mx-0 lg:px-0 lg:pb-4">
+          <div className="rounded-[28px] border border-edge-soft bg-surface p-2 shadow-xs">
             {voiceMode ? (
               /* == Hands-free =====================================================
                  Replaces the bar while it runs: one large status mark, what was heard, and
@@ -2598,9 +2626,19 @@ export function AssistantClient({
                 />
 
                 <div className="flex items-center gap-1.5">
-                  <div className="min-w-0 flex-1">
-                    <QuickActions actions={quickActions} disabled={!canSend || isListening} onPick={pickQuick} locale={locale} />
-                  </div>
+                  <button
+                    type="button"
+                    aria-haspopup="dialog"
+                    aria-expanded={quickOpen}
+                    aria-label={t("assistant.quick.title", locale)}
+                    title={t("assistant.quick.title", locale)}
+                    disabled={!canSend || isListening}
+                    onClick={() => setQuickOpen(true)}
+                    className={cn(roundButton, "text-xl text-ink-muted hover:bg-surface-sunken hover:text-ink")}
+                  >
+                    <PlusIcon aria-hidden />
+                  </button>
+                  <span className="min-w-0 flex-1" />
                   <button
                     type="button"
                     aria-pressed={isListening}
@@ -2628,14 +2666,16 @@ export function AssistantClient({
                       <ArrowUpIcon />
                     </button>
                   ) : (
-                    <Button
+                    <button
+                      type="button"
+                      aria-label={t("assistant.voice.startShort", locale)}
+                      title={t("assistant.voice.startShort", locale)}
                       disabled={!online || isBusy || isListening}
                       onClick={startVoiceMode}
-                      leftIcon={<WaveIcon aria-hidden />}
-                      className="shrink-0 rounded-full"
+                      className={cn(roundButton, "bg-brand-600 text-xl text-white hover:bg-brand-700 active:bg-brand-800")}
                     >
-                      {t("assistant.voice.startShort", locale)}
-                    </Button>
+                      <WaveIcon aria-hidden />
+                    </button>
                   )}
                 </div>
               </div>

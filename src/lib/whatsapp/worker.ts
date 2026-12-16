@@ -268,7 +268,7 @@ async function continuePhoto(context: AssistantContext, state: PhotoState, input
 async function answer(link: WhatsAppLink, item: Inbox, origin: string): Promise<Reply> {
   const context = await whatsappAssistantContext(link);
   const connect = `${origin}/account/whatsapp`;
-  // Assistant access lasts 12 hours by design (whatsapp_manage_link 'authorize'); say why, plainly.
+  // Assistant access lasts a month (12 hours on a test account) from an OK in the app (20261216120000); say why, plainly.
   if (!context) return { text: t("whatsapp.needsAuthorize", await personLang(link.user_id)).replace("{url}", connect), pending: null };
   const lang = context.profile.lang;
   if (!item.media_kind && item.message_text === UNSUPPORTED_MESSAGE) {

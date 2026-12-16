@@ -20,6 +20,7 @@ import {
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { FactList, Fact } from "@/components/ui/facts";
 import { Flash } from "@/components/ui/flash";
+import { ReportStolenPhone } from "@/components/account/report-stolen-phone";
 import { Field, TextField } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -103,6 +104,7 @@ export default async function AccountPage({
   searchParams,
 }: {
   searchParams: Promise<{
+    stolen?: string;
     error?: string;
     saved?: string;
     /** Arrived from a password-reset link. The password dialog is why they are here. */
@@ -210,6 +212,7 @@ export default async function AccountPage({
       {sp.reset ? <Flash tone="info" message={t("account.resetPrompt", locale)} /> : null}
       {sp.saved && SAVED[sp.saved] ? <Flash tone="success" message={t(SAVED[sp.saved], locale)} /> : null}
       {sp.error ? <Flash tone="error" message={errorMessage(sp.error, locale)} /> : null}
+      {sp.stolen ? <Flash tone="success" message={t("account.stolenDone", locale)} /> : null}
 
       {/* == Who you are ==================================================== */}
       <Card id="profile">
@@ -369,6 +372,9 @@ export default async function AccountPage({
           />
         </FactList>
       </Card>
+
+      {/* A lost or stolen phone is blocked at once (20261216120000). */}
+      <ReportStolenPhone locale={locale} back="/account" />
 
       {/* == Language and wording, for every role =========================== */}
       <Card id="language">

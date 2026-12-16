@@ -20,7 +20,7 @@ function androidIntent(c: Challenge, pkg: "com.whatsapp" | "com.whatsapp.w4b"): 
   return `intent://send?phone=${phone}&text=${encodeURIComponent(c.text)}#Intent;scheme=whatsapp;package=${pkg};end`;
 }
 
-export type LinkStatus = { id: string; farmId: string; farmName: string; phone: string; notifications: boolean; assistant: boolean; expiresAt: string; assistantUntil: string };
+export type LinkStatus = { id: string; farmId: string; farmName: string; phone: string; notifications: boolean; assistant: boolean; expiresAt: string; assistantUntil: string; spanHours?: number };
 
 export function WhatsAppSettings({ locale, status, enabled, farmName }: {
   locale: Lang; status: LinkStatus | null; enabled: boolean; farmName: string | null;
@@ -71,8 +71,9 @@ export function WhatsAppSettings({ locale, status, enabled, farmName }: {
         <Fact label={t("whatsapp.expires", locale)} value={new Date(status.expiresAt).toLocaleString(locale.startsWith("af") ? "af-ZA" : "en-ZA", { timeZone: "Africa/Johannesburg" })} />
         {status.assistant ? <Fact label={t("whatsapp.assistantUntil", locale)} value={new Date(status.assistantUntil).toLocaleString(locale.startsWith("af") ? "af-ZA" : "en-ZA", { timeZone: "Africa/Johannesburg" })} /> : null}
       </FactList>
+      {status.assistant ? <p className="mt-2 text-sm text-sand-600">{t(status.spanHours && status.spanHours > 24 ? "whatsapp.spanMonth" : "whatsapp.span12h", locale)}</p> : null}
       <div className="my-4 flex flex-wrap gap-3">
-        {status.assistant && enabled ? <Button disabled={busy} onClick={() => submit({ action: "authorize" })}>{t("whatsapp.authorize", locale)}</Button> : null}
+        {status.assistant && enabled ? <Button disabled={busy} onClick={() => submit({ action: "authorize" })}>{t(status.spanHours && status.spanHours > 24 ? "whatsapp.authorizeMonth" : "whatsapp.authorize12h", locale)}</Button> : null}
         <Button variant="secondary" disabled={busy} onClick={() => submit({ action: "disconnect" })}>{t("whatsapp.disconnect", locale)}</Button>
       </div>
     </> : null}

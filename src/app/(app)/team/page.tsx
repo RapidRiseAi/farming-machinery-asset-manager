@@ -23,6 +23,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Flash } from "@/components/ui/flash";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { ReportStolenPhone } from "@/components/account/report-stolen-phone";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Disclosure } from "@/components/ui/disclosure";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
@@ -60,7 +61,7 @@ const ROLE_ORDER: Record<TeamUser["role"], number> = { owner: 0, manager: 1, mec
 export default async function TeamPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; invited?: string; saved?: string; erased?: string; permissionSaved?: string; handover?: string }>;
+  searchParams: Promise<{ error?: string; invited?: string; saved?: string; erased?: string; permissionSaved?: string; handover?: string; stolen?: string }>;
 }) {
   const profile = await requireProfile();
   if (profile.role === "rr_admin") redirect("/admin/farms");
@@ -197,6 +198,8 @@ export default async function TeamPage({
     ? t("team.invitedAgain", locale)
     : sp.invited
     ? t("team.invited", locale)
+    : sp.stolen
+    ? t("team.stolenDone", locale)
     : sp.erased
       ? t("privacy.erased", locale)
       : sp.permissionSaved
@@ -468,6 +471,10 @@ export default async function TeamPage({
                             >
                               <input type="hidden" name="user_id" value={u.id} />
                             </ConfirmDialog>
+                          ) : null}
+
+                          {!isMe && u.active ? (
+                            <ReportStolenPhone locale={locale} back="/team" person={{ id: u.id, name: label }} />
                           ) : null}
 
                           {!u.isPrimaryMember ? (
