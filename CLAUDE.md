@@ -74,6 +74,11 @@ Supabase auth shim, applies every migration in order, then runs the RLS isolatio
 
 ## Current state
 
+**Release update, 2026-12-16 (late):** production is `31aa856f` (CI green), every migration through
+`20261216150000` applied: owners decide WhatsApp's length (any, or no end at their own risk) and the
+team's longest; offline-first phase 1, every screen a person can open kept on the phone
+(docs/NATIVE_APP_AND_OFFLINE_PLAN.md, "Offline-first"). Details: `docs/BUILD_LOG.md`, "16 December 2026 (late)".
+
 **Release update, 2026-12-16 (evening):** production is `00f0645a` (CI green), every migration
 through `20261216140000` applied (people choose how long WhatsApp may answer; conversations own the
 phone's top bar, `TopBarSlot`): partners write checklists a business accepts (`20261216110000`), the

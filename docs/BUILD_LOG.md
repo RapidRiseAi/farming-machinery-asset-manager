@@ -7646,3 +7646,7 @@ The founder tested the 12 to 15 December release and sent four screenshots.
   locally: the server listed 38 detail screens for Rivierplaas's owner; warming from this machine
   (far from the database) ran about one page every 10 s, so the menu-first order left the details
   for minutes; the order was changed to tabs, details, rest. Offline in a real browser (Playwright, `setOffline`), three faults found and fixed: a kept page lacked its own scripts (the worker fetched it, the browser never loaded them), so it now keeps the build files each page names, including the route's own file whose name carries brackets ("app/(app)/machines/%5Bid%5D/page-…js", which a first pattern cut short at the bracket); the logo; and a missing file offline read as "FLEETWISE was updated" (global-error now says the screen is not on the phone yet when offline). Then a vehicle opened with no network, fully started, with the offline note and time.
+- **Released `31aa856f`** (CI `49890664643` green; Vercel Ready; production error log empty). Live
+  offline check (Chrome, network cut, as Rivierplaas's owner): 30 detail screens kept within the
+  check's window; the Besproeiingspomp 1 vehicle and the Hilux job card opened with no network,
+  fully started, with the offline note. Next: phase 2, saving every form offline.
