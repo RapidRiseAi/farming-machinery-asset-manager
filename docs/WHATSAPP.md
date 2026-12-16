@@ -276,7 +276,16 @@ or stolen** (`/account`, `/account/whatsapp`; an owner or manager can do it for 
 `stolen_reported_at`, phone notifications to the person's devices stop, and every sign-in of
 that person ends except the one reporting (rows in `auth.sessions`; the app asks Supabase Auth
 for the user on every page, so the phone is out on its next tap). Logged in `audit_log` as
-`phone_reported_stolen`. Notification-only consent
+`phone_reported_stolen`.
+**Superseded again the same evening (`20261216140000`, `20261216150000`, the founder):** the person
+chooses how long the assistant may answer: 12 hours, a day, a week, a month, any length up to a year,
+or no end. An OWNER may choose anything for their own number; no end needs ticking that it is at their
+own risk (`whatsapp_links.risk_accepted_at`). Everyone else is held to the business's limit,
+`farms.whatsapp_staff_max_hours` (null = a month, N hours, 0 = no limit), which only an owner sets with
+`public.set_whatsapp_staff_limit`, no limit only by accepting the risk for the business (kept with who
+and when); lowering it shortens the team's current windows at once. No end is stored as the year 9999.
+What runs out is the assistant's permission, not the number's link (an expired link drops messages in
+silence; the assistant's window gets the "allow again" reply). Notification-only consent
 does not permit assistant queries. Unlinked senders receive no account information.
 
 A WhatsApp account is still possession-based: someone with an unlocked phone or

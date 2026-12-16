@@ -45,7 +45,9 @@ const PROBES = {
   // Draws priced from their tank, a draw's reading as a reading, SAST days in farm functions.
   "20261208220000": "select to_regprocedure('app.workshop_link_connected()') is not null and exists (select 1 from pg_trigger where tgname = 'workshop_links_connected' and tgrelid = 'public.workshop_links'::regclass)",
   "20261214090000": "select to_regclass('app.paystack_test_signups') is not null and to_regprocedure('public.paystack_farm_mode(uuid)') is not null and exists (select 1 from pg_trigger where tgname = 'guard_paystack_attempt')",
-  "20261216140000": "select to_regprocedure('public.whatsapp_manage_link(text,integer)') is not null and to_regprocedure('app.whatsapp_pick_span(integer,uuid,uuid)') is not null",
+  "20261216150000": "select to_regprocedure('public.set_whatsapp_staff_limit(uuid,integer,boolean)') is not null and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'farms' and column_name = 'whatsapp_staff_max_hours')",
+  // Names objects 20261216150000 keeps (it replaced this one's function signatures).
+  "20261216140000": "select exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'whatsapp_links' and column_name = 'assistant_hours') and to_regprocedure('app.whatsapp_pick_span(integer,uuid,uuid)') is not null",
   "20261216130000": "select coalesce(obj_description('public.import_rows_stage(uuid,jsonb)'::regprocedure, 'pg_proc') like '%20261216130000%', false)",
   "20261216120000": "select to_regprocedure('public.report_phone_stolen(uuid)') is not null and to_regprocedure('app.whatsapp_assistant_span(uuid,uuid)') is not null",
   "20261216110000": "select exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'checklist_templates' and column_name = 'accepted_at') and to_regprocedure('app.partner_checklist_editable(uuid)') is not null",

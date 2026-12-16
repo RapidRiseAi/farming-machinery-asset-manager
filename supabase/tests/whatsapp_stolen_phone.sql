@@ -107,12 +107,12 @@ do $$ begin
 end $$;
 set local role authenticated;
 select public.whatsapp_manage_link('authorize', 12);
-select public.whatsapp_manage_link('authorize', 5);
+select public.whatsapp_manage_link('authorize', 99999);
 reset role;
 do $$ begin
   if (select assistant_hours = 720 and assistant_until > now() + interval '29 days'
         from public.whatsapp_links where user_id = '5ab10000-0000-4000-8000-000000000003' and revoked_at is null) is not true then
-    raise exception 'STOLEN PHONE FAIL: a length that is not offered was not replaced by the account default';
+    raise exception 'STOLEN PHONE FAIL: a length past a year was not replaced by the account default';
   end if;
 end $$;
 

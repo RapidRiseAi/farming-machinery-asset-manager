@@ -13,12 +13,18 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("begin"), phone: z.string().max(30), notifications: z.boolean(), assistant: z.boolean() }),
-  z.object({ action: z.literal("finish"), challengeId: z.uuid(), hours: z.number().int().optional() }),
+  z.object({ action: z.literal("finish"), challengeId: z.uuid(), hours: z.number().int().optional(), acceptRisk: z.boolean().optional() }),
   z.object({ action: z.literal("disconnect") }),
   // How long the assistant may answer: 12, 24, 168 or 720 hours; anything else is the account's
   // default in the database (20261216140000).
-  z.object({ action: z.literal("authorize"), hours: z.number().int().optional() }),
+  z.object({ action: z.literal("authorize"), hours: z.number().int().optional(), acceptRisk: z.boolean().optional() }),
+  // The owner's limit for the team (20261216150000): null = a month, N hours, 0 = no limit (risk accepted).
+  z.object({ action: z.literal("policy"), farmId: z.uuid(), hours: z.number().int().nullable(), acceptRisk: z.boolean().optional() }),
 ]);
+/** "No end" chosen without ticking that it is at one's own risk (the database refuses it). */
+function riskNeeded(error: { message?: string | null }): boolean {
+  return (error.message ?? "").includes("whatsapp-risk-not-accepted");
+}
 function json(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 }
@@ -63,10 +69,17 @@ export async function POST(request: Request) {
       if (!challenge || challenge.consumed_at) return json({ error: "link_replaced" }, 409);
       if (Date.parse(challenge.expires_at) <= Date.now()) return json({ error: "link_expired" }, 409);
       if (!challenge.verified_at) return json({ error: "message_not_verified" }, 409);
-      const result = await db.rpc("whatsapp_finish_link", { p_challenge: body.challengeId, p_hours: body.hours ?? null });
+      const result = await db.rpc("whatsapp_finish_link", { p_challenge: body.challengeId, p_hours: body.hours ?? null, p_accept_risk: body.acceptRisk === true });
+      if (result.error && riskNeeded(result.error)) return json({ error: "risk_needed" }, 400);
       return result.error ? json({ error: result.error.code === "23505" ? "number_unavailable" : "not_verified" }, 409) : json({ ok: true });
     }
-    const result = await db.rpc("whatsapp_manage_link", { p_action: "authorize", p_hours: body.hours ?? null });
+    if (body.action === "policy") {
+      const result = await db.rpc("set_whatsapp_staff_limit", { p_farm: body.farmId, p_hours: body.hours, p_accept_risk: body.acceptRisk === true });
+      if (result.error && riskNeeded(result.error)) return json({ error: "risk_needed" }, 400);
+      return result.error ? json({ error: "not_allowed" }, 403) : json({ ok: true });
+    }
+    const result = await db.rpc("whatsapp_manage_link", { p_action: "authorize", p_hours: body.hours ?? null, p_accept_risk: body.acceptRisk === true });
+    if (result.error && riskNeeded(result.error)) return json({ error: "risk_needed" }, 400);
     return result.error ? json({ error: "not_allowed" }, 403) : json({ ok: true });
   } catch { return json({ error: "unavailable" }, 503); }
 }
