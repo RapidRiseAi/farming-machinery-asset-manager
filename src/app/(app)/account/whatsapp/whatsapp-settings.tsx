@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { t, type Lang } from "@/lib/i18n";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { TextField } from "@/components/ui/field";
+import { Field, TextField } from "@/components/ui/field";
+import { Select } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DialogForm } from "@/components/ui/dialog-form";
 import { Fact, FactList } from "@/components/ui/facts";
@@ -20,10 +21,23 @@ function androidIntent(c: Challenge, pkg: "com.whatsapp" | "com.whatsapp.w4b"): 
   return `intent://send?phone=${phone}&text=${encodeURIComponent(c.text)}#Intent;scheme=whatsapp;package=${pkg};end`;
 }
 
-export type LinkStatus = { id: string; farmId: string; farmName: string; phone: string; notifications: boolean; assistant: boolean; expiresAt: string; assistantUntil: string; spanHours?: number };
+export type LinkStatus = { id: string; farmId: string; farmName: string; phone: string; notifications: boolean; assistant: boolean; expiresAt: string; assistantUntil: string; spanHours?: number; assistantHours?: number | null };
 
-export function WhatsAppSettings({ locale, status, enabled, farmName }: {
+/** The lengths a person may choose for the assistant (the database accepts only these). */
+const HOURS = [12, 24, 168, 720] as const;
+
+function HoursSelect({ id, value, onChange, locale, disabled }: { id: string; value: number; onChange: (h: number) => void; locale: Lang; disabled?: boolean }) {
+  return (
+    <Select id={id} value={String(value)} disabled={disabled} onChange={(e) => onChange(Number(e.target.value))}>
+      {HOURS.map((h) => <option key={h} value={h}>{t(`whatsapp.for${h}h`, locale)}</option>)}
+    </Select>
+  );
+}
+
+export function WhatsAppSettings({ locale, status, enabled, farmName, defaultHours }: {
   locale: Lang; status: LinkStatus | null; enabled: boolean; farmName: string | null;
+  /** The account's default length: a month on a real account, 12 hours on a test one. */
+  defaultHours: number;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -32,6 +46,8 @@ export function WhatsAppSettings({ locale, status, enabled, farmName }: {
   const [challenge, setChallenge] = useState<Challenge | null>(null);
   const [connected, setConnected] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  // People choose how long WhatsApp may answer for them (16 Dec 2026, the founder).
+  const [hours, setHours] = useState<number>(status?.assistantHours ?? status?.spanHours ?? defaultHours);
   const android = typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
   const normalizedPhone = phoneNumber(phone);
   async function submit(body: unknown) {
@@ -71,9 +87,13 @@ export function WhatsAppSettings({ locale, status, enabled, farmName }: {
         <Fact label={t("whatsapp.expires", locale)} value={new Date(status.expiresAt).toLocaleString(locale.startsWith("af") ? "af-ZA" : "en-ZA", { timeZone: "Africa/Johannesburg" })} />
         {status.assistant ? <Fact label={t("whatsapp.assistantUntil", locale)} value={new Date(status.assistantUntil).toLocaleString(locale.startsWith("af") ? "af-ZA" : "en-ZA", { timeZone: "Africa/Johannesburg" })} /> : null}
       </FactList>
-      {status.assistant ? <p className="mt-2 text-sm text-sand-600">{t(status.spanHours && status.spanHours > 24 ? "whatsapp.spanMonth" : "whatsapp.span12h", locale)}</p> : null}
+      {status.assistant && enabled ? <div className="mt-4 flex flex-col gap-2">
+        <Field label={t("whatsapp.howLong", locale)} htmlFor="wa-hours-now" hint={t("whatsapp.howLongHint", locale)}>
+          <HoursSelect id="wa-hours-now" value={hours} onChange={setHours} locale={locale} disabled={busy} />
+        </Field>
+      </div> : null}
       <div className="my-4 flex flex-wrap gap-3">
-        {status.assistant && enabled ? <Button disabled={busy} onClick={() => submit({ action: "authorize" })}>{t(status.spanHours && status.spanHours > 24 ? "whatsapp.authorizeMonth" : "whatsapp.authorize12h", locale)}</Button> : null}
+        {status.assistant && enabled ? <Button disabled={busy} onClick={() => submit({ action: "authorize", hours })}>{t("whatsapp.allowAgain", locale)}</Button> : null}
         <Button variant="secondary" disabled={busy} onClick={() => submit({ action: "disconnect" })}>{t("whatsapp.disconnect", locale)}</Button>
       </div>
     </> : null}
@@ -93,6 +113,11 @@ export function WhatsAppSettings({ locale, status, enabled, farmName }: {
           hint={normalizedPhone ? `${t("whatsapp.numberToConnect", locale)}: +${normalizedPhone}` : t("whatsapp.phoneHint", locale)} />
         <Checkbox name="notifications" disabled={busy || Boolean(challenge)} label={t("whatsapp.notificationsConsent", locale)} />
         <Checkbox name="assistant" disabled={busy || Boolean(challenge)} label={t("whatsapp.assistantConsent", locale)} />
+        <Field label={t("whatsapp.howLong", locale)} htmlFor="wa-hours-link" hint={t("whatsapp.howLongHint", locale)}>
+          <HoursSelect id="wa-hours-link" value={hours} onChange={setHours} locale={locale} disabled={busy || Boolean(challenge)} />
+        </Field>
+        {/* What to do if this phone is ever lost or stolen, said before it is linked (16 Dec 2026). */}
+        <p className="rounded-xl bg-callout-warn-bg p-3 text-sm text-callout-warn-ink">{t("whatsapp.stolenNote", locale)}</p>
         <p className="text-sm text-sand-600">{t("whatsapp.privacy", locale)}</p>
         {!challenge ? <Button type="submit" disabled={busy}>{t("whatsapp.begin", locale)}</Button> : null}
         {challenge ? <div className="flex flex-col gap-3" aria-live="polite">
@@ -116,7 +141,7 @@ export function WhatsAppSettings({ locale, status, enabled, farmName }: {
               void navigator.clipboard?.writeText(challenge.text ?? "").then(() => setCopied(true)).catch(() => undefined);
             }}>{copied ? t("whatsapp.copied", locale) : t("whatsapp.copy", locale)}</Button>
           </div> : null}
-          <Button type="button" disabled={busy} onClick={() => submit({ action: "finish", challengeId: challenge.challengeId })}>{t("whatsapp.finish", locale)}</Button>
+          <Button type="button" disabled={busy} onClick={() => submit({ action: "finish", challengeId: challenge.challengeId, hours })}>{t("whatsapp.finish", locale)}</Button>
           <Button type="button" variant="ghost" disabled={busy} onClick={() => { setChallenge(null); setMessage(""); setCopied(false); }}>{t("whatsapp.startAgain", locale)}</Button>
         </div> : null}
         {message ? <p role="status">{message}</p> : null}

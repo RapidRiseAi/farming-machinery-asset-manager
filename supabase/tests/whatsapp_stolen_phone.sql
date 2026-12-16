@@ -88,6 +88,34 @@ do $$ begin
   end if;
 end $$;
 
+-- (b2) The person chooses how long (20261216140000): a week, then 12 hours; anything else is the default.
+select pg_temp.login('5ab10000-0000-4000-8000-000000000003');
+set local role authenticated;
+select public.whatsapp_manage_link('authorize', 168);
+do $$ begin
+  if (public.whatsapp_link_status()->>'assistantHours')::int <> 168 then
+    raise exception 'STOLEN PHONE FAIL: the chosen week is not remembered';
+  end if;
+end $$;
+reset role;
+do $$ begin
+  if (select assistant_until between now() + interval '6 days 23 hours' and now() + interval '7 days 1 hour'
+        and expires_at >= now() + interval '29 days'
+        from public.whatsapp_links where user_id = '5ab10000-0000-4000-8000-000000000003' and revoked_at is null) is not true then
+    raise exception 'STOLEN PHONE FAIL: a chosen week is not a week, or the link was cut short';
+  end if;
+end $$;
+set local role authenticated;
+select public.whatsapp_manage_link('authorize', 12);
+select public.whatsapp_manage_link('authorize', 5);
+reset role;
+do $$ begin
+  if (select assistant_hours = 720 and assistant_until > now() + interval '29 days'
+        from public.whatsapp_links where user_id = '5ab10000-0000-4000-8000-000000000003' and revoked_at is null) is not true then
+    raise exception 'STOLEN PHONE FAIL: a length that is not offered was not replaced by the account default';
+  end if;
+end $$;
+
 -- The driver's phone and browser get notifications, and the driver is signed in on two devices.
 insert into public.push_subscriptions(farm_id,user_id,endpoint,p256dh,auth) values
  ('5ab00000-0000-4000-8000-000000000001','5ab10000-0000-4000-8000-000000000003','https://push.example.test/5ab-phone','k','a'),

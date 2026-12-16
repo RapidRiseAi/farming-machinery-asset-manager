@@ -14,6 +14,7 @@ import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChatIcon, DocumentsIcon, D
 import { UploadField } from "@/components/upload/upload-field";
 import { ChatAvatar, chatRequest, PeoplePicker, personTone, TaskState, useChatTask } from "./shared";
 import { CHAT_WALLPAPER, MessageBar } from "./message-bar";
+import { TopBarSlot } from "@/components/ui/top-bar-slot";
 import { chatDayKey, chatDayLabel, chatRows, chatTime, readByEveryone } from "./timeline";
 
 /**
@@ -33,18 +34,16 @@ function VoiceNote({url,mine,locale}:{url:string;mine:boolean;locale:Lang}) {
   const [playing,setPlaying]=useState(false),[pos,setPos]=useState(0),[dur,setDur]=useState(0);
   const clock=(s:number)=>`${Math.floor(s/60)}:${String(Math.floor(s%60)).padStart(2,"0")}`;
   const known=(a:HTMLAudioElement)=>{if(Number.isFinite(a.duration)&&a.duration>0)setDur(a.duration);};
-  return <div className="flex w-[232px] max-w-full items-center gap-2.5 py-1">
+  return <div className="flex w-[240px] max-w-full items-center gap-2.5 py-1.5">
     <button type="button" aria-label={playing?t("chat.voicePause",locale):t("chat.voicePlay",locale)}
       onClick={()=>{const a=audio.current;if(!a)return;if(a.paused)void a.play().catch(()=>undefined);else a.pause();}}
       className={cn("focus-ring grid size-10 shrink-0 place-items-center rounded-full text-lg",mine?"bg-white text-brand-700":"bg-brand-600 text-white")}>
       {playing?<PauseIcon/>:<PlayIcon className="translate-x-px"/>}
     </button>
-    <div className="min-w-0 flex-1">
-      <input type="range" min={0} max={dur||1} step={0.1} value={Math.min(pos,dur||1)} aria-label={t("chat.voice",locale)}
-        onChange={e=>{const a=audio.current;if(!a)return;a.currentTime=Number(e.target.value);setPos(a.currentTime);}}
-        className={cn("block h-1.5 w-full cursor-pointer rounded-full",mine?"accent-white":"accent-brand-600")}/>
-      <span className={cn("mt-1 block text-2xs tabular-nums",mine?"text-white/80":"text-ink-subtle")}>{clock(playing||pos>0?pos:dur)}</span>
-    </div>
+    <input type="range" min={0} max={dur||1} step={0.1} value={Math.min(pos,dur||1)} aria-label={t("chat.voice",locale)}
+      onChange={e=>{const a=audio.current;if(!a)return;a.currentTime=Number(e.target.value);setPos(a.currentTime);}}
+      className={cn("m-0 h-5 min-w-0 flex-1 cursor-pointer self-center",mine?"accent-white":"accent-brand-600")}/>
+    <span className={cn("w-9 shrink-0 text-right text-xs tabular-nums",mine?"text-white/85":"text-ink-muted")}>{clock(playing||pos>0?pos:dur)}</span>
     <audio ref={audio} src={url} preload="metadata" className="hidden"
       onLoadedMetadata={e=>{const a=e.currentTarget;if(Number.isFinite(a.duration))known(a);else{probing.current=true;a.currentTime=1e7;}}}
       onDurationChange={e=>known(e.currentTarget)}
@@ -200,10 +199,30 @@ export function ChatRoomClient({id,user,locale}:{id:string;user:string;locale:La
   const group=room?.kind==="group";
   const isAdmin=!!room&&room.kind==="group"&&room.can_write&&room.members.some(m=>m.id===user&&m.admin);
 
-  return <div className="-mb-[calc(3rem-var(--safe-bottom))] flex min-w-0 flex-col gap-4 lg:mb-0">
-    {/* The conversation's own bar, as WhatsApp has it (16 Dec 2026): back, who, and the two
-        tools, in one slim row instead of a page title with a lead paragraph. */}
-    <header className="-mx-4 -mt-2 flex items-center gap-2 border-b border-edge-soft bg-surface px-2 py-2 sm:mx-0 sm:mt-0 sm:rounded-2xl sm:border">
+  return <div className="-mb-[calc(3rem-var(--safe-bottom))] -mt-6 flex min-w-0 flex-col gap-4 lg:mb-0 lg:mt-0">
+    {/* The conversation's own bar, as WhatsApp has it: back, who, and the two tools. On a phone it
+        takes over the app's top bar, where the logo had an empty stretch beside it (16 Dec 2026);
+        on a computer it heads the page. */}
+    <TopBarSlot label={title}>
+      <Link href="/chat" aria-label={t("chat.back",locale)} className="focus-ring grid size-11 shrink-0 place-items-center rounded-full text-xl text-ink-muted hover:bg-surface-sunken hover:text-ink">
+        <ChevronLeftIcon/>
+      </Link>
+      {group?<span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-tint text-lg text-brand-ink ring-1 ring-inset ring-brand-ink/20"><ChatIcon/></span>
+        :room?<ChatAvatar id={others[0]?.id??room.id} name={title} size="lg"/>:null}
+      <div className="min-w-0 flex-1">
+        <h1 className="truncate text-base font-semibold text-ink">{title}</h1>
+        {room?<p className="truncate text-xs text-ink-muted">{group?room.members.map(m=>m.id===user?t("chat.you",locale):m.name).join(", "):t("chat.direct",locale)}</p>:null}
+      </div>
+      {room?<div className="flex shrink-0 items-center">
+        <DialogForm trigger={<SearchIcon className="text-lg"/>} triggerLabel={t("chat.search",locale)} triggerVariant="ghost" triggerSize="sm" triggerClassName="rounded-full"
+          title={t("chat.search",locale)} closeLabel={t("ui.close",locale)}>
+          <div className="flex flex-col gap-3 p-4"><label>{t("chat.search",locale)}<Input value={search} onChange={e=>setSearch(e.target.value)} maxLength={120}/></label><Button onClick={()=>{setMessages([]);setFiles([]);setFilter(search);}}>{t("chat.search",locale)}</Button></div>
+        </DialogForm>
+        {isAdmin?<DialogForm trigger={<SettingsIcon className="text-lg"/>} triggerLabel={t("chat.manage",locale)} triggerVariant="ghost" triggerSize="sm" triggerClassName="rounded-full"
+          title={t("chat.manage",locale)} closeLabel={t("ui.close",locale)}><Manage room={room} locale={locale} onChange={refresh}/></DialogForm>:null}
+      </div>:null}
+    </TopBarSlot>
+    <header className="hidden items-center gap-2 rounded-2xl border border-edge-soft bg-surface px-2 py-2 lg:flex">
       <Link href="/chat" aria-label={t("chat.back",locale)} className="focus-ring grid size-11 shrink-0 place-items-center rounded-full text-xl text-ink-muted hover:bg-surface-sunken hover:text-ink">
         <ChevronLeftIcon/>
       </Link>

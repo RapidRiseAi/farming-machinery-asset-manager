@@ -2,6 +2,7 @@
 
 import { contentRequestId, newRequestId } from "@/lib/request-id";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   createSpeechClient,
@@ -25,8 +26,9 @@ import { Disclosure } from "@/components/ui/disclosure";
 import { Field } from "@/components/ui/field";
 import { Flash } from "@/components/ui/flash";
 import { Input } from "@/components/ui/input";
-import { ArrowUpIcon, ComposeIcon, HeadsetIcon, MicIcon, PanelIcon, PlusIcon, SpeakerIcon, StopIcon, WaveIcon } from "@/components/ui/icons";
+import { ArrowUpIcon, ChevronLeftIcon, ComposeIcon, HeadsetIcon, MicIcon, PanelIcon, PlusIcon, SpeakerIcon, StopIcon, WaveIcon } from "@/components/ui/icons";
 import { menuItemClass } from "@/components/ui/menu-item";
+import { TopBarSlot } from "@/components/ui/top-bar-slot";
 import { Sheet } from "@/components/ui/dialog";
 import { ChatList, chatHref, type QuickAction } from "./chat-list";
 import { EARLIER_CHAT, chatTitle, type ChatSummary } from "@/lib/assistant/chats";
@@ -345,6 +347,7 @@ export function AssistantClient({
   const [thread, setThread] = useState<ThreadEntry[]>(initialThread);
   // == Chats ================================================================
   const [chatList, setChatList] = useState<ChatSummary[]>(chats);
+  const router = useRouter();
   const [chatsOpen, setChatsOpen] = useState(false);
   // The quick actions open from the "+" in the type bar, as ChatGPT's tools do (16 Dec 2026): in
   // the bar itself they were cut off behind the microphone on a phone.
@@ -2080,8 +2083,22 @@ export function AssistantClient({
       </Sheet>
 
       <div className="mx-auto -mb-[calc(3rem-var(--safe-bottom))] flex min-h-[calc(100dvh-13rem)] w-full min-w-0 max-w-3xl flex-col gap-6 lg:mb-0 lg:min-h-[calc(100dvh-8rem)]">
-        {/* A slim bar, as a chat app has: the chats, which chat this is, its language, a new one. */}
-        <header className="flex items-center gap-1.5">
+        {/* A slim bar, as a chat app has: the chats, which chat this is, its language, a new one. On a
+            phone it IS the top bar, with a way back, in place of the app's (16 Dec 2026, the founder:
+            "the top of the chats section to be the banner"); a computer keeps it at the page's head. */}
+        <TopBarSlot label={t("assistant.title", locale)}>
+          <button
+            type="button"
+            aria-label={t("common.back", locale)}
+            title={t("common.back", locale)}
+            onClick={() => {
+              if (window.history.length > 1) router.back();
+              else router.push("/");
+            }}
+            className="focus-ring grid size-11 shrink-0 place-items-center rounded-xl text-xl text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink"
+          >
+            <ChevronLeftIcon aria-hidden />
+          </button>
           <button
             type="button"
             className="focus-ring grid size-11 shrink-0 place-items-center rounded-xl text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink lg:hidden"
@@ -2130,7 +2147,64 @@ export function AssistantClient({
               </button>
             ))}
           </div>
-          <p id="assistant-language-hint" className="sr-only">{t("assistant.languageHint", locale)}</p>
+          <Link
+            href="/assistant"
+            aria-label={t("assistant.chats.new", locale)}
+            title={t("assistant.chats.new", locale)}
+            className="focus-ring grid size-11 shrink-0 place-items-center rounded-xl text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink"
+          >
+            <ComposeIcon className="text-xl" />
+          </Link>
+        </TopBarSlot>
+        <header className="hidden items-center gap-1.5 lg:flex">
+          <button
+            type="button"
+            className="focus-ring grid size-11 shrink-0 place-items-center rounded-xl text-ink-muted transition-colors hover:bg-surface-sunken hover:text-ink lg:hidden"
+            aria-haspopup="dialog"
+            aria-expanded={chatsOpen}
+            aria-label={t("assistant.chats.button", locale)}
+            onClick={() => setChatsOpen(true)}
+          >
+            <PanelIcon className="text-xl" />
+          </button>
+          <div className="min-w-0 flex-1 px-1">
+            <h1 className="truncate text-base font-semibold text-ink sm:text-lg">{chatHeading}</h1>
+            <p className="truncate text-xs text-ink-muted">{t("assistant.title", locale)}</p>
+          </div>
+          <div
+            role="group"
+            aria-label={t("assistant.languageLabel", locale)}
+            aria-describedby="assistant-language-hint"
+            className="inline-flex shrink-0 rounded-full bg-surface-sunken p-0.5"
+          >
+            {(["en-ZA", "af-ZA"] as const).map((language) => (
+              <button
+                key={language}
+                type="button"
+                disabled={isListening || isBusy || voiceMode}
+                aria-pressed={speechLanguage === language}
+                aria-label={language === "af-ZA" ? t("assistant.languageShortAf", locale) : t("assistant.languageShortEn", locale)}
+                onClick={() => {
+                  operationRef.current += 1;
+                  setSpeechLanguage(language);
+                  setTurn(null);
+                  setCompletion(null);
+                  setError(null);
+                  setPendingTranscript(null);
+                  setTranscript("");
+                  transcriptRef.current = "";
+                  lastRequestRef.current = null;
+                  spokenClarificationRef.current = null;
+                }}
+                className={cn(
+                  "focus-ring min-h-[40px] min-w-[40px] rounded-full px-2.5 text-xs font-bold tracking-wide transition-colors",
+                  speechLanguage === language ? "bg-surface text-brand-ink shadow-xs" : "text-ink-muted hover:text-ink",
+                )}
+              >
+                {language === "af-ZA" ? "AF" : "EN"}
+              </button>
+            ))}
+          </div>
           <Link
             href="/assistant"
             aria-label={t("assistant.chats.new", locale)}
@@ -2140,6 +2214,7 @@ export function AssistantClient({
             <ComposeIcon className="text-xl" />
           </Link>
         </header>
+          <p id="assistant-language-hint" className="sr-only">{t("assistant.languageHint", locale)}</p>
 
         {/* AI help is on by default, but nobody is heard by an AI before they have been told
             (POPIA s18; the server refuses until this is dismissed). Shown once, first. For

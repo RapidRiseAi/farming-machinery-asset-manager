@@ -26,7 +26,7 @@ export default async function WhatsAppPage({ searchParams }: { searchParams: Pro
     <Flash tone="success" message={sp.stolen ? t("account.stolenDone", profile.lang) : undefined} />
     <Flash tone="error" message={errorMessage(sp.error, profile.lang)} />
     <WhatsAppSettings locale={profile.lang} status={status as LinkStatus | null}
-      enabled={whatsappEnabled() && !error} farmName={farm?.name ?? null} />
+      enabled={whatsappEnabled() && !error} farmName={farm?.name ?? null} defaultHours={profile.is_test ? 12 : 720} />
     {/* A month of assistant is a long time for a phone to answer for its owner: block it here the
         moment it is lost or stolen (20261216120000). */}
     <ReportStolenPhone locale={profile.lang} back="/account/whatsapp" />

@@ -129,7 +129,7 @@ export function MessageBar({ room, user, locale, draft, setDraft, onSent }: {
   // WhatsApp's bar (16 Dec 2026): the words in a rounded pill with the paperclip and camera inside
   // it on the right, and one round green button beside the pill: the microphone, or Send once
   // something is typed. Recording fills the pill with the timer and a bin to throw it away.
-  const icon = "focus-ring grid size-11 shrink-0 place-items-center rounded-full text-xl text-ink-muted transition-colors hover:text-ink disabled:opacity-50";
+  const icon = "focus-ring mb-px grid size-11 shrink-0 place-items-center rounded-full text-xl text-ink-muted transition-colors hover:text-ink disabled:opacity-50";
   const big = "focus-ring grid size-12 shrink-0 place-items-center rounded-full bg-brand-600 text-white shadow-btn transition-colors hover:bg-brand-700 disabled:bg-brand-600/40";
   return (
     // A strip of the same wallpaper (fixed to the screen, so its dots line up with the
@@ -144,7 +144,7 @@ export function MessageBar({ room, user, locale, draft, setDraft, onSent }: {
               <button type="button" onClick={() => stopRecording(false)} aria-label={t("chat.cancelVoice", locale)} className={icon}>
                 <TrashIcon />
               </button>
-              <p role="status" className="flex min-h-[48px] flex-1 items-center gap-2 px-2 text-base text-ink">
+              <p role="status" className="flex min-h-[46px] flex-1 items-center gap-2 px-2 text-base text-ink">
                 <span className="size-2.5 animate-pulse rounded-full bg-status-overdue" aria-hidden />
                 {t("chat.recordingBar", locale).replace("{time}", `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`)}
               </p>
@@ -160,7 +160,7 @@ export function MessageBar({ room, user, locale, draft, setDraft, onSent }: {
                     sendText();
                   }
                 }}
-                className="max-h-40 min-h-[46px] min-w-0 flex-1 resize-none bg-transparent px-3 py-3 text-base text-ink placeholder:text-ink-subtle focus:outline-none focus-visible:outline-none" />
+                className="block max-h-40 min-h-[46px] min-w-0 flex-1 resize-none bg-transparent px-3 py-[11px] text-base leading-6 text-ink placeholder:text-ink-subtle focus:outline-none focus-visible:outline-none" />
               <button type="button" onClick={() => fileInput.current?.click()} disabled={task.busy} aria-label={t("chat.attachFile", locale)} className={icon}>
                 <PaperclipIcon />
               </button>

@@ -7297,7 +7297,7 @@
     "connect": "Connect WhatsApp",
     "notificationsConsent": "Send me Fleetwise work notifications on WhatsApp.",
     "assistantConsent": "Let me use my Fleetwise assistant through this WhatsApp number.",
-    "privacy": "WhatsApp messages are processed by Meta and Fleetwise. Requests that need AI also use the AI providers described in Fleetwise. Use a private number, not a shared work phone. Do not forward the connection message. One OK lets the assistant answer for a month (12 hours on a test account) and keeps the number connected. If the phone is lost or stolen, report it in FLEETWISE to block it at once.",
+    "privacy": "WhatsApp messages are processed by Meta and Fleetwise. Requests that need AI also use the AI providers described in Fleetwise. Use a private number, not a shared work phone. Do not forward the connection message. You choose how long the assistant may answer each time you allow it, from 12 hours to a month. If the phone is lost or stolen, report it in FLEETWISE to block it at once.",
     "begin": "Prepare connection",
     "verifyInstructions": "Open WhatsApp and send the prepared message from this number. Then come back here and confirm. The connection request expires in 10 minutes.",
     "open": "Open WhatsApp",
@@ -7367,10 +7367,14 @@
     "orStartOver": "Or type NEW to start over.",
     "needsAuthorize": "For your safety, WhatsApp answers need your OK in FLEETWISE again. Tap to allow, then send your message again: {url}",
     "faultSaved": "Fault reported on {machine}. See it in FLEETWISE: {url}",
-    "authorizeMonth": "Allow the assistant for a month",
-    "authorize12h": "Allow the assistant for 12 hours",
-    "spanMonth": "One OK lets the assistant answer on this number for a month. If the phone is lost or stolen, block it below straight away.",
-    "span12h": "On a test account one OK lasts 12 hours."
+    "howLong": "How long may WhatsApp answer for you?",
+    "howLongHint": "After that, WhatsApp asks you to allow it again here, with one tap. Work alerts keep coming until you disconnect.",
+    "for12h": "12 hours",
+    "for24h": "1 day",
+    "for168h": "1 week",
+    "for720h": "1 month",
+    "allowAgain": "Allow the assistant",
+    "stolenNote": "If this phone is ever lost or stolen: open FLEETWISE on any other phone or computer and tap Report my phone lost or stolen, on the WhatsApp page or under Account. WhatsApp disconnects and the phone is signed out at once. Your manager can also do it for you on the Team page."
   },
   "interaction": {
     "working": "Working on it",

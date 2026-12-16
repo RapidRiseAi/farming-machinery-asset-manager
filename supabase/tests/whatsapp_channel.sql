@@ -22,7 +22,7 @@ do $$ begin
    or has_table_privilege('authenticated','public.whatsapp_link_challenges','INSERT')
    or has_table_privilege('anon','public.whatsapp_inbox','SELECT')
    or has_function_privilege('authenticated','public.whatsapp_verify_link(text,text)','EXECUTE')
-   or has_function_privilege('anon','public.whatsapp_finish_link(uuid)','EXECUTE') then
+   or has_function_privilege('anon','public.whatsapp_finish_link(uuid,integer)','EXECUTE') then
    raise exception 'WhatsApp private identity/queue data exposed'; end if;
 end $$;
 
