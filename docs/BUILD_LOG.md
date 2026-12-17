@@ -7726,3 +7726,53 @@ The founder tested the 12 to 15 December release and sent four screenshots.
   live site as Agri Trek and Rivierplaas's owner: quote kept, card, sent, R1 380 with both lines (the
   test draft was then removed); the reading card on the Claas Lexion (no reading reached the database);
   sign out offline not kept. Production error log empty.
+
+## 17 December 2026 (afternoon): two people change the same record, records made offline (open request 30)
+
+The founder: "if 2 people change the same record it has to be decided and reviewed which one is true and
+then i would like it to be possible for them to open records they made offline", then "you can build
+those". Defaults taken (he did not choose): the owner and managers decide (a partner: its own people, who
+have no manager tier), both people are told, and the change that arrived first stays visible meanwhile.
+
+- **Found first:** every edit form posts all of its fields, so a save wrote back the values its screen
+  showed for fields nobody touched and silently undid someone else's newer change, online as well as
+  offline (`updateMachine` and the rest). Job cards alone refused such a save ("changed meanwhile").
+- **Clash review (`20261217090000_edit_review.sql`):** `x-fleetwise-seen` (when the screen was drawn) on
+  every save, from middleware + root-layout meta + the fetch wrapper (a form keeps its first-touch time, a
+  kept save its own), forwarded by `createClient` to PostgREST. Trigger `a0_review_concurrent_edit` on the 20
+  tables in `app.edit_review_columns` reads `audit_log` after that time per column (minus 2 s for clocks):
+  others' change stays when this form only carried the old value back; a real clash keeps the first value
+  and waits in `edit_conflicts` (RLS: deciders and the two people; pay gate; fence); a delete over a newer
+  edit is held. `resolve_edit_conflict` applies the choice as the decider's own edit (`edit_review.off`, not
+  the `fleetwise.*` namespace: G33). Screens `/conflicts`, `/conflicts/[id]` (Decide dialog, a typed value
+  is the choice), `ConflictHere` banner via `/api/conflicts/here` (`about_id`: a line's clash shows on its
+  job card), notices `edit_conflict_review/held/decided`. Job card edits go through it when timed.
+- **Records made offline (`20261217100000_records_made_offline.sql`):** job card and work request intake
+  keep `p_capture` as the id; clients, client vehicles and documents insert with the form's request id
+  (`chosenRecordId`, a taken id falls back to a new one); machines already used `new_machine_id`. Six create
+  forms carry `data-offline-create`; a kept save records `creates` and `form_fields`. `/on-phone` (kept by
+  the service worker first in the detail list) is served at a record path the phone has no copy of;
+  `LocalRecord` shows it, changes it, deletes it with everything added, adds a part or labour, adds a client
+  vehicle; `OfflineChoices` offers new records in pickers. Sync holds what was added to a refused record
+  (`waits-for-record`) and maps a reported problem's capture id to its real id.
+- **Bug found by the browser, not the tests:** React 19 names a kept form's fields `_1_name`, not `1_name`,
+  so the create mark and "change it" found nothing; `fieldName` reads both (and skips `_1___pressed`).
+- **Gates:** typecheck, 1553 TS tests, i18n parity 9973 keys, i18n keys, dashes, errors, design lint, lint
+  on every changed file, security inventory (210 definer functions, 0 anon); SQL suites `edit_review.sql`
+  and `records_made_offline.sql` (CI run.sh) plus 18 catalogue suites on PGlite. CI caught two the local run
+  did not (pay_gate.sql wanted the table gated; schema_tidy.sql wanted `(select auth.uid())`); runs
+  50032687452 and 50033540502 red, then 50035847100 and 50040701910 green.
+- **Applied** both migrations to production (dry run listed exactly the two; probes true; 20 triggers,
+  20 registry rows, policies `edit_conflicts_read` + `pay_gate_select`, resolve not callable by anon).
+- **Released `52358c87`** (Vercel dojyfs5mm Ready). Live, as Rivierplaas's owner and manager: the manager
+  set a registration, the owner saved from an older screen with a new model and another registration: model
+  applied, registration held, banner, list, Decide applied the owner's, both told; vehicle restored and the
+  test clash and notices removed. Live, as Agri Trek: a client made offline opened at its own address,
+  got a vehicle and a changed phone number, was offered in New document, a quote for it was kept; with
+  signal all three arrived under the phone's ids (quote R575 incl. VAT); removed after. Live, as the owner:
+  a job card made offline opened, took a part (2 x R150), arrived under its intake id and the screen
+  switched to the real card; removed after. createDocument's action id unchanged across the release
+  (`40146db4...`): the fixed key holds. Production error log empty. 360px: `/conflicts`, `/on-phone` fit.
+- **Not done:** an edit arriving after someone deleted the record waits on /queue; a quote made offline
+  takes its lines with it (no line-by-line before sending); `ui:check` not run (CLICKTHROUGH_PASSWORD is not
+  in .env.local); the founder's real-phone airplane-mode test.

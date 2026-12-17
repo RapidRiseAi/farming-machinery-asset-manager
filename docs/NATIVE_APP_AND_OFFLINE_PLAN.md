@@ -211,3 +211,33 @@ saving, office work included. Built in phases, each released when it works:
    be opened before it syncs (its screen comes from the server), and edits are last-writer-wins.
    Server action ids are stable across releases since `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` was fixed in
    Vercel production (17 Dec), so a save kept before a release is still sent after it.
+5. **Two people change the same record (built 17 Dec, afternoon; supersedes "edits are last-writer-wins"
+   above).** Every save says when the screen it came from was drawn (`x-fleetwise-seen`: middleware stamps
+   each answer, the root layout writes `<meta name="fw-drawn-at">`, a form keeps the time it had when first
+   touched, a kept save keeps its own; lib/offline/seen.ts), and the server client passes it to PostgREST.
+   A BEFORE UPDATE trigger on 20 tables (`app.edit_review_columns`, 20261217090000) reads the record's
+   audit history from that moment, per column: nobody else moved it, the save stands; someone else moved it
+   and this form carried back the value its screen showed, theirs stays (this was a silent loss before,
+   online too, because every edit form posts every field); both changed it to different values, the first
+   stays and the clash waits in `edit_conflicts` for the owner or a manager (a partner's records: its own
+   people). A delete over someone else's newer edit is held the same way. /conflicts lists and decides
+   (`resolve_edit_conflict`), the record's screen says so (ConflictHere), notices go to the deciders and
+   both people. Workflow columns (status, approvals, totals) are not reviewed; a save with no screen time
+   (an old page, WhatsApp, the sync route) behaves as before. Job card edits no longer refuse "changed
+   meanwhile" when the save carries its time. Not covered: an edit that arrives after someone DELETED the
+   record is refused and waits on /queue (the row is gone from the person's view, so nothing can hold it).
+6. **Records made offline open and work before they are sent (built 17 Dec, afternoon; supersedes "a record
+   created offline cannot be opened" above).** A vehicle, job card, work request, client, client vehicle or
+   quote/invoice made with no signal takes the id the phone gave it (the form's request id, the machine
+   form's `new_machine_id`, or the intake id: 20261217100000 makes the job card and work request intake
+   functions keep it), so it opens at its own address: the service worker serves the kept `/on-phone`
+   page there and `LocalRecord` draws it from the queue (what was entered, what was added on the phone).
+   On it: change what was typed (same place in the queue), delete it with everything added, add a part or
+   labour (job card), add a vehicle (client). New clients, vehicles and client vehicles are offered in other
+   forms' pickers marked "not sent yet" (OfflineChoices). Create forms say what they make with
+   `data-offline-create` (and `data-offline-id` when the id field is not the request id). The queue is sent
+   in order; what was added to a record FLEETWISE refuses waits with it ("waits-for-record"); a problem
+   reported offline keeps its capture id until it arrives, then leads to FLEETWISE's id. Only the person who
+   made it sees it until it is sent. Not done: a quote made offline cannot take more lines one by one before
+   it is sent (its lines go in with it, and "change it" edits the typed fields), and a record made offline
+   cannot be edited through its full FLEETWISE screen until it arrives.
