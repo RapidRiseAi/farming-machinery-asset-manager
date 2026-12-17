@@ -241,3 +241,6 @@ saving, office work included. Built in phases, each released when it works:
    made it sees it until it is sent. Not done: a quote made offline cannot take more lines one by one before
    it is sent (its lines go in with it, and "change it" edits the typed fields), and a record made offline
    cannot be edited through its full FLEETWISE screen until it arrives.
+   Superseded the same evening: a quote or invoice made offline shows its lines and takes one more or one fewer
+   before it is sent (`withLines` rewrites the kept save's own line fields, inserted before React's root row so
+   the server reads them). Still true: a record made offline is not edited through its full FLEETWISE screen.
