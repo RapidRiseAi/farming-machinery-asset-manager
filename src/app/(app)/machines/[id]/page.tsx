@@ -163,7 +163,7 @@ export default async function MachineDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; saved?: string; moved?: string; usageDate?: string; tab?: string; from?: string; tl?: string }>;
+  searchParams: Promise<{ error?: string; saved?: string; moved?: string; usageDate?: string; tab?: string; from?: string; tl?: string; manual?: string }>;
 }) {
   // Governing plan for entitlement gates (null = rr_admin/workshop bypass).
   const { profile, plan } = await currentPlan();
@@ -1310,7 +1310,7 @@ export default async function MachineDetailPage({
 
               {/* The business's own fields (B5, 20261121100000): none defined, no card. */}
               <CustomFieldsCard supabase={supabase} machineId={id} farmId={machineBase.farm_id} canEdit={canEdit} locale={locale} />
-              <ManualsCard machineId={id} farmId={machineBase.farm_id} canEdit={canEdit} locale={locale} />
+              <ManualsCard machineId={id} farmId={machineBase.farm_id} canEdit={canEdit} locale={locale} result={sp.manual} />
 
               {/* Fuel & consumption (F4), Professional+ (F5 entitlement gate) */}
               {fuelAllowed ? (

@@ -2296,7 +2296,11 @@
     "localAddLineSave": "Voeg dit by",
     "localAddVehicle": "Voeg 'n voertuig by",
     "localAddVehicleSave": "Voeg die voertuig by",
-    "localPageTitle": "Op hierdie foon gemaak"
+    "localPageTitle": "Op hierdie foon gemaak",
+    "localLines": "Reëls ({count})",
+    "localLineRemove": "Haal dit uit",
+    "localNoLines": "Nog geen reëls nie.",
+    "localAddDocLine": "Voeg 'n reël by"
   },
   "meterSource": {
     "app": "In-toep",
@@ -6092,7 +6096,8 @@
     "stockCountEmpty": "Tik ten minste een telling voor jy stoor.",
     "partsBulkEmpty": "Plak ten minste een reël met 'n onderdeelnommer.",
     "tooManyLines": "'n Nuwe kwotasie of faktuur neem hier hoogstens 50 lyne. Stoor dit en voeg die res op die konsep by.",
-    "linesNotSaved": "Die konsep is gestoor, maar sy lyne nie. Maak die konsep oop en voeg hulle daar by."
+    "linesNotSaved": "Die konsep is gestoor, maar sy lyne nie. Maak die konsep oop en voeg hulle daar by.",
+    "manualScannedOff": "Hierdie handleiding is geskandeer (prente van bladsye), en die lees van skanderings is afgeskakel. 'n PDF wat as teks gestoor is, word daarsonder gelees."
   },
   "billing": {
     "title": "Rekening",
@@ -9489,11 +9494,14 @@
     "size": "{pages} bladsye gelees, {kb} KB teks bygevoeg. Die lêer self word nie twee keer gestoor nie.",
     "makeSearchable": "Maak deursoekbaar",
     "readAgain": "Lees weer",
-    "makeSearchableLead": "Die bladsye word gelees en hul teks gehou sodat die assistent dit kan aanhaal. Lees gebruik die maandelikse limiet vir betaalde hulp.",
+    "makeSearchableLead": "Die bladsye word gelees en hul teks gehou sodat die assistent dit kan aanhaal. 'n Handleiding wat as teks gestoor is (die meeste PDF's van 'n vervaardiger) word gratis gelees. 'n Geskandeerde handleiding of 'n foto word deur KI gelees, wat die maandelikse limiet vir betaalde hulp gebruik (die eerste 20 bladsye).",
     "docTitle": "Wat is hierdie dokument?",
     "docTitleHint": "Byvoorbeeld: Bedieningshandleiding. Die assistent noem dit wanneer dit 'n bladsy aanhaal.",
     "read": "Lees die handleiding",
-    "remove": "Haal uit soektog"
+    "remove": "Haal uit soektog",
+    "indexed": "Die handleiding is deursoekbaar: vra die assistent daaroor, en dit antwoord met die bladsy.",
+    "indexedPart": "Dit is 'n geskandeerde handleiding, so die eerste 20 bladsye is gelees en daaroor kan gevra word. 'n PDF wat as teks gestoor is, word heeltemal gelees, gratis.",
+    "removed": "Die handleiding word nie meer deursoek nie. Die lêer self is nog hier."
   },
   "customFields": {
     "title": "Eie batevelde",

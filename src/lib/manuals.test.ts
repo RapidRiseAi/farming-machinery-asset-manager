@@ -26,7 +26,9 @@ function ledger(hold: Hold = HELD) {
 
 test("no reader unless one is built and named exactly", () => {
   const r = reader({ pages: [], units: {} });
-  assert.equal(configuredManualReader({}), null);
+  // On by default, as reading documents is (17 Dec 2026); "none" switches it off; a name not built is off.
+  assert.equal(configuredManualReader({}, { ai_gateway: () => r }), r);
+  assert.equal(configuredManualReader({}), null, "no reader built under the default name: off");
   assert.equal(configuredManualReader({ MANUAL_READER_PROVIDER: "none" }, { fake: () => r }), null);
   assert.equal(configuredManualReader({ MANUAL_READER_PROVIDER: "fak" }, { fake: () => r }), null);
   assert.equal(configuredManualReader({ MANUAL_READER_PROVIDER: "fake" }, { fake: () => r }), r);

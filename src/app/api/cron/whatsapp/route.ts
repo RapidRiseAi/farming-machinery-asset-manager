@@ -33,7 +33,10 @@ export async function GET(request: Request) {
   } catch (error) {
     // Fixed code and type only (the WhatsApp modules log no message text): the run failed
     // every minute with the cause lost.
-    captureError(new Error(`whatsapp worker failed (${error instanceof Error ? error.name : typeof error})`), { where: "cron:whatsapp" });
+    // A fixed code of our own ("whatsapp_prune_failed", "meta_send_429") is safe to keep and is what
+    // makes the cause readable (Sentry FLEET-WISE-A: 1 453 failures, 3 to 13 Dec, cause lost).
+    const code = error instanceof Error && /^[a-z0-9_:.-]{1,80}$/i.test(error.message) ? `: ${error.message}` : "";
+    captureError(new Error(`whatsapp worker failed (${error instanceof Error ? error.name : typeof error}${code})`), { where: "cron:whatsapp" });
     return NextResponse.json({ error: "whatsapp_worker_failed" }, { status: 503 });
   }
 }

@@ -205,3 +205,50 @@ function safeLocal(): Storage | null {
     return null;
   }
 }
+
+/** A line of a quote or invoice made offline, as its kept form holds it (New document's Lines). */
+export type KeptLine = { description: string; kind: string; qty: string; unitPrice: string };
+const LINE_FIELDS = ["line_description", "line_kind", "line_qty", "line_unit_price"] as const;
+
+/** The lines a kept "New document" carries, in order (rows left empty are not lines). */
+export function keptLines(m: QueuedMutation): KeptLine[] {
+  const cols: Record<string, string[]> = {};
+  for (const entry of m.form_entries ?? []) {
+    if (entry.length !== 2) continue;
+    const name = fieldName(entry[0]);
+    if ((LINE_FIELDS as readonly string[]).includes(name)) (cols[name] ??= []).push(entry[1]);
+  }
+  const rows = Math.max(0, ...LINE_FIELDS.map((f) => cols[f]?.length ?? 0));
+  const out: KeptLine[] = [];
+  for (let i = 0; i < rows; i++) {
+    const line = {
+      description: cols.line_description?.[i] ?? "",
+      kind: cols.line_kind?.[i] ?? "part",
+      qty: cols.line_qty?.[i] ?? "",
+      unitPrice: cols.line_unit_price?.[i] ?? "",
+    };
+    if (line.description.trim() || line.unitPrice.trim()) out.push(line);
+  }
+  return out;
+}
+
+/**
+ * The kept quote or invoice with its lines replaced (one added, or one taken out) before it is
+ * sent: the same save, in the same place in the queue. Lines go in as the form sends them, each row
+ * whole, under the form's own field prefix, so the server reads them exactly as typed in the dialog.
+ */
+export function withLines(m: QueuedMutation, lines: KeptLine[]): QueuedMutation {
+  const entries = m.form_entries ?? [];
+  const prefix = entries.map((e) => /^(_?\d+_)/.exec(e[0])?.[1]).find(Boolean) ?? "";
+  const kept = entries.filter((e) => e.length !== 2 || !(LINE_FIELDS as readonly string[]).includes(fieldName(e[0])));
+  const rows: FormEntryLike[] = lines.flatMap((l) => [
+    [`${prefix}line_description`, l.description],
+    [`${prefix}line_kind`, l.kind],
+    [`${prefix}line_qty`, l.qty],
+    [`${prefix}line_unit_price`, l.unitPrice],
+  ] as FormEntryLike[]);
+  const next: QueuedMutation = { ...m, form_entries: [...kept, ...rows] };
+  delete next.sync_error;
+  return next;
+}
+type FormEntryLike = [string, string];
