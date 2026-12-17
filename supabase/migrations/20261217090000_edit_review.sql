@@ -140,6 +140,9 @@ create policy edit_conflicts_read on public.edit_conflicts for select to authent
 -- Written only by the review trigger and resolve_edit_conflict (both run as the owner).
 revoke insert, update, delete on public.edit_conflicts from anon, authenticated;
 grant select on public.edit_conflicts to authenticated;
+-- A stopped business reads no clashes of its own (the pay gate, 20261112090000); a partner's rows
+-- name no farm and follow the partner's own gate.
+select app.pay_gate_apply('edit_conflicts');
 
 -- == The request's own words ============================================================
 create or replace function app.request_header(p_name text) returns text
