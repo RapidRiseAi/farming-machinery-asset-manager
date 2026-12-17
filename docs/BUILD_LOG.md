@@ -7812,3 +7812,19 @@ The founder connected Sentry ("sentry connected and you can build the rest aswel
 - **Founder's Paystack:** test key in `PAYSTACK_TEST_SECRET_KEY`, live key in `PAYSTACK_SECRET_KEY` (updated
   15:38/15:39 UTC); live from this deployment. `PAYSTACK_SECRET_KEY` (and `BILLING_CHARGING_ENABLED`) also target
   Preview: offered to take Preview off.
+
+## 17 December 2026 (night): managed fleet support quoted from R100 per asset
+
+The founder (screenshot of the website's "Quoted from R170 / asset / month"): "on the website say quoted from 100
+per main asset or what ever wording we use". The site calls a main vehicle an "asset" (a full asset space, as
+against support equipment), so it reads "R100 / asset / month", the same words as the software card beside it.
+
+- **Website** (`fleetwise-website`, pushed straight to `main` as authorised): `8d145ac` changes Home (desktop and
+  mobile), the software page, the plan table and the calculator's managed floor (`managedFloor`: R100 a space, R2,500
+  minimum); `npm test`, `browser-check` and `mobile-menu-plans-check` passed; live on pages.dev and
+  www.fleet-wise.co.za (bundle `index-CjQu42sC.js`, text "Quoted from R100 / asset / month").
+- **App:** the Done-For-You floor would have refused a quote at the advertised price, so `20261217110000_dfy_floor_r100`
+  makes `app.dfy_space_floor_cents` R100 a space (twelve times a year); the R2,500 customer minimum stays; agreements
+  already offered keep their prices. The TS mirror, `docs/commercial-source.json`, the en/af wording, the admin note
+  and BILLING.md follow; `service_orders.sql` and the TS tests pin the new floor. CI `50103703431` green; applied (probe
+  true); **released `c85f3fe2`** (Vercel Ready); live `dfy_space_floor_cents` = 10000 / 120000; error log empty.

@@ -74,7 +74,10 @@ Supabase auth shim, applies every migration in order, then runs the RLS isolatio
 
 ## Current state
 
-**Release update, 2026-12-17 (evening):** production is `43231b57` (CI green), no new migration: Sentry is
+**Release update, 2026-12-17 (night):** production is `c85f3fe2` (CI green), `20261217110000` applied: Done-For-You
+is quoted from R100 a space a month (was R170), matching the website. Details: `docs/BUILD_LOG.md`, "17 December 2026 (night)".
+
+**Release update, 2026-12-17 (evening):** production was `43231b57` (CI green), no new migration: Sentry is
 connected (the Sentry MCP) and every open issue was fixed or resolved with its cause; "ask the manual" released
 (text PDFs read free with `unpdf`, scans by the AI reader in the hold); `ANDROID_CERT_SHA256` set (test key);
 lines on a quote made offline. Details: `docs/BUILD_LOG.md`, "17 December 2026 (evening)".
