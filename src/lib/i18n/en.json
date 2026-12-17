@@ -2235,6 +2235,8 @@
       "waitsForRecord": "It belongs to a record FLEETWISE did not accept, so it waits with that one."
     },
     "snapshot": "You are offline. This is the copy of this screen kept on your phone, as it was at {time}. It updates by itself when you are back online.",
+    "snapshotBack": "You are back online. This is still the copy of this screen kept on your phone, as it was at {time}.",
+    "loadLatest": "Load the latest",
     "formKept": "Saved on this phone. It sends itself as soon as you have signal; nothing more to do.",
     "form_changed": "This form changed in an update since it was saved. Open the screen again and enter it once more.",
     "form_failed": "FLEETWISE could not save this. Check the record on its screen, then enter it again if it is missing.",

@@ -44,6 +44,15 @@ self.addEventListener("message", (event) => {
     self.skipWaiting();
     return;
   }
+  // The page's own request for a screen had no answer in time (lib/offline/screen-wait.ts): the
+  // full load it falls back to should not wait the whole NAV_WAIT_MS again. And the reverse, the
+  // page has reached the server: load screens from it again.
+  if (event.data && (event.data.type === "slow" || event.data.type === "reachable")) {
+    slowUntil = event.data.type === "slow" ? Date.now() + SLOW_FOR_MS : 0;
+    // Taken in: the page may reload now (screen-wait.ts, tellWorker).
+    if (event.ports && event.ports[0]) event.ports[0].postMessage("ok");
+    return;
+  }
   // The app tells us which routes this person can actually reach, so they are there
   // when the signal is not.
   if (event.data && event.data.type === "clear-data") {
@@ -87,6 +96,25 @@ async function cacheFirst(request, cacheName) {
  * Fallbacks now apply ONLY to a launch.
  */
 const LAUNCH_PATHS = ["/", "/home"];
+
+/*
+ * How long a screen may take to START answering before the copy kept on the phone is shown instead
+ * (17 Dec 2026, the founder: "it almost seems like the offline functionality doesnt quite work").
+ * Weak farm signal is usually not "offline": the request goes out and nothing comes back, so a
+ * network-first load with no limit waited for ever and the screen stayed blank or on its grey
+ * placeholders. Measured on the live site the same evening, a page starts answering in 1 to 3 s
+ * (one slow load took 9.5 s), so NAV_WAIT_MS gives a slow server its time. Once one screen has had
+ * no answer in time (or the page says its own request for a screen had none), the next waits only
+ * NAV_WAIT_SLOW_MS, until a screen answers in time again or SLOW_FOR_MS has passed. Whatever the
+ * server sends later still replaces the kept copy, so the next visit shows it.
+ */
+const NAV_WAIT_MS = 8000;
+const NAV_WAIT_SLOW_MS = 1500;
+const SLOW_FOR_MS = 60 * 1000;
+let slowUntil = 0;
+// Put first in a kept copy the worker hands over, so the page can say it is one (offline-snapshot.tsx).
+// A comment before <html>, outside everything React hydrates.
+const KEPT_MARK = "<!--fw-kept-->";
 // The screens of a record that can be made offline and opened before it is sent (/on-phone).
 const ON_PHONE_RECORD = /^\/(machines|jobcards|work|documents|faults|contractor\/clients)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const APP_FALLBACKS = ["/dashboard", "/driver", "/contractor", "/machines"];
@@ -275,55 +303,114 @@ async function clearData() {
   await caches.delete(DATA_CACHE);
 }
 
-async function networkFirstNav(request, url) {
-  const cache = await caches.open(DATA_CACHE);
+/*
+ * Keep the server's answer for a screen, whenever it comes: the fetch listener hands this to
+ * waitUntil, so an answer that arrives after the kept copy was already shown still replaces it.
+ *
+ * Never cache a REDIRECTED response against the URL that was asked for. A single auth hiccup
+ * redirects /dashboard to /login; caching that would pin the login page under /dashboard and serve
+ * it offline forever, which looks exactly like "the app logged me out and now it won't let me back
+ * in". Nor a file. Every file route answers with an attachment, and a downloaded statement kept
+ * here would be handed back offline as if it were current (2026-10-18).
+ */
+//
+// The copy is taken the moment the answer arrives (`copyOf`, chained on the request before anything
+// else is), because the page starts reading the answer as soon as it is handed over, and a copy
+// taken after that fails: every live screen would then have gone unkept.
+function copyOf(network) {
+  return network.then((res) => (res && res.ok && !res.redirected && !isAttachment(res) ? res.clone() : null), () => null);
+}
+
+async function keepAnswer(request, copy) {
   try {
-    const res = await fetch(request);
-    /*
-     * Never cache a REDIRECTED response against the URL that was asked for. A single
-     * auth hiccup redirects /dashboard to /login; caching that would pin the login page
-     * under /dashboard and serve it offline forever, which looks exactly like "the app
-     * logged me out and now it won't let me back in".
-     */
-    //
-    // Nor a file. Every file route answers with an attachment, and a downloaded statement
-    // kept here would be handed back offline as if it were current (2026-10-18).
-    if (res && res.ok && !res.redirected && !isAttachment(res)) cache.put(request, res.clone());
-    return res;
-  } catch (err) {
-    // Exact URL first, then the same path without its query, a filtered list offline is
-    // better served by the unfiltered one it was reached from than by nothing.
-    const cached = (await cache.match(request)) || (await cache.match(url.pathname));
-    if (cached && fresh(cached)) return cached;
-
-    // A record made on this phone with no signal (17 Dec 2026): FLEETWISE has no screen for it yet,
-    // so the phone draws it from what was entered (the /on-phone page reads the queue). A record the
-    // phone knows nothing about falls through to the offline page below, as before.
-    if (ON_PHONE_RECORD.test(url.pathname)) {
-      const local = await cache.match("/on-phone");
-      if (local && fresh(local)) return local;
-    }
-
-    // A launch with no signal has no screen of its own to show, so hand over the last
-    // real one we hold.
-    if (LAUNCH_PATHS.includes(url.pathname)) {
-      for (const path of APP_FALLBACKS) {
-        const alt = await cache.match(path);
-        if (alt && fresh(alt)) return alt;
-      }
-    }
-
-    // Anything else: say so honestly, and name the page they asked for so the offline
-    // screen can offer what IS available.
-    const offline = await caches.match("/offline");
-    if (offline) {
-      return new Response(await offline.text(), {
-        status: 200,
-        headers: { "Content-Type": "text/html; charset=utf-8" },
-      });
-    }
-    throw err;
+    const res = await copy;
+    if (!res) return;
+    const cache = await caches.open(DATA_CACHE);
+    await cache.put(request, res);
+  } catch {
+    /* the answer broke off part way: the kept copy stays as it was */
   }
+}
+
+/** A kept copy, marked as one (KEPT_MARK) so the screen can say so. */
+async function markKept(res) {
+  const html = await res.text();
+  const headers = new Headers(res.headers);
+  headers.delete("content-length");
+  headers.delete("content-encoding");
+  const marked = /^\s*<!doctype html>/i.test(html) ? html.replace(/^\s*(<!doctype html>)/i, `$1${KEPT_MARK}`) : KEPT_MARK + html;
+  return new Response(marked, { status: 200, headers });
+}
+
+/** The copy of this screen kept on the phone, or the screen a launch lands on; null when there is none. */
+async function keptScreen(request, url, { noSignal }) {
+  const cache = await caches.open(DATA_CACHE);
+  // Exact URL first, then the same path without its query, a filtered list offline is
+  // better served by the unfiltered one it was reached from than by nothing.
+  const cached = (await cache.match(request)) || (await cache.match(url.pathname));
+  if (cached && fresh(cached)) return markKept(cached);
+
+  // A record made on this phone with no signal (17 Dec 2026): FLEETWISE has no screen for it yet,
+  // so the phone draws it from what was entered (the /on-phone page reads the queue). Only once the
+  // request has really failed: a slow answer for a record the server has is still worth waiting for.
+  if (noSignal && ON_PHONE_RECORD.test(url.pathname)) {
+    const local = await cache.match("/on-phone");
+    if (local && fresh(local)) return local;
+  }
+
+  // A launch with no signal has no screen of its own to show, so hand over the last
+  // real one we hold.
+  if (LAUNCH_PATHS.includes(url.pathname)) {
+    for (const path of APP_FALLBACKS) {
+      const alt = await cache.match(path);
+      if (alt && fresh(alt)) return markKept(alt);
+    }
+  }
+  return null;
+}
+
+async function networkFirstNav(request, url, network) {
+  const NO_ANSWER = "no-answer";
+  let timer;
+  const wait = Date.now() < slowUntil ? NAV_WAIT_SLOW_MS : NAV_WAIT_MS;
+  const first = await Promise.race([
+    network.then((res) => res, () => null), // null: the request failed, no signal
+    new Promise((resolve) => {
+      timer = setTimeout(() => resolve(NO_ANSWER), wait);
+    }),
+  ]);
+  clearTimeout(timer);
+  if (first && first !== NO_ANSWER) {
+    slowUntil = 0;
+    return first;
+  }
+  if (first === NO_ANSWER) slowUntil = Date.now() + SLOW_FOR_MS;
+
+  const kept = await keptScreen(request, url, { noSignal: first === null });
+  if (kept) return kept;
+
+  if (first === NO_ANSWER) {
+    // Nothing kept for this screen: the server is all there is, however long it takes.
+    try {
+      const res = await network;
+      slowUntil = 0;
+      return res;
+    } catch {
+      const local = await keptScreen(request, url, { noSignal: true });
+      if (local) return local;
+    }
+  }
+
+  // Anything else: say so honestly, and name the page they asked for so the offline
+  // screen can offer what IS available.
+  const offline = await caches.match("/offline");
+  if (offline) {
+    return new Response(await offline.text(), {
+      status: 200,
+      headers: { "Content-Type": "text/html; charset=utf-8" },
+    });
+  }
+  return Response.error();
 }
 
 async function staleWhileRevalidate(request, cacheName) {
@@ -366,7 +453,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (request.mode === "navigate") {
-    event.respondWith(networkFirstNav(request, url));
+    const network = fetch(request);
+    // First, before the page can start reading the answer (see keepAnswer).
+    const copy = copyOf(network);
+    event.waitUntil(keepAnswer(request, copy));
+    event.respondWith(networkFirstNav(request, url, network));
     return;
   }
   event.respondWith(staleWhileRevalidate(request, DATA_CACHE));

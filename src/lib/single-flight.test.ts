@@ -88,6 +88,9 @@ test("a dropped connection is told apart from a refusal", async () => {
   assert.equal(isConnectionFailure(new TypeError("NetworkError when attempting to fetch resource.")), true);
   assert.equal(isConnectionFailure(new TypeError("Load failed")), true);
   assert.equal(isConnectionFailure(new Error("fetch failed")), true);
+  // Chrome, when an answer breaks off part way (Sentry FLEET-WISE-M), and our own give-up on a screen.
+  assert.equal(isConnectionFailure(new TypeError("network error")), true);
+  assert.equal(isConnectionFailure(new TypeError("Failed to fetch: the screen did not answer in time")), true);
   assert.equal(isConnectionFailure(new Error("Cannot read properties of undefined")), false);
   assert.equal(isConnectionFailure("Failed to fetch"), false);
   // The browser saying it is offline settles it whatever the message.

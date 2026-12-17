@@ -25,6 +25,7 @@ import { newRequestId } from "@/lib/request-id";
 import { editableOfLastSubmit, lastSubmitted, needsSignalNow, summaryOfLastSubmit, trackSubmits } from "./form-summary";
 import { fieldName } from "./waiting-text";
 import { DRAWN_HEADER, isScreenRequest, MADE_HEADER, noteDrawn, SEEN_HEADER, seenAtFor, watchFormTouches } from "./seen";
+import { fetchScreen, isRouterRequest, tellWorker } from "./screen-wait";
 
 /** Fired on window when a save was kept on the phone (the shell shows a note). */
 export const KEPT_OFFLINE_EVENT = "fleetwise:kept-offline";
@@ -246,10 +247,13 @@ export function installOfflineActions(onKept: () => void): void {
     const plain = typeof input === "string" || input instanceof URL;
     const actionId = plain ? header(init, ACTION_HEADER) : null;
     if (!actionId || (init?.method ?? "GET").toUpperCase() !== "POST") {
-      if (!plain || !init?.headers || !isScreenRequest(new Headers(init.headers))) return original(input, init);
-      // The router asking for a screen: note when the server drew it.
-      const res = await original(input, init);
-      noteDrawn(new URL(String(input), window.location.href).pathname, res.headers.get(DRAWN_HEADER));
+      const routerHeaders = plain && init?.headers ? new Headers(init.headers) : null;
+      if (!routerHeaders || !isRouterRequest(routerHeaders)) return original(input, init);
+      // The router asking for a screen, or fetching one ahead (a tap waits on a fetch-ahead still
+      // under way, so one stuck on weak signal left the tap doing nothing): give up in time
+      // (screen-wait.ts). For a screen itself, also note when the server drew it.
+      const res = await fetchScreen(original, input, init, { onSlow: () => tellWorker("slow") });
+      if (isScreenRequest(routerHeaders)) noteDrawn(new URL(String(input), window.location.href).pathname, res.headers.get(DRAWN_HEADER));
       return res;
     }
     // Every save says when its screen was drawn and when it was pressed (a kept save sent later
