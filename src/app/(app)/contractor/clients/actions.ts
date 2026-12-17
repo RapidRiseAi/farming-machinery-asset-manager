@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { chosenRecordId, idTaken } from "@/lib/record-id";
 import { redirect } from "next/navigation";
 import { vehicleSlotsFree } from "@/lib/billing/service";
 import { createClient } from "@/lib/supabase/server";
@@ -88,9 +89,12 @@ export async function createClientRecord(formData: FormData) {
         linkedFarmId = (link as { farm_id: string } | null)?.farm_id ?? null;
       }
 
-      const { data, error } = await supabase
+      // The id the phone chose (a client made offline opens there before it arrives).
+      const chosen = chosenRecordId(formData);
+      const insertClient = (id: string | null) => supabase
         .from("partner_clients")
         .insert({
+          ...(id ? { id } : {}),
           workshop_id: workshopId,
           name,
           farm_id: linkedFarmId,
@@ -105,6 +109,8 @@ export async function createClientRecord(formData: FormData) {
         })
         .select("id")
         .single();
+      let { data, error } = await insertClient(chosen);
+      if (chosen && idTaken(error)) ({ data, error } = await insertClient(null));
 
       if (error) redirect(`/contractor/clients?error=${errorCode(error, "app/contractor/clients/actions:createClientRecord")}`);
       revalidatePath("/contractor/clients");
@@ -175,7 +181,9 @@ export async function addClientVehicle(formData: FormData) {
 
       const yearRaw = Number.parseInt(String(formData.get("year") ?? ""), 10);
       const supabase = await createClient();
-      const { error } = await supabase.from("partner_client_vehicles").insert({
+      const chosen = chosenRecordId(formData);
+      const insertVehicle = (id: string | null) => supabase.from("partner_client_vehicles").insert({
+        ...(id ? { id } : {}),
         workshop_id: workshopId,
         client_id: clientId,
         name,
@@ -186,6 +194,8 @@ export async function addClientVehicle(formData: FormData) {
         year: Number.isFinite(yearRaw) && yearRaw > 1900 && yearRaw < 2200 ? yearRaw : null,
         notes: s(formData, "notes"),
       });
+      let { error } = await insertVehicle(chosen);
+      if (chosen && idTaken(error)) ({ error } = await insertVehicle(null));
 
       if (error) redirect(`/contractor/clients/${clientId}?error=${errorCode(error, "app/contractor/clients/actions:addClientVehicle")}`);
       revalidatePath(`/contractor/clients/${clientId}`);

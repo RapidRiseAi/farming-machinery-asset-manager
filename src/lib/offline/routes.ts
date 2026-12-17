@@ -20,8 +20,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * last weeks, the quotes and invoices still in play, work requests, and a partner's clients. Only
  * well-formed ids become addresses.
  */
+/** The page the service worker shows for a record made offline, before FLEETWISE has it. */
+export const ON_PHONE_PATH = "/on-phone";
+
 export function offlineDetailPaths(rows: OfflineRows): string[] {
-  const out: string[] = [];
+  // First: the screen that draws a record made on this phone before it is sent (records made offline).
+  const out: string[] = [ON_PHONE_PATH];
   const add = (prefix: string, list: { id: string }[]) => {
     for (const r of list) if (UUID.test(r.id)) out.push(`${prefix}/${r.id}`);
   };

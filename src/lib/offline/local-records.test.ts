@@ -1,0 +1,79 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  addedTo, createdBy, dependsOn, localChoices, localRecordAt, localRecordPath, rememberSentRecord, sentRecordId,
+  withChangedFields, withEverythingAdded,
+} from "./local-records";
+import { createsOf } from "./forms";
+import type { QueuedMutation } from "./types";
+
+const CLIENT = "c1000000-0000-4000-8000-000000000001";
+const DOC = "d1000000-0000-4000-8000-000000000001";
+const VEH = "e1000000-0000-4000-8000-000000000001";
+const JOB = "a1000000-0000-4000-8000-000000000001";
+
+const form = (id: string, at: number, entries: [string, string][], creates?: { kind: string; id: string }): QueuedMutation => ({
+  client_id: id, client_ts: "2026-12-17T08:00:00.000Z", type: "form", scope: "app", fields: {}, queued_at: at,
+  form_entries: entries, creates,
+});
+
+const client = form("k1", 1, [["1_request_id", CLIENT], ["1_name", "Swartland Vervoer"]], { kind: "client", id: CLIENT });
+const vehicle = form("k2", 2, [["1_request_id", VEH], ["1_client_id", CLIENT], ["1_name", "Truck 7"]], { kind: "client_vehicle", id: VEH });
+const quote = form("k3", 3, [["1_request_id", DOC], ["1_partner_client_id", CLIENT], ["1_partner_client_vehicle_id", VEH]], { kind: "document", id: DOC });
+const line: QueuedMutation = {
+  client_id: "k4", client_ts: "2026-12-17T08:00:00.000Z", type: "add_job_line", scope: "app", queued_at: 4,
+  fields: { job_card_id: JOB, kind: "part", description: "Filter" },
+};
+const job = form("k5", 0, [["1_intake_capture", JOB], ["1_reported_problem", "Leak"]], { kind: "job_card", id: JOB });
+const all = [job, client, vehicle, quote, line];
+
+test("a create form says what it makes and the id FLEETWISE will keep", () => {
+  const el = { getAttribute: (n: string) => (n === "data-offline-create" ? "job_card" : n === "data-offline-id" ? "intake_capture" : null) } as unknown as Element;
+  assert.deepEqual(createsOf(el, [["1_intake_capture", JOB.toUpperCase()], ["1_x", "y"]]), { kind: "job_card", id: JOB });
+  assert.equal(createsOf(el, [["1_intake_capture", "not-an-id"]]), undefined);
+  assert.equal(createsOf(null, [["1_request_id", CLIENT]]), undefined);
+});
+
+test("a record made offline opens at its own address; a client's vehicle at its client", () => {
+  assert.equal(localRecordPath(client), `/contractor/clients/${CLIENT}`);
+  assert.equal(localRecordPath(vehicle), `/contractor/clients/${CLIENT}`);
+  assert.equal(localRecordPath(job), `/jobcards/${JOB}`);
+  assert.equal(localRecordAt(`/jobcards/${JOB}`, all)?.entry.client_id, "k5");
+  assert.equal(localRecordAt(`/machines/${JOB}`, all), null, "the id under another kind's address is not it");
+  assert.equal(localRecordAt(`/contractor/clients/${CLIENT}`, all)?.kind, "client");
+  const fault: QueuedMutation = { client_id: JOB.replace("a1", "f1"), client_ts: "", type: "report_fault", scope: "app", queued_at: 9, fields: {} };
+  assert.deepEqual(createdBy(fault), { kind: "fault", id: JOB.replace("a1", "f1") });
+});
+
+test("what was added on the phone goes with it, waits for it, and goes when it is deleted", () => {
+  assert.deepEqual(addedTo(CLIENT, all).map((m) => m.client_id), ["k2", "k3"]);
+  assert.deepEqual(addedTo(JOB, all).map((m) => m.client_id), ["k4"]);
+  assert.deepEqual(dependsOn(quote, all).sort(), ["k1", "k2"]);
+  assert.deepEqual(dependsOn(client, all), []);
+  assert.deepEqual(withEverythingAdded(client, all).map((m) => m.client_id).sort(), ["k1", "k2", "k3"]);
+});
+
+test("a new client and vehicle can be chosen in other forms", () => {
+  assert.deepEqual(localChoices("client", all), [{ id: CLIENT, label: "Swartland Vervoer" }]);
+  assert.deepEqual(localChoices("client_vehicle", all), [{ id: VEH, label: "Truck 7" }]);
+  assert.deepEqual(localChoices("machine", all), []);
+});
+
+test("changing it before it is sent keeps the save and its place, with the new values", () => {
+  const kept = { ...client, sync_error: "need-name", form_fields: [{ name: "name", label: "Name", type: "text" as const }], form_summary: [["Name", "Swartland Vervoer"]] as [string, string][] };
+  const changed = withChangedFields(kept, { name: "Swartland Transport" });
+  assert.equal(changed.client_id, kept.client_id);
+  assert.equal(changed.queued_at, kept.queued_at);
+  assert.deepEqual(changed.form_entries?.find(([n]) => n === "1_name"), ["1_name", "Swartland Transport"]);
+  assert.deepEqual(changed.form_summary, [["Name", "Swartland Transport"]]);
+  assert.equal(changed.sync_error, undefined, "tried again from the start");
+  assert.deepEqual(withChangedFields(line, { description: "Oil filter" }).fields.description, "Oil filter");
+});
+
+test("a problem reported offline leads to FLEETWISE's own one after it arrives", () => {
+  const box = new Map<string, string>();
+  const store = { getItem: (k: string) => box.get(k) ?? null, setItem: (k: string, v: string) => void box.set(k, v) };
+  rememberSentRecord(JOB, DOC, store);
+  assert.equal(sentRecordId(JOB, store), DOC);
+  assert.equal(sentRecordId(CLIENT, store), null);
+});

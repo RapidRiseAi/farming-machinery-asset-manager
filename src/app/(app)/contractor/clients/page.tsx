@@ -173,7 +173,7 @@ export default async function PartnerClientsPage({
             description={t("clients.addHint", locale)}
             closeLabel={t("ui.close", locale)}
           >
-            <form action={createClientRecord}>
+            <form action={createClientRecord} data-offline-create="client">
               <RequestIdInput action="clients:create" />
               <DialogFields>
                 <div className="sm:col-span-2">
@@ -219,7 +219,7 @@ export default async function PartnerClientsPage({
               <li key={l.farm_id} className="flex flex-wrap items-center gap-2 rounded-lg border border-sand-200 px-3 py-2">
                 <span className="font-medium text-sand-900">{l.farm?.name}</span>
                 <Badge tone="ok">{t("clients.connected", locale)}</Badge>
-                <form action={createClientRecord} className="ml-auto">
+                <form action={createClientRecord} data-offline-create="client" className="ml-auto">
                   <RequestIdInput action="clients:create" />
                   <input type="hidden" name="name" value={l.farm?.name ?? ""} />
                   {/* The farm id, so the new record is created CONNECTED rather than

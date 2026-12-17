@@ -87,6 +87,8 @@ async function cacheFirst(request, cacheName) {
  * Fallbacks now apply ONLY to a launch.
  */
 const LAUNCH_PATHS = ["/", "/home"];
+// The screens of a record that can be made offline and opened before it is sent (/on-phone).
+const ON_PHONE_RECORD = /^\/(machines|jobcards|work|documents|faults|contractor\/clients)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const APP_FALLBACKS = ["/dashboard", "/driver", "/contractor", "/machines"];
 
 /*
@@ -293,6 +295,14 @@ async function networkFirstNav(request, url) {
     // better served by the unfiltered one it was reached from than by nothing.
     const cached = (await cache.match(request)) || (await cache.match(url.pathname));
     if (cached && fresh(cached)) return cached;
+
+    // A record made on this phone with no signal (17 Dec 2026): FLEETWISE has no screen for it yet,
+    // so the phone draws it from what was entered (the /on-phone page reads the queue). A record the
+    // phone knows nothing about falls through to the offline page below, as before.
+    if (ON_PHONE_RECORD.test(url.pathname)) {
+      const local = await cache.match("/on-phone");
+      if (local && fresh(local)) return local;
+    }
 
     // A launch with no signal has no screen of its own to show, so hand over the last
     // real one we hold.

@@ -73,7 +73,7 @@ export default async function NewMachinePage({
       ) : null}
       <AssetKindChooser current={kind} hrefFor={(k) => (k === "equipment" ? "/machines/new?profile=equipment" : "/machines/new")} locale={locale} />
       <Card>
-        <form action={createMachine} className="flex flex-col gap-5">
+        <form action={createMachine} data-offline-create="machine" data-offline-id="new_machine_id" className="flex flex-col gap-5">
           <RequestIdInput action="machines:create" />
           {/* The new vehicle's id, chosen here so its photo can go straight to Storage under it
               before the vehicle is saved (docs/LIMITS.md). */}

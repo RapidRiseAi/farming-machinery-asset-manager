@@ -80,7 +80,7 @@ export function NewDocumentForm({
         closeLabel={t("ui.close", locale)}
         size="md"
       >
-        <form action={action}>
+        <form action={action} data-offline-create="document">
           <RequestIdInput action="documents:create" />
           <DialogFields columns={1}>
             <SelectField name="kind" label={t("doc.newKind", locale)} defaultValue="quote">

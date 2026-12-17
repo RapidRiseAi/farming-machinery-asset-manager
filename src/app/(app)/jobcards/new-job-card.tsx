@@ -92,7 +92,7 @@ function IntakeForm({ machines, contractors, isContractor, locale, actorId, defa
   ];
 
   return (
-    <form action={connected ? createWorkRequest : createJobCard} onSubmit={() => persist(draft)} className="flex flex-col gap-4">
+    <form action={connected ? createWorkRequest : createJobCard} data-offline-create={connected ? "work_request" : "job_card"} data-offline-id="intake_capture" onSubmit={() => persist(draft)} className="flex flex-col gap-4">
       <input type="hidden" name="intake_capture" value={draft.capture} />
       <input type="hidden" name="farm_id" value={machine?.farm_id ?? ""} />
       {sourceFault ? <input type="hidden" name="fault_id" value={sourceFault.id} /> : null}

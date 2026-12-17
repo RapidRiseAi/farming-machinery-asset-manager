@@ -27,6 +27,8 @@ export function syncReasonKey(code: string | undefined): string {
     capture_account_mismatch: "offline.reason.account",
     capture_needs_review: "offline.reason.review",
     conflict: "offline.reason.conflict",
+    // What was added to a record made offline that FLEETWISE refused (records made offline).
+    "waits-for-record": "offline.reason.waitsForRecord",
   };
   return known[code] ?? "offline.needsReview";
 }

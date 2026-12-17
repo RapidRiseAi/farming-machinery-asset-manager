@@ -51,6 +51,7 @@ import { OfflineSnapshot } from "@/components/offline/offline-snapshot";
 import { OfflineForms } from "@/components/offline/offline-forms";
 import { WaitingHere } from "@/components/offline/waiting-here";
 import { ConflictHere } from "@/components/offline/conflict-here";
+import { OfflineChoices } from "@/components/offline/offline-choices";
 import { ChatDelivered } from "@/components/chat/chat-delivered";
 import { NativePushTaps, NativeSession } from "@/components/native/native-shell";
 import { PushPrompt } from "@/components/push/push-prompt";
@@ -1014,6 +1015,8 @@ export default async function AppLayout({
           {/* Your own saves still on the phone, on the screens they belong to (offline-first, phase 3). */}
           <WaitingHere locale={locale} />
           <ConflictHere locale={locale} />
+          {/* Records made offline can be chosen in other forms before they are sent. */}
+          <OfflineChoices locale={locale} />
           <Tour steps={tourFor(profile.role)} locale={locale} homePath={homeHref} userId={profile.id} />
           {temporaryContractor ? <TemporaryLoginBanner locale={locale} /> : null}
           {/* Not while Rapid Rise looks at a customer: the device would be the admin's own. */}
