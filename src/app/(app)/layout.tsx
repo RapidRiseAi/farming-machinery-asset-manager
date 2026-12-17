@@ -1011,7 +1011,7 @@ export default async function AppLayout({
           {/* Every form works offline: kept on the phone, sent by itself with signal (offline-first, phase 2). */}
           <OfflineForms build={process.env.NEXT_PUBLIC_BUILD_COMMIT ?? process.env.NEXT_PUBLIC_BUILD_DATE ?? "dev"} kept={t("offline.formKept", locale)} closeLabel={t("ui.close", locale)} />
           {/* A screen shown from the copy kept on this phone says when it was made (offline-first). */}
-          <OfflineSnapshot renderedAt={new Date().toISOString()} label={t("offline.snapshot", locale)} lang={locale.startsWith("af") ? "af-ZA" : "en-ZA"} />
+          <OfflineSnapshot renderedAt={new Date().toISOString()} label={t("offline.snapshot", locale)} backLabel={t("offline.snapshotBack", locale)} loadLabel={t("offline.loadLatest", locale)} lang={locale.startsWith("af") ? "af-ZA" : "en-ZA"} />
           {/* Your own saves still on the phone, on the screens they belong to (offline-first, phase 3). */}
           <WaitingHere locale={locale} />
           <ConflictHere locale={locale} />

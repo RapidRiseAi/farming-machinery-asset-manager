@@ -67,7 +67,9 @@ export function asError(error: unknown): Error {
 export function isConnectionFailure(error: unknown, online = true): boolean {
   if (!online) return true;
   if (!(error instanceof Error)) return false;
-  return /failed to fetch|networkerror|load failed|fetch failed|network request failed|internet connection appears to be offline|err_internet_disconnected|connection (was )?(reset|closed|lost)/i.test(
+  // "network error" (with the space) is Chrome's word when an answer breaks off part way through,
+  // on a phone moving between Wi-Fi and mobile data (Sentry FLEET-WISE-M, 17 Dec 2026).
+  return /failed to fetch|network ?error|load failed|fetch failed|network request failed|internet connection appears to be offline|err_internet_disconnected|connection (was )?(reset|closed|lost)/i.test(
     error.message,
   );
 }

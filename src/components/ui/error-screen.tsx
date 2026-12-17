@@ -66,11 +66,13 @@ export function ErrorScreen({
   }, []);
 
   useEffect(() => {
-    setConnection(isConnectionFailure(error, navigator.onLine !== false));
+    const lost = isConnectionFailure(error, navigator.onLine !== false);
+    setConnection(lost);
     console.error(error);
     // Expected after every release, and the person is told what to do: not a fault to report.
     // Expected, or already reported on the server (an outage): not a fault to report again.
-    if (!updated && !down) reportClientError(error, area);
+    // Nor the phone's signal going (FLEET-WISE-M): the person is told, and nothing here is broken.
+    if (!updated && !down && !lost) reportClientError(error, area);
   }, [error, area, updated, down]);
 
   if (updated) {

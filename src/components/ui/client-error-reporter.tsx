@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { reportClientError } from "@/lib/client-report";
 import { createReportGate, shouldReport } from "@/lib/client-error-filter";
+import { isConnectionFailure } from "@/lib/single-flight";
 
 /**
  * Reports every uncaught error in the browser, not only the ones that crash a screen.
@@ -30,6 +31,8 @@ export function ClientErrorReporter() {
         name: err.name,
         digest: typeof digest === "string" ? digest : undefined,
       };
+      // A lost connection is the phone's signal, not this app failing (Sentry FLEET-WISE-M).
+      if (isConnectionFailure(err, navigator.onLine !== false)) return;
       if (!shouldReport(candidate) || !allow(candidate)) return;
       reportClientError(err, where);
     };
