@@ -216,6 +216,10 @@ const CODE_KEYS: Record<string, string> = {
   // New quote / invoice with its lines in one save (17 Dec 2026).
   "too-many-lines": "errors.tooManyLines",
   "lines-not-saved": "errors.linesNotSaved",
+  // Two people changed the same record (20261217090000).
+  "already-decided": "conflicts.errAlreadyDecided",
+  "conflict-choice": "conflicts.errChoice",
+  "conflict-record-gone": "conflicts.errRecordGone",
   "task-is-required": "errors.needDescription",
   "empty-note": "errors.needDescription",
   "pick-a-machine-and-describe-the-problem": "errors.needFault",

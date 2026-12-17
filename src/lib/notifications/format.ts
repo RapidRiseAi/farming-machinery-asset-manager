@@ -10,6 +10,7 @@ import { dateTime, enumLabel, num, shortDate } from "@/lib/format";
 import { gigabytes } from "@/lib/storage-allowance";
 import { isUnnumbered } from "@/lib/partner-docs";
 import { isNudgeFeature, isNudgeTemplate, isSetupStep, nudgeKindOf, nudgeUrl } from "@/lib/nudges";
+import { conflictTitle } from "@/lib/conflicts";
 
 export type NotePayload = Record<string, unknown>;
 
@@ -55,6 +56,13 @@ export function formatNotification(
   switch (template) {
     case "staff_chat":
       return t("chat.notification", locale);
+    // Two people changed the same record (20261217090000).
+    case "edit_conflict_review":
+    case "edit_conflict_held":
+    case "edit_conflict_decided":
+      return fill(`notifications.tpl${template === "edit_conflict_review" ? "ConflictReview" : template === "edit_conflict_held" ? "ConflictHeld" : "ConflictDecided"}`, locale, {
+        record: conflictTitle({ entity: String(p.entity ?? ""), label: typeof p.label === "string" && p.label ? p.label : null }, locale),
+      });
     // "Send me a test notification" (20261211090000).
     case "push_test":
       return t("notifications.tplPushTest", locale);
@@ -570,6 +578,8 @@ export function notificationTitle(template: string, locale: Lang): string {
           ? "clientMessage"
         : template === "idea_update"
           ? "ideas"
+        : template.startsWith("edit_conflict_")
+          ? "conflicts"
         : template === "announcement"
           ? "announcement"
         : template === "idea_new"
@@ -610,6 +620,8 @@ export function notificationUrl(template: string, payload: NotePayload): string 
   const p = payload ?? {};
   if (isNudgeTemplate(template)) return nudgeUrl(template, p);
   if (template === "push_test") return "/account";
+  if (template.startsWith("edit_conflict_"))
+    return typeof p.conflict_id === "string" && /^[0-9a-f-]{36}$/i.test(p.conflict_id) ? `/conflicts/${p.conflict_id}` : "/conflicts";
   if (template === "staff_chat") return typeof p.href === "string" && /^\/chat\/[0-9a-f-]{36}$/i.test(p.href) ? p.href : "/chat";
   // A fault opens its own page, photo and all (16 Dec 2026); the list when the id is missing.
   if (template.startsWith("fault_")) return typeof p.fault_id === "string" && /^[0-9a-f-]{36}$/i.test(p.fault_id) ? `/faults/${p.fault_id}` : "/faults";

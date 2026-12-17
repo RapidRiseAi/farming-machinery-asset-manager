@@ -58,4 +58,7 @@ export type QueuedMutation = {
   form_title?: string;
   /** What the person filled in, as the screen showed it (label, value), to show it while it waits. */
   form_summary?: [string, string][];
+  /** When the screen it was made on was drawn (lib/offline/seen.ts), sent with it so a field the
+   *  person never touched cannot undo someone else's newer change. */
+  seen_at?: string | null;
 };

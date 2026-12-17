@@ -1,6 +1,7 @@
 import { type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
 import { buildContentSecurityPolicy, createNonce, NONCE_HEADER } from "@/lib/security/csp";
+import { DRAWN_HEADER } from "@/lib/offline/seen";
 
 /**
  * Every request gets a fresh nonce and the enforced content security policy built around it
@@ -22,10 +23,15 @@ export async function middleware(request: NextRequest) {
     turnstile: !!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim(),
     payfastSandbox: process.env.PAYFAST_SANDBOX === "1",
   });
+  // When this page or answer was drawn (lib/offline/seen.ts). Set before anything reads the
+  // database, so it is never later than what the page shows; a client's own value is overwritten.
+  const drawnAt = new Date().toISOString();
+  request.headers.set(DRAWN_HEADER, drawnAt);
   request.headers.set(NONCE_HEADER, nonce);
   request.headers.set("content-security-policy", policy);
   const response = await updateSession(request);
   response.headers.set("Content-Security-Policy", policy);
+  response.headers.set(DRAWN_HEADER, drawnAt);
   return response;
 }
 

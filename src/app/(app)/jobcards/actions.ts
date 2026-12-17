@@ -10,6 +10,7 @@ import { JOB_TYPES } from "@/lib/job-options";
 import { canViewFarmCosts } from "@/lib/cost-visibility";
 import { todayInSouthAfrica } from "@/lib/assistant/date";
 import { canEditJobWork, canChangeJobStatus, jobCardPatch, needsJobMeter, parseJobLine, type JobWork } from "@/lib/jobcard-workflow";
+import { editIsReviewed } from "@/lib/edit-review";
 import { errorCode, reportUnlessRefused, type DbFailure } from "@/lib/action-errors";
 
 // Who may work job cards (Scope §2): internal mechanic, manager, owner, external workshop.
@@ -156,13 +157,11 @@ export async function saveJobCard(formData: FormData) {
   const dateOut = formData.has("date_out") ? patch.date_out : job.date_out;
   if (dateIn && dateOut && String(dateOut) < String(dateIn)) fail(id, "job-invalid-date");
   if (dateOut && String(dateOut) > todayInSouthAfrica()) fail(id, "job-invalid-date");
-  const { data, error } = await supabase
-    .from("job_cards")
-    .update(patch)
-    .eq("id", id)
-    .eq("farm_id", farmId)
-    .eq("updated_at", s(formData, "updated_at") ?? job.updated_at)
-    .select("id").maybeSingle();
+  // A save that says when its screen was drawn is merged field by field in the database (a real
+  // clash waits for a decision); one that does not is refused if the card moved meanwhile.
+  let save = supabase.from("job_cards").update(patch).eq("id", id).eq("farm_id", farmId);
+  if (!(await editIsReviewed())) save = save.eq("updated_at", s(formData, "updated_at") ?? job.updated_at);
+  const { data, error } = await save.select("id").maybeSingle();
   if (error) failSave(id, error, "jobcards:saveJobCard");
   if (!data) fail(id, "job-changed");
   refreshJob(id, machineId);
@@ -224,9 +223,11 @@ export async function editJobLine(formData: FormData) {
     patch.unit_cost_cents = inclusive && line.unit_cost_cents != null ? exVatCents(line.unit_cost_cents, job.vat_rate_bps) : line.unit_cost_cents;
     patch.rate_cents = inclusive && line.rate_cents != null ? exVatCents(line.rate_cents, job.vat_rate_bps) : line.rate_cents;
   }
-  const { data, error } = await supabase.from("job_card_lines").update(patch)
+  let save = supabase.from("job_card_lines").update(patch)
     .eq("id", lineId).eq("job_card_id", jobCardId).eq("farm_id", farmId)
-    .eq("kind", line.kind).eq("updated_at", version).is("deleted_at", null).select("id").maybeSingle();
+    .eq("kind", line.kind).is("deleted_at", null);
+  if (!(await editIsReviewed())) save = save.eq("updated_at", version);
+  const { data, error } = await save.select("id").maybeSingle();
   if (error) failSave(jobCardId, error, "jobcards:editJobLine");
   if (!data) fail(jobCardId, "job-changed");
   refreshJob(jobCardId, machineId);
