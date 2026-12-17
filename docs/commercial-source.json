@@ -42,7 +42,7 @@
     "api_access": "done_for_you"
   },
   "notYetAvailable": ["maps", "general_chat", "whatsapp_photos", "whatsapp_voice"],
-  "doneForYou": { "fromPerAssetMonthly": 100, "minimumCustomerMonthly": 2500 },
+  "doneForYou": { "typicalPerAssetMonthly": 100, "minimums": false },
   "optionalServices": {
     "clean_setup": { "perAsset": 150, "minimum": 750 },
     "document_capture": { "perAsset": 300, "minimum": 1500 },

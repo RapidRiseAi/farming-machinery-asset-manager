@@ -172,8 +172,8 @@ export type PlanPrice = {
  * launch list (R44 / R73 / R89 / R250) and the November list are retired and still price
  * the agreements pinned to them.
  *
- * Done-For-You is remote fleet management QUOTED per customer (from R100 per vehicle a
- * month, at least R2,500 a month). A marketing floor is not a price anybody can be
+ * Done-For-You is remote fleet management QUOTED per customer (usually from R100 per vehicle a
+ * month, no minimums since 20261217120000). A marketing figure is not a price anybody can be
  * auto-invoiced at, so it is null here and has no current row in the catalogue.
  *
  * This table is DISPLAY. The money that is actually charged comes from

@@ -8,15 +8,15 @@ import { join } from "node:path";
 import test from "node:test";
 
 import {
-  SERVICE_CATALOGUE, dfyMinimumFloorCents, dfyPeriodTotal, dfyPriceRefusal, dfySpaceFloorCents, isServiceCode,
+  SERVICE_CATALOGUE, dfyPeriodTotal, dfyPriceRefusal, isServiceCode,
   quantityLabel, servicePrice, type CatalogueRule, type ServiceCode,
 } from "./service-orders";
 
 const MIGRATION = readFileSync(
   join(import.meta.dirname, "../../supabase/migrations/20261120100000_service_orders.sql"), "utf8");
-// The floor as it stands now (R100 a space, 17 Dec 2026).
-const FLOOR_MIGRATION = readFileSync(
-  join(import.meta.dirname, "../../supabase/migrations/20261217110000_dfy_floor_r100.sql"), "utf8");
+// No minimums since 17 Dec 2026 (the founder: Done-For-You packages are custom).
+const NO_MINIMUMS_MIGRATION = readFileSync(
+  join(import.meta.dirname, "../../supabase/migrations/20261217120000_dfy_no_minimums.sql"), "utf8");
 
 const rule = (code: ServiceCode): CatalogueRule => {
   const found = SERVICE_CATALOGUE.find((r) => r.code === code);
@@ -75,29 +75,32 @@ test("every catalogue row here is the migration's seed row", () => {
   assert.match(MIGRATION, /'qr_kits',[\s\S]*?\n\s*true, false, 100\)/);
 });
 
-test("the Done-For-You floors are the migration's", () => {
-  // R100 a space since 20261217110000 (was R170 in the service orders migration).
-  assert.equal(dfySpaceFloorCents("monthly"), 10000);
-  assert.equal(dfySpaceFloorCents("annual"), 120000);
-  assert.equal(dfyMinimumFloorCents("monthly"), 250000);
-  assert.equal(dfyMinimumFloorCents("annual"), 3000000);
-  assert.match(FLOOR_MIGRATION, /select case when p_period = 'annual' then 12 \* 10000 else 10000 end::bigint;/);
-  assert.match(MIGRATION, /select case when p_period = 'annual' then 12 \* 250000 else 250000 end::bigint;/);
+test("Done-For-You has no minimums in the database either", () => {
+  // 20261217120000 takes the floors out of dfy_offer and drops the floor functions.
+  assert.match(NO_MINIMUMS_MIGRATION, /drop function if exists app\.dfy_space_floor_cents/);
+  assert.match(NO_MINIMUMS_MIGRATION, /drop function if exists app\.dfy_minimum_floor_cents/);
+  assert.match(NO_MINIMUMS_MIGRATION, /if p_space_cents <= 0 or p_equipment_cents <= 0 or p_space_cents > 100000000 or p_equipment_cents > 100000000 then/);
+  const offerBody = (NO_MINIMUMS_MIGRATION.split("create or replace function public.dfy_offer")[1] ?? "").split("end $$;")[0];
+  assert.ok(offerBody.includes("v_total := app.dfy_period_total"), "read the offer's body");
+  assert.doesNotMatch(offerBody, /floor_cents\(/);
 });
 
-test("a managed quote: the R2,500 minimum, R100 a space, equipment never at the software rate", () => {
+test("a managed quote is custom: any price above R0, from one asset, nothing absurd", () => {
   const base = { period: "monthly" as const, spaceCents: 17000, minSpaces: 15, equipmentIncluded: 5, equipmentCents: 17000 };
   assert.equal(dfyPriceRefusal(base), null);
-  assert.equal(dfyPriceRefusal({ ...base, minSpaces: 14 }), "service-below-minimum");
-  assert.equal(dfyPriceRefusal({ ...base, spaceCents: 9999, minSpaces: 30 }), "service-below-minimum");
-  assert.equal(dfyPriceRefusal({ ...base, spaceCents: 10000, minSpaces: 25, equipmentCents: 10000 }), null, "R100 a space is the floor");
-  assert.equal(dfyPriceRefusal({ ...base, equipmentCents: 1500 }), "service-below-minimum");
-  assert.equal(dfyPriceRefusal({ ...base, spaceCents: 25000, minSpaces: 10 }), null);
-  assert.equal(dfyPriceRefusal({ ...base, period: "annual", spaceCents: 100000, equipmentCents: 204000 }), "service-below-minimum");
-  assert.equal(dfyPriceRefusal({ ...base, period: "annual", spaceCents: 204000, equipmentCents: 204000 }), null);
+  // What the founder asked for: under R100 an asset, and fewer than five assets.
+  assert.equal(dfyPriceRefusal({ ...base, spaceCents: 5000, minSpaces: 2, equipmentCents: 1500 }), null);
+  assert.equal(dfyPriceRefusal({ ...base, spaceCents: 1, minSpaces: 1, equipmentCents: 1 }), null, "R0,01 is a price");
+  assert.equal(dfyPriceRefusal({ ...base, period: "annual", spaceCents: 100000, equipmentCents: 1500 }), null);
+  // Sanity, not minimums.
+  assert.equal(dfyPriceRefusal({ ...base, spaceCents: 0 }), "service-invalid");
+  assert.equal(dfyPriceRefusal({ ...base, equipmentCents: 0 }), "service-invalid");
+  assert.equal(dfyPriceRefusal({ ...base, minSpaces: 0 }), "service-invalid");
+  assert.equal(dfyPriceRefusal({ ...base, spaceCents: 100_000_001 }), "service-invalid");
+  assert.equal(dfyPriceRefusal({ ...base, spaceCents: 99.5 }), "service-invalid");
   // 20 full and 8 equipment at R170 each, 15 minimum, 5 equipment included: R3,910.
   assert.equal(dfyPeriodTotal(base, 20, 8), 391000);
-  // Below the minimum, the minimum is billed.
+  // Below the number of spaces the customer agreed to, that number is billed (their own term, not a floor).
   assert.equal(dfyPeriodTotal(base, 3, 0), 255000);
 });
 

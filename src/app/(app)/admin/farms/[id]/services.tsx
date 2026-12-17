@@ -77,8 +77,8 @@ export async function AdminServices({ farmId }: { farmId: string }) {
       <CardHeader><CardTitle as="h3">Done-For-You and services</CardTitle></CardHeader>
       <p className="mb-3 text-sm text-sand-600">
         Offer an agreement or an order; the owner accepts it on their billing page. An agreement takes effect at their first
-        renewal on or after its start date, through the ordinary invoice run, at the explicit prices offered. Floors: R100 a
-        space and R2 500 a month (twelve times each for a year). Equipment in a managed quote is human work, never R15.
+        renewal on or after its start date, through the ordinary invoice run, at the explicit prices offered. No minimums:
+        any price above R0 for a space and for equipment, from one space billed (the founder, 17 Dec 2026).
       </p>
 
       <h4 className="text-sm font-semibold text-sand-900">Agreements</h4>
@@ -195,7 +195,7 @@ export async function AdminServices({ farmId }: { farmId: string }) {
                 </Select>
               </Field>
               <Field label="Price per full space for the period (R)" htmlFor="dfy-space" required><Input id="dfy-space" name="space_price" inputMode="decimal" required /></Field>
-              <Field label="Minimum full spaces billed" htmlFor="dfy-min" required><Input id="dfy-min" name="min_spaces" inputMode="numeric" required defaultValue="15" /></Field>
+              <Field label="Minimum full spaces billed" htmlFor="dfy-min" required><Input id="dfy-min" name="min_spaces" inputMode="numeric" required defaultValue="1" /></Field>
               <Field label="Equipment included" htmlFor="dfy-eq-inc" required><Input id="dfy-eq-inc" name="equipment_included" inputMode="numeric" required defaultValue="0" /></Field>
               <Field label="Price per further piece of equipment for the period (R)" htmlFor="dfy-eq" required><Input id="dfy-eq" name="equipment_price" inputMode="decimal" required /></Field>
               <Field label="Full assets assumed" htmlFor="dfy-full" required><Input id="dfy-full" name="assumed_full" inputMode="numeric" required /></Field>

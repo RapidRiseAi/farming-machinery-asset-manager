@@ -10,7 +10,7 @@ import {
   STORAGE_PER_FULL_SPACE_BYTES, VOICE_NOTE_MAX_BYTES, VOICE_NOTE_MAX_MS, WHATSAPP_IMAGE_MAX_BYTES,
   WHATSAPP_VOICE_MAX_BYTES, WHATSAPP_VOICE_MAX_MS,
 } from "@/lib/limits";
-import { SERVICE_CATALOGUE, dfyMinimumFloorCents, dfySpaceFloorCents } from "@/lib/service-orders";
+import { SERVICE_CATALOGUE } from "@/lib/service-orders";
 
 /**
  * docs/commercial-source.json is the one dated statement of what FLEETWISE costs and limits
@@ -68,9 +68,11 @@ test("what each plan includes matches the gates, and nothing gated is advertised
   }
 });
 
-test("Done-For-You floors and the optional services match the service rules", () => {
-  assert.equal(source.doneForYou.fromPerAssetMonthly, rand(dfySpaceFloorCents("monthly")));
-  assert.equal(source.doneForYou.minimumCustomerMonthly, rand(dfyMinimumFloorCents("monthly")));
+test("Done-For-You is custom with no minimums; the optional services match the service rules", () => {
+  // 17 Dec 2026: packages are priced per customer, under R100 an asset and under five assets included.
+  assert.equal(source.doneForYou.minimums, false);
+  assert.equal(source.doneForYou.typicalPerAssetMonthly, 100, "the figure the website quotes from");
+  assert.match(migrations, /drop function if exists app\.dfy_minimum_floor_cents\(public\.billing_period\);/);
   const rule = (code: string) => SERVICE_CATALOGUE.find((r) => r.code === code)!;
   assert.equal(source.optionalServices.clean_setup.perAsset, rand(rule("clean_setup").unitCents));
   assert.equal(source.optionalServices.clean_setup.minimum, rand(rule("clean_setup").minimumCents));
