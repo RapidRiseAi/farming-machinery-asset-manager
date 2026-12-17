@@ -15,8 +15,8 @@
  *   on-site training   from R3,500, up to four working hours, plus agreed travel
  *   QR kits            R45 an asset, minimum ten, conditional on a supplier quote: not offered
  *                      until Rapid Rise records the quote and marks the item ready
- *   Done-For-You       from R100 a space a month, R2,500 customer minimum a month; annual terms
- *                      quoted individually, never discounted automatically
+ *   Done-For-You       custom per customer, no minimums (20261217120000); annual terms quoted
+ *                      individually, never discounted automatically
  * Nothing here is mandatory: self-service entry, imports and printable QR files cost nothing.
  */
 
@@ -87,15 +87,12 @@ export function servicePrice(
 
 export type BillingPeriod = "monthly" | "annual";
 
-/** `app.dfy_space_floor_cents`: from R100 a space a month (20261217110000, was R170); twelve times that for a year. */
-export function dfySpaceFloorCents(period: BillingPeriod): number {
-  return period === "annual" ? 12 * 10000 : 10000;
-}
-
-/** `app.dfy_minimum_floor_cents`: R2,500 a customer a month; twelve times that for a year. */
-export function dfyMinimumFloorCents(period: BillingPeriod): number {
-  return period === "annual" ? 12 * 250000 : 250000;
-}
+/**
+ * Done-For-You has NO minimums (20261217120000, the founder: "they are custom and can even be less that 100 per
+ * asset and even be less than 5 assets"). Until then a space and equipment had a floor (R170, then R100 a
+ * month) and an agreement R2,500 a month. What is left is sanity: a price above R0, from one space, nothing absurd.
+ */
+export const DFY_MAX_PRICE_CENTS = 100_000_000;
 
 export type DfyPrices = {
   period: BillingPeriod;
@@ -110,15 +107,13 @@ export function dfyPeriodTotal(p: Omit<DfyPrices, "period">, full: number, equip
   return Math.max(full, p.minSpaces) * p.spaceCents + Math.max(equipment - p.equipmentIncluded, 0) * p.equipmentCents;
 }
 
-/** Why `public.dfy_offer` would refuse these prices, or null. */
-export function dfyPriceRefusal(p: DfyPrices): "service-invalid" | "service-below-minimum" | null {
+/** Why `public.dfy_offer` would refuse these prices, or null. No minimums: only nonsense is refused. */
+export function dfyPriceRefusal(p: DfyPrices): "service-invalid" | null {
   const ints = [p.spaceCents, p.minSpaces, p.equipmentIncluded, p.equipmentCents];
   if (ints.some((n) => !Number.isInteger(n)) || p.minSpaces < 1 || p.equipmentIncluded < 0) return "service-invalid";
-  const floor = dfySpaceFloorCents(p.period);
-  if (p.spaceCents < floor || p.equipmentCents < floor || p.minSpaces * p.spaceCents < dfyMinimumFloorCents(p.period)) {
-    return "service-below-minimum";
+  if (p.spaceCents <= 0 || p.equipmentCents <= 0 || p.spaceCents > DFY_MAX_PRICE_CENTS || p.equipmentCents > DFY_MAX_PRICE_CENTS) {
+    return "service-invalid";
   }
-  if (p.spaceCents > 100000000 || p.equipmentCents > 100000000) return "service-below-minimum";
   return null;
 }
 

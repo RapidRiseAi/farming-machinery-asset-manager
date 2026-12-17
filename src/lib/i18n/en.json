@@ -6129,7 +6129,7 @@
     "unpricedBody": "Your plan is active and everything on it works. We have not set a price for it yet, so nothing is being charged.",
     "unpricedNote": "You will be told what the price is, and asked to agree to it, before anything is ever taken from a card.",
     "bespokeTitle": "Your plan is priced individually",
-    "bespokeBody": "Done-For-You is remote fleet management, quoted for your fleet from R100 per vehicle a month (at least R2,500 a month). Nothing is charged until you accept a written quote.",
+    "bespokeBody": "Done-For-You is remote fleet management, priced for your fleet: usually from R100 per vehicle a month, with no minimum. Nothing is charged until you accept a written quote.",
     "cardTitle": "How you pay",
     "cardNone": "No card saved",
     "cardNoneBody": "Add a card and the monthly amount is taken automatically. You can remove or replace it whenever you like.",
@@ -6701,7 +6701,7 @@
       "essential": "The vehicle register, service reminders, job cards and faults.",
       "professional": "Everything in Essential, plus the dashboard, diesel and full cost reporting.",
       "complete": "Everything in Professional, plus traffic fines, multi-site and voice capture.",
-      "done_for_you": "We run your fleet admin for you: maintenance planning, workshop follow-up and owner reports. Quoted from R100 per vehicle a month."
+      "done_for_you": "We run your fleet admin for you: maintenance planning, workshop follow-up and owner reports. Priced for your fleet, usually from R100 per vehicle a month."
     },
     "choosePlan": "Choose a plan",
     "howOften": "How often you pay",
@@ -9356,7 +9356,7 @@
     "ruleHourly": "{price} per hour",
     "ruleFrom": "From {price}, plus the agreed travel",
     "notReady": "Not available yet: the supplier's price must be confirmed first.",
-    "dfyLine": "Done-For-You fleet management is quoted for your fleet, from R100 per asset a month with a R2,500 monthly minimum. The quote states the work, what is included and what costs extra.",
+    "dfyLine": "Done-For-You fleet management is priced for your fleet, usually from R100 per asset a month, with no minimum. The quote states the work, what is included and what costs extra.",
     "askToOrder": "To order, ask us. We agree the scope and the price with you before anything is invoiced.",
     "askLink": "Ask us",
     "supportTitle": "Support hours"
