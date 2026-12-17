@@ -7828,3 +7828,21 @@ against support equipment), so it reads "R100 / asset / month", the same words a
   already offered keep their prices. The TS mirror, `docs/commercial-source.json`, the en/af wording, the admin note
   and BILLING.md follow; `service_orders.sql` and the TS tests pin the new floor. CI `50103703431` green; applied (probe
   true); **released `c85f3fe2`** (Vercel Ready); live `dfy_space_floor_cents` = 10000 / 120000; error log empty.
+
+## 17 December 2026 (late night): Done-For-You has no minimums (open request 34)
+
+The founder: "i want the minimums removed for the done for you packages as they are custom and can even be less
+that 100 per asset and even be less than 5 assets".
+
+- **App:** `20261217120000_dfy_no_minimums` re-makes `public.dfy_offer` without floors (any price above R0 for a space
+  and for equipment, from one space billed, R1 000 000 the sanity ceiling) and drops `app.dfy_space_floor_cents` and
+  `app.dfy_minimum_floor_cents`. The quotes table still requires a positive price and one space
+  (`done_for_you_quotes_terms_ck`): sanity, not a minimum. TS `dfyPriceRefusal` mirrors it; the admin offer form starts
+  at one space (was 15); the en/af wording says "usually from R100, no minimum"; `commercial-source.json` records
+  `minimums: false`. `service_orders.sql` offers a R50 x 2 package with R15 equipment. CI `50109290988` green; applied
+  (probes true); **released `8c61bb60`**. Live proof in a rolled-back transaction on a test business: R50 x 2 + R15
+  offered = 11 500 cents, floor functions absent.
+- **Website** `5c8e1c5`: "No minimums. Each package is quoted for your fleet." replaces the R2,500 line on the home page
+  (desktop and mobile), the software page, the plan table and the managed note; the calculator's managed figure is the
+  indicative R100 an asset. The headline stays "Quoted from R100 / asset / month" as the founder asked an hour earlier.
+  Live on www (bundle `index-C1sIZ8vX.js`). The software plans keep their five-asset minimum.
