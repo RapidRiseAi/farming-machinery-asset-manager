@@ -45,6 +45,7 @@ const PROBES = {
   // Draws priced from their tank, a draw's reading as a reading, SAST days in farm functions.
   "20261208220000": "select to_regprocedure('app.workshop_link_connected()') is not null and exists (select 1 from pg_trigger where tgname = 'workshop_links_connected' and tgrelid = 'public.workshop_links'::regclass)",
   "20261214090000": "select to_regclass('app.paystack_test_signups') is not null and to_regprocedure('public.paystack_farm_mode(uuid)') is not null and exists (select 1 from pg_trigger where tgname = 'guard_paystack_attempt')",
+  "20261217110000": "select coalesce(obj_description('app.dfy_space_floor_cents(public.billing_period)'::regprocedure, 'pg_proc') like '%20261217110000%', false)",
   "20261217100000": "select coalesce(obj_description('public.create_job_card_intake(uuid,jsonb)'::regprocedure, 'pg_proc') like '%20261217100000%', false)",
   "20261217090000": "select to_regclass('public.edit_conflicts') is not null and to_regprocedure('public.resolve_edit_conflict(uuid,jsonb)') is not null",
   "20261216160000": "select exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'chat_members' and column_name = 'delivered_seq') and to_regprocedure('public.chat_mark_delivered()') is not null",

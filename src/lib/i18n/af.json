@@ -6129,7 +6129,7 @@
     "unpricedBody": "Jou plan is aktief en alles daarop werk. Ons het nog nie 'n prys daarvoor vasgestel nie, dus word niks gehef nie.",
     "unpricedNote": "Jy sal gesê word wat die prys is, en gevra word om daartoe in te stem, voordat enigiets ooit van 'n kaart afgetrek word.",
     "bespokeTitle": "Jou plan word individueel geprys",
-    "bespokeBody": "Done-For-You is vlootbestuur op afstand, gekwoteer vir jou vloot vanaf R170 per voertuig per maand (minstens R2 500 per maand). Niks word gehef voordat jy 'n skriftelike kwotasie aanvaar nie.",
+    "bespokeBody": "Done-For-You is vlootbestuur op afstand, gekwoteer vir jou vloot vanaf R100 per voertuig per maand (minstens R2 500 per maand). Niks word gehef voordat jy 'n skriftelike kwotasie aanvaar nie.",
     "cardTitle": "Hoe jy betaal",
     "cardNone": "Geen kaart gestoor nie",
     "cardNoneBody": "Voeg 'n kaart by en die maandelikse bedrag word outomaties afgetrek. Jy kan dit enige tyd verwyder of vervang.",
@@ -6701,7 +6701,7 @@
       "essential": "Die voertuigregister, diensherinneringe, werkkaarte en foute.",
       "professional": "Alles in Essensieel, plus die paneelbord, diesel en volledige kosteverslae.",
       "complete": "Alles in Professioneel, plus verkeersboetes, meerdere persele en stemopname.",
-      "done_for_you": "Ons doen jou vlootadministrasie vir jou: onderhoudsbeplanning, opvolg by werkswinkels en eienaarsverslae. Gekwoteer vanaf R170 per voertuig per maand."
+      "done_for_you": "Ons doen jou vlootadministrasie vir jou: onderhoudsbeplanning, opvolg by werkswinkels en eienaarsverslae. Gekwoteer vanaf R100 per voertuig per maand."
     },
     "choosePlan": "Kies 'n plan",
     "howOften": "Hoe gereeld jy betaal",
@@ -9356,7 +9356,7 @@
     "ruleHourly": "{price} per uur",
     "ruleFrom": "Vanaf {price}, plus die ooreengekome reis",
     "notReady": "Nog nie beskikbaar nie: die verskaffer se prys moet eers bevestig word.",
-    "dfyLine": "Done-For-You-vlootbestuur word vir u vloot gekwoteer, vanaf R170 per bate per maand met 'n maandelikse minimum van R2 500. Die kwotasie noem die werk, wat ingesluit is en wat ekstra kos.",
+    "dfyLine": "Done-For-You-vlootbestuur word vir u vloot gekwoteer, vanaf R100 per bate per maand met 'n maandelikse minimum van R2 500. Die kwotasie noem die werk, wat ingesluit is en wat ekstra kos.",
     "askToOrder": "Vra ons om te bestel. Ons kom die omvang en die prys met u ooreen voordat enigiets gefaktureer word.",
     "askLink": "Vra ons",
     "supportTitle": "Ondersteuningsure"
