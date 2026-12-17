@@ -11,6 +11,9 @@ import { entryPairs, entryReason, entryTitle } from "@/lib/offline/waiting-text"
 import {
   addedTo,
   fieldOf,
+  keptLines,
+  withLines,
+  type KeptLine,
   localListPath,
   localRecordAt,
   sentRecordId,
@@ -165,6 +168,8 @@ export function LocalRecord({ locale }: { locale: Lang }) {
           <DeleteDialog entry={entry} items={items} kind={kind} locale={locale} />
         </div>
       </Card>
+
+      {kind === "document" ? <DocumentLines entry={entry} locale={locale} /> : null}
 
       <Card>
         <CardHeader>
@@ -406,5 +411,100 @@ function ClientVehicleDialog({ clientId, locale }: { clientId: string; locale: L
         </DialogActions>
       </form>
     </DialogForm>
+  );
+}
+
+/**
+ * The lines of a quote or invoice made offline, before it is sent: shown, one added, one taken out.
+ * They are the kept save's own lines (withLines), so it still arrives as ONE save, lines and all.
+ */
+function DocumentLines({ entry, locale }: { entry: QueuedMutation; locale: Lang }) {
+  const lines = keptLines(entry);
+  const takeOut = async (index: number) => {
+    await enqueue(withLines(entry, lines.filter((_, i) => i !== index)));
+  };
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t("offline.localLines", locale).replace("{count}", String(lines.length))}</CardTitle>
+      </CardHeader>
+      {lines.length ? (
+        <ul className="flex flex-col gap-2">
+          {lines.map((l, i) => (
+            <li key={`${i}-${l.description}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sand-200 px-3 py-2 text-sm">
+              <span className="min-w-0 break-words">
+                <span className="font-medium text-ink">{l.description || t(`lineKind.${l.kind}`, locale)}</span>
+                <span className="text-ink-muted"> · {t(`lineKind.${l.kind}`, locale)} · {l.qty || "1"} × R{l.unitPrice || "0"}</span>
+              </span>
+              <ActionLine onAct={() => takeOut(i)} label={t("offline.localLineRemove", locale)} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-ink-muted">{t("offline.localNoLines", locale)}</p>
+      )}
+      <div className="mt-3">
+        <DialogForm
+          trigger={t("offline.localAddDocLine", locale)}
+          triggerVariant="secondary"
+          title={t("offline.localAddDocLine", locale)}
+          closeLabel={t("ui.close", locale)}
+          size="md"
+        >
+          <DocumentLineForm entry={entry} lines={lines} locale={locale} />
+        </DialogForm>
+      </div>
+    </Card>
+  );
+}
+
+/** A small "take it out" for one line: a form, so it goes through the app's own submit button. */
+function ActionLine({ onAct, label }: { onAct: () => Promise<void>; label: string }) {
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); void onAct(); }}>
+      <SubmitButton variant="ghost" size="sm">{label}</SubmitButton>
+    </form>
+  );
+}
+
+function DocumentLineForm({ entry, lines, locale }: { entry: QueuedMutation; lines: KeptLine[]; locale: Lang }) {
+  const { close } = useDialogForm();
+  const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const line: KeptLine = {
+      description: String(data.get("description") ?? "").trim(),
+      kind: String(data.get("kind") ?? "part"),
+      qty: String(data.get("qty") ?? "").trim() || "1",
+      unitPrice: String(data.get("unit_price") ?? "").trim(),
+    };
+    if (!line.description) return;
+    await enqueue(withLines(entry, [...lines, line]));
+    close();
+  };
+  return (
+    <form onSubmit={(e) => void onSubmit(e)}>
+      <DialogFields columns={1}>
+        <Field label={t("conflicts.col.description", locale)} htmlFor="local-doc-desc" required>
+          <Input id="local-doc-desc" name="description" required maxLength={500} />
+        </Field>
+        <Field label={t("offline.localLineKind", locale)} htmlFor="local-doc-kind">
+          <Select id="local-doc-kind" name="kind" defaultValue="part">
+            <option value="part">{t("lineKind.part", locale)}</option>
+            <option value="labour">{t("lineKind.labour", locale)}</option>
+            <option value="other">{t("lineKind.other", locale)}</option>
+          </Select>
+        </Field>
+        <Field label={t("conflicts.col.qty", locale)} htmlFor="local-doc-qty">
+          <Input id="local-doc-qty" name="qty" inputMode="decimal" defaultValue="1" />
+        </Field>
+        <Field label={t("offline.localLineCost", locale)} htmlFor="local-doc-price">
+          <Input id="local-doc-price" name="unit_price" inputMode="decimal" />
+        </Field>
+      </DialogFields>
+      <DialogActions cancelLabel={t("common.cancel", locale)}>
+        <SubmitButton variant="primary">{t("offline.localAddLineSave", locale)}</SubmitButton>
+      </DialogActions>
+    </form>
   );
 }

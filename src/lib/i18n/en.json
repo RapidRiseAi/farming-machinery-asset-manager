@@ -2296,7 +2296,11 @@
     "localAddLineSave": "Add it",
     "localAddVehicle": "Add a vehicle",
     "localAddVehicleSave": "Add the vehicle",
-    "localPageTitle": "Made on this phone"
+    "localPageTitle": "Made on this phone",
+    "localLines": "Lines ({count})",
+    "localLineRemove": "Take it out",
+    "localNoLines": "No lines yet.",
+    "localAddDocLine": "Add a line"
   },
   "meterSource": {
     "app": "In-app",
@@ -6092,7 +6096,8 @@
     "stockCountEmpty": "Type at least one count before saving.",
     "partsBulkEmpty": "Paste at least one line with a part number.",
     "tooManyLines": "A new quote or invoice takes at most 50 lines here. Save it, then add the rest on the draft.",
-    "linesNotSaved": "The draft was saved but its lines were not. Open the draft and add them there."
+    "linesNotSaved": "The draft was saved but its lines were not. Open the draft and add them there.",
+    "manualScannedOff": "This manual is scanned (pictures of pages), and reading scans is switched off. A PDF saved as text is read without it."
   },
   "billing": {
     "title": "Billing",
@@ -9489,11 +9494,14 @@
     "size": "{pages} pages read, {kb} KB of text added. The file itself is not stored twice.",
     "makeSearchable": "Make searchable",
     "readAgain": "Read again",
-    "makeSearchableLead": "Its pages are read and their text kept so the assistant can quote them. Reading uses the monthly limit for paid assistance.",
+    "makeSearchableLead": "Its pages are read and their text kept so the assistant can quote them. A manual saved as text (most PDFs from a manufacturer) is read free. A scanned manual or a photo is read by AI, which uses the monthly limit for paid assistance (the first 20 pages).",
     "docTitle": "What is this document?",
     "docTitleHint": "For example: Operator's manual. The assistant names it when it quotes a page.",
     "read": "Read the manual",
-    "remove": "Remove from search"
+    "remove": "Remove from search",
+    "indexed": "The manual is searchable: ask the assistant about it, and it answers with the page.",
+    "indexedPart": "This is a scanned manual, so its first 20 pages were read and can be asked about. A PDF saved as text is read whole, free.",
+    "removed": "The manual is no longer searched. The file itself is still here."
   },
   "customFields": {
     "title": "Custom asset fields",

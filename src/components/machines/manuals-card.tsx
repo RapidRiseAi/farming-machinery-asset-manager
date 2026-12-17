@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { soft } from "@/lib/supabase/must";
 import { t, type Lang } from "@/lib/i18n";
-import { configuredManualReader } from "@/lib/manuals";
+import { Flash } from "@/components/ui/flash";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/badge";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
@@ -17,12 +17,12 @@ type Indexed = { attachment_id: string; title: string; pages: number; text_bytes
 
 /**
  * An asset's manuals and whether each can be asked about (task B5). Shown only where questions over
- * manuals are on for this business (Complete, the flag) and a reader is configured; owners and
+ * manuals are on for this business (Complete, the flag); a text PDF is read on our server, a scan by
+ * the AI reader (17 Dec 2026); owners and
  * managers make a manual searchable, read it again, or take it out of search. The text a manual adds
  * is stated, not hidden.
  */
-export async function ManualsCard({ farmId, machineId, canEdit, locale }: { farmId: string; machineId: string; canEdit: boolean; locale: Lang }) {
-  if (!configuredManualReader()) return null;
+export async function ManualsCard({ farmId, machineId, canEdit, locale, result }: { farmId: string; machineId: string; canEdit: boolean; locale: Lang; result?: string }) {
   const supabase = await createClient();
   const { data: on } = await supabase.rpc("manual_questions_available", { p_farm: farmId });
   if (on !== true) return null;
@@ -41,6 +41,13 @@ export async function ManualsCard({ farmId, machineId, canEdit, locale }: { farm
     <Card>
       <CardHeader><CardTitle>{t("manuals.title", locale)}</CardTitle></CardHeader>
       <p className="mb-3 text-sm text-sand-600">{t("manuals.lead", locale)}</p>
+      {/* What the last read did: searchable, or only the first pages of a scan, or taken out. */}
+      <Flash
+        tone="success"
+        message={result === "indexed" ? t("manuals.indexed", locale)
+          : result === "indexed-part" ? t("manuals.indexedPart", locale)
+          : result === "removed" ? t("manuals.removed", locale) : undefined}
+      />
       {canEdit ? <div className="mb-3"><ManualUpload farmId={farmId} machineId={machineId} label={t("manuals.upload", locale)} locale={locale} /></div> : null}
       {docs.length === 0 ? <p className="text-sm text-sand-600">{t("manuals.empty", locale)}</p> : (
         <ul className="divide-y divide-sand-200">

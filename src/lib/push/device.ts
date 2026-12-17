@@ -92,6 +92,10 @@ export async function enableWebPush(vapidKey: string): Promise<DeviceState> {
     return "on";
   } catch (failure) {
     if (created) await created.unsubscribe().catch(() => undefined);
+    // The browser refuses the push service itself while notifications are allowed (a private
+    // window, a browser that blocks push): "Registration failed - permission denied". That is the
+    // device saying no, shown as such, not a failure to report (Sentry FLEET-WISE-1).
+    if (failure instanceof DOMException && failure.name === "NotAllowedError") return "denied";
     throw failure;
   }
 }

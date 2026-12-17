@@ -725,6 +725,8 @@ const CODE_KEYS: Record<string, string> = {
   // Manual questions (20261121120000).
   "manual-not-a-manual": "errors.manualNotAManual",
   "manual-questions-off": "errors.manualQuestionsOff",
+  // A scanned manual needs the AI reader, switched off here (MANUAL_READER_PROVIDER=none).
+  "manual-scanned-off": "errors.manualScannedOff",
   "manual-invalid": "errors.manualInvalid",
   "manual-empty": "errors.manualEmpty",
   // Storage blocks and automatic storage (20261118120000, 20261118120100).

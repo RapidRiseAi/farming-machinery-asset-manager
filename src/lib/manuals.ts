@@ -6,8 +6,9 @@
 // stands in for the business's live records (readings, services, fuel): those come from the other
 // tools.
 //
-// No reader is wired (the same founder decision as reading documents: which provider and its cost).
-// Until then MANUAL_READER_PROVIDER is "none" and the flag manual_questions is off.
+// Reading a manual (17 Dec 2026): a text PDF is read on our server for free (manual-text.ts); a
+// scanned one by the document reader's model and connection, "ai_gateway" (manual-reader.ts), inside
+// the hold. MANUAL_READER_PROVIDER=none switches the AI reading off (text PDFs still work).
 
 import type { Units } from "@/lib/ai-usage/ledger";
 import { planAllows, type Plan } from "@/lib/entitlements";
@@ -33,7 +34,7 @@ export function configuredManualReader(
   env: Record<string, string | undefined> = process.env,
   registry: Record<string, () => ManualReader> = {},
 ): ManualReader | null {
-  const name = (env.MANUAL_READER_PROVIDER ?? "none").trim().toLowerCase();
+  const name = (env.MANUAL_READER_PROVIDER ?? "ai_gateway").trim().toLowerCase();
   if (name === "" || name === "none") return null;
   const make = registry[name];
   return make ? make() : null;

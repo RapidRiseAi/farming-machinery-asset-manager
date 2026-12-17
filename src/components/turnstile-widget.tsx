@@ -73,7 +73,13 @@ export function TurnstileWidget({ siteKey, language }: { siteKey: string; langua
     loadTurnstile()
       .then((api) => {
         if (gone || !box.current) return;
-        widgetId.current = api.render(box.current, { sitekey: siteKey, theme: appTheme(), language, size: "flexible" }) ?? null;
+        widgetId.current = api.render(box.current, {
+          sitekey: siteKey, theme: appTheme(), language, size: "flexible",
+          // Without an error callback Turnstile THROWS its errors (Sentry FLEET-WISE-10, "Error:
+          // 300010" from a browser it could not check). The box shows its own failure and retry, and
+          // the action refuses a missing token and says why, so the error is handled by saying so.
+          "error-callback": () => true,
+        }) ?? null;
       })
       // No box (a blocker, no signal). The action refuses without a token and says why.
       .catch(() => undefined);

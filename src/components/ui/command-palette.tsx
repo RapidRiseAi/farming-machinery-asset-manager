@@ -264,7 +264,8 @@ export function CommandPalette({
         setOpen(true);
         return;
       }
-      const hit = e.key.toLowerCase() === "k" && (isMac ? e.metaKey : e.ctrlKey);
+      // Some Android keyboards and autofill send a keydown with no key at all (Sentry FLEET-WISE-7).
+      const hit = typeof e.key === "string" && e.key.toLowerCase() === "k" && (isMac ? e.metaKey : e.ctrlKey);
       if (!hit) return;
       // Only swallow the browser default once we are certain it is our shortcut.
       e.preventDefault();

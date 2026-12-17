@@ -81,3 +81,20 @@ test("a problem reported offline leads to FLEETWISE's own one after it arrives",
   assert.equal(sentRecordId(JOB, store), DOC);
   assert.equal(sentRecordId(CLIENT, store), null);
 });
+
+test("a quote made offline takes and loses lines before it is sent, still one save", async () => {
+  const { keptLines, withLines } = await import("./local-records");
+  const doc = form("k9", 9, [
+    ["_1_request_id", DOC], ["_1_subject", "Service"],
+    ["_1_line_description", "Filter"], ["_1_line_kind", "part"], ["_1_line_qty", "2"], ["_1_line_unit_price", "150"],
+    ["_1_line_description", ""], ["_1_line_kind", "part"], ["_1_line_qty", "1"], ["_1_line_unit_price", ""],
+    ["_1_lines_incl_vat", "1"], ["0", "[\"$K1\"]"],
+  ], { kind: "document", id: DOC });
+  assert.deepEqual(keptLines(doc), [{ description: "Filter", kind: "part", qty: "2", unitPrice: "150" }], "an empty row is not a line");
+  const added = withLines(doc, [...keptLines(doc), { description: "Labour", kind: "labour", qty: "3", unitPrice: "400" }]);
+  assert.equal(added.client_id, doc.client_id);
+  assert.deepEqual(keptLines(added).map((l) => l.description), ["Filter", "Labour"]);
+  assert.ok(added.form_entries?.some(([n, v]) => n === "_1_line_description" && v === "Labour"), "under the form's own prefix");
+  assert.ok(added.form_entries?.some(([n]) => n === "_1_lines_incl_vat"), "the rest of the form is kept");
+  assert.deepEqual(keptLines(withLines(added, keptLines(added).slice(1))).map((l) => l.description), ["Labour"]);
+});

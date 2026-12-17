@@ -9,15 +9,19 @@ import { errorCode } from "@/lib/action-errors";
 import { runOnce } from "@/lib/request-claim";
 import { isUuid } from "@/lib/ids";
 import { PDF_MAX_BYTES, PHOTO_MAX_BYTES } from "@/lib/limits";
-import { configuredManualReader, runManualRead, type ManualReadRefusal } from "@/lib/manuals";
+import { configuredManualReader, pagesForIndex, runManualRead, type IndexPage, type ManualReadRefusal } from "@/lib/manuals";
+import { asReadOutput, mostlyText, readPdfText } from "@/lib/manual-text";
+import { gatewayManualReader, MANUAL_AI_MAX_PAGES, MANUAL_AI_READER_NAME } from "@/lib/manual-reader";
+import { planAllows } from "@/lib/entitlements";
 import { holdBudget, settleHold } from "@/lib/ai-usage/ledger";
 import { sniffContainer } from "@/lib/upload/sniff";
 
 /**
  * Making an asset's manual searchable (task B5, 20261121120000). Owners and managers; Complete with
- * the manual_questions flag and a configured reader. The pages are read inside a hold on the
- * owner's spending limit, then the server stores their text (public.manual_index_put). The file
- * is read from where it already is; nothing is copied, so nothing is stored or charged twice.
+ * the manual_questions flag. A text PDF is read on our server, free (17 Dec 2026, manual-text.ts); a
+ * scanned one, or a photo, by the AI reader inside a hold on the owner's spending limit (its first
+ * MANUAL_AI_MAX_PAGES pages). Then the server stores the text (public.manual_index_put). The file is
+ * read from where it already is; nothing is copied, so nothing is stored or charged twice.
  */
 async function gate(form: FormData) {
   const profile = await requireProfile();
@@ -43,8 +47,6 @@ export async function indexManual(form: FormData) {
     const attachmentId = String(form.get("attachment_id") ?? "");
     const title = String(form.get("title") ?? "").trim();
     if (!isUuid(attachmentId) || !title) redirect(`${back}?error=manual-invalid`);
-    const reader = configuredManualReader();
-    if (!reader) redirect(`${back}?error=manual-questions-off`);
     const { data: available } = await supabase.rpc("manual_questions_available", { p_farm: farmId });
     if (available !== true) redirect(`${back}?error=manual-questions-off`);
 
@@ -67,24 +69,48 @@ export async function indexManual(form: FormData) {
     if (!type || !["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(type)) redirect(`${back}?error=manual-not-a-manual`);
     if (bytes.length > (type === "application/pdf" ? PDF_MAX_BYTES : PHOTO_MAX_BYTES)) redirect(`${back}?error=upload-too-large`);
 
-    const result = await runManualRead({
-      reader,
-      input: { bytes, contentType: type },
-      plan: await getFarmPlan(farmId),
-      hold: (units, model) => holdBudget({ farmId, userId: profile.id, feature: "ai_answer", model, units }),
-      settle: settleHold,
-    });
-    if (!result.ok) redirect(`${back}?error=${REFUSALS[result.reason]}`);
+    const plan = await getFarmPlan(farmId);
+    if (!plan || !planAllows(plan, "voice_ai")) redirect(`${back}?error=manual-questions-off`);
+
+    // A text PDF's words are in the file: read here, free, no hold.
+    let pages: IndexPage[] | null = null;
+    let provider = "pdf_text";
+    let partial = false;
+    if (type === "application/pdf") {
+      const read = await readPdfText(bytes);
+      if (read && mostlyText(read)) {
+        const indexed = pagesForIndex(asReadOutput(read));
+        if (indexed.ok) pages = indexed.pages;
+      }
+    }
+    // A scan or a photo: the AI reader, inside the owner's spending limit.
+    if (!pages) {
+      const reader = configuredManualReader(process.env, {
+        [MANUAL_AI_READER_NAME]: () => gatewayManualReader({ farmId, userId: profile.id }),
+      });
+      if (!reader) redirect(`${back}?error=manual-scanned-off`);
+      const result = await runManualRead({
+        reader,
+        input: { bytes, contentType: type },
+        plan,
+        hold: (units, model) => holdBudget({ farmId, userId: profile.id, feature: "ai_answer", model, units }),
+        settle: settleHold,
+      });
+      if (!result.ok) redirect(`${back}?error=${REFUSALS[result.reason]}`);
+      pages = result.pages;
+      provider = reader.name;
+      partial = type === "application/pdf" && pages.length >= MANUAL_AI_MAX_PAGES;
+    }
     const { error } = await service.rpc("manual_index_put", {
       p_attachment: attachmentId,
       p_title: title.slice(0, 80),
-      p_provider: reader.name,
-      p_pages: result.pages,
+      p_provider: provider,
+      p_pages: pages,
       p_by: profile.id,
     });
     if (error) redirect(`${back}?error=${errorCode(error, "manuals:index")}`);
     revalidatePath(back);
-    return `${back}?manual=indexed`;
+    return `${back}?manual=${partial ? "indexed-part" : "indexed"}`;
   }, { whileRunning: "/machines?error=still-saving" });
 }
 
