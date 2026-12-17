@@ -7776,3 +7776,39 @@ have no manager tier), both people are told, and the change that arrived first s
 - **Not done:** an edit arriving after someone deleted the record waits on /queue; a quote made offline
   takes its lines with it (no line-by-line before sending); `ui:check` not run (CLICKTHROUGH_PASSWORD is not
   in .env.local); the founder's real-phone airplane-mode test.
+
+## 17 December 2026 (evening): Sentry cleared, ask the manual, Android links, lines on an offline quote (open request 32)
+
+The founder connected Sentry ("sentry connected and you can build the rest aswell").
+
+- **Sentry, read through the MCP:** 14 open issues. Resolved with a note each: FLEET-WISE-6 (all 21 events in
+  16:09 to 16:23 UTC on 7 Dec, the PGRST303 outage, fixed 8 Dec), Y and Z (fault photo links, fixed by
+  20261216090000), X (push unsubscribe, 20261211120000), G (stale chunk, stale-build reload + fixed action key),
+  P, N, H, K (6 Dec only, fixed or one-offs). Fixed in code then resolved: FLEET-WISE-7 (search shortcut read
+  `e.key` of a keydown with no key), 10 (Turnstile threw without an `error-callback`), 1 (a browser that refuses
+  the push service is "denied", not a failure), A (WhatsApp worker now reports our own fixed error code; 1 453
+  failures 3 to 13 Dec, none since). Left open on purpose: FLEET-WISE-11, the held transcription price on
+  /admin/ai (the Gateway feed swapped text and audio input prices; keep the current ones).
+- **Ask the manual (flag `manual_questions`, released 17 Dec):** a text PDF is read on the server with `unpdf`
+  (`lib/manual-text.ts`: free, no hold, every page, `mostlyText` = at least half the pages carry 40+ letters);
+  a scan or a photo by the document reader's model through the AI Gateway inside the owner's hold
+  (`lib/manual-reader.ts`, first 20 pages, the person is told). `MANUAL_READER_PROVIDER` defaults to
+  `ai_gateway`; `none` switches scans off. The card no longer hides without an AI reader and says what a read did.
+  Proven live on Rivierplaas's JD 6155M with a 3-page test manual (left there for the founder): read as
+  `pdf_text`, the assistant answered "hydraulic oil filter part number RE211096 ... every 1000 hours
+  (Operator's manual (test), p. 3)".
+- **Android links:** `ANDROID_CERT_SHA256` set in Vercel production to the fixed CI test key
+  (F3:F1:...:FB:C9, read from APK 1.3.0); `/.well-known/assetlinks.json` now names it. Add Play's app signing
+  fingerprint (comma-separated) when the Play listing exists.
+- **Lines on a quote made offline:** the on-phone quote shows its lines, takes one more or one fewer
+  (`withLines`), still one save. First try sent a quote with NO lines: Next decodes an action body as it streams
+  and builds the form from the fields BEFORE React's root row "0"; lines appended after it were dropped. They go
+  before it now (test pins it). Proven locally and live (R805: the line left, the one taken out gone).
+- **Local-only, not a bug in the release:** on `next start` locally a save that redirects back to the heavy
+  machine page never lands (dialog stays pending), with or without the new card (bisected); live it lands
+  (`?manual=indexed`, edit dialog closes). The local page takes about 15 s against the Paris database.
+- **Gates:** typecheck, 1557 TS tests, i18n parity 9981, keys, dashes, errors, design lint, lint; CI
+  50094199841 green. **Released `43231b57`** (Vercel b22dk25vs Ready); error log empty.
+- **Founder's Paystack:** test key in `PAYSTACK_TEST_SECRET_KEY`, live key in `PAYSTACK_SECRET_KEY` (updated
+  15:38/15:39 UTC); live from this deployment. `PAYSTACK_SECRET_KEY` (and `BILLING_CHARGING_ENABLED`) also target
+  Preview: offered to take Preview off.

@@ -74,7 +74,12 @@ Supabase auth shim, applies every migration in order, then runs the RLS isolatio
 
 ## Current state
 
-**Release update, 2026-12-17 (afternoon):** production is `52358c87` (CI green), migrations `20261217090000` and
+**Release update, 2026-12-17 (evening):** production is `43231b57` (CI green), no new migration: Sentry is
+connected (the Sentry MCP) and every open issue was fixed or resolved with its cause; "ask the manual" released
+(text PDFs read free with `unpdf`, scans by the AI reader in the hold); `ANDROID_CERT_SHA256` set (test key);
+lines on a quote made offline. Details: `docs/BUILD_LOG.md`, "17 December 2026 (evening)".
+
+**Release update, 2026-12-17 (afternoon):** production was `52358c87` (CI green), migrations `20261217090000` and
 `20261217100000` applied: two people changing the same record never silently undo each other (a clash waits
 on /conflicts for the owner or a manager; new editable tables go in `app.edit_review_columns`), and records made
 offline open and work on the phone before they are sent (`/on-phone`). Details: `docs/BUILD_LOG.md`, "17 December 2026 (afternoon)".
@@ -530,7 +535,9 @@ will bite again.
   `native/version.json` only, enforced through `/admin/app-version` (docs/ANDROID.md).
 - **React 19 names a server action's form fields `_1_name`** (React 18: `1_name`). Anything that reads a kept
   save's body by field name goes through `fieldName` (lib/offline/waiting-text.ts); a `^\d+_` strip found nothing
-  and every test passed, because the tests were written with the old shape (17 Dec 2026).
+  and every test passed, because the tests were written with the old shape (17 Dec 2026). And ORDER matters:
+  Next decodes an action body as it streams and builds the form from the fields BEFORE React's root row
+  ("0"); a field added to a kept save after that row is silently dropped (`withLines` inserts before it).
 - **Never resolve a promise to a Capacitor plugin.** Its proxy answers every property as a
   native method, `then` included, so `await` throws "X.then() is not implemented on android"
   and only the installed app fails (every download and print, 7 Dec 2026). Box it: `{ plugin }`.
