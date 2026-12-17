@@ -74,7 +74,11 @@ Supabase auth shim, applies every migration in order, then runs the RLS isolatio
 
 ## Current state
 
-**Release update, 2026-12-17 (night):** production is `c85f3fe2` (CI green), `20261217110000` applied: Done-For-You
+**Release update, 2026-12-17 (late night):** production is `8c61bb60` (CI green), `20261217120000` applied: Done-For-You
+has NO minimums (custom packages: any price above R0, from one space; the floor functions are dropped). Details:
+`docs/BUILD_LOG.md`, "17 December 2026 (late night)".
+
+**Release update, 2026-12-17 (night):** production was `c85f3fe2` (CI green), `20261217110000` applied: Done-For-You
 is quoted from R100 a space a month (was R170), matching the website. Details: `docs/BUILD_LOG.md`, "17 December 2026 (night)".
 
 **Release update, 2026-12-17 (evening):** production was `43231b57` (CI green), no new migration: Sentry is
