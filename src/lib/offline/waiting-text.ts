@@ -7,11 +7,19 @@ import { syncReasonKey } from "./sync-refusal";
 import type { QueuedMutation } from "./types";
 
 /** What a kept form said when it was sent: its typed values (never the request id or a file). */
+/**
+ * A kept form field by its own name. React numbers a form's fields when it sends them, "1_name" or
+ * (React 19) "_1_name"; its own rows ("0") and markers ("_1___pressed", "$ACTION_...") are not fields.
+ */
+export function fieldName(raw: string): string {
+  return raw.replace(/^_?\d+_/, "");
+}
+
 export function typedFields(item: Pick<QueuedMutation, "form_entries">): [string, string][] {
   // React numbers a form's fields ("1_start") and adds its own row ("0"): shown by their own names.
   return (item.form_entries ?? []).flatMap((e) => {
-    const name = e[0].replace(/^\d+_/, "");
-    return e.length === 2 && name !== "request_id" && !/^\d+$/.test(e[0]) && !name.startsWith("$") ? [[name, e[1]] as [string, string]] : [];
+    const name = fieldName(e[0]);
+    return e.length === 2 && name !== "request_id" && !/^\d+$/.test(e[0]) && !name.startsWith("$") && !name.startsWith("_") ? [[name, e[1]] as [string, string]] : [];
   });
 }
 

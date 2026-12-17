@@ -19,6 +19,7 @@ import {
   type LocalKind,
 } from "@/lib/offline/local-records";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Fact, FactList } from "@/components/ui/facts";
 import { Field } from "@/components/ui/field";
@@ -66,6 +67,13 @@ export function LocalRecord({ locale }: { locale: Lang }) {
   const found = items ? localRecordAt(pathname, items) : null;
   const path = RECORD_PATH.exec(pathname);
 
+  // Marks the page as drawn on the phone, which hides the "kept copy of this screen" note.
+  useEffect(() => {
+    if (!found) return;
+    document.documentElement.setAttribute("data-local-record", "");
+    return () => document.documentElement.removeAttribute("data-local-record");
+  }, [found]);
+
   // Not on the phone (any more): it was sent. A reported problem now has FLEETWISE's own id; anything
   // else keeps its address, so with signal the page is loaded again from FLEETWISE, once.
   useEffect(() => {
@@ -109,23 +117,25 @@ export function LocalRecord({ locale }: { locale: Lang }) {
   const reason = entryReason(entry, locale);
   const pairs = entryPairs(entry);
   const title = pairs[0]?.[1] || t(`offline.localKind.${kind}`, locale);
+  // The back link names the list it returns to ("Clients"), as on every other screen.
+  const list = t(`offline.localList.${kind}`, locale);
+  const listName = list.charAt(0).toUpperCase() + list.slice(1);
   const when = new Date(entry.queued_at).toLocaleString(locale.startsWith("af") ? "af-ZA" : "en-ZA", {
     timeZone: "Africa/Johannesburg", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
   });
 
   return (
     <div className="flex flex-col gap-4" data-testid="local-record">
-      <header className="flex flex-col gap-1">
-        <Link href={localListPath(kind)} className="focus-ring inline-flex min-h-[44px] items-center text-sm font-medium text-brand-ink">
-          {t("offline.localBackTo", locale).replace("{list}", t(`offline.localList.${kind}`, locale))}
-        </Link>
-        <p className="text-sm text-ink-muted">{t(`offline.localKind.${kind}`, locale)}</p>
-        <h1 className="flex flex-wrap items-center gap-2 break-words text-2xl font-bold text-ink">
-          {title}
-          <Badge tone="warning">{t("offline.notSentYet", locale)}</Badge>
-        </h1>
-        <p className="text-sm text-ink-muted">{t("offline.localLead", locale).replace("{when}", when)}</p>
-      </header>
+      <PageHeader
+        back={{ href: localListPath(kind), label: listName }}
+        eyebrow={t(`offline.localKind.${kind}`, locale)}
+        title={title}
+        lead={t("offline.localLead", locale).replace("{when}", when)}
+        leadAs="text"
+      />
+      <p>
+        <Badge tone="warning">{t("offline.notSentYet", locale)}</Badge>
+      </p>
 
       {reason ? (
         <div className="rounded-xl border border-callout-warn-edge bg-callout-warn-bg px-4 py-3 text-sm text-callout-warn-ink">

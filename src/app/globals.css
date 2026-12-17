@@ -828,3 +828,9 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
   font-weight: 700;
   color: rgb(var(--ink));
 }
+
+/* A record made on this phone (/on-phone) is not "the copy of this screen kept on your phone": it
+   was drawn from what was entered, so the kept-copy note does not apply there (records made offline). */
+html[data-local-record] [data-offline-snapshot] {
+  display: none;
+}

@@ -276,6 +276,9 @@ const MOBILE_ROUTES = [
   "/assistant", "/onboarding", "/queue", "/closed", "/home", "/offline",
   // Final development (B2 chat, B3 trips and maps, B5 imports and custom fields).
   "/chat", "/imports", "/settings/fields", "/map", "/trips", "/trips/report",
+  // Two people changed the same record (20261217090000) and a record made offline (/on-phone, which
+  // says "not on this phone" when opened directly). /conflicts/[id] needs a clash to mean anything.
+  "/conflicts", "/on-phone",
 ];
 
 const ws = new WebSocket(await debuggerUrl());

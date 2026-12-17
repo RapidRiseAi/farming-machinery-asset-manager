@@ -163,7 +163,9 @@ export function decisionValues(
   }
   const out: Record<string, unknown> = {};
   for (const [column, field] of Object.entries(c.fields)) {
-    const choice = String(form.get(`choice_${column}`) ?? "");
+    // A value typed in is the choice, whichever button is ticked: typing it is choosing it.
+    const typedRaw = String(form.get(`typed_${column}`) ?? "");
+    const choice = typedRaw.trim() ? "typed" : String(form.get(`choice_${column}`) ?? "");
     if (choice === "theirs") out[column] = field.theirs ?? null;
     else if (choice === "mine") out[column] = field.mine ?? null;
     else if (choice === "typed") {

@@ -23,6 +23,7 @@ import type { FormEntry, QueuedMutation } from "./types";
 import { fetchWithTimeout } from "@/lib/fetch-timeout";
 import { newRequestId } from "@/lib/request-id";
 import { editableOfLastSubmit, lastSubmitted, needsSignalNow, summaryOfLastSubmit, trackSubmits } from "./form-summary";
+import { fieldName } from "./waiting-text";
 import { DRAWN_HEADER, isScreenRequest, MADE_HEADER, noteDrawn, SEEN_HEADER, seenAtFor, watchFormTouches } from "./seen";
 
 /** Fired on window when a save was kept on the phone (the shell shows a note). */
@@ -213,7 +214,7 @@ export function createsOf(form: Element | null, entries: FormEntry[] | undefined
   if (!kind || !entries) return undefined;
   const field = form?.getAttribute("data-offline-id") || "request_id";
   for (const entry of entries) {
-    if (entry.length !== 2 || entry[0].replace(/^\d+_/, "") !== field) continue;
+    if (entry.length !== 2 || fieldName(entry[0]) !== field) continue;
     const id = entry[1].trim().toLowerCase();
     if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) return { kind, id };
   }
