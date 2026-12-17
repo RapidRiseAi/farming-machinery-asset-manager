@@ -23,6 +23,7 @@ import type { FormEntry, QueuedMutation } from "./types";
 import { fetchWithTimeout } from "@/lib/fetch-timeout";
 import { newRequestId } from "@/lib/request-id";
 import { lastSubmitted, needsSignalNow, summaryOfLastSubmit, trackSubmits } from "./form-summary";
+import { DRAWN_HEADER, isScreenRequest, MADE_HEADER, noteDrawn, SEEN_HEADER, seenAtFor, watchFormTouches } from "./seen";
 
 /** Fired on window when a save was kept on the phone (the shell shows a note). */
 export const KEPT_OFFLINE_EVENT = "fleetwise:kept-offline";
@@ -178,6 +179,10 @@ export async function replayForm(m: QueuedMutation, fetchImpl: typeof fetch = fe
         Accept: "text/x-component",
         "Next-Action": id,
         ...(m.form_tree ? { "Next-Router-State-Tree": m.form_tree } : {}),
+        // When its screen was drawn and when the person pressed save: an edit that meets someone
+        // else's newer change waits for a decision rather than undoing it (20261217090000).
+        ...(m.seen_at ? { [SEEN_HEADER]: m.seen_at } : {}),
+        [MADE_HEADER]: m.client_ts,
         ...(m.form_text !== undefined && !m.form_entries ? { "Content-Type": "text/plain;charset=UTF-8" } : {}),
       },
       body: bodyOf(m),
@@ -216,12 +221,39 @@ export function installOfflineActions(onKept: () => void): void {
   if (installed || typeof window === "undefined") return;
   installed = true;
   trackSubmits();
+  watchFormTouches();
   const original = window.fetch.bind(window);
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
-    const actionId = typeof input === "string" || input instanceof URL ? header(init, ACTION_HEADER) : null;
-    if (!actionId || (init?.method ?? "GET").toUpperCase() !== "POST") return original(input, init);
+    const plain = typeof input === "string" || input instanceof URL;
+    const actionId = plain ? header(init, ACTION_HEADER) : null;
+    if (!actionId || (init?.method ?? "GET").toUpperCase() !== "POST") {
+      if (!plain || !init?.headers || !isScreenRequest(new Headers(init.headers))) return original(input, init);
+      // The router asking for a screen: note when the server drew it.
+      const res = await original(input, init);
+      noteDrawn(new URL(String(input), window.location.href).pathname, res.headers.get(DRAWN_HEADER));
+      return res;
+    }
+    // Every save says when its screen was drawn and when it was pressed (a kept save sent later
+    // already carries both, and keeps them).
+    const sendHeaders = new Headers(init?.headers);
+    if (!sendHeaders.has(SEEN_HEADER)) {
+      const seen = seenAtFor(lastSubmitted()?.form, window.location.pathname);
+      if (seen) sendHeaders.set(SEEN_HEADER, seen);
+    }
+    if (!sendHeaders.has(MADE_HEADER)) sendHeaders.set(MADE_HEADER, new Date().toISOString());
+    init = { ...init, headers: sendHeaders };
     try {
-      return await original(input, init);
+      const res = await original(input, init);
+      // A save that moved to another screen drew it in the same answer.
+      const moved = (res.headers.get("x-action-redirect") ?? "").split(";")[0];
+      if (moved) {
+        try {
+          noteDrawn(new URL(moved, window.location.href).pathname, res.headers.get(DRAWN_HEADER));
+        } catch {
+          /* not a path on this site */
+        }
+      }
+      return res;
     } catch (failure) {
       // Only a request that could not be sent at all (no signal); an answer, even an error, is the server's.
       if (!(failure instanceof TypeError)) throw failure;
@@ -233,7 +265,7 @@ export function installOfflineActions(onKept: () => void): void {
       const m: QueuedMutation = {
         client_id: newRequestId(),
         actor_id: storedActorId(),
-        client_ts: new Date().toISOString(),
+        client_ts: sendHeaders.get(MADE_HEADER) ?? new Date().toISOString(),
         type: "form",
         scope: "app",
         fields: {},
@@ -244,6 +276,7 @@ export function installOfflineActions(onKept: () => void): void {
         form_tree: header(init, TREE_HEADER) ?? undefined,
         form_title: (document.querySelector("[role=dialog] h2")?.textContent || document.title || "").trim().slice(0, 120),
         form_summary: summaryOfLastSubmit(),
+        seen_at: sendHeaders.get(SEEN_HEADER),
         ...(body.entries ? { form_entries: body.entries } : { form_text: body.text }),
       };
       try {

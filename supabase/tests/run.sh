@@ -400,6 +400,8 @@ echo "==> running stolen phone tests (WhatsApp a month on real accounts, 12 hour
 pg "$DB" < "$ROOT/supabase/tests/whatsapp_stolen_phone.sql"
 echo "==> running WhatsApp limit tests (the owner chooses any length or no end at their own risk, and the team's longest)"
 pg "$DB" < "$ROOT/supabase/tests/whatsapp_owner_limits.sql"
+echo "==> running edit review tests (two people change the same record: nothing silently undone, a clash waits for a decision)"
+pg "$DB" < "$ROOT/supabase/tests/edit_review.sql"
 echo "==> running app version tests (the service key only, Rapid Rise sets it, versions and link checked)"
 pg "$DB" < "$ROOT/supabase/tests/native_app_releases.sql"
 echo "==> running definer guard sweep (every callable SECURITY DEFINER function checks its caller)"

@@ -50,6 +50,7 @@ import { WarmRoutes } from "@/components/offline/warm-routes";
 import { OfflineSnapshot } from "@/components/offline/offline-snapshot";
 import { OfflineForms } from "@/components/offline/offline-forms";
 import { WaitingHere } from "@/components/offline/waiting-here";
+import { ConflictHere } from "@/components/offline/conflict-here";
 import { ChatDelivered } from "@/components/chat/chat-delivered";
 import { NativePushTaps, NativeSession } from "@/components/native/native-shell";
 import { PushPrompt } from "@/components/push/push-prompt";
@@ -370,6 +371,8 @@ export default async function AppLayout({
   const sitesVisible = !isWorkshop && !isAdmin && farms.length > 1;
   const alerts: NavItemData = { href: "/notifications", label: t("nav.notifications", locale), icon: "bell" };
   const team: NavItemData = { href: "/team", label: t("nav.team", locale), icon: "team" };
+  // Two people changed the same record: an owner or a manager decides (20261217090000).
+  const conflicts: NavItemData = { href: "/conflicts", label: t("conflicts.title", locale), icon: "check" };
   const settings: NavItemData = { href: "/settings", label: t("nav.settings", locale), icon: "settings" };
   const apiTokens: NavItemData = { href: "/settings/api", label: t("nav.apiTokens", locale), icon: "key" };
   // Every role, including drivers and contractors: putting it on the phone is the
@@ -470,7 +473,7 @@ export default async function AppLayout({
           { key: "sales", label: t("nav.groupSales", locale), items: [contractor, clients, work, documents, statements, recurring, corrections] },
           { key: "books", label: t("nav.groupBooks", locale), items: booksItems },
           { key: "workshop", label: t("nav.groupWorkshop", locale), items: [machines, jobcards, faults, checklists, parts] },
-          { key: "business", label: t("nav.groupBusiness", locale), items: [partnerSettings, refer] },
+          { key: "business", label: t("nav.groupBusiness", locale), items: [partnerSettings, conflicts, refer] },
           helpGroup,
         ]
       : [
@@ -507,7 +510,7 @@ export default async function AppLayout({
             key: "company",
             label: t("nav.groupFarm", locale),
             items: [
-              ...(isManagerPlus ? [team] : []),
+              ...(isManagerPlus ? [team, conflicts] : []),
               ...(canPartners ? [partners] : []),
               ...(isManagerPlus ? [settings] : []),
               ...(isOwner || isAdmin ? [billing, aiUsage] : []),
@@ -1010,6 +1013,7 @@ export default async function AppLayout({
           <OfflineSnapshot renderedAt={new Date().toISOString()} label={t("offline.snapshot", locale)} lang={locale.startsWith("af") ? "af-ZA" : "en-ZA"} />
           {/* Your own saves still on the phone, on the screens they belong to (offline-first, phase 3). */}
           <WaitingHere locale={locale} />
+          <ConflictHere locale={locale} />
           <Tour steps={tourFor(profile.role)} locale={locale} homePath={homeHref} userId={profile.id} />
           {temporaryContractor ? <TemporaryLoginBanner locale={locale} /> : null}
           {/* Not while Rapid Rise looks at a customer: the device would be the admin's own. */}
