@@ -14,6 +14,9 @@ import {
 
 const MIGRATION = readFileSync(
   join(import.meta.dirname, "../../supabase/migrations/20261120100000_service_orders.sql"), "utf8");
+// The floor as it stands now (R100 a space, 17 Dec 2026).
+const FLOOR_MIGRATION = readFileSync(
+  join(import.meta.dirname, "../../supabase/migrations/20261217110000_dfy_floor_r100.sql"), "utf8");
 
 const rule = (code: ServiceCode): CatalogueRule => {
   const found = SERVICE_CATALOGUE.find((r) => r.code === code);
@@ -73,24 +76,26 @@ test("every catalogue row here is the migration's seed row", () => {
 });
 
 test("the Done-For-You floors are the migration's", () => {
-  assert.equal(dfySpaceFloorCents("monthly"), 17000);
-  assert.equal(dfySpaceFloorCents("annual"), 204000);
+  // R100 a space since 20261217110000 (was R170 in the service orders migration).
+  assert.equal(dfySpaceFloorCents("monthly"), 10000);
+  assert.equal(dfySpaceFloorCents("annual"), 120000);
   assert.equal(dfyMinimumFloorCents("monthly"), 250000);
   assert.equal(dfyMinimumFloorCents("annual"), 3000000);
-  assert.match(MIGRATION, /select case when p_period = 'annual' then 12 \* 17000 else 17000 end::bigint;/);
+  assert.match(FLOOR_MIGRATION, /select case when p_period = 'annual' then 12 \* 10000 else 10000 end::bigint;/);
   assert.match(MIGRATION, /select case when p_period = 'annual' then 12 \* 250000 else 250000 end::bigint;/);
 });
 
-test("a managed quote: the R2,500 minimum, R170 a space, equipment never at the software rate", () => {
+test("a managed quote: the R2,500 minimum, R100 a space, equipment never at the software rate", () => {
   const base = { period: "monthly" as const, spaceCents: 17000, minSpaces: 15, equipmentIncluded: 5, equipmentCents: 17000 };
   assert.equal(dfyPriceRefusal(base), null);
   assert.equal(dfyPriceRefusal({ ...base, minSpaces: 14 }), "service-below-minimum");
-  assert.equal(dfyPriceRefusal({ ...base, spaceCents: 16999, minSpaces: 20 }), "service-below-minimum");
+  assert.equal(dfyPriceRefusal({ ...base, spaceCents: 9999, minSpaces: 30 }), "service-below-minimum");
+  assert.equal(dfyPriceRefusal({ ...base, spaceCents: 10000, minSpaces: 25, equipmentCents: 10000 }), null, "R100 a space is the floor");
   assert.equal(dfyPriceRefusal({ ...base, equipmentCents: 1500 }), "service-below-minimum");
   assert.equal(dfyPriceRefusal({ ...base, spaceCents: 25000, minSpaces: 10 }), null);
-  assert.equal(dfyPriceRefusal({ ...base, period: "annual", spaceCents: 170000, equipmentCents: 204000 }), "service-below-minimum");
+  assert.equal(dfyPriceRefusal({ ...base, period: "annual", spaceCents: 100000, equipmentCents: 204000 }), "service-below-minimum");
   assert.equal(dfyPriceRefusal({ ...base, period: "annual", spaceCents: 204000, equipmentCents: 204000 }), null);
-  // 20 full and 8 equipment on R170, 15 minimum, 5 equipment included: R3,910.
+  // 20 full and 8 equipment at R170 each, 15 minimum, 5 equipment included: R3,910.
   assert.equal(dfyPeriodTotal(base, 20, 8), 391000);
   // Below the minimum, the minimum is billed.
   assert.equal(dfyPeriodTotal(base, 3, 0), 255000);

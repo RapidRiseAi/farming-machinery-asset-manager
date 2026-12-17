@@ -207,12 +207,15 @@ end $t$;
 do $t$
 declare v_quote uuid;
 begin
-  -- Below R170 a space a month.
+  if app.dfy_space_floor_cents('monthly') <> 10000 or app.dfy_space_floor_cents('annual') <> 120000 then
+    raise exception '[4] the floor is not R100 a space a month (twelve months a year)';
+  end if;
+  -- Below R100 a space a month (20261217110000; was R170).
   if pg_temp.try($s$select public.dfy_offer('a4510000-0000-4000-9000-000000000005', 'a4500000-0000-4000-9000-000000000001',
-       gen_random_uuid(), 'Q-1', 'monthly', 16999, 15, 5, 17000, 20, 8, 'Plan maintenance', '10 hours a month',
+       gen_random_uuid(), 'Q-1', 'monthly', 9999, 15, 5, 17000, 20, 8, 'Plan maintenance', '10 hours a month',
        'Monthly review and cost report', 'Fleet coordinator', 'Site visits and supplier costs', null, null, 12,
        app.billing_today(), app.billing_today() + 14)$s$) <> 'service-below-minimum' then
-    raise exception '[4] a space below R170 a month was offered';
+    raise exception '[4] a space below R100 a month was offered';
   end if;
   -- Under the R2,500 customer minimum (14 x R170 = R2,380).
   if pg_temp.try($s$select public.dfy_offer('a4510000-0000-4000-9000-000000000005', 'a4500000-0000-4000-9000-000000000001',
@@ -230,10 +233,10 @@ begin
   end if;
   -- Annual: twelve months of the floor, never ten.
   if pg_temp.try($s$select public.dfy_offer('a4510000-0000-4000-9000-000000000005', 'a4500000-0000-4000-9000-000000000001',
-       gen_random_uuid(), 'Q-1', 'annual', 170000, 15, 5, 204000, 20, 8, 'Plan maintenance', '10 hours a month',
+       gen_random_uuid(), 'Q-1', 'annual', 100000, 15, 5, 204000, 20, 8, 'Plan maintenance', '10 hours a month',
        'Monthly review and cost report', 'Fleet coordinator', 'Site visits and supplier costs', null, null, 12,
        app.billing_today(), app.billing_today() + 14)$s$) <> 'service-below-minimum' then
-    raise exception '[4] an annual space at ten months of R170 was offered';
+    raise exception '[4] an annual space at ten months of R100 was offered';
   end if;
   -- A site billed through another is not the customer.
   if pg_temp.try($s$select public.dfy_offer('a4510000-0000-4000-9000-000000000005', 'a4500000-0000-4000-9000-000000000004',

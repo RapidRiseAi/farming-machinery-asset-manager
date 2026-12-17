@@ -15,7 +15,7 @@
  *   on-site training   from R3,500, up to four working hours, plus agreed travel
  *   QR kits            R45 an asset, minimum ten, conditional on a supplier quote: not offered
  *                      until Rapid Rise records the quote and marks the item ready
- *   Done-For-You       from R170 a space a month, R2,500 customer minimum a month; annual terms
+ *   Done-For-You       from R100 a space a month, R2,500 customer minimum a month; annual terms
  *                      quoted individually, never discounted automatically
  * Nothing here is mandatory: self-service entry, imports and printable QR files cost nothing.
  */
@@ -87,9 +87,9 @@ export function servicePrice(
 
 export type BillingPeriod = "monthly" | "annual";
 
-/** `app.dfy_space_floor_cents`: from R170 a space a month; twelve times that for a year. */
+/** `app.dfy_space_floor_cents`: from R100 a space a month (20261217110000, was R170); twelve times that for a year. */
 export function dfySpaceFloorCents(period: BillingPeriod): number {
-  return period === "annual" ? 12 * 17000 : 17000;
+  return period === "annual" ? 12 * 10000 : 10000;
 }
 
 /** `app.dfy_minimum_floor_cents`: R2,500 a customer a month; twelve times that for a year. */

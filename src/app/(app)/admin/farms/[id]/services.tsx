@@ -77,7 +77,7 @@ export async function AdminServices({ farmId }: { farmId: string }) {
       <CardHeader><CardTitle as="h3">Done-For-You and services</CardTitle></CardHeader>
       <p className="mb-3 text-sm text-sand-600">
         Offer an agreement or an order; the owner accepts it on their billing page. An agreement takes effect at their first
-        renewal on or after its start date, through the ordinary invoice run, at the explicit prices offered. Floors: R170 a
+        renewal on or after its start date, through the ordinary invoice run, at the explicit prices offered. Floors: R100 a
         space and R2 500 a month (twelve times each for a year). Equipment in a managed quote is human work, never R15.
       </p>
 

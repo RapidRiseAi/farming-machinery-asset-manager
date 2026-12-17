@@ -113,7 +113,7 @@ seeded the `launch-2026-11` generation:
 | Essential | R49,00 | R490,00 | R245 a month, R2 450 a year |
 | Professional | R79,00 | R790,00 | R395 a month, R3 950 a year |
 | Complete | R99,00 | R990,00 | R495 a month, R4 950 a year |
-| Done-For-You | quoted | quoted | from R170 per vehicle, at least R2 500 a month |
+| Done-For-You | quoted | quoted | from R100 per vehicle (R170 until 17 Dec 2026), at least R2 500 a month |
 
 - **The minimum** is `billing_price_versions.min_billed_slots` (5 on this list, 0 on the
   launch list), frozen with the money columns. It is a number of SLOTS, not an amount:
