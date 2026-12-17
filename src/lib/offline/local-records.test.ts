@@ -96,5 +96,9 @@ test("a quote made offline takes and loses lines before it is sent, still one sa
   assert.deepEqual(keptLines(added).map((l) => l.description), ["Filter", "Labour"]);
   assert.ok(added.form_entries?.some(([n, v]) => n === "_1_line_description" && v === "Labour"), "under the form's own prefix");
   assert.ok(added.form_entries?.some(([n]) => n === "_1_lines_incl_vat"), "the rest of the form is kept");
+  // The server builds the form from the fields before React's root row: every line sits before it.
+  const names = (added.form_entries ?? []).map(([n]) => n);
+  assert.ok(names.lastIndexOf("_1_line_unit_price") < names.indexOf("0"), "lines before the root row");
+  assert.equal(names[names.length - 1], "0");
   assert.deepEqual(keptLines(withLines(added, keptLines(added).slice(1))).map((l) => l.description), ["Labour"]);
 });

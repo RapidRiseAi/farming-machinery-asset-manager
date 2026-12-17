@@ -247,7 +247,12 @@ export function withLines(m: QueuedMutation, lines: KeptLine[]): QueuedMutation 
     [`${prefix}line_qty`, l.qty],
     [`${prefix}line_unit_price`, l.unitPrice],
   ] as FormEntryLike[]);
-  const next: QueuedMutation = { ...m, form_entries: [...kept, ...rows] };
+  // Before React's own root row ("0"): the server reads the body as it streams, and builds the form
+  // from the fields that came BEFORE that row; a line after it was silently left out (found by
+  // sending one, 17 Dec 2026).
+  const root = kept.findIndex((e) => /^\d+$/.test(e[0]));
+  const at = root === -1 ? kept.length : root;
+  const next: QueuedMutation = { ...m, form_entries: [...kept.slice(0, at), ...rows, ...kept.slice(at)] };
   delete next.sync_error;
   return next;
 }
