@@ -32,7 +32,7 @@ export function OfflineSnapshot({ renderedAt, label, lang }: { renderedAt: strin
       : "",
   );
   return (
-    <p role="status" className="mb-4 rounded-xl border border-callout-warn-edge bg-callout-warn-bg px-4 py-2.5 text-sm text-callout-warn-ink">
+    <p role="status" data-offline-snapshot className="mb-4 rounded-xl border border-callout-warn-edge bg-callout-warn-bg px-4 py-2.5 text-sm text-callout-warn-ink">
       {text}
     </p>
   );

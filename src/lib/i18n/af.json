@@ -2250,7 +2250,6 @@
     "localMissingTitle": "Nie op hierdie foon nie",
     "localMissing": "Dit word nie op hierdie foon gehou nie. Met sein maak FLEETWISE dit oop. Sonder sein wys die foon wat daarop gemaak is en die skerms wat dit gehou het.",
     "localBack": "Terug na die lys",
-    "localBackTo": "Terug na {list}",
     "localKind": {
       "machine": "Voertuig of masjien",
       "job_card": "Werkkaart",
@@ -10968,7 +10967,7 @@
     "choiceBy": "{name} se verandering",
     "somethingElse": "Iets anders",
     "typedLabel": "Die regte waarde",
-    "typedHint": "Word net gebruik as Iets anders gekies is.",
+    "typedHint": "As jy hier 'n waarde intik, word dit gekies.",
     "saveDecision": "Stoor besluit",
     "leadEdit": "Twee mense het dit op dieselfde tyd verander. Totdat besluit is, hou dit die verandering wat eerste aangekom het.",
     "leadDelete": "Iemand het dit geskrap nadat iemand anders dit verander het. Dit bly totdat besluit is.",

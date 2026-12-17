@@ -11,7 +11,7 @@
 // Only the person who made it sees it: the queue is theirs, on their phone.
 
 import type { QueuedMutation } from "./types";
-import { typedFields } from "./waiting-text";
+import { fieldName, typedFields } from "./waiting-text";
 
 export const LOCAL_KINDS = ["machine", "job_card", "work_request", "client", "client_vehicle", "document", "fault"] as const;
 export type LocalKind = (typeof LOCAL_KINDS)[number];
@@ -148,7 +148,7 @@ export function withChangedFields(m: QueuedMutation, changes: Record<string, str
   if (m.type === "form" && m.form_entries) {
     next.form_entries = m.form_entries.map((entry) => {
       if (entry.length !== 2) return entry;
-      const name = entry[0].replace(/^\d+_/, "");
+      const name = fieldName(entry[0]);
       return Object.prototype.hasOwnProperty.call(changes, name) ? [entry[0], changes[name]] : entry;
     });
   } else if (m.type !== "form") {

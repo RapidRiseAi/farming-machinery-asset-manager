@@ -69,6 +69,15 @@ function labelOf(control: HTMLInputElement | HTMLSelectElement | HTMLTextAreaEle
   return clip((fromLabel || fromAria || byText || placeholder || "").split("\n")[0].replace(/\(optional\)|\(opsioneel\)/gi, "").replace(/\s*\*\s*$/, ""));
 }
 
+/** The first piece of text inside an element (a choice card's title, before its hint). */
+function leafText(root: Element | null): string {
+  if (!root) return "";
+  for (const el of Array.from(root.querySelectorAll("*"))) {
+    if (el.children.length === 0 && el.textContent?.trim()) return clip(el.textContent);
+  }
+  return "";
+}
+
 /**
  * The fields a person filled in, as they read on the screen: label and shown value, the ones with
  * nothing in them left out. Hidden fields (ids, request ids, React's own) are not shown.
@@ -99,7 +108,8 @@ export function describeForm(form: HTMLFormElement): SummaryPair[] {
         if (!el.checked || seenRadio.has(el.name)) continue;
         seenRadio.add(el.name);
         const legend = el.closest("fieldset")?.querySelector("legend")?.textContent ?? "";
-        const choice = labelOf(el) || el.value;
+        // A choice card holds a title and a hint: the title is its first piece of text.
+        const choice = leafText(el.labels?.[0] ?? null) || labelOf(el) || el.value;
         if (legend) pairs.push([clip(legend), clip(choice)]);
         else if (choice) pairs.push([choice, "✓"]);
         continue;

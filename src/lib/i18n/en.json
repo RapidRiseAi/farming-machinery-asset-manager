@@ -2250,7 +2250,6 @@
     "localMissingTitle": "Not on this phone",
     "localMissing": "This is not kept on this phone. With signal, FLEETWISE opens it. Without signal, the phone shows what was made on it and the screens it kept.",
     "localBack": "Back to the list",
-    "localBackTo": "Back to {list}",
     "localKind": {
       "machine": "Vehicle or machine",
       "job_card": "Job card",
@@ -10968,7 +10967,7 @@
     "choiceBy": "{name}'s change",
     "somethingElse": "Something else",
     "typedLabel": "The right value",
-    "typedHint": "Only used when Something else is chosen.",
+    "typedHint": "Typing a value here chooses it.",
     "saveDecision": "Save decision",
     "leadEdit": "Two people changed this at the same time. Until it is decided, it keeps the change that arrived first.",
     "leadDelete": "Someone deleted this after someone else had changed it. It stays until it is decided.",

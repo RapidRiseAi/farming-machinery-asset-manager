@@ -31,6 +31,8 @@ test("a create form says what it makes and the id FLEETWISE will keep", () => {
   const el = { getAttribute: (n: string) => (n === "data-offline-create" ? "job_card" : n === "data-offline-id" ? "intake_capture" : null) } as unknown as Element;
   assert.deepEqual(createsOf(el, [["1_intake_capture", JOB.toUpperCase()], ["1_x", "y"]]), { kind: "job_card", id: JOB });
   assert.equal(createsOf(el, [["1_intake_capture", "not-an-id"]]), undefined);
+  // React 19 names them "_1_..." (found on a real kept save, 17 Dec 2026).
+  assert.deepEqual(createsOf(el, [["_1_intake_capture", JOB], ["_1___pressed", "_r_4_"]]), { kind: "job_card", id: JOB });
   assert.equal(createsOf(null, [["1_request_id", CLIENT]]), undefined);
 });
 
@@ -68,6 +70,8 @@ test("changing it before it is sent keeps the save and its place, with the new v
   assert.deepEqual(changed.form_summary, [["Name", "Swartland Transport"]]);
   assert.equal(changed.sync_error, undefined, "tried again from the start");
   assert.deepEqual(withChangedFields(line, { description: "Oil filter" }).fields.description, "Oil filter");
+  const react19 = { ...kept, form_entries: [["_1_name", "Swartland Vervoer"], ["_1___pressed", "_r_4_"]] as [string, string][] };
+  assert.deepEqual(withChangedFields(react19, { name: "X" }).form_entries?.[0], ["_1_name", "X"]);
 });
 
 test("a problem reported offline leads to FLEETWISE's own one after it arrives", () => {

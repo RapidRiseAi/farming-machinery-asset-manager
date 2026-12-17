@@ -48,6 +48,7 @@ test("the decision is complete or nothing", () => {
   assert.deepEqual(decisionValues(c, form({ choice_reg_no: "theirs", choice_model: "mine" })), { reg_no: "B", model: "z" });
   assert.deepEqual(decisionValues(c, form({ choice_reg_no: "typed", typed_reg_no: "D", choice_model: "theirs" })), { reg_no: "D", model: "y" });
   assert.equal(decisionValues(c, form({ choice_reg_no: "theirs" })), null, "a field left unchosen");
+  assert.deepEqual(decisionValues(c, form({ choice_reg_no: "theirs", typed_reg_no: "E", choice_model: "mine" })), { reg_no: "E", model: "z" }, "typing a value chooses it");
   const d = { entity: "machines", kind: "delete" as const, fields: { name: { base: "a", theirs: "b" } } };
   assert.deepEqual(decisionValues(d, form({ choice: "delete" })), { $delete: true });
   assert.deepEqual(decisionValues(d, form({ choice: "keep" })), { $delete: false });
