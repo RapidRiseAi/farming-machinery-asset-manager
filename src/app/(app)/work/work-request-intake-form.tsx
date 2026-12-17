@@ -51,7 +51,7 @@ export function WorkRequestIntakeForm({ actorId, machineId, locale, children }: 
     try { localStorage.removeItem(key); } catch { /* The online request remains available. */ }
   };
   return (
-    <form ref={formRef} action={createWorkRequest} onChange={persist} onSubmit={persist}>
+    <form ref={formRef} action={createWorkRequest} data-offline-create="work_request" data-offline-id="intake_capture" onChange={persist} onSubmit={persist}>
       <input type="hidden" name="intake_capture" value={capture} />
       {restored ? <p role="status" className="mb-3 text-sm text-sand-600">{t("jobcards.draftRestored", locale)}</p> : null}
       {storageError ? <p role="status" className="mb-3 text-sm text-status-due">{t("jobcards.workflow.draftStorageUnavailable", locale)}</p> : null}

@@ -9,7 +9,7 @@ import type { MutationScope, MutationType, QueuedMutation } from "./types";
 import { createClient } from "@/lib/supabase/client";
 import { queuedCaptureId } from "./envelope";
 import { canReachServer } from "./reach";
-import { summaryOfLastSubmit } from "./form-summary";
+import { editableOfLastSubmit, summaryOfLastSubmit } from "./form-summary";
 
 export { isOnline } from "./sync";
 export { canReachServer } from "./reach";
@@ -80,6 +80,7 @@ export async function prepareMutation(input: {
     queued_at: Date.now(),
     // The form as the person saw it, to show the capture on its screens while it waits (phase 3).
     form_summary: summaryOfLastSubmit(),
+    form_fields: editableOfLastSubmit(),
   };
   return m;
 }

@@ -1,0 +1,400 @@
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { t, type Lang } from "@/lib/i18n";
+import { dequeue, enqueue, listMutations, subscribe } from "@/lib/offline/queue";
+import { queueMutation, storedActorId } from "@/lib/offline/capture";
+import type { QueuedMutation } from "@/lib/offline/types";
+import { entryPairs, entryReason, entryTitle } from "@/lib/offline/waiting-text";
+import {
+  addedTo,
+  fieldOf,
+  localListPath,
+  localRecordAt,
+  sentRecordId,
+  withChangedFields,
+  withEverythingAdded,
+  type LocalKind,
+} from "@/lib/offline/local-records";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Fact, FactList } from "@/components/ui/facts";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Select } from "@/components/ui/select";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { DialogActions, DialogFields, DialogForm, useDialogForm } from "@/components/ui/dialog-form";
+import { RequestIdInput } from "@/components/ui/request-id-input";
+import { addClientVehicle } from "@/app/(app)/contractor/clients/actions";
+
+const RECORD_PATH = /^\/(machines|jobcards|work|documents|faults|contractor\/clients)\/([0-9a-f-]{36})$/i;
+const RELOAD_KEY = "fw:on-phone-reload:";
+
+/**
+ * A record made on this phone with no signal, drawn from what was entered (17 Dec 2026, the founder:
+ * "if i make a record offline i should be able to view it and use it etc as normally"). The service
+ * worker shows this page at the record's own address; it reads the record from the phone's queue,
+ * lets the person add to it, change what they typed, or delete it, all before it is sent. Once it
+ * arrives, the same address shows FLEETWISE's own screen. Nobody else sees it until then.
+ */
+export function LocalRecord({ locale }: { locale: Lang }) {
+  const pathname = usePathname() ?? "/";
+  const router = useRouter();
+  const [items, setItems] = useState<QueuedMutation[] | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    const load = () => {
+      const me = storedActorId();
+      void listMutations()
+        .then((all) => {
+          if (alive) setItems(all.filter((m) => m.scope === "app" && Boolean(me) && m.actor_id === me));
+        })
+        .catch(() => alive && setItems([]));
+    };
+    load();
+    const unsub = subscribe(load);
+    return () => {
+      alive = false;
+      unsub();
+    };
+  }, []);
+
+  const found = items ? localRecordAt(pathname, items) : null;
+  const path = RECORD_PATH.exec(pathname);
+
+  // Not on the phone (any more): it was sent. A reported problem now has FLEETWISE's own id; anything
+  // else keeps its address, so with signal the page is loaded again from FLEETWISE, once.
+  useEffect(() => {
+    if (!items || found || !path) return;
+    const sent = sentRecordId(path[2]);
+    if (sent && sent !== path[2].toLowerCase()) {
+      router.replace(`/${path[1]}/${sent}`);
+      return;
+    }
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+    try {
+      const key = RELOAD_KEY + pathname;
+      const last = Number(sessionStorage.getItem(key) ?? 0);
+      if (Date.now() - last < 30_000) return;
+      sessionStorage.setItem(key, String(Date.now()));
+    } catch {
+      return;
+    }
+    window.location.reload();
+  }, [items, found, path, pathname, router]);
+
+  if (!items) return <p className="text-sm text-ink-muted">{t("offline.localLoading", locale)}</p>;
+
+  if (!found) {
+    const list = path ? `/${path[1]}` : "/home";
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("offline.localMissingTitle", locale)}</CardTitle>
+        </CardHeader>
+        <p className="text-sm text-ink-muted">{t("offline.localMissing", locale)}</p>
+        <Link href={list} className="focus-ring mt-3 inline-flex min-h-[44px] items-center font-semibold underline">
+          {t("offline.localBack", locale)}
+        </Link>
+      </Card>
+    );
+  }
+
+  const { entry, kind, id } = found;
+  const added = addedTo(id, items);
+  const reason = entryReason(entry, locale);
+  const pairs = entryPairs(entry);
+  const title = pairs[0]?.[1] || t(`offline.localKind.${kind}`, locale);
+  const when = new Date(entry.queued_at).toLocaleString(locale.startsWith("af") ? "af-ZA" : "en-ZA", {
+    timeZone: "Africa/Johannesburg", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
+  });
+
+  return (
+    <div className="flex flex-col gap-4" data-testid="local-record">
+      <header className="flex flex-col gap-1">
+        <Link href={localListPath(kind)} className="focus-ring inline-flex min-h-[44px] items-center text-sm font-medium text-brand-ink">
+          {t("offline.localBackTo", locale).replace("{list}", t(`offline.localList.${kind}`, locale))}
+        </Link>
+        <p className="text-sm text-ink-muted">{t(`offline.localKind.${kind}`, locale)}</p>
+        <h1 className="flex flex-wrap items-center gap-2 break-words text-2xl font-bold text-ink">
+          {title}
+          <Badge tone="warning">{t("offline.notSentYet", locale)}</Badge>
+        </h1>
+        <p className="text-sm text-ink-muted">{t("offline.localLead", locale).replace("{when}", when)}</p>
+      </header>
+
+      {reason ? (
+        <div className="rounded-xl border border-callout-warn-edge bg-callout-warn-bg px-4 py-3 text-sm text-callout-warn-ink">
+          <p className="font-semibold">{t("offline.localRefused", locale)}</p>
+          <p className="mt-0.5 break-words">{reason}</p>
+          <Link href="/queue" className="focus-ring mt-1 inline-flex min-h-[44px] items-center font-semibold underline">
+            {t("offline.waitingAll", locale)}
+          </Link>
+        </div>
+      ) : null}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("offline.localDetails", locale)}</CardTitle>
+        </CardHeader>
+        {pairs.length ? (
+          <FactList>
+            {pairs.map(([label, value], i) => (
+              <Fact key={`${label}-${i}`} label={label} value={value} />
+            ))}
+          </FactList>
+        ) : (
+          <p className="text-sm text-ink-muted">{entryTitle(entry, locale)}</p>
+        )}
+        <div className="mt-3 flex flex-wrap gap-2">
+          {entry.form_fields?.length ? <ChangeDialog entry={entry} locale={locale} /> : null}
+          <DeleteDialog entry={entry} items={items} kind={kind} locale={locale} />
+        </div>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t("offline.localAdded", locale)}</CardTitle>
+        </CardHeader>
+        {added.length ? (
+          <ul className="flex flex-col gap-2">
+            {added.map((m) => (
+              <li key={m.client_id} className="rounded-lg border border-sand-200 px-3 py-2 text-sm">
+                <p className="font-medium text-ink">{entryTitle(m, locale)}</p>
+                {entryPairs(m).slice(0, 4).map(([label, value], i) => (
+                  <p key={`${label}-${i}`} className="break-words text-ink-muted">
+                    {label}: <span className="text-ink">{value}</span>
+                  </p>
+                ))}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-ink-muted">{t("offline.localNothingAdded", locale)}</p>
+        )}
+        <div className="mt-3 flex flex-wrap gap-2">
+          {kind === "job_card" ? <JobLineDialog jobCardId={id} locale={locale} /> : null}
+          {kind === "client" ? <ClientVehicleDialog clientId={id} locale={locale} /> : null}
+          {kind === "client" ? (
+            <Link href="/documents" className="focus-ring inline-flex min-h-[44px] items-center rounded-lg border border-sand-300 px-4 text-sm font-semibold text-ink">
+              {t("offline.localMakeDocument", locale)}
+            </Link>
+          ) : null}
+          {kind === "machine" ? (
+            <>
+              <Link href="/faults" className="focus-ring inline-flex min-h-[44px] items-center rounded-lg border border-sand-300 px-4 text-sm font-semibold text-ink">
+                {t("offline.localReportProblem", locale)}
+              </Link>
+              <Link href="/jobcards" className="focus-ring inline-flex min-h-[44px] items-center rounded-lg border border-sand-300 px-4 text-sm font-semibold text-ink">
+                {t("offline.localOpenJob", locale)}
+              </Link>
+            </>
+          ) : null}
+        </div>
+        {kind === "client" || kind === "machine" ? (
+          <p className="mt-2 text-xs text-ink-muted">{t(`offline.localPickHint.${kind}`, locale)}</p>
+        ) : null}
+      </Card>
+    </div>
+  );
+}
+
+/** Change what was typed, before it is sent: the same save, carrying the new values. */
+function ChangeDialog({ entry, locale }: { entry: QueuedMutation; locale: Lang }) {
+  return (
+    <DialogForm
+      trigger={t("offline.localChange", locale)}
+      triggerVariant="secondary"
+      title={t("offline.localChangeTitle", locale)}
+      description={t("offline.localChangeHelp", locale)}
+      closeLabel={t("ui.close", locale)}
+      size="md"
+    >
+      <ChangeForm entry={entry} locale={locale} />
+    </DialogForm>
+  );
+}
+
+function ChangeForm({ entry, locale }: { entry: QueuedMutation; locale: Lang }) {
+  const { close } = useDialogForm();
+  const fields = entry.form_fields ?? [];
+  const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const changes: Record<string, string> = {};
+    for (const f of fields) {
+      const value = String(data.get(`field_${f.name}`) ?? "");
+      if (value !== (fieldOf(entry, f.name) ?? "")) changes[f.name] = value;
+    }
+    if (Object.keys(changes).length) await enqueue(withChangedFields(entry, changes));
+    close();
+  };
+  return (
+    <form onSubmit={(e) => void onSubmit(e)}>
+      <DialogFields columns={1}>
+        {fields.map((f) => (
+          <Field key={f.name} label={f.label} htmlFor={`local-${f.name}`}>
+            {f.type === "long" ? (
+              <Textarea id={`local-${f.name}`} name={`field_${f.name}`} rows={3} defaultValue={fieldOf(entry, f.name) ?? ""} />
+            ) : (
+              <Input
+                id={`local-${f.name}`}
+                name={`field_${f.name}`}
+                type={f.type === "date" ? "date" : "text"}
+                inputMode={f.type === "number" ? "decimal" : undefined}
+                defaultValue={fieldOf(entry, f.name) ?? ""}
+              />
+            )}
+          </Field>
+        ))}
+      </DialogFields>
+      <DialogActions cancelLabel={t("common.cancel", locale)}>
+        <SubmitButton variant="primary">{t("offline.localSaveChange", locale)}</SubmitButton>
+      </DialogActions>
+    </form>
+  );
+}
+
+/** Delete it and everything added to it, before it is sent: nobody else ever saw it. */
+function DeleteDialog({ entry, items, kind, locale }: { entry: QueuedMutation; items: QueuedMutation[]; kind: LocalKind; locale: Lang }) {
+  const router = useRouter();
+  const all = withEverythingAdded(entry, items);
+  const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    for (const m of all) await dequeue(m.client_id);
+    router.push(localListPath(kind));
+  };
+  return (
+    <DialogForm
+      trigger={t("offline.localDelete", locale)}
+      triggerVariant="secondary"
+      title={t("offline.localDeleteTitle", locale)}
+      description={
+        all.length > 1
+          ? t("offline.localDeleteMany", locale).replace("{count}", String(all.length - 1))
+          : t("offline.localDeleteOne", locale)
+      }
+      closeLabel={t("ui.close", locale)}
+      size="md"
+    >
+      <form onSubmit={(e) => void onSubmit(e)}>
+        <DialogActions cancelLabel={t("common.cancel", locale)}>
+          <SubmitButton variant="danger">{t("offline.localDeleteConfirm", locale)}</SubmitButton>
+        </DialogActions>
+      </form>
+    </DialogForm>
+  );
+}
+
+/** A part or labour on a job card made offline: kept with the card, sent after it. */
+function JobLineDialog({ jobCardId, locale }: { jobCardId: string; locale: Lang }) {
+  return (
+    <DialogForm
+      trigger={t("offline.localAddLine", locale)}
+      triggerVariant="secondary"
+      title={t("offline.localAddLine", locale)}
+      closeLabel={t("ui.close", locale)}
+      size="md"
+    >
+      <JobLineForm jobCardId={jobCardId} locale={locale} />
+    </DialogForm>
+  );
+}
+
+function JobLineForm({ jobCardId, locale }: { jobCardId: string; locale: Lang }) {
+  const { close } = useDialogForm();
+  const [kind, setKind] = useState("part");
+  const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const fields: Record<string, string> = { job_card_id: jobCardId, kind };
+    for (const name of ["description", "part_no", "qty", "unit_cost", "hours", "rate"]) {
+      const v = String(data.get(name) ?? "").trim();
+      if (v) fields[name] = v;
+    }
+    await queueMutation({ type: "add_job_line", scope: "app", fields });
+    close();
+  };
+  return (
+    <form onSubmit={(e) => void onSubmit(e)}>
+      <DialogFields columns={1}>
+        <Field label={t("offline.localLineKind", locale)} htmlFor="local-line-kind">
+          <Select id="local-line-kind" name="kind" value={kind} onChange={(e) => setKind(e.target.value)}>
+            <option value="part">{t("lineKind.part", locale)}</option>
+            <option value="labour">{t("lineKind.labour", locale)}</option>
+            <option value="other">{t("lineKind.other", locale)}</option>
+          </Select>
+        </Field>
+        <Field label={t("conflicts.col.description", locale)} htmlFor="local-line-desc">
+          <Input id="local-line-desc" name="description" required={kind !== "part"} maxLength={2000} />
+        </Field>
+        {kind === "part" ? (
+          <>
+            <Field label={t("conflicts.col.part_no", locale)} htmlFor="local-line-part">
+              <Input id="local-line-part" name="part_no" maxLength={200} />
+            </Field>
+            <Field label={t("conflicts.col.qty", locale)} htmlFor="local-line-qty">
+              <Input id="local-line-qty" name="qty" inputMode="decimal" defaultValue="1" required />
+            </Field>
+          </>
+        ) : null}
+        {kind === "labour" ? (
+          <>
+            <Field label={t("conflicts.col.hours", locale)} htmlFor="local-line-hours">
+              <Input id="local-line-hours" name="hours" inputMode="decimal" required />
+            </Field>
+            <Field label={t("offline.localLineRate", locale)} htmlFor="local-line-rate">
+              <Input id="local-line-rate" name="rate" inputMode="decimal" />
+            </Field>
+          </>
+        ) : (
+          <Field label={t("offline.localLineCost", locale)} htmlFor="local-line-cost">
+            <Input id="local-line-cost" name="unit_cost" inputMode="decimal" />
+          </Field>
+        )}
+      </DialogFields>
+      <DialogActions cancelLabel={t("common.cancel", locale)}>
+        <SubmitButton variant="primary">{t("offline.localAddLineSave", locale)}</SubmitButton>
+      </DialogActions>
+    </form>
+  );
+}
+
+/** A vehicle for a client made offline: the real form, kept by itself and sent after the client. */
+function ClientVehicleDialog({ clientId, locale }: { clientId: string; locale: Lang }) {
+  return (
+    <DialogForm
+      trigger={t("offline.localAddVehicle", locale)}
+      triggerVariant="secondary"
+      title={t("offline.localAddVehicle", locale)}
+      closeLabel={t("ui.close", locale)}
+      size="md"
+    >
+      <form action={addClientVehicle} data-offline-create="client_vehicle">
+        <RequestIdInput action="clients:add-vehicle" />
+        <input type="hidden" name="client_id" value={clientId} />
+        <DialogFields columns={1}>
+          <Field label={t("conflicts.col.name", locale)} htmlFor="local-cv-name" required>
+            <Input id="local-cv-name" name="name" required maxLength={200} />
+          </Field>
+          <Field label={t("conflicts.col.make", locale)} htmlFor="local-cv-make">
+            <Input id="local-cv-make" name="make" maxLength={120} />
+          </Field>
+          <Field label={t("conflicts.col.model", locale)} htmlFor="local-cv-model">
+            <Input id="local-cv-model" name="model" maxLength={120} />
+          </Field>
+          <Field label={t("conflicts.col.reg_no", locale)} htmlFor="local-cv-reg">
+            <Input id="local-cv-reg" name="reg_no" maxLength={60} />
+          </Field>
+        </DialogFields>
+        <DialogActions cancelLabel={t("common.cancel", locale)}>
+          <SubmitButton variant="primary">{t("offline.localAddVehicleSave", locale)}</SubmitButton>
+        </DialogActions>
+      </form>
+    </DialogForm>
+  );
+}

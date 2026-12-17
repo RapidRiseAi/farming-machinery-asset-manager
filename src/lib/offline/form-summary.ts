@@ -117,6 +117,46 @@ export function describeForm(form: HTMLFormElement): SummaryPair[] {
   return pairs;
 }
 
+export type EditableField = { name: string; label: string; type: "text" | "number" | "date" | "long" };
+
+/**
+ * The fields a person typed into (text, numbers, dates, notes), by name and label: what "change it"
+ * offers for a record made offline before it is sent. Choices (a vehicle, a kind) are not offered:
+ * their saved value is an id, and a mistaken one is fixed by deleting and making it again.
+ */
+export function editableFields(form: HTMLFormElement): EditableField[] {
+  const out: EditableField[] = [];
+  const seen = new Set<string>();
+  for (const el of Array.from(form.elements)) {
+    if (out.length >= 20) break;
+    if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) || !el.name || el.disabled || seen.has(el.name)) continue;
+    if (el.name.startsWith("$") || el.name === "request_id") continue;
+    let type: EditableField["type"] | null = null;
+    if (el instanceof HTMLTextAreaElement) type = "long";
+    else if (["text", "search", "tel", "email", "url", ""].includes(el.type)) type = "text";
+    else if (el.type === "number") type = "number";
+    else if (el.type === "date") type = "date";
+    if (!type) continue;
+    // A name read off an inputmode is a number too ("decimal" prices).
+    if (type === "text" && (el.inputMode === "decimal" || el.inputMode === "numeric")) type = "number";
+    seen.add(el.name);
+    out.push({ name: el.name, label: labelOf(el) || el.name.replace(/_/g, " "), type });
+  }
+  return out;
+}
+
+/** The typed-in fields of the form whose save is being kept now. */
+export function editableOfLastSubmit(now = Date.now()): EditableField[] | undefined {
+  const sent = lastSubmitted(now);
+  if (!sent?.form) return undefined;
+  try {
+    const fields = editableFields(sent.form);
+    return fields.length ? fields : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** The summary for a save being kept now, read from the form that sent it. */
 export function summaryOfLastSubmit(now = Date.now()): SummaryPair[] | undefined {
   const sent = lastSubmitted(now);

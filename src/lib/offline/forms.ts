@@ -22,7 +22,7 @@ import { enqueue } from "./queue";
 import type { FormEntry, QueuedMutation } from "./types";
 import { fetchWithTimeout } from "@/lib/fetch-timeout";
 import { newRequestId } from "@/lib/request-id";
-import { lastSubmitted, needsSignalNow, summaryOfLastSubmit, trackSubmits } from "./form-summary";
+import { editableOfLastSubmit, lastSubmitted, needsSignalNow, summaryOfLastSubmit, trackSubmits } from "./form-summary";
 import { DRAWN_HEADER, isScreenRequest, MADE_HEADER, noteDrawn, SEEN_HEADER, seenAtFor, watchFormTouches } from "./seen";
 
 /** Fired on window when a save was kept on the phone (the shell shows a note). */
@@ -202,6 +202,24 @@ export async function replayForm(m: QueuedMutation, fetchImpl: typeof fetch = fe
   });
 }
 
+/**
+ * The record a kept form makes and the id it will have (records made offline, local-records.ts):
+ * a create form says so with `data-offline-create="<kind>"`, and names the field holding its id
+ * with `data-offline-id` (the request id by default). Read from what was sent, so the id is the
+ * one FLEETWISE will give the record.
+ */
+export function createsOf(form: Element | null, entries: FormEntry[] | undefined): { kind: string; id: string } | undefined {
+  const kind = form?.getAttribute("data-offline-create");
+  if (!kind || !entries) return undefined;
+  const field = form?.getAttribute("data-offline-id") || "request_id";
+  for (const entry of entries) {
+    if (entry.length !== 2 || entry[0].replace(/^\d+_/, "") !== field) continue;
+    const id = entry[1].trim().toLowerCase();
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) return { kind, id };
+  }
+  return undefined;
+}
+
 function header(init: RequestInit | undefined, name: string): string | null {
   const h = init?.headers;
   if (!h) return null;
@@ -277,6 +295,8 @@ export function installOfflineActions(onKept: () => void): void {
         form_title: (document.querySelector("[role=dialog] h2")?.textContent || document.title || "").trim().slice(0, 120),
         form_summary: summaryOfLastSubmit(),
         seen_at: sendHeaders.get(SEEN_HEADER),
+        creates: createsOf(lastSubmitted()?.form ?? null, body.entries),
+        form_fields: editableOfLastSubmit(),
         ...(body.entries ? { form_entries: body.entries } : { form_text: body.text }),
       };
       try {

@@ -136,7 +136,7 @@ alter table public.edit_conflicts enable row level security;
 drop policy if exists edit_conflicts_read on public.edit_conflicts;
 create policy edit_conflicts_read on public.edit_conflicts for select to authenticated
   using (app.can_decide_edit_conflict(farm_id, workshop_id)
-         or mine_by = auth.uid() or theirs_by = auth.uid());
+         or mine_by = (select auth.uid()) or theirs_by = (select auth.uid()));
 -- Written only by the review trigger and resolve_edit_conflict (both run as the owner).
 revoke insert, update, delete on public.edit_conflicts from anon, authenticated;
 grant select on public.edit_conflicts to authenticated;

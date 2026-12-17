@@ -61,4 +61,8 @@ export type QueuedMutation = {
   /** When the screen it was made on was drawn (lib/offline/seen.ts), sent with it so a field the
    *  person never touched cannot undo someone else's newer change. */
   seen_at?: string | null;
+  /** The record this save makes, and the id it will have (records made offline, local-records.ts). */
+  creates?: { kind: string; id: string };
+  /** The fields the person typed into, for "change it" before it is sent (form-summary.ts). */
+  form_fields?: { name: string; label: string; type: "text" | "number" | "date" | "long" }[];
 };

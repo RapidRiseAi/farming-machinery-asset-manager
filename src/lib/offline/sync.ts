@@ -4,6 +4,7 @@
 
 import { onAppReturn } from "@/lib/app-return";
 import { dequeue, enqueue, listMutations, pendingCount } from "./queue";
+import { createdBy, dependsOn, rememberSentRecord } from "./local-records";
 import type { QueuedMutation } from "./types";
 import { fetchWithTimeout } from "@/lib/fetch-timeout";
 import { sendCaptureMedia } from "./media";
@@ -89,13 +90,22 @@ export async function flush(): Promise<{ applied: number; remaining: number }> {
   const touched = new Set<string>();
   try {
     const items = await listMutations();
+    // A record made offline that FLEETWISE refused: what was added to it on the phone waits with it
+    // (it names a record that does not exist) instead of being refused one by one.
+    const refusedRecords = new Set<string>();
     for (const m of items) {
+      if (dependsOn(m, items).some((id) => refusedRecords.has(id))) {
+        if (m.sync_error !== "waits-for-record") await enqueue({ ...m, sync_error: "waits-for-record" });
+        if (createdBy(m)) refusedRecords.add(m.client_id);
+        continue;
+      }
       // A kept form is sent as itself, to its own page (forms.ts), not through /api/sync.
       if (m.type === "form") {
         const result = await replayForm(m);
         if (result.state === "transient") break;
         if (result.state === "refused") {
           await enqueue({ ...m, sync_error: result.code });
+          if (createdBy(m)) refusedRecords.add(m.client_id);
           continue;
         }
         await dequeue(m.client_id);
@@ -113,6 +123,8 @@ export async function flush(): Promise<{ applied: number; remaining: number }> {
       if (res.ok && body?.status === "applied") {
         // The fault is saved; its photo and voice note follow, straight to Storage.
         const faultId = body.entity_id ?? m.entity_id;
+        // Its address made offline leads to FLEETWISE's own record from now on (records made offline).
+        if (m.type === "report_fault" && faultId) rememberSentRecord(m.client_id, faultId);
         const farmId = body.farm_id ?? m.farm_id;
         if (m.type === "report_fault" && (m.photo || m.voice) && faultId && farmId) {
           const media = await sendCaptureMedia(m, { id: faultId, farmId });
@@ -132,6 +144,7 @@ export async function flush(): Promise<{ applied: number; remaining: number }> {
         break; // transient, keep queued, retry later
       } else {
         await enqueue({ ...m, sync_error: body?.status === "conflict" ? "conflict" : body?.error ?? "capture_needs_review" });
+        if (createdBy(m)) refusedRecords.add(m.client_id);
       }
     }
   } finally {

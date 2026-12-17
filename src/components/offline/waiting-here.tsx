@@ -9,6 +9,7 @@ import { storedActorId } from "@/lib/offline/capture";
 import { belongsHere } from "@/lib/offline/form-summary";
 import type { QueuedMutation } from "@/lib/offline/types";
 import { entryPairs, entryReason, entryTitle } from "@/lib/offline/waiting-text";
+import { createdBy, localListPath, localRecordAt, localRecordPath } from "@/lib/offline/local-records";
 
 /**
  * Your own saves that have not reached FLEETWISE yet, on the screens they belong to (offline-first,
@@ -39,9 +40,20 @@ export function WaitingHere({ locale }: { locale: Lang }) {
     };
   }, []);
 
-  const here = items.filter((m) => belongsHere(m, pathname)).sort((a, b) => a.queued_at - b.queued_at);
-  if (!here.length || pathname === "/queue") return null;
+  // A record made offline also waits on its own list (records made offline), where it opens.
+  const onList = (m: QueuedMutation) => {
+    const made = createdBy(m);
+    return !!made && localListPath(made.kind) === pathname;
+  };
+  const here = items.filter((m) => belongsHere(m, pathname) || onList(m)).sort((a, b) => a.queued_at - b.queued_at);
+  // The record's own screen drawn on the phone (/on-phone) already shows all of this.
+  if (!here.length || pathname === "/queue" || localRecordAt(pathname, items)) return null;
   const lang = locale.startsWith("af") ? "af-ZA" : "en-ZA";
+  // A record made offline opens here, before it is sent (not when this IS its screen).
+  const opens = (m: QueuedMutation) => {
+    const path = localRecordPath(m);
+    return path && path !== pathname ? path : null;
+  };
   const time = (at: number) =>
     new Date(at).toLocaleString(lang, { timeZone: "Africa/Johannesburg", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
@@ -74,6 +86,14 @@ export function WaitingHere({ locale }: { locale: Lang }) {
                 </dl>
               ) : null}
               {reason ? <p className="mt-1 break-words text-status-due">{reason}</p> : null}
+              {opens(m) ? (
+                <Link
+                  href={opens(m) as string}
+                  className="focus-ring mt-1 inline-flex min-h-[44px] items-center font-semibold underline underline-offset-2"
+                >
+                  {t("offline.localOpen", locale)}
+                </Link>
+              ) : null}
             </li>
           );
         })}

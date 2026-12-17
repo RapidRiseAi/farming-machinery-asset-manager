@@ -566,7 +566,7 @@ export default async function PartnerClientPage({
               description={client.name}
               closeLabel={t("ui.close", locale)}
             >
-              <form action={addClientVehicle}>
+              <form action={addClientVehicle} data-offline-create="client_vehicle">
                 <RequestIdInput action="clients:add-vehicle" />
                 <input type="hidden" name="client_id" value={client.id} />
                 <DialogFields>

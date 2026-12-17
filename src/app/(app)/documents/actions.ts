@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { chosenRecordId, idTaken } from "@/lib/record-id";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -310,9 +311,12 @@ export async function createDocument(formData: FormData) {
       const typed = newDocumentLines(formData, branding.defaultVatRateBps, parseRandsToCents, exVatCents);
       if ("error" in typed) redirect(`/documents?error=${typed.error}`);
 
-      const { data, error } = await supabase
+      // The id the phone chose (a quote made offline opens there before it arrives).
+      const chosen = chosenRecordId(formData);
+      const insertDocument = (id: string | null) => supabase
         .from("partner_documents")
         .insert({
+          ...(id ? { id } : {}),
           ...recipient,
           ...bill,
           workshop_id: profile.workshop_id,
@@ -331,6 +335,8 @@ export async function createDocument(formData: FormData) {
         })
         .select("id, farm_id")
         .single();
+      let { data, error } = await insertDocument(chosen);
+      if (chosen && idTaken(error)) ({ data, error } = await insertDocument(null));
 
       if (error) redirect(`/documents?error=${errorCode(error, "app/documents/actions:createDocument")}`);
       const created = data as { id: string; farm_id: string | null };
