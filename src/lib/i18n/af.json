@@ -993,6 +993,7 @@
     "activityInto": "In {tank} ingekom",
     "activityMove": "{from} na {to}",
     "moveShort": "Volgens die boek hou {tank} {balance}. Om {litres} te skuif, sit dit onder nul.",
+    "moveShortAlready": "Volgens die boek is {tank} reeds op {balance}. Om {litres} te skuif, sit dit verder onder nul.",
     "moveShortConfirm": "Die diesel is regtig geskuif. Stoor dit, en die eienaar word gevra om die boek na te gaan.",
     "belowZero": "Onder nul: gaan na"
   },
