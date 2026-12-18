@@ -1,0 +1,72 @@
+"use client";
+
+import { useState } from "react";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
+import { num } from "@/lib/format";
+
+/** A tank as the move dialog sees it: its book balance, or null when nobody keeps its book. */
+export type MoveTank = { id: string; name: string; balance: number | null };
+
+/**
+ * From, To and Litres for "Move diesel", with the book in view (18 Dec 2026, the founder: three
+ * phones moved diesel out of a bowser that held less, "now we are in a minus which shouldnt be
+ * possible").
+ *
+ * A move that takes the source below zero by the book is asked about, not refused: the book is wrong
+ * as often as the person (a delivery nobody recorded), and the diesel has already moved. Ticking the
+ * box saves it; the database flags it for the owner either way (20261218130000), including when the
+ * book changed after this screen was drawn, or the move was made offline.
+ */
+export function MoveDieselFields({
+  tanks,
+  labels,
+}: {
+  tanks: MoveTank[];
+  labels: { from: string; to: string; litres: string; short: string; confirm: string; unit: string };
+}) {
+  const [from, setFrom] = useState(tanks[0]?.id ?? "");
+  const [litres, setLitres] = useState("");
+  const tank = tanks.find((tk) => tk.id === from);
+  const n = Number(litres.trim().replace(",", "."));
+  const short = !!tank && tank.balance != null && Number.isFinite(n) && n > 0 && n > tank.balance;
+  const l = (v: number) => `${num(v, 1)} ${labels.unit}`;
+
+  return (
+    <>
+      <Field label={labels.from} htmlFor="mv_from" required>
+        <Select id="mv_from" name="from_tank_id" required value={from} onChange={(e) => setFrom(e.target.value)}>
+          {tanks.map((tk) => <option key={tk.id} value={tk.id}>{tk.name}</option>)}
+        </Select>
+      </Field>
+      <Field label={labels.to} htmlFor="mv_to" required>
+        <Select id="mv_to" name="to_tank_id" required defaultValue={tanks[1]?.id}>
+          {tanks.map((tk) => <option key={tk.id} value={tk.id}>{tk.name}</option>)}
+        </Select>
+      </Field>
+      <Field label={labels.litres} htmlFor="mv_litres" required>
+        <Input
+          id="mv_litres"
+          name="litres"
+          type="number"
+          inputMode="decimal"
+          step="0.1"
+          min={0.1}
+          required
+          value={litres}
+          onChange={(e) => setLitres(e.target.value)}
+        />
+      </Field>
+      {short && tank ? (
+        <div role="alert" className="flex flex-col gap-1 rounded-xl border border-status-overdue/40 bg-status-overdue/5 p-3 sm:col-span-2">
+          <p className="text-sm font-medium text-status-overdue">
+            {labels.short.split("{tank}").join(tank.name).replace("{balance}", l(tank.balance ?? 0)).replace("{litres}", l(n))}
+          </p>
+          <Checkbox name="short_ok" value="1" required label={labels.confirm} />
+        </div>
+      ) : null}
+    </>
+  );
+}

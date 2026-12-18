@@ -991,7 +991,10 @@
     "tileDipHint": "Check what is really in it",
     "activityTitle": "Recent activity",
     "activityInto": "Came into {tank}",
-    "activityMove": "{from} into {to}"
+    "activityMove": "{from} into {to}",
+    "moveShort": "By the book {tank} holds {balance}. Moving {litres} takes it below zero.",
+    "moveShortConfirm": "The diesel really moved. Save it, and the owner is asked to check the book.",
+    "belowZero": "Below zero: check"
   },
   "machine": {
     "kitQty": "Quantity",
@@ -1466,7 +1469,14 @@
     "tplPushTest": "Phone notifications work on this device.",
     "tplConflictReview": "Two people changed {record} at the same time. Decide which is right.",
     "tplConflictHeld": "Your change to {record} clashed with someone else's. An owner or a manager will decide which is right.",
-    "tplConflictDecided": "The clash on {record} was decided."
+    "tplConflictDecided": "The clash on {record} was decided.",
+    "tplFlagBelowZero": "{tank} went below zero by the book ({balance}). Take a look.",
+    "tplFlagOverCapacity": "{tank} holds more than it can by the book ({balance}). Take a look.",
+    "tplFlagDuplicate": "{what} Take a look.",
+    "tplFlagJump": "The meter on {machine} jumped to {reading}. Take a look.",
+    "tplFlagOverTank": "{litres} drawn for {machine}, more than its tank holds. Take a look.",
+    "tplFlagDip": "The dip on {tank} is {off} off the book. Take a look.",
+    "tplFlagOther": "Some records do not add up. Take a look."
   },
   "settings": {
     "notSet": "Not set",
@@ -1666,10 +1676,10 @@
     "extra": "Extra",
     "add": "Allow",
     "remove": "Remove",
-    "see_all_vehicles": "See every vehicle",
+    "see_all_vehicles": "See and log on every vehicle",
     "manage_stock": "Manage store stock",
     "manage_partners": "Manage partner directory",
-    "fullFleetActive": "Your extra access lets you see every vehicle {{on}} this {{org}}.",
+    "fullFleetActive": "Your extra access lets you see and log on every vehicle {{on}} this {{org}}.",
     "extraList": "Extra: {list}",
     "menuItem": "What they can do",
     "dialogTitle": "What {name} can do",
@@ -2226,7 +2236,7 @@
     "reason": {
       "plan": "Not saved: your business's plan no longer includes this. It is kept here; download a backup if you need it, then remove it.",
       "equipment": "Not saved: this {{asset}} is support equipment, which does not take this kind of record. It is kept here for you to check.",
-      "access": "Not saved: your access changed since this was captured (your role, or you were removed from the business). It is kept here; ask the owner, then record it again if it is still needed.",
+      "access": "Not saved: this {{asset}} is not yours to record on (it is not assigned to you, or your role or access changed). It is kept here; ask the owner to assign it to you or to allow \"See and log on every vehicle\", then record it again if it is still needed.",
       "gone": "Not saved: the {{asset}} or job card is no longer there, or the business is paused. It is kept here for you to check.",
       "invalid": "Not saved: a value was refused (for example a reading below the last one, or a date in the future). It is kept here; record a corrected one, then remove this copy.",
       "account": "Not saved: this was captured by another account on this phone. Sign in as that account to send it.",
@@ -2787,7 +2797,8 @@
     "access": "Customer access",
     "partners": "Partners",
     "test": "Test notification",
-    "conflicts": "Needs a decision"
+    "conflicts": "Needs a decision",
+    "flags": "Needs a look"
   },
   "prefs": {
     "title": "Your alert preferences",
@@ -11005,5 +11016,68 @@
     "errAlreadyDecided": "This was already decided.",
     "errChoice": "Choose a value for every field, and type one where you chose Something else.",
     "errRecordGone": "It was deleted meanwhile, so there is nothing to change."
+  },
+  "flags": {
+    "title": "Flagged for a look",
+    "lead": "Records that are fine on their own but do not add up beside the others: a tank below zero, the same thing recorded twice, a meter that jumped. Nothing was refused. Check what happened, fix the record where it lives if it is wrong, then mark the flag checked.",
+    "none": "Nothing flagged. When records do not add up, they show here.",
+    "checkedTitle": "Checked recently",
+    "open": "Needs a look",
+    "checked": "Checked",
+    "aTank": "A tank",
+    "oneDay": "a day",
+    "days": "{n} days",
+    "unit": {
+      "hours": "{n} hours",
+      "km": "{n} km"
+    },
+    "kind": {
+      "tank_below_zero": "{tank} below zero",
+      "tank_over_capacity": "{tank} fuller than it can be",
+      "possible_duplicate": "Recorded twice?",
+      "reading_jump": "{machine}: the meter jumped",
+      "draw_over_machine_tank": "{machine}: more than its tank holds",
+      "dip_variance": "{tank}: the dip disagrees with the book"
+    },
+    "dup": {
+      "fuel_transfers": "Diesel moved twice?",
+      "fuel_issues": "{machine} filled twice?",
+      "fuel_deliveries": "{tank}: a delivery entered twice?",
+      "faults": "{machine}: one problem reported twice?",
+      "other": "Recorded twice?"
+    },
+    "say": {
+      "belowZeroMove": "{who} moved {litres} from {tank} to {to}, which leaves {tank} at {balance} by the book.",
+      "belowZeroDraw": "{who} drew {litres} from {tank} for {machine}, which leaves {tank} at {balance} by the book.",
+      "overCapacity": "{who} recorded {litres} into {tank}, which puts it at {balance} by the book. It holds {capacity}.",
+      "overTank": "{who} drew {litres} for {machine}, whose own tank holds {tankLitres}.",
+      "jump": "{who} recorded {reading} on {machine}. It read {previous} on {date}, and it cannot run that much in {span}.",
+      "dipShort": "The dip on {date} found {dip} in {tank}. The book says {book}: {off} short.",
+      "dipOver": "The dip on {date} found {dip} in {tank}. The book says {book}: {off} more than it should hold.",
+      "dupMove": "{who} moved {litres} and {other} moved {otherLitres} from {tank} to {to}, {minutes} minutes apart.",
+      "dupDraw": "{who} recorded {litres} and {other} recorded {otherLitres} for {machine}, {minutes} minutes apart.",
+      "dupDelivery": "{litres} into {tank} on {date} was entered by {who}, and a delivery like it by {other}.",
+      "dupFault": "{who} reported \"{description}\" and {other} reported \"{otherDescription}\" on {machine}, {minutes} minutes apart.",
+      "dupOther": "The same thing may have been recorded twice."
+    },
+    "hint": {
+      "tank_below_zero": "Was a delivery or a fill into it not recorded, or was the same diesel recorded twice? Record what is missing, take back a move that did not happen, or do a dip.",
+      "tank_over_capacity": "Was a draw out of it not recorded, or a delivery entered twice?",
+      "possible_duplicate": "If it is one thing recorded twice, take one of them back where it is kept.",
+      "reading_jump": "Probably a typing slip. Correct the reading on the {{asset}}'s page.",
+      "draw_over_machine_tank": "Were the litres typed wrong, or did diesel go somewhere else?",
+      "dip_variance": "Diesel unaccounted for, or a draw or delivery not recorded."
+    },
+    "madeOffline": "Saved on a phone without signal at {made}; it arrived {arrived}.",
+    "checkedBy": "{name} checked it: {note}",
+    "checkedByNoNote": "{name} checked it.",
+    "openRecord": "Open it",
+    "markChecked": "Mark as checked",
+    "checkTitle": "What did you find?",
+    "checkHelp": "A short note for the record, if you like. Fix the record itself where it is kept; this only closes the question.",
+    "noteLabel": "What you found",
+    "saveCheck": "Checked",
+    "savedCheck": "Marked as checked.",
+    "someone": "Someone"
   }
 }

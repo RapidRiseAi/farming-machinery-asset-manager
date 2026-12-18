@@ -45,6 +45,7 @@ import { DialogActions, DialogFields, DialogForm, DialogSection } from "@/compon
 import { meterReading, num, shortDate, todayLocal } from "@/lib/format";
 import { RequestIdInput } from "@/components/ui/request-id-input";
 import { FuelCost } from "@/components/fuel/fuel-cost";
+import { MoveDieselFields } from "@/components/fuel/move-diesel-fields";
 
 export const dynamic = "force-dynamic";
 
@@ -524,19 +525,22 @@ export default async function FuelPage({
                     <form action={addFuelTransfer}>
                       <RequestIdInput action="fuel:transfer" />
                       <DialogFields>
-                        <Field label={t("fuel.moveFrom", locale)} htmlFor="mv_from" required>
-                          <Select id="mv_from" name="from_tank_id" required defaultValue={tanks[0].id}>
-                            {tanks.map((tk) => <option key={tk.id} value={tk.id}>{tk.name}</option>)}
-                          </Select>
-                        </Field>
-                        <Field label={t("fuel.moveTo", locale)} htmlFor="mv_to" required>
-                          <Select id="mv_to" name="to_tank_id" required defaultValue={tanks[1].id}>
-                            {tanks.map((tk) => <option key={tk.id} value={tk.id}>{tk.name}</option>)}
-                          </Select>
-                        </Field>
-                        <Field label={t("fuel.litres", locale)} htmlFor="mv_litres" required>
-                          <Input id="mv_litres" name="litres" type="number" inputMode="decimal" step="0.1" min={0.1} required />
-                        </Field>
+                        {/* The book in view: a move that would take the source below zero asks first. */}
+                        <MoveDieselFields
+                          tanks={tanks.map((tk) => {
+                            const b = balByTank.get(tk.id);
+                            // Only a tank whose book is kept (something bought or moved into it) has a balance to trust.
+                            return { id: tk.id, name: tk.name, balance: Number(b?.delivered_litres ?? 0) > 0 ? Number(b?.balance_litres ?? 0) : null };
+                          })}
+                          labels={{
+                            from: t("fuel.moveFrom", locale),
+                            to: t("fuel.moveTo", locale),
+                            litres: t("fuel.litres", locale),
+                            short: t("fuel.moveShort", locale),
+                            confirm: t("fuel.moveShortConfirm", locale),
+                            unit: L,
+                          }}
+                        />
                         <Field label={t("fuel.date", locale)} htmlFor="mv_date">
                           <Input id="mv_date" name="date" type="date" defaultValue={today} max={today} />
                         </Field>
@@ -635,12 +639,18 @@ export default async function FuelPage({
                           <p className="text-xs text-ink-muted">{t("fuel.balance", locale)}</p>
                         </div>
                       </div>
-                      {low ? (
+                      {bal < -0.5 && delivered > 0 ? (
+                        // Below zero by the book: something was not recorded, or recorded twice. The
+                        // flag that says which waits on the review screen (20261218130000).
+                        <Link href="/conflicts#flags" className="focus-ring shrink-0 rounded-md">
+                          <StatusBadge tone="danger" shape="triangle" label={t("fuel.belowZero", locale)} />
+                        </Link>
+                      ) : low ? (
                         <StatusBadge tone="warning" shape="triangle" label={t("fuel.runningLow", locale)} />
                       ) : null}
                     </div>
                     <div className="flex items-end justify-between gap-3">
-                      <p className="text-4xl font-bold tracking-tight tabular-nums text-ink">{litres(bal)}</p>
+                      <p className={cn("text-4xl font-bold tracking-tight tabular-nums", bal < -0.5 ? "text-status-overdue" : "text-ink")}>{litres(bal)}</p>
                       {pct != null ? <p className={cn("pb-1 text-base font-semibold tabular-nums", low ? "text-status-due" : "text-ink-muted")}>{pct}%</p> : null}
                     </div>
                     {cap && pct != null ? (
