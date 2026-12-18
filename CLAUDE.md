@@ -74,7 +74,13 @@ Supabase auth shim, applies every migration in order, then runs the RLS isolatio
 
 ## Current state
 
-**Release update, 2026-12-18:** production is `ae573427` (CI green), no new migration: offline on weak signal
+**Release update, 2026-12-18 (morning):** production is `006e36a3` (CI green), no new migration: the whole release's
+code kept on the phone (`/api/public/offline-assets`, `keepBuild`), the person's own screen before background keeping,
+no fetch-ahead from the menus, saves that give up only when FLEETWISE cannot be reached. The local-first rebuild on
+PowerSync is on branch `offline/powersync` (`docs/OFFLINE_POWERSYNC.md`), NOT for release until it works perfectly.
+Details: `docs/BUILD_LOG.md`, "18 December 2026".
+
+**Release update, 2026-12-18:** production was `ae573427` (CI green), no new migration: offline on weak signal
 (every screen request gives up in time and the kept copy shows; proven live with requests held), a dropped connection
 no longer reported as a fault (Sentry FLEET-WISE-M). Details: `docs/BUILD_LOG.md`, "17 December 2026 (late night, 2)".
 
@@ -555,6 +561,11 @@ will bite again.
   and the worker gives a full load 8 s before the kept copy. Test with requests HELD (`ctx.route("**/*", () => {})`),
   not only aborted or `setOffline`. In the worker, take the cache's copy of an answer before the page can read it
   (a reaction registered first): a later `clone()` fails and nothing is kept (17 Dec 2026).
+- **Offline needs ALL of the release's code, not the files a screen names.** The app loads code when it is needed (a
+  dialog's form, the next screen's own file); kept screens named only their first files, so on weak signal the Log km
+  dialog waited for ever on a file never kept and the reading was lost (18 Dec 2026). `/api/public/offline-assets`
+  lists the whole release (built with it) and the worker keeps it (`keepBuild`). Test offline by replaying a person's
+  real steps with requests held (open a vehicle, signal gone, Log km, tap a tab), not only by loading pages.
 - **Never resolve a promise to a Capacitor plugin.** Its proxy answers every property as a
   native method, `then` included, so `await` throws "X.then() is not implemented on android"
   and only the installed app fails (every download and print, 7 Dec 2026). Box it: `{ plugin }`.
