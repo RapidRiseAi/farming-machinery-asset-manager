@@ -74,7 +74,7 @@ Supabase auth shim, applies every migration in order, then runs the RLS isolatio
 
 ## Current state
 
-**Release update, 2026-12-18 (evening):** production is `35d8c0ad` (CI green; the checks shipped in `c7d96159`), `20261218130000` applied: records that
+**Release update, 2026-12-18 (evening):** production is `a9833262` (CI green; the checks shipped in `c7d96159`; a refused live checkout now reaches Sentry), `20261218130000` applied: records that
 are right alone but wrong together are FLAGGED, never refused (`record_flags`: a tank crossing zero or capacity, the same
 thing recorded twice by made time, a meter jump, a draw over the vehicle's tank, a dip off the book; /conflicts "Flagged
 for a look"), and "See every vehicle" lets a driver log on every vehicle online and offline. Details: `docs/BUILD_LOG.md`,

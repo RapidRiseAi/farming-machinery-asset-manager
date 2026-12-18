@@ -7967,3 +7967,13 @@ Job cards stuck on grey placeholders, and "it almost seems like the offline func
   take the phone's time (every sync call is its own transaction today). Existing records were not back-checked.
   Not checked yet: fuel for a vehicle that is in the workshop or retired, two drivers "in use" on one vehicle, fuel
   card lines against draws.
+- **Paystack, same evening (open request 41).** The founder's three real checkouts on "Xander se plaas" (R10 500 each)
+  were refused by Paystack before any page opened: "No active channel to process transaction". His Live dashboard
+  is Approved with Card ticked, yet a live Payment Page (ZAR 10) offered ONLY Scan to Pay and SnapScan: card is not
+  activated on the live account, which is Paystack's to switch on (the tick box is a preference). Our side checked:
+  all five settings present in Vercel production (`PAYSTACK_SECRET_KEY`, `PAYSTACK_TEST_SECRET_KEY` added 17 Dec,
+  `BILLING_PROVIDER`, `BILLING_CHARGING_ENABLED`, `NEXT_PUBLIC_SITE_URL`); a real business only reaches Paystack with
+  an `sk_live_` key and Paystack accepted it (a wrong key answers "invalid key"); the webhook tries the live then
+  the test key and answers at `/api/billing/paystack/webhook`; no live webhook event has ever arrived (none expected).
+  `007c5bd7`, released as `a9833262` (CI `50350960009`): a checkout the provider refuses (not "charging is off") is
+  reported as `billing:checkout:refused`, so the production alert emails Rapid Rise.
