@@ -25,7 +25,7 @@ export function MoveDieselFields({
   labels,
 }: {
   tanks: MoveTank[];
-  labels: { from: string; to: string; litres: string; short: string; confirm: string; unit: string };
+  labels: { from: string; to: string; litres: string; short: string; shortAlready: string; confirm: string; unit: string };
 }) {
   const [from, setFrom] = useState(tanks[0]?.id ?? "");
   const [litres, setLitres] = useState("");
@@ -62,7 +62,8 @@ export function MoveDieselFields({
       {short && tank ? (
         <div role="alert" className="flex flex-col gap-1 rounded-xl border border-status-overdue/40 bg-status-overdue/5 p-3 sm:col-span-2">
           <p className="text-sm font-medium text-status-overdue">
-            {labels.short.split("{tank}").join(tank.name).replace("{balance}", l(tank.balance ?? 0)).replace("{litres}", l(n))}
+            {((tank.balance ?? 0) <= 0 ? labels.shortAlready : labels.short)
+              .split("{tank}").join(tank.name).replace("{balance}", l(tank.balance ?? 0)).replace("{litres}", l(n))}
           </p>
           <Checkbox name="short_ok" value="1" required label={labels.confirm} />
         </div>

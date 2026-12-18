@@ -993,6 +993,7 @@
     "activityInto": "Came into {tank}",
     "activityMove": "{from} into {to}",
     "moveShort": "By the book {tank} holds {balance}. Moving {litres} takes it below zero.",
+    "moveShortAlready": "By the book {tank} is already at {balance}. Moving {litres} takes it further below zero.",
     "moveShortConfirm": "The diesel really moved. Save it, and the owner is asked to check the book.",
     "belowZero": "Below zero: check"
   },

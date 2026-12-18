@@ -537,6 +537,7 @@ export default async function FuelPage({
                             to: t("fuel.moveTo", locale),
                             litres: t("fuel.litres", locale),
                             short: t("fuel.moveShort", locale),
+                            shortAlready: t("fuel.moveShortAlready", locale),
                             confirm: t("fuel.moveShortConfirm", locale),
                             unit: L,
                           }}
