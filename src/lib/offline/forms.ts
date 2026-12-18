@@ -25,7 +25,8 @@ import { newRequestId } from "@/lib/request-id";
 import { editableOfLastSubmit, lastSubmitted, needsSignalNow, summaryOfLastSubmit, trackSubmits } from "./form-summary";
 import { fieldName } from "./waiting-text";
 import { DRAWN_HEADER, isScreenRequest, MADE_HEADER, noteDrawn, SEEN_HEADER, seenAtFor, watchFormTouches } from "./seen";
-import { fetchScreen, isRouterRequest, tellWorker } from "./screen-wait";
+import { fetchSave, fetchScreen, isRouterRequest, tellWorker } from "./screen-wait";
+import { canReachServer } from "./reach";
 
 /** Fired on window when a save was kept on the phone (the shell shows a note). */
 export const KEPT_OFFLINE_EVENT = "fleetwise:kept-offline";
@@ -265,8 +266,14 @@ export function installOfflineActions(onKept: () => void): void {
     }
     if (!sendHeaders.has(MADE_HEADER)) sendHeaders.set(MADE_HEADER, new Date().toISOString());
     init = { ...init, headers: sendHeaders };
+    const name = readActionNames()?.actions[actionId] ?? null;
+    const url = new URL(String(input) || window.location.href, window.location.href);
+    // The build's names are empty on Vercel, so the page and the form decide too (form-summary.ts).
+    const live = needsSignal(name) || needsSignalNow(url.pathname, lastSubmitted());
     try {
-      const res = await original(input, init);
+      // A save that must happen live (a payment, signing out) waits for its answer as before; any other
+      // gives up once FLEETWISE cannot be reached, and is kept below (fetchSave).
+      const res = live ? await original(input, init) : await fetchSave(original, input, init, { reachable: () => canReachServer() });
       // A save that moved to another screen drew it in the same answer.
       const moved = (res.headers.get("x-action-redirect") ?? "").split(";")[0];
       if (moved) {
@@ -280,11 +287,8 @@ export function installOfflineActions(onKept: () => void): void {
     } catch (failure) {
       // Only a request that could not be sent at all (no signal); an answer, even an error, is the server's.
       if (!(failure instanceof TypeError)) throw failure;
-      const name = readActionNames()?.actions[actionId] ?? null;
       const body = keepBody(init?.body);
-      const url = new URL(String(input) || window.location.href, window.location.href);
-      // The build's names are empty on Vercel, so the page and the form decide too (form-summary.ts).
-      if (needsSignal(name) || needsSignalNow(url.pathname, lastSubmitted()) || !body) throw failure;
+      if (live || !body) throw failure;
       const m: QueuedMutation = {
         client_id: newRequestId(),
         actor_id: storedActorId(),
