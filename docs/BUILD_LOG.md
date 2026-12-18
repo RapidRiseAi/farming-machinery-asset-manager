@@ -7926,3 +7926,44 @@ Job cards stuck on grey placeholders, and "it almost seems like the offline func
   steps replayed on live: requests held, "Saved on this phone", one save waiting, Job cards from the kept copy in
   7.8 s; with no signal, the same save and Job cards in 0.2 s with the offline banner. Before the release the same
   replay on live never saved.
+
+## 18 December 2026 (evening): checks that add up, drivers trusted with the yard (open request 40)
+
+- **Asked.** The founder tested two and three phones offline. A driver's reading on Besproeiingspomp 1 came back
+  "Not saved: your access changed since this was captured"; three phones each moved diesel out of the bowser and
+  the bowser read a minus. "was it the detection of the same inputs from the different accounts or not", "how do we
+  test the detection of multiuser edits", "scan the app and see what anomaly detections we are missing".
+- **Measured (live).** 14:01 UTC he granted `see_all_vehicles` to Johannes and Thabo; the pump is unassigned. The
+  grant (0507) opened only READS; every write a driver makes asked `app.row_visible_to_role` (the assignment) and the
+  offline capture asked `assigned_operator_id`, so the refusal was the role rule, not duplicate detection, and the
+  message was untrue. Bowser: 300 L moved in, 20 + 156 + 200 L moved out = -76 L. Each move is a NEW record, so the
+  clash review (20261217090000, edits only) never looks at it; nothing checked the sum.
+- **Built `f27a881b`, migration `20261218130000_checks_that_add_up`.**
+  - `app.row_visible_to_role` knows the grant: a holder's field captures (reading, problem, fuel draw, the lock
+    `machines_operational_lock` gives them) work on every vehicle, online and offline (`apply_offline_capture`
+    patched in place to ask the grant by name). Job cards, work requests and office writes keep their role lists (no
+    driver in any of them). Only two grants exist, both on the test farm.
+  - `record_flags`: AFTER INSERT checks on fuel_issues, fuel_transfers, fuel_deliveries, fuel_dips, meter_readings
+    and faults, which never refuse the record: a tank crossing zero (only a tank whose book is kept) or its capacity;
+    possible duplicates by when they were MADE (`capture.made_at` from the offline capture, `x-fleetwise-made` from a
+    kept save, kept in `app.record_made`): two moves between the same tanks or two fills of one vehicle within 30
+    minutes, one delivery entered twice, one breakdown reported by two people within two hours; a meter rising more
+    than 24 hours or 1 500 km a day; a draw over 110% of the vehicle's own tank; a dip off the book by more than
+    50 L and 5%. Owners and managers are told (`record_flag`, quiet past three in 15 minutes) and mark a flag checked
+    on /conflicts ("Flagged for a look", `check_record_flag`).
+  - /fuel: "Move diesel" shows the book and asks to confirm a move that takes the source below zero (it is asked,
+    not refused: the diesel moved, the book may be what is wrong); a tank below zero says "Below zero: check".
+  - Wording: the refusal says the vehicle is not theirs to record on, and how to fix it; the grant is "See and log
+    on every vehicle".
+- **Gates.** `record_flags.sql` (prefix b8) replays the three phones and every check; removing the grant from the
+  rule fails it. PGlite 149/149 suites, 1586 TS tests, tsc, lint, i18n, dashes, errors clean; CI `50318504186` green.
+- **Released 18 Dec 2026 ~19:00 SAST:** production `c7d96159` (then `35d8c0ad`, CI `50346133687`: "already at -76 L, further below zero"), `20261218130000` applied first (probe true), Vercel
+  Ready, error log empty. Live, inside a rolled-back transaction: Thabo's reading on the pump accepted online and
+  offline; Johannes with the grant removed refused both ways (42501); the three-phone replay raised one below-zero
+  flag at -76 L and two duplicates 2 and 1 minutes apart, six notifications. Browser, test owner at 390 px: the flag
+  list, the row menu (Open it, Mark as checked), "Below zero: check" on the bowser, the Move diesel warning. The two
+  flags his own test would have raised were raised by hand on Rivierplaas (the checks start with new records).
+- **Left as it is.** `capture.made_at` is transaction-local: inserts after an offline capture IN THE SAME transaction
+  take the phone's time (every sync call is its own transaction today). Existing records were not back-checked.
+  Not checked yet: fuel for a vehicle that is in the workshop or retired, two drivers "in use" on one vehicle, fuel
+  card lines against draws.
