@@ -74,7 +74,13 @@ Supabase auth shim, applies every migration in order, then runs the RLS isolatio
 
 ## Current state
 
-**Release update, 2026-12-18 (morning):** production is `006e36a3` (CI green), no new migration: the whole release's
+**Release update, 2026-12-18 (evening):** production is `35d8c0ad` (CI green; the checks shipped in `c7d96159`), `20261218130000` applied: records that
+are right alone but wrong together are FLAGGED, never refused (`record_flags`: a tank crossing zero or capacity, the same
+thing recorded twice by made time, a meter jump, a draw over the vehicle's tank, a dip off the book; /conflicts "Flagged
+for a look"), and "See every vehicle" lets a driver log on every vehicle online and offline. Details: `docs/BUILD_LOG.md`,
+"18 December 2026 (evening)".
+
+**Release update, 2026-12-18 (morning):** production was `006e36a3` (CI green), no new migration: the whole release's
 code kept on the phone (`/api/public/offline-assets`, `keepBuild`), the person's own screen before background keeping,
 no fetch-ahead from the menus, saves that give up only when FLEETWISE cannot be reached. The local-first rebuild on
 PowerSync is on branch `offline/powersync` (`docs/OFFLINE_POWERSYNC.md`), NOT for release until it works perfectly.
