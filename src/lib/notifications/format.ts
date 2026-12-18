@@ -11,6 +11,7 @@ import { gigabytes } from "@/lib/storage-allowance";
 import { isUnnumbered } from "@/lib/partner-docs";
 import { isNudgeFeature, isNudgeTemplate, isSetupStep, nudgeKindOf, nudgeUrl } from "@/lib/nudges";
 import { conflictTitle } from "@/lib/conflicts";
+import { flagNotification } from "@/lib/record-flags";
 
 export type NotePayload = Record<string, unknown>;
 
@@ -63,6 +64,9 @@ export function formatNotification(
       return fill(`notifications.tpl${template === "edit_conflict_review" ? "ConflictReview" : template === "edit_conflict_held" ? "ConflictHeld" : "ConflictDecided"}`, locale, {
         record: conflictTitle({ entity: String(p.entity ?? ""), label: typeof p.label === "string" && p.label ? p.label : null }, locale),
       });
+    // Records that do not add up (20261218130000): a tank below zero, the same thing twice.
+    case "record_flag":
+      return flagNotification(p as Record<string, unknown>, locale);
     // "Send me a test notification" (20261211090000).
     case "push_test":
       return t("notifications.tplPushTest", locale);
@@ -580,6 +584,8 @@ export function notificationTitle(template: string, locale: Lang): string {
           ? "ideas"
         : template.startsWith("edit_conflict_")
           ? "conflicts"
+        : template === "record_flag"
+          ? "flags"
         : template === "announcement"
           ? "announcement"
         : template === "idea_new"
@@ -622,6 +628,7 @@ export function notificationUrl(template: string, payload: NotePayload): string 
   if (template === "push_test") return "/account";
   if (template.startsWith("edit_conflict_"))
     return typeof p.conflict_id === "string" && /^[0-9a-f-]{36}$/i.test(p.conflict_id) ? `/conflicts/${p.conflict_id}` : "/conflicts";
+  if (template === "record_flag") return "/conflicts#flags";
   if (template === "staff_chat") return typeof p.href === "string" && /^\/chat\/[0-9a-f-]{36}$/i.test(p.href) ? p.href : "/chat";
   // A fault opens its own page, photo and all (16 Dec 2026); the list when the id is missing.
   if (template.startsWith("fault_")) return typeof p.fault_id === "string" && /^[0-9a-f-]{36}$/i.test(p.fault_id) ? `/faults/${p.fault_id}` : "/faults";

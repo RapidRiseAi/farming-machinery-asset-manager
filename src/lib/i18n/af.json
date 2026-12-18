@@ -991,7 +991,10 @@
     "tileDipHint": "Kyk wat regtig in is",
     "activityTitle": "Onlangse aktiwiteit",
     "activityInto": "In {tank} ingekom",
-    "activityMove": "{from} na {to}"
+    "activityMove": "{from} na {to}",
+    "moveShort": "Volgens die boek hou {tank} {balance}. Om {litres} te skuif, sit dit onder nul.",
+    "moveShortConfirm": "Die diesel is regtig geskuif. Stoor dit, en die eienaar word gevra om die boek na te gaan.",
+    "belowZero": "Onder nul: gaan na"
   },
   "machine": {
     "kitQty": "Hoeveelheid",
@@ -1466,7 +1469,14 @@
     "tplPushTest": "Foonkennisgewings werk op hierdie toestel.",
     "tplConflictReview": "Twee mense het {record} op dieselfde tyd verander. Besluit watter een reg is.",
     "tplConflictHeld": "Jou verandering aan {record} bots met iemand anders s'n. 'n Eienaar of bestuurder sal besluit watter een reg is.",
-    "tplConflictDecided": "Daar is besluit oor die botsing op {record}."
+    "tplConflictDecided": "Daar is besluit oor die botsing op {record}.",
+    "tplFlagBelowZero": "{tank} het volgens die boek onder nul gegaan ({balance}). Kyk gerus.",
+    "tplFlagOverCapacity": "{tank} hou volgens die boek meer as wat dit kan ({balance}). Kyk gerus.",
+    "tplFlagDuplicate": "{what} Kyk gerus.",
+    "tplFlagJump": "Die meter op {machine} het na {reading} gespring. Kyk gerus.",
+    "tplFlagOverTank": "{litres} vir {machine} getrek, meer as wat sy tenk hou. Kyk gerus.",
+    "tplFlagDip": "Die peiling op {tank} is {off} van die boek af. Kyk gerus.",
+    "tplFlagOther": "Sommige rekords klop nie. Kyk gerus."
   },
   "settings": {
     "notSet": "Nie gestel nie",
@@ -1666,10 +1676,10 @@
     "extra": "Ekstra",
     "add": "Laat toe",
     "remove": "Verwyder",
-    "see_all_vehicles": "Sien elke voertuig",
+    "see_all_vehicles": "Sien en neem op by elke voertuig",
     "manage_stock": "Bestuur stoorvoorraad",
     "manage_partners": "Bestuur vennootgids",
-    "fullFleetActive": "Jou ekstra toegang laat jou elke voertuig {{on}} hierdie {{org}} sien.",
+    "fullFleetActive": "Jou ekstra toegang laat jou elke voertuig {{on}} hierdie {{org}} sien en daarop opneem.",
     "extraList": "Ekstra: {list}",
     "menuItem": "Wat hulle kan doen",
     "dialogTitle": "Wat {name} kan doen",
@@ -2226,7 +2236,7 @@
     "reason": {
       "plan": "Nie gestoor nie: jou besigheid se plan sluit dit nie meer in nie. Dit word hier bewaar; laai 'n rugsteun af as jy dit nodig het, en verwyder dit dan.",
       "equipment": "Nie gestoor nie: hierdie {{asset}} is ondersteuningstoerusting, wat nie hierdie soort rekord neem nie. Dit word hier bewaar sodat jy dit kan nagaan.",
-      "access": "Nie gestoor nie: jou toegang het verander sedert dit opgeneem is (jou rol, of jy is van die besigheid verwyder). Dit word hier bewaar; vra die eienaar, en neem dit weer op as dit steeds nodig is.",
+      "access": "Nie gestoor nie: hierdie {{asset}} is nie joune om op op te neem nie (dit is nie aan jou toegewys nie, of jou rol of toegang het verander). Dit word hier bewaar; vra die eienaar om dit aan jou toe te wys of \"Sien en neem op by elke voertuig\" toe te laat, en neem dit weer op as dit steeds nodig is.",
       "gone": "Nie gestoor nie: die {{asset}} of werkkaart is nie meer daar nie, of die besigheid is gepouseer. Dit word hier bewaar sodat jy dit kan nagaan.",
       "invalid": "Nie gestoor nie: 'n waarde is geweier (byvoorbeeld 'n lesing laer as die vorige een, of 'n datum in die toekoms). Dit word hier bewaar; neem 'n reggestelde een op en verwyder dan hierdie kopie.",
       "account": "Nie gestoor nie: dit is deur 'n ander rekening op hierdie foon opgeneem. Teken as daardie rekening in om dit te stuur.",
@@ -2787,7 +2797,8 @@
     "access": "Kliënttoegang",
     "partners": "Vennote",
     "test": "Toetskennisgewing",
-    "conflicts": "Moet besluit word"
+    "conflicts": "Moet besluit word",
+    "flags": "Moet na gekyk word"
   },
   "prefs": {
     "title": "Jou waarskuwingvoorkeure",
@@ -11005,5 +11016,68 @@
     "errAlreadyDecided": "Dit is reeds besluit.",
     "errChoice": "Kies 'n waarde vir elke veld, en tik een in waar jy Iets anders gekies het.",
     "errRecordGone": "Dit is intussen geskrap, so daar is niks om te verander nie."
+  },
+  "flags": {
+    "title": "Gemerk om na te kyk",
+    "lead": "Rekords wat op hul eie reg is, maar nie langs die ander klop nie: 'n tenk onder nul, dieselfde ding twee keer opgeneem, 'n meter wat gespring het. Niks is geweier nie. Kyk wat gebeur het, maak die rekord reg waar dit gehou word as dit verkeerd is, en merk dan die vlag as nagegaan.",
+    "none": "Niks gemerk nie. Wanneer rekords nie klop nie, wys hulle hier.",
+    "checkedTitle": "Onlangs nagegaan",
+    "open": "Moet na gekyk word",
+    "checked": "Nagegaan",
+    "aTank": "'n Tenk",
+    "oneDay": "'n dag",
+    "days": "{n} dae",
+    "unit": {
+      "hours": "{n} uur",
+      "km": "{n} km"
+    },
+    "kind": {
+      "tank_below_zero": "{tank} onder nul",
+      "tank_over_capacity": "{tank} voller as wat kan",
+      "possible_duplicate": "Twee keer opgeneem?",
+      "reading_jump": "{machine}: die meter het gespring",
+      "draw_over_machine_tank": "{machine}: meer as wat sy tenk hou",
+      "dip_variance": "{tank}: die peiling stem nie met die boek nie"
+    },
+    "dup": {
+      "fuel_transfers": "Diesel twee keer geskuif?",
+      "fuel_issues": "{machine} twee keer volgemaak?",
+      "fuel_deliveries": "{tank}: 'n aflewering twee keer ingevoer?",
+      "faults": "{machine}: een probleem twee keer gemeld?",
+      "other": "Twee keer opgeneem?"
+    },
+    "say": {
+      "belowZeroMove": "{who} het {litres} van {tank} na {to} geskuif, wat {tank} volgens die boek op {balance} laat.",
+      "belowZeroDraw": "{who} het {litres} uit {tank} vir {machine} getrek, wat {tank} volgens die boek op {balance} laat.",
+      "overCapacity": "{who} het {litres} in {tank} opgeneem, wat dit volgens die boek op {balance} sit. Dit hou {capacity}.",
+      "overTank": "{who} het {litres} vir {machine} getrek, wie se eie tenk {tankLitres} hou.",
+      "jump": "{who} het {reading} op {machine} opgeneem. Dit was {previous} op {date}, en dit kan nie soveel in {span} loop nie.",
+      "dipShort": "Die peiling op {date} het {dip} in {tank} gevind. Die boek sê {book}: {off} kort.",
+      "dipOver": "Die peiling op {date} het {dip} in {tank} gevind. Die boek sê {book}: {off} meer as wat dit behoort te hou.",
+      "dupMove": "{who} het {litres} en {other} het {otherLitres} van {tank} na {to} geskuif, {minutes} minute uitmekaar.",
+      "dupDraw": "{who} het {litres} en {other} het {otherLitres} vir {machine} opgeneem, {minutes} minute uitmekaar.",
+      "dupDelivery": "{litres} in {tank} op {date} is deur {who} ingevoer, en 'n soortgelyke aflewering deur {other}.",
+      "dupFault": "{who} het \"{description}\" en {other} het \"{otherDescription}\" op {machine} gemeld, {minutes} minute uitmekaar.",
+      "dupOther": "Dieselfde ding is dalk twee keer opgeneem."
+    },
+    "hint": {
+      "tank_below_zero": "Is 'n aflewering of 'n vul daarin nie opgeneem nie, of is dieselfde diesel twee keer opgeneem? Neem op wat ontbreek, trek 'n skuif terug wat nie gebeur het nie, of doen 'n peiling.",
+      "tank_over_capacity": "Is 'n trek daaruit nie opgeneem nie, of 'n aflewering twee keer ingevoer?",
+      "possible_duplicate": "As dit een ding is wat twee keer opgeneem is, trek een daarvan terug waar dit gehou word.",
+      "reading_jump": "Waarskynlik 'n tikfout. Maak die lesing op die {{asset}} se blad reg.",
+      "draw_over_machine_tank": "Is die liters verkeerd getik, of het diesel elders heen gegaan?",
+      "dip_variance": "Diesel wat nie verantwoord is nie, of 'n trek of aflewering wat nie opgeneem is nie."
+    },
+    "madeOffline": "Op 'n foon sonder sein gestoor om {made}; dit het {arrived} aangekom.",
+    "checkedBy": "{name} het dit nagegaan: {note}",
+    "checkedByNoNote": "{name} het dit nagegaan.",
+    "openRecord": "Maak dit oop",
+    "markChecked": "Merk as nagegaan",
+    "checkTitle": "Wat het jy gevind?",
+    "checkHelp": "'n Kort nota vir die rekord, as jy wil. Maak die rekord self reg waar dit gehou word; dit sluit net die vraag.",
+    "noteLabel": "Wat jy gevind het",
+    "saveCheck": "Nagegaan",
+    "savedCheck": "As nagegaan gemerk.",
+    "someone": "Iemand"
   }
 }

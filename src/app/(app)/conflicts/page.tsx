@@ -7,11 +7,19 @@ import { t } from "@/lib/i18n";
 import { dateTime } from "@/lib/format";
 import { CONFLICT_COLUMNS, conflictFieldLabel, conflictTitle, type ConflictRow } from "@/lib/conflicts";
 import { conflictNames } from "@/lib/conflicts-server";
+import { FLAG_COLUMNS, flagHint, flagHref, flagPeople, flagSentence, flagTitle, type FlagRow } from "@/lib/record-flags";
+import { canDecide } from "./can-decide";
+import { checkRecordFlag } from "./actions";
 
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Flash } from "@/components/ui/flash";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
+import { ActionMenu } from "@/components/ui/action-menu";
+import { menuItemClass } from "@/components/ui/menu-item";
+import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
+import { TextareaField } from "@/components/ui/field";
+import { SubmitButton } from "@/components/ui/submit-button";
 
 export const dynamic = "force-dynamic";
 
@@ -19,8 +27,12 @@ export const dynamic = "force-dynamic";
  * Changes to review (20261217090000): two people changed the same thing at the same time, and an
  * owner or a manager decides which is right. Row security shows each person what they may see: the
  * people who decide see every clash of their business, anyone else only the ones they are part of.
+ *
+ * Above them, records that do not add up (20261218130000): a tank below zero, the same fill twice,
+ * a meter that jumped. Nothing was refused; an owner or a manager looks, fixes the record where it is
+ * kept, and marks the flag checked. A driver sees the flags their own records raised.
  */
-export default async function ConflictsPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default async function ConflictsPage({ searchParams }: { searchParams: Promise<{ error?: string; checked?: string }> }) {
   const sp = await searchParams;
   const profile = await requireProfile();
   const locale = profile.lang;
@@ -38,6 +50,87 @@ export default async function ConflictsPage({ searchParams }: { searchParams: Pr
   ) ?? []) as unknown as ConflictRow[];
   const names = await conflictNames(supabase, [...open, ...decided]);
   const who = (id: string | null) => (id && names.people[id]) || t("conflicts.someone", locale);
+
+  const openFlags = (must(
+    await supabase.from("record_flags").select(FLAG_COLUMNS).eq("status", "open")
+      .order("created_at", { ascending: false }).limit(100),
+    "flags:open",
+  ) ?? []) as unknown as FlagRow[];
+  const checkedFlags = (must(
+    await supabase.from("record_flags").select(FLAG_COLUMNS).eq("status", "checked")
+      .order("checked_at", { ascending: false }).limit(20),
+    "flags:checked",
+  ) ?? []) as unknown as FlagRow[];
+  const flagIds = flagPeople([...openFlags, ...checkedFlags]).filter((id) => !names.people[id]);
+  if (flagIds.length) {
+    const { data } = await supabase.from("users").select("id, name").in("id", flagIds);
+    for (const u of (data ?? []) as { id: string; name: string | null }[]) if (u.name) names.people[u.id] = u.name;
+  }
+  // Who may mark a flag checked: the business's owner or a manager (the database asks again).
+  const deciderOf = new Map<string, boolean>();
+  for (const farmId of new Set(openFlags.map((f) => f.farm_id))) {
+    deciderOf.set(farmId, await canDecide({ farm_id: farmId, workshop_id: null }, profile));
+  }
+  const closeLabel = t("ui.close", locale);
+  const cancelLabel = t("common.cancel", locale);
+
+  const flagRow = (f: FlagRow) => {
+    const title = flagTitle(f, locale);
+    const madeOffline = Date.parse(f.created_at) - Date.parse(f.made_at) > 60_000;
+    return (
+      <li key={f.id} className="flex items-start gap-3 rounded-xl border border-sand-200 bg-surface p-3">
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="font-medium text-sand-900">{title}</span>
+            {f.status === "open" ? (
+              <Badge tone="warning">{t("flags.open", locale)}</Badge>
+            ) : (
+              <Badge tone="ok">{t("flags.checked", locale)}</Badge>
+            )}
+          </span>
+          <span className="text-sm text-sand-700">{flagSentence(f, locale, who)}</span>
+          {f.status === "open" ? <span className="text-sm text-sand-600">{flagHint(f, locale)}</span> : null}
+          {f.status === "checked" && f.checked_by ? (
+            <span className="text-sm text-sand-700">
+              {f.note
+                ? t("flags.checkedBy", locale).replace("{name}", who(f.checked_by)).replace("{note}", f.note)
+                : t("flags.checkedByNoNote", locale).replace("{name}", who(f.checked_by))}
+            </span>
+          ) : null}
+          <span className="text-xs text-sand-500">
+            {madeOffline
+              ? t("flags.madeOffline", locale)
+                  .replace("{made}", dateTime(f.made_at, locale))
+                  .replace("{arrived}", dateTime(f.created_at, locale))
+              : dateTime(f.status === "open" ? f.created_at : (f.checked_at ?? f.created_at), locale)}
+          </span>
+        </div>
+        <ActionMenu title={title} label={t("common.actions", locale)} closeLabel={closeLabel}>
+          <Link href={flagHref(f)} className={menuItemClass()}>{t("flags.openRecord", locale)}</Link>
+          {f.status === "open" && deciderOf.get(f.farm_id) ? (
+            <DialogForm
+              trigger={t("flags.markChecked", locale)}
+              triggerLook="menuItem"
+              title={t("flags.checkTitle", locale)}
+              description={t("flags.checkHelp", locale)}
+              closeLabel={closeLabel}
+              size="md"
+            >
+              <form action={checkRecordFlag}>
+                <input type="hidden" name="flag_id" value={f.id} />
+                <DialogFields columns={1}>
+                  <TextareaField name="note" label={t("flags.noteLabel", locale)} maxLength={500} rows={3} />
+                </DialogFields>
+                <DialogActions cancelLabel={cancelLabel}>
+                  <SubmitButton variant="primary">{t("flags.saveCheck", locale)}</SubmitButton>
+                </DialogActions>
+              </form>
+            </DialogForm>
+          ) : null}
+        </ActionMenu>
+      </li>
+    );
+  };
 
   const row = (c: ConflictRow) => (
     <li key={c.id}>
@@ -70,6 +163,18 @@ export default async function ConflictsPage({ searchParams }: { searchParams: Pr
     <PageContainer size="narrow">
       <PageHeader title={t("conflicts.title", locale)} lead={t("conflicts.lead", locale)} />
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
+      <Flash tone="success" message={sp.checked ? t("flags.savedCheck", locale) : undefined} />
+      <Card id="flags" className="scroll-mt-24">
+        <CardHeader>
+          <CardTitle>{t("flags.title", locale)}</CardTitle>
+        </CardHeader>
+        <p className="mb-3 text-sm text-sand-600">{t("flags.lead", locale)}</p>
+        {openFlags.length === 0 ? (
+          <p className="text-sm text-sand-600">{t("flags.none", locale)}</p>
+        ) : (
+          <ul className="flex flex-col gap-3">{openFlags.map(flagRow)}</ul>
+        )}
+      </Card>
       <Card>
         <CardHeader>
           <CardTitle>{t("conflicts.openTitle", locale)}</CardTitle>
@@ -80,6 +185,14 @@ export default async function ConflictsPage({ searchParams }: { searchParams: Pr
           <ul className="flex flex-col gap-3">{open.map(row)}</ul>
         )}
       </Card>
+      {checkedFlags.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("flags.checkedTitle", locale)}</CardTitle>
+          </CardHeader>
+          <ul className="flex flex-col gap-3">{checkedFlags.map(flagRow)}</ul>
+        </Card>
+      ) : null}
       {decided.length > 0 ? (
         <Card>
           <CardHeader>
