@@ -7846,3 +7846,47 @@ that 100 per asset and even be less than 5 assets".
   (desktop and mobile), the software page, the plan table and the managed note; the calculator's managed figure is the
   indicative R100 an asset. The headline stays "Quoted from R100 / asset / month" as the founder asked an hour earlier.
   Live on www (bundle `index-C1sIZ8vX.js`). The software plans keep their five-asset minimum.
+
+## 17 December 2026 (late night, 2): offline on weak signal, the Vercel storage email (open request 35)
+
+The founder, testing on the Android app at 21:54: Sentry FLEET-WISE-M ("ClientError: network error", Honor,
+Android 17 WebView), a screenshot of Machines showing "The connection dropped" under the kept-copy banner and one of
+Job cards stuck on grey placeholders, and "it almost seems like the offline functionality doesnt quite work".
+
+- **Measured first.** On the live site in Chrome (Rivierplaas test owner, sign-in link, no password touched) airplane
+  mode worked: Machines, Job cards and Dashboard opened their kept copies. With every request HELD instead (weak
+  signal: the phone says it is online and nothing comes back) every tap stayed on the placeholders and every fresh load
+  hung: nothing had a time limit. And a tap made on a kept copy did nothing at all, because Next.js waits on the
+  router's fetch-ahead of that link, which was itself hung. The Sentry event was Chrome's word for an answer cut off
+  part way (Wi-Fi to mobile data); the server log for that second was clean. Live screens start answering in 0.5 to
+  1.1 s (router) and 1 to 3 s (full page; one 9.5 s), measured the same evening.
+- **Fix `641c1576`** (no migration): `public/sw.js` gives a full load `NAV_WAIT_MS` (8 s), then hands over the kept
+  copy marked `<!--fw-kept-->`; after one miss, or when the page says so, 1.5 s for a minute; the late answer still
+  replaces the copy (copied the moment it arrives: a copy taken after the page starts reading fails, which the worker
+  test caught); a record made on the phone is shown from `/on-phone` only once the request has really failed.
+  `lib/offline/screen-wait.ts` limits every router request, fetches ahead included, to 6 s (the worker is told and
+  acknowledges first). `OfflineSnapshot` knows a kept copy by the mark, asks again every 15 s, and when the server
+  answers a kept copy reloads itself (once a minute, never over an open dialog) or says "You are back online ... Load
+  the latest"; a live screen refreshes. "network error" is a lost connection: the error screen says so and it is not
+  reported.
+- **Gates:** `src/lib/offline/sw-navigation.test.ts` runs `public/sw.js` itself with the network, Cache Storage and
+  timers stood in (against the released worker the weak-signal test hangs); `screen-wait.test.ts`; 1570 TS tests,
+  typecheck, lint, i18n, errors and dashes clean. Chrome on a local build: weak signal Machines 7.7 s, Job cards 5.9 s,
+  Dashboard 6.1 s to the kept copy (was never); airplane mode under 0.5 s; online unchanged (no mark, no banner). The
+  self-reload on reconnect got the kept copy again locally because this PC's server took over 7 s for the page; the
+  "Load the latest" line covered it, as designed.
+- **Vercel email** ("used all of your included Function Storage", Hobby team, 10 GB): read from the account, FleetWise
+  has 12 deployments left (3 production, oldest 28 Nov) beside 8 other projects. Per Vercel's docs the current
+  production deployment is never deleted and the last 3 created and last 3 production deployments are kept; older ones
+  go at once while over the limit, and being over can block deploys. Not changed: offered the founder turning off
+  preview builds for branches other than main (never used; behind SSO) and Pro at launch.
+- **Released 18 Dec 2026:** production is `ae573427` (CI `50156248759` green: gates, build, RLS), Vercel Ready for the
+  full SHA, the live `/sw.js` carries the change, the production error log empty. On the live site with every request
+  HELD (Chrome, demo owner, Rivierplaas): taps Machines 7.7 s, Job cards 3.5 s, Dashboard 3.6 s to the kept copy (the
+  later two in the 1.5 s mode), the page started, no placeholders, no error, the offline banner 4 s later (the ping's
+  limit); fresh loads 0.1 s. Normal signal: live pages in 1.3 to 2.8 s, no mark, no banner. Sentry FLEET-WISE-M
+  resolved with its cause.
+- **Left as it is:** a screen kept just before the signal went, whose program files had not followed yet (they are
+  fetched after the page, one by one), shows its content on weak signal but cannot start until the next warm brings
+  them; the first live run cut the signal that early and a fresh load of Job cards waited 30 s for its script. Once
+  the files were in (2 s later) nothing was missing. The founder's answers on preview builds and Pro are pending.

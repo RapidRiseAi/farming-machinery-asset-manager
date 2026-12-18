@@ -244,3 +244,15 @@ saving, office work included. Built in phases, each released when it works:
    Superseded the same evening: a quote or invoice made offline shows its lines and takes one more or one fewer
    before it is sent (`withLines` rewrites the kept save's own line fields, inserted before React's root row so
    the server reads them). Still true: a record made offline is not edited through its full FLEETWISE screen.
+
+**Weak signal (17 Dec 2026, the founder: "it almost seems like the offline functionality doesnt quite work").**
+Airplane mode worked; weak signal did not. On a farm the usual case is a request that goes out and never comes
+back, and nothing had a time limit: a tap sat on the grey placeholders for ever, and a fresh load waited for ever
+in the service worker. Worse, a Next.js tap waits on the router's fetch-ahead (prefetch) of that link if one is
+still under way, so a stuck fetch-ahead made the tap do nothing at all. Now every router request, fetches ahead
+included, gives up after 6 s (`lib/offline/screen-wait.ts`; Next.js then loads the screen in full), and the worker
+gives a full load 8 s before it hands over the kept copy (1.5 s for a minute once one has missed; the server's late
+answer still replaces the copy). A kept copy is marked `<!--fw-kept-->`, so the banner shows even when the phone
+says it is online; it asks the server again every 15 s and, when it answers, the copy loads itself afresh (once a
+minute at most, never over an open dialog) or offers "Load the latest". Test it with requests HELD, not only
+aborted: `ctx.route("**/*", () => {})` (Playwright 1.65 also holds the worker's own fetches).

@@ -74,7 +74,11 @@ Supabase auth shim, applies every migration in order, then runs the RLS isolatio
 
 ## Current state
 
-**Release update, 2026-12-17 (late night):** production is `8c61bb60` (CI green), `20261217120000` applied: Done-For-You
+**Release update, 2026-12-18:** production is `ae573427` (CI green), no new migration: offline on weak signal
+(every screen request gives up in time and the kept copy shows; proven live with requests held), a dropped connection
+no longer reported as a fault (Sentry FLEET-WISE-M). Details: `docs/BUILD_LOG.md`, "17 December 2026 (late night, 2)".
+
+**Release update, 2026-12-17 (late night):** production was `8c61bb60` (CI green), `20261217120000` applied: Done-For-You
 has NO minimums (custom packages: any price above R0, from one space; the floor functions are dropped). Details:
 `docs/BUILD_LOG.md`, "17 December 2026 (late night)".
 
@@ -545,6 +549,12 @@ will bite again.
   and every test passed, because the tests were written with the old shape (17 Dec 2026). And ORDER matters:
   Next decodes an action body as it streams and builds the form from the fields BEFORE React's root row
   ("0"); a field added to a kept save after that row is silently dropped (`withLines` inserts before it).
+- **Weak signal HANGS; it does not fail.** Nothing had a time limit, so on the founder's phone taps sat on
+  placeholders for ever, and a Next.js tap WAITS on the router's fetch-ahead of that link, so a stuck prefetch made
+  the tap do nothing. Every router request, prefetches included, gives up after 6 s (`lib/offline/screen-wait.ts`)
+  and the worker gives a full load 8 s before the kept copy. Test with requests HELD (`ctx.route("**/*", () => {})`),
+  not only aborted or `setOffline`. In the worker, take the cache's copy of an answer before the page can read it
+  (a reaction registered first): a later `clone()` fails and nothing is kept (17 Dec 2026).
 - **Never resolve a promise to a Capacitor plugin.** Its proxy answers every property as a
   native method, `then` included, so `await` throws "X.then() is not implemented on android"
   and only the installed app fails (every download and print, 7 Dec 2026). Box it: `{ plugin }`.
