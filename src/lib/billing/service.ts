@@ -1124,6 +1124,18 @@ export async function beginCheckout(
       status: "abandoned",
       failureReason: session.reason,
     });
+    // A refusal from the provider (not "charging is off") is money a customer tried to pay
+    // and could not, and until 18 Dec 2026 nobody heard: Paystack's live account had no card
+    // channel ("No active channel to process transaction") and only the founder's own test
+    // found it. Reported, so the Sentry alert emails Rapid Rise. The reason is the adapter's,
+    // already redacted.
+    if (!session.deferred) {
+      captureError(new Error("billing:checkout:refused"), {
+        where: "billing:checkout:refused",
+        farmId: input.farmId,
+        extra: { reason: session.reason.slice(0, 200), retryable: session.retryable ?? null },
+      });
+    }
     // The checkout has failed either way; an attempt left pending is verified by the
     // reconciler later, so the stuck settle is reported rather than shown.
     if (abandoned.error) {
