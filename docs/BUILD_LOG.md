@@ -7890,3 +7890,39 @@ Job cards stuck on grey placeholders, and "it almost seems like the offline func
   fetched after the page, one by one), shows its content on weak signal but cannot start until the next warm brings
   them; the first live run cut the signal that early and a fresh load of Job cards waited 30 s for its script. Once
   the files were in (2 s later) nothing was missing. The founder's answers on preview builds and Pro are pending.
+
+## 18 December 2026: the founder's Job cards tap, the whole release's code on the phone (open request 36)
+
+- **Reported** (web 2026-12-18 `ae57342`, Android app 1.3.0): Machines and logging km worked, but a tap on Job cards
+  ran the top bar and the screen never changed; "it doesnt feel like a standard offline app". Founder decisions the
+  same morning: PowerSync for a local-first rebuild (`docs/OFFLINE_POWERSYNC.md`, branch `offline/powersync`, never
+  released until it works perfectly), but first fix today's app and release that.
+- **Measured.** No Sentry events. The Vercel log of his sessions (08:59, 09:00, 09:08) shows Next.js fetching ahead
+  every visible link (the dashboard about 15; opening More all ~30 menu screens in menu order), the worker's warm, and
+  at 09:08 his km reading arriving through `/api/sync`, so the hang happened offline or on weak signal between about
+  09:00 and 09:08. A slow shared link alone (50 KB/s, live, `pw/slowlink_check.mjs`) did NOT reproduce it: the tap
+  took 1.6 s and a fetch-ahead is about 1 KB. Replaying his steps on the live site with requests held
+  (`pw/founder_flow.mjs`: a vehicle, signal gone, Log km, Job cards) did: the Log km dialog waited for ever on a
+  program file the phone never kept (`chunks/5221-*.js`, then `7286-*.js`), the reading was NOT kept, and closing the
+  dialog lost it. The worker kept only the files a kept screen names in its HTML; the app also loads code when it is
+  needed (a dialog's form, the next screen's own file).
+- **Fix `61dfe524`** (no migration): `src/app/api/public/offline-assets` (force-static, built with the release: 408
+  files, js, css and woff2, about 1.5 MB gzipped) lists every program file; `keepBuild` in `public/sw.js` keeps all
+  of them after the tab screens, at low priority, keeps this release's and the last one's and removes older. The
+  worker's keeping waits 10 s after any screen the person opens (`afterQuiet`; a fetch-ahead does not count). The More
+  sheet and the side menu do not fetch ahead (`MENU_PREFETCH`); the bottom tabs do. A save with no answer looks for
+  FLEETWISE every 6 s and is kept on the phone only when it cannot be reached (`fetchSave`); a save that must happen
+  live waits as before.
+- **Proof.** Same replay against the fixed build (local, requests held): the dialog says "Saved on this phone", one
+  save waiting, Job cards opens from the kept copy in 7.8 s; no program file waited. Live today: the dialog never
+  saves. Worker tests run `public/sw.js` itself; the three new ones fail on the released worker. 1579 TS tests (1578
+  pass, 1 skipped), typecheck, lint, i18n, errors and dashes clean.
+- **Left as it is:** a tap on weak signal still takes about 7.5 s to the kept copy (6 s for the screen, then 1.5 s):
+  the ceiling of keeping screens rather than data, which the PowerSync rebuild removes. A reading kept from a dialog
+  leaves the dialog open with "Saved on this phone" (by design; the person closes it).
+- **Released 18 Dec 2026 ~10:35 SAST:** production is `006e36a3` (CI `50256602834` green), Vercel Ready for the full
+  SHA, error log empty. Live: `/api/public/offline-assets` lists 406 files, served from Vercel's cache, every one
+  answers 200 (5.6 MB uncompressed); the worker kept all of them in 91 to 101 s in a fresh browser. The founder's
+  steps replayed on live: requests held, "Saved on this phone", one save waiting, Job cards from the kept copy in
+  7.8 s; with no signal, the same save and Job cards in 0.2 s with the offline banner. Before the release the same
+  replay on live never saved.
