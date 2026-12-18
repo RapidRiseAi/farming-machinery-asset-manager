@@ -140,6 +140,24 @@ let warming = null;
 let lastWarmAt = 0;
 
 /*
+ * The screen the person asked for goes first (18 Dec 2026, the founder: "if i click on the job cards icon ...
+ * the loading bar at the top loads but the screen never changes"). Keeping screens fetched them one after
+ * another from the moment the app opened, over the same mobile connection as the person's own taps. Now a
+ * screen the person opens (a full load, or the router's request for a tap; not a fetch-ahead) holds that work
+ * for QUIET_MS after it, and it carries on where it stopped.
+ */
+const QUIET_MS = 10 * 1000;
+let quietUntil = 0;
+
+function personIsMoving() {
+  quietUntil = Date.now() + QUIET_MS;
+}
+
+async function afterQuiet() {
+  while (Date.now() < quietUntil) await new Promise((resolve) => setTimeout(resolve, quietUntil - Date.now()));
+}
+
+/*
  * The detail screens (every vehicle, open and recent job cards and problems, a partner's documents
  * and clients) are kept too: offline-first, phase 1 (16 Dec 2026, the founder: "this should
  * technically be an offline app"). There can be hundreds, so each is fetched again only when its
@@ -178,12 +196,74 @@ async function keepAssets(html, seen) {
     if (seen.has(asset)) continue;
     seen.add(asset);
     if (await cache.match(asset)) continue;
+    await afterQuiet();
     try {
       const res = await fetch(asset, { credentials: "same-origin", priority: "low" });
       if (res && res.ok) await cache.put(asset, res.clone());
     } catch {
       return; // no signal: the next warm finishes it
     }
+  }
+}
+
+/*
+ * Every program file of the release, kept once (18 Dec 2026). keepAssets above keeps the files a kept
+ * screen names in its HTML, but the app also loads code only when it is needed (a dialog's form, the next
+ * screen's own file), and those were never kept: on weak signal the founder's tap on Job cards waited for
+ * ever on a file that was not on the phone, and the "Log km" dialog did too. The release lists all its files
+ * (src/app/api/public/offline-assets, built with the release); they are kept at low priority, never while
+ * the person is opening a screen, about 1.5 MB once per release. The files of this release and the one
+ * before stay (a screen kept under the last release still opens); older ones are removed, so the phone
+ * does not fill up release after release.
+ */
+const ASSET_LIST = "/api/public/offline-assets";
+const ASSET_LISTS_KEY = "/__fw/asset-lists";
+
+function cleanAssets(list) {
+  return Array.isArray(list) ? list.filter((p) => typeof p === "string" && p.startsWith("/_next/static/") && !p.includes("..")) : [];
+}
+
+async function keepBuild() {
+  let files;
+  try {
+    const res = await fetch(ASSET_LIST, { credentials: "same-origin", cache: "no-store", priority: "low" });
+    if (!res || !res.ok) return;
+    files = cleanAssets((await res.json()).files);
+  } catch {
+    return; // no signal: the next warm
+  }
+  if (!files.length) return;
+  const shell = await caches.open(SHELL_CACHE);
+  let lists = { current: [], previous: [] };
+  try {
+    const held = await shell.match(ASSET_LISTS_KEY);
+    if (held) lists = await held.json();
+  } catch {
+    /* none yet */
+  }
+  const current = cleanAssets(lists.current);
+  if (current.join("\n") !== files.join("\n")) {
+    lists = { current: files, previous: current };
+    await shell.put(ASSET_LISTS_KEY, new Response(JSON.stringify(lists), { headers: { "content-type": "application/json" } }));
+  }
+  for (const asset of files) {
+    if (await shell.match(asset)) continue;
+    await afterQuiet();
+    try {
+      const res = await fetch(asset, { credentials: "same-origin", priority: "low" });
+      if (res && res.ok) await shell.put(asset, res.clone());
+    } catch {
+      return; // the signal went: the next warm carries on from here
+    }
+  }
+  // Only once there is a release before this one on record: until then nobody knows which older files a
+  // kept screen still needs.
+  const previous = cleanAssets(lists.previous);
+  if (!previous.length) return;
+  const keep = new Set([...files, ...previous]);
+  for (const request of await shell.keys()) {
+    const path = new URL(request.url).pathname;
+    if (path.startsWith("/_next/static/") && !keep.has(path)) await shell.delete(request);
   }
 }
 
@@ -224,6 +304,7 @@ async function warmDetail(paths, seen = new Set()) {
   due.sort((a, b) => b.age - a.age);
   for (const { path } of due.slice(0, DETAIL_BUDGET)) {
     if (requiresLiveAccess(new URL(path, self.location.origin).pathname)) continue;
+    await afterQuiet();
     try {
       const res = await fetch(path, { credentials: "same-origin", priority: "low" });
       if (res && res.ok && !res.redirected && !isAttachment(res)) await keepPage(cache, path, res, seen);
@@ -238,6 +319,7 @@ async function refreshPages(paths) {
   const seen = new Set();
   for (const path of paths) {
     if (requiresLiveAccess(new URL(path, self.location.origin).pathname)) continue;
+    await afterQuiet();
     try {
       const res = await fetch(path, { credentials: "same-origin" });
       if (res && res.ok && !res.redirected && !isAttachment(res)) await keepPage(cache, path, res, seen);
@@ -253,7 +335,9 @@ function warmOnce(paths, { force = false, detail = [] } = {}) {
   // The first few menu pages (the phone's tabs come first in the list), then the detail screens,
   // then the rest of the menu: a vehicle matters more offline than the accounting pages.
   const seen = new Set();
+  // The release's code comes right after the tabs: without it no kept screen works offline.
   warming = warmPaths(paths.slice(0, FIRST_PAGES), seen)
+    .then(() => keepBuild())
     .then(() => warmDetail(detail, seen))
     .then(() => warmPaths(paths.slice(FIRST_PAGES), seen))
     .finally(() => {
@@ -280,7 +364,8 @@ async function warmPaths(paths, seen = new Set()) {
        * message below, which the app sends when the signed-in user or the current farm
        * changes. This is the second line of defence, not the only one.
        */
-      // Low priority: the page the person is looking at always goes first.
+      // Low priority, and never while the person is opening a screen: theirs always goes first.
+      await afterQuiet();
       const res = await fetch(path, { credentials: "same-origin", priority: "low" });
       if (res && res.ok && !res.redirected) await keepPage(cache, path, res, seen);
     } catch {
@@ -443,7 +528,11 @@ self.addEventListener("fetch", (event) => {
   // menu, and passing each through the cache added work to every load and served stale data
   // to the router. When one fails offline, the router falls back to a full page load, which
   // the navigation handler below does answer from the cache.
-  if (request.headers.get("rsc") === "1" || url.searchParams.has("_rsc")) return;
+  if (request.headers.get("rsc") === "1" || url.searchParams.has("_rsc")) {
+    // A tap's own request (not a fetch-ahead): the screens being kept wait for it (afterQuiet).
+    if (!request.headers.get("next-router-prefetch")) personIsMoving();
+    return;
+  }
   // A file the app is downloading (DownloadLink sets this header). Always from the server:
   // the stale-first rule below would otherwise hand back an old copy of the same report.
   if (request.headers.get("x-fw-download") === "1") return;
@@ -453,6 +542,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (request.mode === "navigate") {
+    personIsMoving();
     const network = fetch(request);
     // First, before the page can start reading the answer (see keepAnswer).
     const copy = copyOf(network);

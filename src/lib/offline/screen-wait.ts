@@ -65,6 +65,64 @@ export async function fetchScreen(
   }
 }
 
+/** A save with no answer this long has the server looked for (18 Dec 2026): as long as a screen gets. */
+export const SAVE_CHECK_MS = 6_000;
+
+export class SaveWaitError extends TypeError {
+  constructor() {
+    // Worded as a failed fetch, so the save is kept on the phone like one sent as the signal went.
+    super("Failed to fetch: the save had no answer and FLEETWISE cannot be reached");
+    this.name = "TypeError";
+  }
+}
+
+/**
+ * A save (a form's server action) waits as long as FLEETWISE can be reached, and no longer (18 Dec 2026).
+ * It had no limit at all, so on weak signal a save that got no answer kept its dialog on "saving" for
+ * ever. A save may rightly take long (a photo going up a slow line, a document being read), so time alone
+ * cannot end it: every SAVE_CHECK_MS without an answer the server is looked for, and only when it cannot
+ * be reached is the save cancelled and failed like a lost connection. The caller then keeps it on the
+ * phone and sends it later, as it does for a save cut off when the signal went (a repeatable create runs
+ * once per request, `runOnce`, so one that did arrive is not made twice).
+ */
+export async function fetchSave(
+  fetchImpl: typeof fetch,
+  input: RequestInfo | URL,
+  init: RequestInit | undefined,
+  { checkMs = SAVE_CHECK_MS, reachable }: { checkMs?: number; reachable: () => Promise<boolean> },
+): Promise<Response> {
+  const controller = new AbortController();
+  const outer = init?.signal;
+  if (outer) {
+    if (outer.aborted) controller.abort(outer.reason);
+    else outer.addEventListener("abort", () => controller.abort(outer.reason), { once: true });
+  }
+  let done = false;
+  let gaveUp = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const look = async () => {
+    if (done) return;
+    const there = await reachable().catch(() => false);
+    if (done) return;
+    if (there) {
+      timer = setTimeout(look, checkMs);
+      return;
+    }
+    gaveUp = true;
+    controller.abort(new DOMException("No answer, and FLEETWISE cannot be reached.", "TimeoutError"));
+  };
+  timer = setTimeout(look, checkMs);
+  try {
+    return await fetchImpl(input, { ...init, signal: controller.signal });
+  } catch (failure) {
+    if (gaveUp) throw new SaveWaitError();
+    throw failure;
+  } finally {
+    done = true;
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Tell the service worker how the signal is, so a full page load waits as long as is worth it.
  * Settles once the worker has taken it in (or after a second), so a reload that follows is not

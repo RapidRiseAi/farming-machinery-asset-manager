@@ -23,6 +23,12 @@ class FakeCache {
     this.entries.set(this.key(req), new Response(body, { status: res.status, headers: res.headers }));
   }
   async add() {}
+  async keys() {
+    return [...this.entries.keys()].map((url) => ({ url }));
+  }
+  async delete(req: string | { url: string }) {
+    return this.entries.delete(this.key(req));
+  }
 }
 
 type Behaviour = "hang" | "fail" | string;
@@ -32,6 +38,15 @@ function loadWorker(network: Record<string, Behaviour>) {
   const stores = new Map<string, FakeCache>();
   const waits: number[] = [];
   const pending = new Map<string, (res: Response) => void>();
+  // The worker's clock moves on as its waits run (each runs at once, see setTimeout below), so a wait
+  // for "ten seconds of quiet" ends after one wait, as it would in a browser.
+  let clock = Date.now();
+  class WorkerDate extends Date {
+    static now() {
+      return clock;
+    }
+  }
+  const fetched: { path: string; at: number }[] = [];
   const open = async (name: string) => {
     if (!stores.has(name)) stores.set(name, new FakeCache());
     return stores.get(name)!;
@@ -48,8 +63,9 @@ function loadWorker(network: Record<string, Behaviour>) {
       return undefined;
     },
   };
-  const fetch = (req: { url: string }) => {
-    const path = new URL(req.url).pathname;
+  const fetch = (req: string | { url: string }) => {
+    const path = new URL(typeof req === "string" ? req : req.url, ORIGIN).pathname;
+    fetched.push({ path, at: clock });
     const how = network[path] ?? "fail";
     if (how === "fail") return Promise.reject(new TypeError("Failed to fetch"));
     if (how === "hang") return new Promise<Response>((resolve) => pending.set(path, resolve));
@@ -70,12 +86,15 @@ function loadWorker(network: Record<string, Behaviour>) {
     Response,
     Headers,
     Promise,
-    Date,
+    Date: WorkerDate,
     console,
     // Every wait is recorded, and runs at once: the test reads which limit applied, not the clock.
     setTimeout: (fn: () => void, ms: number) => {
       waits.push(ms);
-      return setTimeout(fn, 1);
+      return setTimeout(() => {
+        clock += Math.max(0, ms || 0);
+        fn();
+      }, 1);
     },
     clearTimeout,
   });
@@ -85,6 +104,20 @@ function loadWorker(network: Record<string, Behaviour>) {
   };
   return {
     waits,
+    fetched,
+    now: () => clock,
+    /** A message whose work the test waits for (a warm runs inside the message's waitUntil). */
+    async messageDone(data: unknown) {
+      const extended: Promise<unknown>[] = [];
+      listeners.message({ data, waitUntil: (p: Promise<unknown>) => extended.push(p), ports: [] });
+      await Promise.all(extended);
+    },
+    /** The router's request for a screen: a tap's own, or a fetch-ahead. */
+    routerRequest(path: string, { prefetch = false } = {}) {
+      const headers = new Headers({ rsc: "1" });
+      if (prefetch) headers.set("next-router-prefetch", "1");
+      listeners.fetch({ request: { url: ORIGIN + path + "?_rsc=abc", method: "GET", mode: "cors", headers }, respondWith: () => undefined, waitUntil: () => undefined });
+    },
     /** Put a kept copy of a screen on the "phone". */
     async keep(path: string, html: string) {
       const name = SOURCE.match(/const VERSION = "([^"]+)"/)![1] + "-data";
@@ -92,6 +125,16 @@ function loadWorker(network: Record<string, Behaviour>) {
     },
     async kept(path: string) {
       return (await (await dataCache()).match(path))?.text();
+    },
+    /** What the phone holds of the release's program files. */
+    async code() {
+      const shell = stores.get(SOURCE.match(/const VERSION = "([^"]+)"/)![1] + "-shell");
+      return shell ? [...shell.entries.keys()].map((url) => new URL(url).pathname).filter((p) => p.startsWith("/_next/static/")).sort() : [];
+    },
+    /** The release changes: a new list of program files. */
+    release(files: string[]) {
+      network["/api/public/offline-assets"] = JSON.stringify({ files });
+      for (const file of files) network[file] = "code";
     },
     /** The server finally answers a request that was left hanging. */
     answer(path: string, html: string) {
@@ -185,4 +228,66 @@ test("the page says the signal is poor, or back: the wait follows", async () => 
   assert.equal(sw.message({ type: "reachable" }), true);
   await (await sw.navigate("/b").response).text();
   assert.deepEqual(sw.waits, [1500, 8000]);
+});
+
+test("the screen the person opens goes first: keeping screens waits for quiet, a fetch-ahead does not hold it", async () => {
+  const html = "<!DOCTYPE html><html>page</html>";
+  // A tap (the router's own request): the screens being kept wait ten seconds after it.
+  const tapped = loadWorker({ "/dashboard": html, "/machines": html });
+  const at = tapped.now();
+  tapped.routerRequest("/jobcards");
+  await tapped.messageDone({ type: "warm", paths: ["/dashboard", "/machines"], detail: [] });
+  const kept = tapped.fetched.filter((f) => f.path === "/dashboard" || f.path === "/machines");
+  assert.equal(kept.length, 2);
+  assert.ok(kept[0].at >= at + 10_000, `kept a screen ${kept[0].at - at} ms after the tap`);
+  assert.ok(tapped.waits.includes(10_000), JSON.stringify(tapped.waits));
+
+  // A full load counts as the person moving too.
+  const loaded = loadWorker({ "/dashboard": html, "/jobcards": html });
+  const at2 = loaded.now();
+  await (await loaded.navigate("/jobcards").response).text();
+  await loaded.messageDone({ type: "warm", paths: ["/dashboard"], detail: [] });
+  assert.ok(loaded.fetched.find((f) => f.path === "/dashboard")!.at >= at2 + 10_000);
+
+  // The router fetching ahead on its own is not the person: nothing waits for it.
+  const ahead = loadWorker({ "/dashboard": html });
+  const at3 = ahead.now();
+  ahead.routerRequest("/jobcards", { prefetch: true });
+  await ahead.messageDone({ type: "warm", paths: ["/dashboard"], detail: [] });
+  assert.equal(ahead.fetched.find((f) => f.path === "/dashboard")!.at, at3);
+  assert.ok(!ahead.waits.includes(10_000), JSON.stringify(ahead.waits));
+});
+
+test("the whole release's code is kept once, files no screen names included; two releases stay, older ones go", async () => {
+  const html = "<!DOCTYPE html><html>page</html>";
+  const sw = loadWorker({ "/dashboard": html });
+  const first = ["/_next/static/chunks/5221-aaaa.js", "/_next/static/chunks/app/(app)/jobcards/page-aaaa.js", "/_next/static/css/a.css"];
+  sw.release(first);
+  await sw.messageDone({ type: "warm", paths: ["/dashboard"], detail: [] });
+  assert.deepEqual(await sw.code(), [...first].sort(), "the dialog's file and the next screen's file are on the phone");
+
+  // A file already kept is not fetched again.
+  const second = ["/_next/static/chunks/5221-bbbb.js", "/_next/static/chunks/app/(app)/jobcards/page-bbbb.js", "/_next/static/css/a.css"];
+  sw.release(second);
+  const before = sw.fetched.length;
+  await sw.messageDone({ type: "clear-data", paths: ["/dashboard"], detail: [] }); // a forced warm, past the cool-down
+  const asked = sw.fetched.slice(before).map((f) => f.path);
+  assert.ok(!asked.includes("/_next/static/css/a.css"), "kept files are not fetched again");
+  // The last release's files stay: a screen kept under it still opens offline.
+  assert.deepEqual(await sw.code(), [...new Set([...first, ...second])].sort());
+
+  // A third release: the first one's files go, the second's stay.
+  const third = ["/_next/static/chunks/5221-cccc.js", "/_next/static/css/a.css"];
+  sw.release(third);
+  await sw.messageDone({ type: "clear-data", paths: ["/dashboard"], detail: [] });
+  assert.deepEqual(await sw.code(), [...new Set([...second, ...third])].sort());
+});
+
+test("the list of code is only ever this site's build files", async () => {
+  const sw = loadWorker({ "/dashboard": "<!DOCTYPE html><html>page</html>" });
+  // The list is the server's; still, nothing outside the build folder is fetched from it.
+  sw.release(["/_next/static/chunks/ok.js", "/api/secret", "/_next/static/../../etc"]);
+  await sw.messageDone({ type: "warm", paths: ["/dashboard"], detail: [] });
+  assert.deepEqual(await sw.code(), ["/_next/static/chunks/ok.js"]);
+  assert.ok(!sw.fetched.some((f) => f.path === "/api/secret"));
 });

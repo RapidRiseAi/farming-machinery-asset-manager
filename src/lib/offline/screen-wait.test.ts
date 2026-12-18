@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fetchScreen, isRouterRequest, ScreenWaitError, SCREEN_WAIT_MS } from "./screen-wait";
+import { fetchSave, fetchScreen, isRouterRequest, SaveWaitError, ScreenWaitError, SCREEN_WAIT_MS } from "./screen-wait";
 import { isKeptCopy, KEPT_MARK, mayReloadKeptCopy } from "./kept-copy";
 import { isConnectionFailure } from "../single-flight";
 
@@ -87,4 +87,52 @@ test("a kept copy reloads by itself once a minute at most, and never over what i
   assert.equal(mayReloadKeptCopy(fakeDoc({ kept: true }), store, 1_000_000), true);
   assert.equal(mayReloadKeptCopy(fakeDoc({ kept: true }), store, 1_030_000), false, "a slow server cannot set off a loop");
   assert.equal(mayReloadKeptCopy(fakeDoc({ kept: true }), store, 1_061_000), true);
+});
+
+test("a save with no answer gives up only once FLEETWISE cannot be reached, and fails like a lost connection", async () => {
+  let asked = 0;
+  await assert.rejects(
+    fetchSave(silent, "/machines/x", { method: "POST" }, { checkMs: 20, reachable: async () => (asked++, false) }),
+    (failure: unknown) => {
+      assert.ok(failure instanceof SaveWaitError);
+      // forms.ts keeps a save on the phone only for a TypeError, and the reporters read it as the connection.
+      assert.ok(failure instanceof TypeError);
+      assert.equal(isConnectionFailure(failure), true);
+      return true;
+    },
+  );
+  assert.equal(asked, 1);
+});
+
+test("a slow save is left to finish while FLEETWISE can be reached (a photo going up, a document being read)", async () => {
+  let asked = 0;
+  let answer!: (res: Response) => void;
+  const slow: typeof fetch = () => new Promise((resolve) => (answer = resolve));
+  const pending = fetchSave(slow, "/machines/x", { method: "POST" }, { checkMs: 15, reachable: async () => (asked++, true) });
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  assert.ok(asked >= 2, "looked again every check");
+  const res = new Response("0:{}");
+  answer(res);
+  assert.equal(await pending, res);
+  const after = asked;
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(asked, after, "nothing is looked for once the answer is in");
+});
+
+test("a save answered in time never looks for the server, and the page's own cancel is not taken for no signal", async () => {
+  let asked = 0;
+  const res = new Response("0:{}");
+  assert.equal(await fetchSave(async () => res, "/x", { method: "POST" }, { checkMs: 20, reachable: async () => (asked++, false) }), res);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(asked, 0);
+  const page = new AbortController();
+  const pending = fetchSave(silent, "/x", { method: "POST", signal: page.signal }, { checkMs: 5_000, reachable: async () => false });
+  page.abort(new DOMException("left the page", "AbortError"));
+  await assert.rejects(pending, (failure: unknown) => !(failure instanceof SaveWaitError));
+});
+
+test("every save that may be kept goes through the limit; one that must happen live waits as before", () => {
+  const wrapper = readFileSync(join(process.cwd(), "src", "lib", "offline", "forms.ts"), "utf8");
+  assert.ok(/live \? await original\(input, init\) : await fetchSave\(original, input, init, \{ reachable: \(\) => canReachServer\(\) \}\)/.test(wrapper));
+  assert.ok(/if \(live \|\| !body\) throw failure;/.test(wrapper), "a live save is never kept");
 });

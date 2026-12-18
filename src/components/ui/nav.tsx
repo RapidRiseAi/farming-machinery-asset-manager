@@ -81,6 +81,14 @@ function useIsActive(item: NavItemData) {
  * Active-aware nav link (reads `usePathname`). `variant` switches between the
  * desktop sidebar row and the mobile bottom-tab layout.
  */
+/*
+ * The menu does not fetch its screens ahead (18 Dec 2026). Next.js fetches every link it can see, and each is a
+ * server render: opening "More" fetched all ~30 menu screens at once (the founder's phone, 09:00:21 to 09:00:26),
+ * the desktop sidebar the same on every page, over the connection the person's own tap needs. A menu screen is
+ * fetched when it is tapped. The bottom tabs (the five most-used screens) still fetch ahead.
+ */
+const MENU_PREFETCH = false;
+
 export function NavLink({
   item,
   variant,
@@ -117,6 +125,8 @@ export function NavLink({
   return (
     <Link
       href={item.href}
+      // The whole menu at once is ~30 screens fetched ahead on every page (see MENU_PREFETCH).
+      prefetch={MENU_PREFETCH}
       aria-current={active ? "page" : undefined}
       className={cn(
         "focus-ring relative flex min-h-[48px] items-center gap-3 rounded-lg px-2.5 sm:min-h-[38px] text-sm transition-colors",
@@ -231,6 +241,7 @@ export function MoreMenu({
                   <Link
                     key={item.href}
                     href={item.href}
+                    prefetch={MENU_PREFETCH}
                     aria-current={isActive ? "page" : undefined}
                     className={cn(
                       "focus-ring flex min-h-[52px] items-center gap-3 rounded-lg px-3 text-base font-medium",
