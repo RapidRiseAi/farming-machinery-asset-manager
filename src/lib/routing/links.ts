@@ -30,3 +30,14 @@ export function wazeLink(stop: Stop | null | undefined): string | null {
   if (!stop) return null;
   return `https://waze.com/ul?ll=${encodeURIComponent(at(stop))}&navigate=yes`;
 }
+
+/**
+ * Google Maps directions from wherever the phone is to a place named in words (a trip's
+ * destination with no planned route): Google finds the place and the road.
+ */
+export function googleMapsToPlace(destination: string | null | undefined): string | null {
+  const place = (destination ?? "").trim().slice(0, 200);
+  if (!place) return null;
+  const params = new URLSearchParams({ api: "1", destination: place, travelmode: "driving" });
+  return `https://www.google.com/maps/dir/?${params.toString()}`;
+}

@@ -1,4 +1,5 @@
 import { usableBy } from "@/lib/checklists";
+import { DriveHub } from "@/components/driving/drive-hub";
 import Link from "next/link";
 import { Photo } from "@/components/ui/photo";
 import { redirect } from "next/navigation";
@@ -215,8 +216,12 @@ export default async function DriverHomePage({
         locale={locale}
       />
 
+      {/* The drive you are on or the trip waiting for you, with Start and Directions (26 Dec 2026). */}
       {activityOn ? (
-        <Link href="/driver/activity" className={buttonVariants({variant:"primary",size:"lg",fullWidth:true})}>{t("driving.title",locale)}</Link>
+        <>
+          <DriveHub profile={profile} farmId={farmId ?? null} back="/driver" />
+          <Link href="/driver/activity" className="-mt-2 text-sm font-medium text-brand-ink underline">{t("driveHub.history", locale)}</Link>
+        </>
       ) : null}
       {machines.length > 0 ? (
         <section id="assigned-machines" aria-labelledby="driver-machines" className="scroll-mt-24">

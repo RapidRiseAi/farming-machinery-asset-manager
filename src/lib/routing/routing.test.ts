@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { kmCheck, lineKm, offRoute, thinLine, type LngLat } from "./geometry";
-import { googleMapsLink, wazeLink } from "./links";
+import { googleMapsLink, googleMapsToPlace, wazeLink } from "./links";
 import {
   attributionFor,
   parsePlaces,
@@ -159,4 +159,16 @@ test("a driver's navigation links carry every stop in order", () => {
   assert.equal(googleMapsLink([{ lat: 1, lng: 1 }]), null);
   assert.equal(wazeLink({ lat: -26.2, lng: 28.05 }), "https://waze.com/ul?ll=-26.200000%2C28.050000&navigate=yes");
   assert.equal(wazeLink(null), null);
+});
+
+test("directions to a place named in words start from wherever the phone is", () => {
+  const link = googleMapsToPlace("  Malmesbury, Western Cape ");
+  assert.ok(link);
+  const url = new URL(link);
+  assert.equal(url.origin + url.pathname, "https://www.google.com/maps/dir/");
+  assert.equal(url.searchParams.get("destination"), "Malmesbury, Western Cape");
+  assert.equal(url.searchParams.get("origin"), null, "no origin: Google starts from the phone");
+  assert.equal(url.searchParams.get("travelmode"), "driving");
+  assert.equal(googleMapsToPlace(""), null);
+  assert.equal(googleMapsToPlace(null), null);
 });
