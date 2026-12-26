@@ -20,6 +20,7 @@ permissions.
 | Voice notes and spoken commands | The microphone works inside the app (`RECORD_AUDIO`), asked the first time it is used. | manifest |
 | Push notifications | Not available in the app. Web push does not reach a WebView, and native push needs a Firebase project, which does not exist. The notification setting says so in the app; email and the in-app bell still work. | `src/components/push/push-toggle.tsx` |
 | Back button, rotation | Capacitor's defaults: back goes back in the app's history, and rotation keeps the page. | |
+| Permissions (app 1.4.0, 26 Dec 2026) | On the first start after signing in, one screen asks for notifications, location and the microphone at once ("Allow all", or "Choose later" to be asked when a feature needs one, as before). Your account, Phone permissions shows each one's state; "Allow" asks Android while it still asks, and "Turn off/on in phone settings" opens this app's page in the phone's settings (Android never lets an app switch a permission off itself). The camera needs none. The plugin is `FleetwisePermissions`; an older app (1.3.0) is asked through the WebView and the push plugin instead and cannot open the settings page. | `PermissionsPlugin.java`, `src/lib/native/permissions.ts`, `PermissionsIntro`, `PhonePermissions` |
 
 ## Decisions and trade-offs
 

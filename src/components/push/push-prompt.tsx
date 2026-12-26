@@ -11,7 +11,8 @@ import {
   enableNativePush, enableWebPush, nativePushState, nativePushSupport, refreshNativePush, webPushSupported,
 } from "@/lib/push/device";
 
-const DISMISS_KEY = "fleetwise:push-prompt-later";
+export const PUSH_PROMPT_LATER_KEY = "fleetwise:push-prompt-later";
+const DISMISS_KEY = PUSH_PROMPT_LATER_KEY;
 const DISMISS_DAYS = 30;
 
 /**
