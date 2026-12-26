@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { errorCode } from "@/lib/action-errors";
 import { farmAllows, requireFarmRole, requireProfile, requireRole, requireUsableFarm } from "@/lib/auth";
 import { runOnce } from "@/lib/request-claim";
+import { tripBack } from "@/lib/trip-back";
 import { recordMeterReading } from "@/lib/domain/fleet-commands";
 import { todayLocal } from "@/lib/format";
 import { isUuid } from "@/lib/ids";
@@ -89,7 +90,7 @@ export async function startTrip(formData: FormData) {
   const { error } = await supabase.rpc("trip_start", { p_trip: id, p_reading: number(formData, "reading") });
   if (error) redirect(`/trips/${id}?error=${errorCode(error, "app/trips/actions:startTrip", "trip-failed")}`);
   revalidatePath(`/trips/${id}`);
-  redirect(`/trips/${id}`);
+  redirect(tripBack(formData, id));
 }
 
 export async function finishTrip(formData: FormData) {
@@ -122,7 +123,7 @@ export async function finishTrip(formData: FormData) {
     }
   }
   revalidatePath(`/trips/${id}`);
-  redirect(`/trips/${id}`);
+  redirect(tripBack(formData, id));
 }
 
 export async function addTripJob(formData: FormData) {

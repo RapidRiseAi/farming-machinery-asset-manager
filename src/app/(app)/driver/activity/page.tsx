@@ -18,6 +18,7 @@ import { saveManualActivity } from "./actions";
 import { ManualDriveForm } from "@/components/manual-drive-form";
 import { drivingDistance, type ManualDriveContext } from "@/lib/manual-driving";
 import { isUuid } from "@/lib/ids";
+import { DriveHub } from "@/components/driving/drive-hub";
 
 /**
  * Drives (3 Dec 2026, rebuilt from the founder's "the driver or route page feels cluttered"):
@@ -158,6 +159,8 @@ export default async function ActivityPage({
         lead={<>{t("driving.lead", locale)} {t("driving.timezone", locale)}</>}
         actions={form("start")}
       />
+      {/* Your own driving first, the same card as on the map and your home (26 Dec 2026). */}
+      {!sp.driver && !sp.machine ? <DriveHub profile={profile} farmId={farm} back="/driver/activity" quiet={manage} /> : null}
       {sp.driver ? <p className="font-semibold">{t("driving.driver", locale)}: {name(drivers, sp.driver)}</p> : null}
       {sp.error ? <p role="alert" className="rounded-xl border border-status-overdue p-4">{t("driving.error", locale)}</p> : null}
       {sp.saved ? <p role="status" className="text-sm text-ink-muted">{t("driving.saved", locale)}</p> : null}
