@@ -22,6 +22,7 @@ import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { UrgencyStatus, FaultStatus, JobStatus } from "@/components/ui/status";
 import { NewJobCard } from "@/app/(app)/jobcards/new-job-card";
+import { AddFaultPhoto } from "@/components/faults/add-fault-photo";
 import { resolveFault, reopenFault, acknowledgeFault, startFault, assignFault } from "../actions";
 
 const SAVED: Record<string, string> = {
@@ -220,6 +221,20 @@ export default async function FaultDetail({ params, searchParams }: {
           ) : (
             <p className="text-sm text-sand-500">{missingMedia > 0 ? t("faultView.photoUnavailable", locale) : t("faultView.noPhoto", locale)}</p>
           )}
+          {/* A photo can follow the report (one the phone could not send, or a better one). */}
+          {!resolved && profile.role !== "workshop" ? (
+            <DialogForm
+              trigger={t("faultView.addPhoto", locale)}
+              triggerVariant="secondary"
+              triggerSize="sm"
+              title={t("faultView.addPhoto", locale)}
+              description={t("faultView.addPhotoHint", locale)}
+              closeLabel={t("ui.close", locale)}
+              size="md"
+            >
+              <AddFaultPhoto locale={locale} faultId={fault.id} farmId={fault.farm_id} />
+            </DialogForm>
+          ) : null}
           {voices.map((v) => (
             <figure key={v.id} className="rounded-xl border border-sand-200 bg-sand-50 p-2.5">
               <figcaption className="mb-1.5 text-xs font-medium text-sand-600">

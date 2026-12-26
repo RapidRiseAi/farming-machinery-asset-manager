@@ -90,23 +90,42 @@ export function imageDimensions(head: Uint8Array, mime: string): { width: number
   return null;
 }
 
-function jpegDimensions(b: Uint8Array): { width: number; height: number } | null {
-  let at = 2;
-  while (at + 9 < b.length) {
-    if (b[at] !== 0xff) return null;
-    const marker = b[at + 1];
+/**
+ * Walks a JPEG's segments to its frame header. `b` holds the file's bytes from file offset
+ * `base`; the walk starts at file offset `from`. "more" means the bytes ran out while every
+ * segment so far was well formed: the frame header lies further into the file.
+ *
+ * A phone's original photo can carry megabytes in front of the picture (a portrait shot's
+ * depth map and a second copy of the image in extended XMP segments). Only the first 256 kB
+ * were read, so a whole, valid 2.9 MB photo kept at full size was refused as damaged (25 Dec
+ * 2026); the reduced copy strips those segments, which is why only "keep the original" failed.
+ */
+export type JpegScan = { state: "size"; width: number; height: number } | { state: "more"; at: number } | { state: "bad" };
+
+export function scanJpeg(b: Uint8Array, base: number, from: number): JpegScan {
+  let at = from;
+  for (;;) {
+    const i = at - base;
+    if (i < 0) return { state: "bad" };
+    if (i + 9 >= b.length) return { state: "more", at };
+    if (b[i] !== 0xff) return { state: "bad" };
+    const marker = b[i + 1];
     if (marker === 0xff) { at += 1; continue; }
     if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) { at += 2; continue; }
-    if (marker === 0xd9 || marker === 0xda) return null; // end, or scan data before any frame header
-    const length = u16be(b, at + 2);
-    if (length < 2) return null;
+    if (marker === 0xd9 || marker === 0xda) return { state: "bad" }; // end, or scan data before any frame header
+    const length = u16be(b, i + 2);
+    if (length < 2) return { state: "bad" };
     // Start-of-frame markers C0 to CF, except DHT (C4), JPG (C8) and DAC (CC).
     if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
-      return { height: u16be(b, at + 5), width: u16be(b, at + 7) };
+      return { state: "size", height: u16be(b, i + 5), width: u16be(b, i + 7) };
     }
     at += 2 + length;
   }
-  return null;
+}
+
+function jpegDimensions(b: Uint8Array): { width: number; height: number } | null {
+  const scan = scanJpeg(b, 0, 2);
+  return scan.state === "size" ? { width: scan.width, height: scan.height } : null;
 }
 
 // == PDF ======================================================================
@@ -326,6 +345,15 @@ function mp4Facts(head: Uint8Array, tail: Uint8Array): AudioFacts {
 
 // == The whole judgement ======================================================
 
+/** A picture's verdict from its size: readable, and not too many pixels to show. */
+export function imageVerdict(size: { width: number; height: number } | null, mime: StoredMime, bytes: number): Inspection {
+  if (!size || size.width <= 0 || size.height <= 0) return { ok: false, reason: "malformed" };
+  if (size.width > IMAGE_MAX_EDGE || size.height > IMAGE_MAX_EDGE || size.width * size.height > IMAGE_MAX_PIXELS) {
+    return { ok: false, reason: "too_many_pixels" };
+  }
+  return { ok: true, mime, bytes, durationMs: null, width: size.width, height: size.height };
+}
+
 /**
  * Judge a stored object of `bytes` bytes, given its first and last bytes, against the class
  * the upload was reserved for. `declared` is what the browser said; the answer's `mime` is
@@ -338,14 +366,7 @@ export function inspect(head: Uint8Array, tail: Uint8Array, bytes: number, media
   const container = sniffContainer(head);
   if (!container || !(spec.mimes as readonly string[]).includes(container)) return { ok: false, reason: "wrong_type" };
 
-  if (container.startsWith("image/")) {
-    const size = imageDimensions(head, container);
-    if (!size || size.width <= 0 || size.height <= 0) return { ok: false, reason: "malformed" };
-    if (size.width > IMAGE_MAX_EDGE || size.height > IMAGE_MAX_EDGE || size.width * size.height > IMAGE_MAX_PIXELS) {
-      return { ok: false, reason: "too_many_pixels" };
-    }
-    return { ok: true, mime: container, bytes, durationMs: null, width: size.width, height: size.height };
-  }
+  if (container.startsWith("image/")) return imageVerdict(imageDimensions(head, container), container, bytes);
   if (container === "application/pdf") {
     return pdfLooksWhole(head, tail)
       ? { ok: true, mime: container, bytes, durationMs: null, width: null, height: null }

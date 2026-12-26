@@ -3,11 +3,11 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getServiceRoleKey, getSupabaseEnv } from "@/lib/env";
 import {
-  MEDIA_CLASSES, RESUMABLE_CHUNK_BYTES, RESUMABLE_THRESHOLD_BYTES, SNIFF_HEAD_BYTES, SNIFF_TAIL_BYTES,
+  MEDIA_CLASSES, RESUMABLE_CHUNK_BYTES, RESUMABLE_THRESHOLD_BYTES, SNIFF_HEAD_BYTES, SNIFF_JPEG_WINDOW_BYTES, SNIFF_TAIL_BYTES,
   STORAGE_GLOBAL_LIMIT_NEEDED_BYTES, type MediaClass,
 } from "@/lib/limits";
 import { captureError } from "@/lib/observability";
-import { inspect } from "./sniff";
+import { imageVerdict, inspect, scanJpeg, sniffContainer } from "./sniff";
 import {
   extensionFor, isTargetKind, isUuid, LABEL_PATTERN, type BeginAnswer, type TargetKind, type UploadCode,
 } from "./protocol";
@@ -228,7 +228,18 @@ export async function verifyUpload(
     }
   }
 
-  const judged = inspect(head.bytes, tail, head.total, intent.media_class);
+  let judged = inspect(head.bytes, tail, head.total, intent.media_class);
+  // A JPEG whose frame header lies past the first window (a phone's original, 25 Dec 2026):
+  // walk on into the file before calling it damaged.
+  if (!judged.ok && judged.reason === "malformed" && head.total > head.bytes.length
+      && sniffContainer(head.bytes) === "image/jpeg") {
+    try {
+      judged = imageVerdict(await jpegSizeFurther(reader, intent.bucket, intent.object_path, head), "image/jpeg", head.total);
+    } catch (failure) {
+      captureError(failure, { where: "upload:verify-jpeg" });
+      return refuse("upload-unavailable", 503);
+    }
+  }
   if (!judged.ok) {
     await failUpload(svc, intent, judged.reason);
     return refusalFromFailure(judged.reason);
@@ -272,6 +283,24 @@ export async function commitUpload(
   }
   const answer = (data ?? {}) as { record_id?: string | null };
   return { state: "finalised", recordId: answer.record_id ?? null };
+}
+
+/** How far past the first window a JPEG's frame header is looked for: 1 MB at a time, past the
+ *  largest photo accepted (20 MB). Each read starts at the next segment, so the long metadata
+ *  of a phone's original costs two or three reads. */
+const JPEG_MAX_READS = 24;
+
+export async function jpegSizeFurther(
+  reader: ObjectReader, bucket: string, path: string, head: { bytes: Uint8Array; total: number },
+): Promise<{ width: number; height: number } | null> {
+  let scan = scanJpeg(head.bytes, 0, 2);
+  for (let reads = 0; scan.state === "more" && scan.at < head.total && reads < JPEG_MAX_READS; reads += 1) {
+    const start = scan.at;
+    const read = await reader.read(bucket, path, start, Math.min(head.total, start + SNIFF_JPEG_WINDOW_BYTES) - 1);
+    if (!read || read.bytes.length === 0) return null;
+    scan = scanJpeg(read.bytes, start, start);
+  }
+  return scan.state === "size" ? { width: scan.width, height: scan.height } : null;
 }
 
 /** Reads Storage with the service key, by HTTP range, so a 50 MB file is never held whole. */
