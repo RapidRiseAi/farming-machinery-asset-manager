@@ -6,14 +6,30 @@ import type { GeoJSONSource, Map as MapLibreMap, Marker } from "maplibre-gl";
 
 import { buttonVariants } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { RequestIdInput } from "@/components/ui/request-id-input";
+import {
+  ArrowUpIcon, ChevronDownIcon, CloseIcon, PinIcon, PlusIcon, SearchIcon, SwapIcon,
+} from "@/components/ui/icons";
+import { cn } from "@/components/ui/cn";
 import { boundsOf } from "@/lib/map-data";
+import { googleMapsLink, wazeLink } from "@/lib/routing/links";
 import { HOME, MAP_STYLE, loadMapLibre, themeColour } from "./map-style";
 
 /**
- * Planning a trip's route the way a navigation app does: find a place or drop a pin, add stops
- * between, drag a pin to move it, and choose one of the routes offered. Routes come from the
- * server (/api/routing/routes), which holds the route service's key; nothing is saved until
- * the manager presses save, and the server then asks for the routes again and keeps the one
+ * Planning a route the way a navigation app does (rebuilt 26 Dec 2026, the founder: "I kept
+ * struggling to find things like the route planner; I want that entire workflow rebuilt with a very
+ * easy and familiar feel"). It reads like Google Maps' directions: "From" (your location, when the
+ * phone allows it) and "Where to?" at the top with swap and add stop, recent places under an empty
+ * box, the map, then the routes offered (fastest and shortest named) and Start, which hands the
+ * route to Google Maps or Waze. A trip's planner saves the chosen route to the trip; the planner on
+ * its own (/routes) can save it as a new trip.
+ *
+ * Routes come from the server (/api/routing/routes), which holds the route service's key; nothing is
+ * saved until the person saves, and the server then asks for the routes again and keeps the one
  * chosen.
  *
  * What a box says and where its pin is must agree when the plan is saved:
@@ -76,14 +92,66 @@ export type PlannerLabels = {
   minutes: string;
   attribution: string;
   errors: Record<string, string>;
+  /** The familiar words (26 Dec 2026). */
+  fromPlaceholder: string;
+  toPlaceholder: string;
+  stopPlaceholder: string;
+  myLocation: string;
+  useMyLocation: string;
+  locating: string;
+  locationDenied: string;
+  swap: string;
+  clear: string;
+  chooseOnMap: string;
+  tapMapFor: string;
+  recent: string;
+  fastest: string;
+  shortest: string;
+  startGoogle: string;
+  startWaze: string;
+  startHint: string;
+  saveAsTrip: string;
+  saveAsTripHint: string;
+  vehicle: string;
+  driver: string;
+  noDriver: string;
+  plannedStart: string;
+  saveTrip: string;
 };
 
 export type PlannerStop = { lat: number; lng: number; label: string };
+
+/** Saving a plan made on its own as a new trip (owners and managers, where trips are on the plan). */
+export type SaveAsTrip = {
+  action: (formData: FormData) => void | Promise<void>;
+  vehicles: { id: string; name: string }[];
+  drivers: { id: string; name: string }[];
+};
 
 let counter = 0;
 const newKey = () => `p${(counter += 1)}`;
 const placed = (p: Point): p is Point & { lat: number; lng: number } => p.lat != null && p.lng != null;
 const letter = (i: number) => String.fromCharCode(65 + (i % 26));
+
+/** Places chosen before, on this phone: the first thing under an empty box, as in a navigation app. */
+const RECENT_KEY = "fleetwise:recent-places";
+const RECENT_MAX = 6;
+function readRecent(): Place[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]") as unknown;
+    if (!Array.isArray(raw)) return [];
+    return raw.filter((p): p is Place =>
+      !!p && typeof p.label === "string" && Number.isFinite(p.lat) && Number.isFinite(p.lng)).slice(0, RECENT_MAX);
+  } catch {
+    return [];
+  }
+}
+function remember(p: Place) {
+  try {
+    const list = [p, ...readRecent().filter((r) => r.label !== p.label)].slice(0, RECENT_MAX);
+    localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+  } catch { /* nothing to keep */ }
+}
 
 function without<T>(record: Record<string, T>, key: string): Record<string, T> {
   if (!(key in record)) return record;
@@ -104,8 +172,11 @@ function withoutKey(set: ReadonlySet<string>, key: string): ReadonlySet<string> 
 const GREEN = "#00572C";
 const GOLD = "#936505";
 
+const iconButton =
+  "focus-ring inline-flex size-11 shrink-0 items-center justify-center rounded-full text-lg text-sand-700 hover:bg-sand-100 disabled:opacity-40";
+
 export function RoutePlanner({
-  tripId,
+  tripId = null,
   initialStops,
   origin,
   destination,
@@ -113,9 +184,11 @@ export function RoutePlanner({
   labels,
   numberLocale,
   saveAction,
+  saveAsTrip,
   cancelHref,
 }: {
-  tripId: string;
+  /** The trip being planned; null for the planner on its own (/routes). */
+  tripId?: string | null;
   initialStops: PlannerStop[];
   origin: string;
   destination: string;
@@ -123,8 +196,11 @@ export function RoutePlanner({
   savedDistanceM: number | null;
   labels: PlannerLabels;
   numberLocale: string;
-  saveAction: (formData: FormData) => void | Promise<void>;
-  cancelHref: string;
+  /** A trip's planner: keeps the chosen route on the trip. */
+  saveAction?: (formData: FormData) => void | Promise<void>;
+  /** The planner on its own: saves the plan as a new trip. */
+  saveAsTrip?: SaveAsTrip | null;
+  cancelHref?: string;
 }) {
   const [points, setPoints] = useState<Point[]>(() =>
     initialStops.length >= 2
@@ -135,6 +211,8 @@ export function RoutePlanner({
         ],
   );
   const [active, setActive] = useState<string | null>(null);
+  const [focused, setFocused] = useState<string | null>(null);
+  const [recent, setRecent] = useState<Place[]>([]);
   const [options, setOptions] = useState<Option[]>([]);
   const [chosen, setChosen] = useState(0);
   const matchSaved = useRef(savedDistanceM);
@@ -146,6 +224,8 @@ export function RoutePlanner({
   /** Boxes the opening lookup has still to reach. */
   const [queued, setQueued] = useState<ReadonlySet<string>>(() => new Set());
   const [ready, setReady] = useState(false);
+  const [locating, setLocating] = useState(false);
+  const [locationProblem, setLocationProblem] = useState<string | null>(null);
 
   const mapRef = useRef<MapLibreMap | null>(null);
   const markers = useRef(new Map<string, Marker>());
@@ -160,11 +240,15 @@ export function RoutePlanner({
   /** Boxes the person has acted on: the opening lookup leaves them alone. */
   const touched = useRef(new Set<string>());
 
+  const tripQuery = tripId ? `trip=${encodeURIComponent(tripId)}&` : "";
   const ends = points.length >= 2 && placed(points[0]) && placed(points[points.length - 1]);
   const route = useMemo(() => (ends ? points.filter(placed).map((p) => ({ lat: p.lat, lng: p.lng })) : []), [points, ends]);
   const routeKey = JSON.stringify(route);
 
   const roleOf = (i: number) => (i === 0 ? labels.start : i === points.length - 1 ? labels.end : labels.stop.replace("{n}", String(i)));
+  const placeholderOf = (i: number) => (i === 0 ? labels.fromPlaceholder : i === points.length - 1 ? labels.toPlaceholder : labels.stopPlaceholder);
+
+  useEffect(() => setRecent(readRecent()), []);
 
   // == Who changed a box last ==================================================
   const change = (key: string): number => {
@@ -184,7 +268,7 @@ export function RoutePlanner({
 
   // == Naming a pin ============================================================
   const nameIt = async (key: string, at: number, lat: number, lng: number) => {
-    const response = await fetch(`/api/routing/search?trip=${encodeURIComponent(tripId)}&lat=${lat}&lng=${lng}`).catch(() => null);
+    const response = await fetch(`/api/routing/search?${tripQuery}lat=${lat}&lng=${lng}`).catch(() => null);
     const json = response?.ok ? ((await response.json().catch(() => null)) as { label?: string | null } | null) : null;
     const label = json?.label;
     // A name for where the pin was before it moved again is not its name.
@@ -312,7 +396,7 @@ export function RoutePlanner({
       const response = await fetch("/api/routing/routes", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ trip_id: tripId, points: route }),
+        body: JSON.stringify(tripId ? { trip_id: tripId, points: route } : { points: route }),
         signal: controller.signal,
       }).catch(() => null);
       if (controller.signal.aborted) return;
@@ -377,10 +461,15 @@ export function RoutePlanner({
   }, [options, ready]);
 
   // == Searching ===============================================================
-  const put = (key: string, p: Place) =>
+  const put = (key: string, p: Place) => {
     setPoints((list) =>
       list.map((x) => (x.key === key ? { ...x, lat: p.lat, lng: p.lng, label: p.label, auto: false, edited: false } : x)),
     );
+    if (p.label !== labels.myLocation) {
+      remember(p);
+      setRecent(readRecent());
+    }
+  };
 
   /** A place search's refusal in its own words: never the route allowance's. */
   const searchProblem = (code: string | undefined): string =>
@@ -405,7 +494,7 @@ export function RoutePlanner({
       return;
     }
     setSearching((s) => ({ ...s, [key]: at }));
-    const response = await fetch(`/api/routing/search?trip=${encodeURIComponent(tripId)}&q=${encodeURIComponent(query)}`, {
+    const response = await fetch(`/api/routing/search?${tripQuery}q=${encodeURIComponent(query)}`, {
       signal: opening?.signal,
     }).catch(() => null);
     const json = (await response?.json().catch(() => null)) as { places?: Place[]; error?: string } | null;
@@ -434,6 +523,7 @@ export function RoutePlanner({
     takeOver(key);
     put(key, p);
     setActive(null);
+    setFocused(null);
   };
 
   /** The pin stays where it is, under the name typed over it. */
@@ -442,6 +532,45 @@ export function RoutePlanner({
     setPoints((list) => list.map((x) => (x.key === key ? { ...x, auto: false, edited: false } : x)));
     setActive((a) => (a === key ? null : a));
   };
+
+  // == Your location ===========================================================
+  /** The start box to where the phone is, as a navigation app starts. Quiet: no message on failure. */
+  const fromHere = (quiet = false) => {
+    if (!("geolocation" in navigator)) {
+      if (!quiet) setLocationProblem(labels.locationDenied);
+      return;
+    }
+    const key = pointsRef.current[0]?.key;
+    if (!key) return;
+    setLocating(true);
+    setLocationProblem(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocating(false);
+        // The person put something in the start box meanwhile: theirs stands.
+        const start = pointsRef.current[0];
+        if (!start || start.key !== key || (quiet && (placed(start) || start.label.trim() !== ""))) return;
+        takeOver(key);
+        put(key, { label: labels.myLocation, lat: pos.coords.latitude, lng: pos.coords.longitude });
+      },
+      () => {
+        setLocating(false);
+        if (!quiet) setLocationProblem(labels.locationDenied);
+      },
+      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 60_000 },
+    );
+  };
+
+  // A new plan starts from where the phone is, when the phone already allows it (nothing is asked).
+  useEffect(() => {
+    if (tripId || initialStops.length >= 2 || origin.trim() !== "") return;
+    const permissions = (navigator as Navigator & { permissions?: Permissions }).permissions;
+    void permissions?.query({ name: "geolocation" as PermissionName })
+      .then((state) => { if (state.state === "granted") fromHere(true); })
+      .catch(() => undefined);
+    // Once, as the planner opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // A trip that names its places but has no pins yet: the names are looked up as the planner
   // opens, as if Search had been pressed, one box after the other (the place search takes one
@@ -480,6 +609,9 @@ export function RoutePlanner({
       return copy;
     });
 
+  /** From and Where to change places, stops reversed with them, as in a navigation app. */
+  const swap = () => setPoints((list) => [...list].reverse());
+
   const addStop = () => {
     const key = newKey();
     setPoints((list) => [
@@ -494,6 +626,17 @@ export function RoutePlanner({
     takeOver(key);
     setPoints((list) => (list.length > 2 ? list.filter((p) => p.key !== key) : list));
     setActive((a) => (a === key ? null : a));
+  };
+
+  /** Empties a box (a stop between is taken out). */
+  const clear = (key: string, i: number) => {
+    if (i > 0 && i < pointsRef.current.length - 1) {
+      remove(key);
+      return;
+    }
+    takeOver(key);
+    setPoints((list) => list.map((x) => (x.key === key ? { ...x, lat: null, lng: null, label: "", auto: false, edited: false } : x)));
+    setFocused(key);
   };
 
   const km = (m: number) => `${new Intl.NumberFormat(numberLocale, { maximumFractionDigits: m < 10_000 ? 1 : 0 }).format(m / 1000)} km`;
@@ -513,102 +656,177 @@ export function RoutePlanner({
   const anySearch = Object.keys(searching).length > 0 || queued.size > 0;
 
   const savedStops = points.filter(placed).map((p) => ({ lat: p.lat, lng: p.lng, label: p.label.trim() }));
+  const canSave = options.length > 0 && status !== "loading" && !anySearch && !unresolved;
+  const fastest = options.length > 1 ? options.reduce((b, o, i) => (o.duration_s < options[b].duration_s ? i : b), 0) : -1;
+  const shortest = options.length > 1 ? options.reduce((b, o, i) => (o.distance_m < options[b].distance_m ? i : b), 0) : -1;
+  const google = canSave ? googleMapsLink(savedStops) : null;
+  const waze = canSave ? wazeLink(savedStops[savedStops.length - 1]) : null;
+  const activeIndex = points.findIndex((p) => p.key === active);
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(320px,400px)_1fr]">
-      <div className="order-2 flex flex-col gap-3 lg:order-1">
-        <ol className="flex flex-col gap-2">
-          {points.map((p, i) => {
-            const f = found[p.key];
-            return (
-              <li key={p.key} className={`rounded-xl border p-2 ${active === p.key ? "border-brand-ink bg-brand-tint" : "border-sand-200"}`}>
-                <div className="flex items-center gap-2">
-                  <span
-                    aria-hidden="true"
-                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${i === 0 || i === points.length - 1 ? "bg-brand-600" : "bg-gold-600"}`}
-                  >
-                    {letter(i)}
-                  </span>
-                  <label className="sr-only" htmlFor={`rp_${p.key}`}>{roleOf(i)}</label>
-                  <input
-                    id={`rp_${p.key}`}
-                    value={p.label}
-                    placeholder={`${roleOf(i)}: ${labels.searchPlaceholder}`}
-                    maxLength={160}
-                    onChange={(e) => {
-                      const label = e.target.value;
-                      takeOver(p.key);
-                      setPoints((list) => list.map((x) => (x.key === p.key ? { ...x, label, auto: false, edited: true } : x)));
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        if (!busy(p.key)) void search(p.key);
-                      }
-                    }}
-                    className="min-h-11 min-w-0 flex-1 rounded-lg border border-sand-300 bg-surface px-3 text-sm text-ink"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => void search(p.key)}
-                    className={buttonVariants({ variant: "secondary", size: "sm" })}
-                    disabled={busy(p.key)}
-                  >
-                    {labels.search}
-                  </button>
-                </div>
-                <div className="mt-2 flex flex-wrap items-center gap-2 pl-9 text-sm">
-                  <button
-                    type="button"
-                    aria-pressed={active === p.key}
-                    onClick={() => setActive(active === p.key ? null : p.key)}
-                    className="min-h-9 rounded-lg px-2 font-medium text-brand-ink underline"
-                  >
-                    {active === p.key ? labels.pinning : labels.pin}
-                  </button>
-                  <button type="button" onClick={() => move(i, -1)} disabled={i === 0} className="min-h-9 rounded-lg px-2 text-sand-700 disabled:opacity-40" aria-label={`${labels.up}: ${roleOf(i)}`}>↑</button>
-                  <button type="button" onClick={() => move(i, 1)} disabled={i === points.length - 1} className="min-h-9 rounded-lg px-2 text-sand-700 disabled:opacity-40" aria-label={`${labels.down}: ${roleOf(i)}`}>↓</button>
-                  {points.length > 2 ? (
-                    <button type="button" onClick={() => remove(p.key)} className="min-h-9 rounded-lg px-2 text-status-due underline">{labels.remove}</button>
-                  ) : null}
-                </div>
-                {lookingUp(p.key) ? <p role="status" className="mt-2 pl-9 text-sm text-sand-600">{labels.finding}</p> : null}
-                {f?.error ? <p role="alert" className="mt-2 pl-9 text-sm text-status-due">{f.error}</p> : null}
-                {f?.short ? <p role="status" className="mt-2 pl-9 text-sm text-sand-600">{labels.tooShort}</p> : null}
-                {f?.none ? <p role="status" className="mt-2 pl-9 text-sm text-sand-600">{labels.noResults}</p> : null}
-                {placed(p) && p.edited && !lookingUp(p.key) ? (
-                  <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 pl-9 text-sm">
-                    <p className="font-medium text-status-due">{labels.notMoved}</p>
-                    <button type="button" onClick={() => keepPin(p.key)} className="min-h-9 rounded-lg px-2 font-medium text-brand-ink underline">
-                      {labels.keepPin}
-                    </button>
-                  </div>
-                ) : null}
-                {!placed(p) && p.label.trim() !== "" && !lookingUp(p.key) && !f ? (
-                  <p className="mt-2 pl-9 text-sm text-sand-600">{labels.notPlaced}</p>
-                ) : null}
-                {f?.others.length ? (
-                  <div className="mt-2">
-                    <p className="pl-1 text-xs text-sand-600">{labels.otherMatches}</p>
-                    <ul className="mt-1 flex flex-col divide-y divide-sand-100 rounded-lg border border-sand-200">
-                      {f.others.map((other, n) => (
-                        <li key={n}>
-                          <button type="button" onClick={() => choosePlace(p.key, other)} className="w-full p-2 text-left text-sm text-ink hover:bg-sand-50">
-                            {other.label}
+    <div className="grid gap-3 lg:grid-cols-[minmax(340px,420px)_1fr] lg:gap-4">
+      {/* == Where from, where to ============================================= */}
+      <div className="flex flex-col gap-3">
+        <div className="rounded-2xl border border-sand-200 bg-surface p-2 shadow-sm">
+          <div className="flex items-stretch gap-1">
+            <ol className="flex min-w-0 flex-1 flex-col">
+              {points.map((p, i) => {
+                const f = found[p.key];
+                const isEnd = i === 0 || i === points.length - 1;
+                const showRecent = focused === p.key && p.label.trim() === "" && !placed(p) && recent.length > 0;
+                return (
+                  <li key={p.key} className="relative">
+                    {/* The dotted line from one place to the next, as in a navigation app. */}
+                    {i < points.length - 1 ? (
+                      <span aria-hidden className="absolute left-[15px] top-9 h-[calc(100%-1.5rem)] border-l-2 border-dotted border-sand-300" />
+                    ) : null}
+                    <div className="flex items-center gap-1.5 py-1">
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "relative z-[1] flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white",
+                          isEnd ? "bg-brand-600" : "bg-gold-600",
+                        )}
+                      >
+                        {letter(i)}
+                      </span>
+                      <label className="sr-only" htmlFor={`rp_${p.key}`}>{roleOf(i)}</label>
+                      <div className={cn("relative min-w-0 flex-1 rounded-xl", active === p.key && "ring-2 ring-brand-600")}>
+                        <input
+                          id={`rp_${p.key}`}
+                          value={p.label}
+                          placeholder={placeholderOf(i)}
+                          maxLength={160}
+                          enterKeyHint="search"
+                          autoComplete="off"
+                          onFocus={() => setFocused(p.key)}
+                          onBlur={() => setTimeout(() => setFocused((k) => (k === p.key ? null : k)), 200)}
+                          onChange={(e) => {
+                            const label = e.target.value;
+                            takeOver(p.key);
+                            setPoints((list) => list.map((x) => (x.key === p.key ? { ...x, label, auto: false, edited: true } : x)));
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              if (!busy(p.key)) void search(p.key);
+                            }
+                          }}
+                          className="min-h-12 w-full min-w-0 rounded-xl border border-sand-200 bg-sand-50 py-2 pl-3 pr-20 text-base text-ink placeholder:text-sand-500"
+                        />
+                        <span className="absolute inset-y-0 right-1 flex items-center">
+                          {p.label.trim() !== "" && (p.edited || !placed(p)) ? (
+                            <button type="button" onClick={() => void search(p.key)} disabled={busy(p.key)} className="focus-ring inline-flex size-9 items-center justify-center rounded-full text-brand-ink hover:bg-sand-100" aria-label={`${labels.search}: ${roleOf(i)}`}>
+                              <SearchIcon />
+                            </button>
+                          ) : null}
+                          {p.label !== "" || !isEnd ? (
+                            <button type="button" onClick={() => clear(p.key, i)} className="focus-ring inline-flex size-9 items-center justify-center rounded-full text-sand-600 hover:bg-sand-100" aria-label={`${isEnd ? labels.clear : labels.remove}: ${roleOf(i)}`}>
+                              <CloseIcon />
+                            </button>
+                          ) : null}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        aria-pressed={active === p.key}
+                        onClick={() => setActive(active === p.key ? null : p.key)}
+                        className={cn(iconButton, active === p.key && "bg-brand-tint text-brand-ink")}
+                        aria-label={`${labels.chooseOnMap}: ${roleOf(i)}`}
+                        title={labels.chooseOnMap}
+                      >
+                        <PinIcon />
+                      </button>
+                      {!isEnd ? (
+                        <span className="flex flex-col">
+                          <button type="button" onClick={() => move(i, -1)} className="focus-ring inline-flex h-6 w-8 items-center justify-center rounded text-sand-600" aria-label={`${labels.up}: ${roleOf(i)}`}>
+                            <ArrowUpIcon />
                           </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
-              </li>
-            );
-          })}
-        </ol>
-        {points.length < 25 ? (
-          <button type="button" onClick={addStop} className={buttonVariants({ variant: "secondary" })}>{labels.addStop}</button>
-        ) : null}
+                          <button type="button" onClick={() => move(i, 1)} className="focus-ring inline-flex h-6 w-8 items-center justify-center rounded text-sand-600" aria-label={`${labels.down}: ${roleOf(i)}`}>
+                            <ChevronDownIcon />
+                          </button>
+                        </span>
+                      ) : null}
+                    </div>
+                    <div className="pl-10">
+                      {i === 0 && (p.label === "" || (locating && !placed(p))) ? (
+                        <button type="button" onClick={() => fromHere(false)} disabled={locating} className="focus-ring mb-1 inline-flex min-h-9 items-center gap-1.5 rounded-full bg-brand-tint px-3 text-sm font-medium text-brand-ink">
+                          <PinIcon aria-hidden /> {locating ? labels.locating : labels.useMyLocation}
+                        </button>
+                      ) : null}
+                      {i === 0 && locationProblem ? <p role="alert" className="mb-1 text-sm text-status-due">{locationProblem}</p> : null}
+                      {lookingUp(p.key) ? <p role="status" className="mb-1 text-sm text-sand-600">{labels.finding}</p> : null}
+                      {f?.error ? <p role="alert" className="mb-1 text-sm text-status-due">{f.error}</p> : null}
+                      {f?.short ? <p role="status" className="mb-1 text-sm text-sand-600">{labels.tooShort}</p> : null}
+                      {f?.none ? <p role="status" className="mb-1 text-sm text-sand-600">{labels.noResults}</p> : null}
+                      {placed(p) && p.edited && !lookingUp(p.key) ? (
+                        <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                          <p className="font-medium text-status-due">{labels.notMoved}</p>
+                          <button type="button" onClick={() => keepPin(p.key)} className="min-h-9 rounded-lg px-2 font-medium text-brand-ink underline">
+                            {labels.keepPin}
+                          </button>
+                        </div>
+                      ) : null}
+                      {!placed(p) && p.label.trim() !== "" && !lookingUp(p.key) && !f ? (
+                        <p className="mb-1 text-sm text-sand-600">{labels.notPlaced}</p>
+                      ) : null}
+                      {showRecent ? (
+                        <div className="mb-1">
+                          <p className="px-1 text-xs font-medium uppercase tracking-wide text-sand-500">{labels.recent}</p>
+                          <ul className="mt-1 flex flex-col divide-y divide-sand-100 rounded-xl border border-sand-200 bg-surface">
+                            {recent.map((r, n) => (
+                              <li key={n}>
+                                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => choosePlace(p.key, r)} className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-sm text-ink hover:bg-sand-50">
+                                  <span aria-hidden className="text-sand-500"><PinIcon /></span>
+                                  <span className="min-w-0 truncate">{r.label}</span>
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ) : null}
+                      {f?.others.length ? (
+                        <div className="mb-1">
+                          <p className="px-1 text-xs text-sand-600">{labels.otherMatches}</p>
+                          <ul className="mt-1 flex flex-col divide-y divide-sand-100 rounded-xl border border-sand-200 bg-surface">
+                            {f.others.map((other, n) => (
+                              <li key={n}>
+                                <button type="button" onClick={() => choosePlace(p.key, other)} className="min-h-11 w-full px-3 py-2 text-left text-sm text-ink hover:bg-sand-50">
+                                  {other.label}
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ) : null}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+            <button type="button" onClick={swap} className={cn(iconButton, "self-center")} aria-label={labels.swap} title={labels.swap}>
+              <SwapIcon />
+            </button>
+          </div>
+          {points.length < 25 ? (
+            <button type="button" onClick={addStop} className="focus-ring ml-9 mt-1 inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-brand-ink hover:bg-brand-tint">
+              <PlusIcon aria-hidden /> {labels.addStop}
+            </button>
+          ) : null}
+        </div>
+      </div>
 
+      {/* == The map ========================================================== */}
+      <div className="flex flex-col gap-1 lg:row-span-2">
+        <p className="text-sm font-medium text-sand-700" role="status">
+          {active && activeIndex >= 0 ? labels.tapMapFor.replace("{letter}", letter(activeIndex)) : labels.dragHint}
+        </p>
+        <div ref={holder} className="h-[46vh] min-h-[300px] w-full overflow-hidden rounded-2xl border border-sand-200 lg:h-[72vh]" />
+        <p className="text-xs text-sand-500">{labels.attribution}</p>
+      </div>
+
+      {/* == The routes, and going =========================================== */}
+      <div className="flex flex-col gap-3">
         <div>
           <h3 className="text-sm font-semibold text-sand-900">{labels.routes}</h3>
           <p role="status" className="text-sm text-sand-600">
@@ -630,10 +848,22 @@ export function RoutePlanner({
                     type="button"
                     aria-pressed={idx === chosen}
                     onClick={() => setChosen(idx)}
-                    className={`w-full rounded-xl border p-3 text-left ${idx === chosen ? "border-brand-ink bg-brand-tint" : "border-sand-200"}`}
+                    className={cn(
+                      "focus-ring flex w-full items-center justify-between gap-3 rounded-2xl border p-3 text-left",
+                      idx === chosen ? "border-brand-600 bg-brand-tint" : "border-sand-200 bg-surface",
+                    )}
                   >
-                    <span className="block font-semibold text-ink">{labels.routeOption.replace("{n}", String(idx + 1))}</span>
-                    <span className="block text-sm text-sand-700">{km(o.distance_m)} · {time(o.duration_s)}</span>
+                    <span className="min-w-0">
+                      <span className="block text-lg font-bold tabular-nums text-ink">{time(o.duration_s)}</span>
+                      <span className="block text-sm tabular-nums text-sand-700">{km(o.distance_m)}</span>
+                    </span>
+                    <span className="flex shrink-0 flex-col items-end gap-1 text-xs font-semibold">
+                      {idx === fastest ? <span className="rounded-full bg-brand-600 px-2 py-0.5 text-white">{labels.fastest}</span> : null}
+                      {idx === shortest && shortest !== fastest ? <span className="rounded-full bg-gold-600 px-2 py-0.5 text-white">{labels.shortest}</span> : null}
+                      {options.length > 1 && idx !== fastest && idx !== shortest ? (
+                        <span className="text-sand-500">{labels.routeOption.replace("{n}", String(idx + 1))}</span>
+                      ) : null}
+                    </span>
                   </button>
                 </li>
               ))}
@@ -642,21 +872,70 @@ export function RoutePlanner({
           {options.length === 1 ? <p className="mt-2 text-sm text-sand-600">{labels.onlyOne}</p> : null}
         </div>
 
-        <form action={saveAction} className="flex flex-wrap items-center gap-3">
-          <input type="hidden" name="trip_id" value={tripId} />
-          <input type="hidden" name="waypoints" value={JSON.stringify(savedStops)} />
-          <input type="hidden" name="choice" value={String(chosen)} />
-          <SubmitButton variant="primary" disabled={options.length === 0 || status === "loading" || anySearch || unresolved}>
-            {labels.save}
-          </SubmitButton>
-          <a href={cancelHref} className="text-sm font-medium underline">{labels.cancel}</a>
-        </form>
-      </div>
+        {/* Start: turn-by-turn stays with the navigation apps drivers already use. */}
+        {google ? (
+          <div className="flex flex-col gap-2 rounded-2xl border border-sand-200 bg-surface p-3">
+            <a href={google} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "primary", size: "lg", fullWidth: true })}>
+              {labels.startGoogle}
+            </a>
+            {waze ? (
+              <a href={waze} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "secondary", fullWidth: true })}>
+                {labels.startWaze}
+              </a>
+            ) : null}
+            <p className="text-xs text-sand-600">{labels.startHint}</p>
+          </div>
+        ) : null}
 
-      <div className="order-1 flex flex-col gap-1 lg:order-2">
-        <div ref={holder} className="h-[50vh] min-h-[320px] w-full overflow-hidden rounded-xl border border-sand-200 lg:h-[70vh]" />
-        <p className="text-xs text-sand-600">{active ? labels.pinning : labels.dragHint}</p>
-        <p className="text-xs text-sand-500">{labels.attribution}</p>
+        {saveAction && tripId ? (
+          <form action={saveAction} className="flex flex-wrap items-center gap-3">
+            <input type="hidden" name="trip_id" value={tripId} />
+            <input type="hidden" name="waypoints" value={JSON.stringify(savedStops)} />
+            <input type="hidden" name="choice" value={String(chosen)} />
+            <SubmitButton variant={google ? "secondary" : "primary"} disabled={!canSave}>
+              {labels.save}
+            </SubmitButton>
+            {cancelHref ? <a href={cancelHref} className="text-sm font-medium underline">{labels.cancel}</a> : null}
+          </form>
+        ) : null}
+
+        {saveAsTrip && !tripId && canSave ? (
+          <DialogForm
+            trigger={labels.saveAsTrip}
+            triggerVariant="secondary"
+            triggerFullWidth
+            title={labels.saveAsTrip}
+            description={labels.saveAsTripHint}
+            closeLabel={labels.cancel}
+            size="md"
+          >
+            <form action={saveAsTrip.action}>
+              <RequestIdInput action="trips:create-with-route" />
+              <input type="hidden" name="waypoints" value={JSON.stringify(savedStops)} />
+              <input type="hidden" name="choice" value={String(chosen)} />
+              <DialogFields columns={1}>
+                <Field label={labels.vehicle} htmlFor="rp_vehicle" required>
+                  <Select id="rp_vehicle" name="machine_id" required defaultValue="">
+                    <option value="" disabled>{labels.vehicle}</option>
+                    {saveAsTrip.vehicles.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+                  </Select>
+                </Field>
+                <Field label={labels.driver} htmlFor="rp_driver">
+                  <Select id="rp_driver" name="driver_id" defaultValue="">
+                    <option value="">{labels.noDriver}</option>
+                    {saveAsTrip.drivers.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                  </Select>
+                </Field>
+                <Field label={labels.plannedStart} htmlFor="rp_when">
+                  <Input id="rp_when" name="planned_start" type="datetime-local" />
+                </Field>
+              </DialogFields>
+              <DialogActions cancelLabel={labels.cancel}>
+                <SubmitButton variant="primary">{labels.saveTrip}</SubmitButton>
+              </DialogActions>
+            </form>
+          </DialogForm>
+        ) : null}
       </div>
     </div>
   );
