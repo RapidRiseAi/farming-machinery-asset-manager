@@ -7977,3 +7977,39 @@ Job cards stuck on grey placeholders, and "it almost seems like the offline func
   the test key and answers at `/api/billing/paystack/webhook`; no live webhook event has ever arrived (none expected).
   `007c5bd7`, released as `a9833262` (CI `50350960009`): a checkout the provider refuses (not "charging is off") is
   reported as `billing:checkout:refused`, so the production alert emails Rapid Rise.
+
+## 26 December 2026: permissions on the first start (app 1.4.0), Plan a route rebuilt, fault photos, Sentry (open request 42)
+
+- **Asked.** Paystack card payments now work (his side, with Paystack). Ask for every permission at the start with a way
+  to change each later; the next downloadable app; he could not find the route planner and wants that workflow easy
+  and familiar; a fault photo kept at full size came back "the file is broken" and the fault was saved without it
+  behind an error that read as if nothing was saved; "an error in Sentry".
+- **Measured.** `upload_intents` 25 Dec 13:43 UTC: a 2.9 MB JPEG on a fault, failed `malformed` (not too large: photos
+  take 20 MB). The server read only the first 256 kB for the frame header; a phone's original can carry megabytes of
+  metadata in front of the picture, which the reduced copy strips. Sentry FLEET-WISE-P (9 since 6 Dec): the manual
+  driving action reported `session_changed` (the drive was finished or changed meanwhile). FLEET-WISE-11 is a pending
+  AI price whose text and audio rates are swapped (the current prices are right; the founder keeps them on /admin/ai);
+  FLEET-WISE-12 one statement timeout on 17 Dec.
+- **Built.**
+  - `137086d1`: `scanJpeg` (sniff.ts) walks on past the head; `verifyUpload` reads on in 1 MB steps
+    (`SNIFF_JPEG_WINDOW_BYTES`); `precheckUpload` judges a photo on the phone with the server's own code BEFORE the
+    fault is saved; a photo that still fails after the save says "The problem was reported, but its photo was not
+    attached" with a link; /faults/[id] "Add a photo". `session_changed` answers "ended" with Refresh.
+  - `2693389f`: app 1.4.0, `FleetwisePermissions` (PermissionsPlugin.java: notifications, location, microphone; open
+    this app's page in the phone's settings); `PermissionsIntro` once per phone after sign-in; Your account, Phone
+    permissions. A 1.3.0 app is asked through the WebView and the push plugin.
+  - `a018ed71` + `0ceb7797`: /routes, Plan a route: Your location (when the phone allows it) to Where to?, swap, add
+    stop, recent places, routes named Fastest and Shortest, Start in Google Maps or Waze, Save as a trip
+    (`createTripWithRoute`, once per tap, the vehicles Trips offers). In the menu (first in Road), on the Map page and
+    beside New trip; the trip's own planner has the same layout.
+- **Gates.** 1592 TS tests (1 skipped), tsc, lint, i18n, dashes, errors clean; CI `51907001306` and `51908290675` green;
+  Android `51907001258` green (1.4.0, fixed test key F3:F1:...:FB:C9, the plugin in the dex).
+- **Released 26 Dec 2026:** production `0ceb7797` (code `d9fd8965` and the picker fix), no migration. Live as the
+  test owner at 390 px: Your location filled itself, Malmesbury found, Cape Town to Malmesbury 48 min, 66 km, the
+  Google Maps link right, Save as a trip made trip 4 with its 66.1 km route (then removed with its route); the first
+  try was refused `equipment-refused-trips` (support equipment offered), fixed in `0ceb7797`. App 1.4.0 uploaded as its
+  own object (`internal-builds/fleetwise-android-1.4.0.apk`, link until 26 Mar 2027, same bytes, refused without the
+  link); `/api/public/app-version` says latest 1.4.0. Sentry P and 12 resolved with their causes.
+- **Left as it is.** The permission screens were not tried on a real phone (no device here): the founder's 1.4.0 test.
+  A fault photo upload was not replayed on live (unit tests with a 2 MB-metadata JPEG; the reader is the same Range read
+  the tail already uses). A refused Save as a trip returns to an empty planner.
