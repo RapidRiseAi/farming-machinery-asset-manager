@@ -8013,3 +8013,25 @@ Job cards stuck on grey placeholders, and "it almost seems like the offline func
 - **Left as it is.** The permission screens were not tried on a real phone (no device here): the founder's 1.4.0 test.
   A fault photo upload was not replayed on live (unit tests with a 2 MB-metadata JPEG; the reader is the same Range read
   the tail already uses). A refused Save as a trip returns to an empty planner.
+
+## 26 December 2026 (afternoon): the map as the place for the road, one "Your driving" card (open request 43)
+
+- **Asked.** Everything map-related should be on the map, and familiar: the drivers' current locations, routes, a
+  plan button; the start-driving workflow was hard to understand (what it is for, how to choose or start a trip, how
+  to get the route); a driver with an assigned trip should get it from the map too.
+- **Built `d608e0ed`, released as `bb676330` (CI `51912183587` green), no migration.** `DriveHub` (one card on /map,
+  /driver and /driver/activity): driving now (where to, Directions in Google Maps with the planned route or to the
+  destination by name, record the route, I've arrived or I'm leaving, Finish, the trip's own finish when the drive is
+  a trip's); a trip for you (where, how far, how long, when; Start, the odometer optional; Directions); nothing (what
+  a drive is for; Start a drive). `MapHub`: vehicles named on the map where last heard from (green reporting, grey last
+  known, with the driver), planned routes dashed, today's drives solid, problems switchable, the lists Driving now,
+  Trips and Where everything is a tap from the map, refreshed every minute; Plan a route and Trips at the top for the
+  owner and managers. Start and finish come back to the screen they were pressed on (`tripBack`).
+- **Live, 390 px:** the owner's map (Plan a route, Trips, the lists, 2 pins); Thabo (Afrikaans, a drive left running
+  on Isuzu FTR 850, trip 3) gets the driving card with Directions, Record my route, I've arrived, Finish trip on /map,
+  /driver and /driver/activity; Johannes "You are not driving" with Start a drive; with a trip planned for him (trip 5,
+  made by hand and removed after) "Your trip": to Malmesbury, Start trip, Directions. No page errors.
+- **Same day, the offline rebuild (branch `offline/powersync`, NOT released):** main merged in, office records made
+  with no signal (New job card, Ask a contractor; see docs/OFFLINE_POWERSYNC.md, 26 Dec).
+- **Left as it is.** Starting and finishing a trip from the card were not pressed live (they would write a drive on the
+  test farm); they post the same actions the trip page uses.

@@ -74,7 +74,11 @@ Supabase auth shim, applies every migration in order, then runs the RLS isolatio
 
 ## Current state
 
-**Release update, 2026-12-26:** production is `0ceb7797` (CI green), no new migration: app 1.4.0 asks for every permission on
+**Release update, 2026-12-26 (afternoon):** production is `bb676330` (CI green), no new migration: the map holds everything on
+the road (`MapHub`: vehicles named where last heard from, routes, Plan a route) and one "Your driving" card (`DriveHub`) on the
+map, the driver home and Driver activity. Details: `docs/BUILD_LOG.md`, "26 December 2026 (afternoon)".
+
+**Release update, 2026-12-26:** production was `0ceb7797` (CI green), no new migration: app 1.4.0 asks for every permission on
 the first start (`FleetwisePermissions`, Your account, Phone permissions), Plan a route (`/routes`) laid out like a navigation
 app, a phone's original photo read to its picture and checked on the phone before a fault is saved. Details:
 `docs/BUILD_LOG.md`, "26 December 2026".
