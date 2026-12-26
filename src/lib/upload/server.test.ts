@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beginUpload, commitUpload, parseBeginInput, refusalFromDb, storeHeldBytes, verifyUpload, type IntentRow, type ObjectReader } from "./server";
-import { jpeg, oggOpus, pdf } from "./media-fixtures";
+import { jpeg, jpegLongMetadata, oggOpus, pdf } from "./media-fixtures";
 import { PHOTO_MAX_BYTES, RESUMABLE_THRESHOLD_BYTES } from "@/lib/limits";
 
 const FARM = "a1000000-0000-4000-9000-000000000001";
@@ -266,4 +266,24 @@ test("held bytes: commit false hands the judged intent back for the caller's own
   }, { commit: false, svc: f.svc, reader: f.reader });
   assert.equal(answer.state === "stored" ? answer.intent.object_path : null, reserved.object_path);
   assert.deepEqual(f.calls.map((c) => c.fn), ["upload_begin"], "nothing saved yet");
+});
+
+test("a phone's original with megabytes of metadata before the picture is read on to its frame header (25 Dec 2026)", async () => {
+  // 32 segments of 64 kB: the frame header sits about 2 MB in, far past the first 256 kB read.
+  const photo = jpegLongMetadata(4032, 3024, 32);
+  const { svc, calls } = fakeSvc(intentRow(), { upload_mark_verified: "uploaded" });
+  const reader = readerOf(photo);
+  const answer = await verifyUpload(svc, reader, INTENT, USER);
+  assert.equal(answer.state, "verified");
+  assert.deepEqual(calls[0], { fn: "upload_mark_verified", args: {
+    p_intent: INTENT, p_actual_bytes: photo.length, p_actual_mime: "image/jpeg", p_duration_ms: null, p_width: 4032, p_height: 3024 } });
+  assert.ok(reader.reads <= 5, `head, tail and a few 1 MB steps, not ${reader.reads} reads`);
+});
+
+test("a JPEG cut off inside its metadata is still refused as damaged", async () => {
+  const photo = jpegLongMetadata(4032, 3024, 32, 1_500_000);
+  const { svc } = fakeSvc(intentRow(), { upload_mark_verified: "uploaded" });
+  const answer = await verifyUpload(svc, readerOf(photo), INTENT, USER);
+  assert.equal(answer.state, "refused");
+  assert.equal((answer as { code: string }).code, "upload-malformed");
 });

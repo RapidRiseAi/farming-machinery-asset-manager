@@ -141,3 +141,15 @@ export function mp4Aac(seconds: number, options: { fragmented?: boolean; codec?:
   }
   return bytes(box("ftyp", "M4A ", be32(0), "isom", "M4A "), moov, ...fragments);
 }
+
+/**
+ * A phone's original: `segments` full APP1 blocks (64 kB each, as a portrait shot's depth map
+ * and second image travel in extended XMP) before the frame header, so it lies past the first
+ * 256 kB read. `cut` stops the file that many bytes into the metadata: damaged for real.
+ */
+export function jpegLongMetadata(width: number, height: number, segments: number, cut?: number): Uint8Array {
+  const app = Array.from({ length: segments }, () => bytes([0xff, 0xe1], be16(65535), new Uint8Array(65533)));
+  const whole = bytes([0xff, 0xd8], ...app, [0xff, 0xc0], be16(17), [8], be16(height), be16(width),
+    [3, 1, 0x22, 0, 2, 0x11, 1, 3, 0x11, 1], new Uint8Array(1000), [0xff, 0xd9]);
+  return cut === undefined ? whole : whole.subarray(0, cut);
+}

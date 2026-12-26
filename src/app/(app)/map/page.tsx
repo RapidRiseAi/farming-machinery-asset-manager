@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { currentFarmId, requireProfile } from "@/lib/auth";
+import { currentFarmId, effectiveFarmRole, requireProfile } from "@/lib/auth";
 import { mapsAvailable } from "@/lib/features";
 import { dateTime, num, relativeDate } from "@/lib/format";
 import { t } from "@/lib/i18n";
@@ -11,6 +11,7 @@ import { POSITION_RECENT_MS } from "@/lib/limits";
 import { createClient } from "@/lib/supabase/server";
 import { mustAll } from "@/lib/supabase/must";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FleetMap, type MapLine, type MapMarker } from "@/components/map/fleet-map";
@@ -41,6 +42,8 @@ export default async function MapPage({ searchParams }: { searchParams: Promise<
   const locale = profile.lang;
   const chosen = isUuid(sp.session) ? sp.session : null;
   const chosenTrip = isUuid(sp.trip) ? sp.trip : null;
+  const farmRole = farmId ? await effectiveFarmRole(farmId, profile) : null;
+  const manager = farmRole === "owner" || farmRole === "manager";
 
   const supabase = await createClient();
   const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
@@ -210,7 +213,17 @@ export default async function MapPage({ searchParams }: { searchParams: Promise<
 
   return (
     <PageContainer size="wide">
-      <PageHeader title={t("map.title", locale)} lead={t("map.lead", locale)} actions={<Badge tone="warning">{t("map.testing", locale)}</Badge>} />
+      <PageHeader
+        title={t("map.title", locale)}
+        lead={t("map.lead", locale)}
+        actions={
+          <span className="flex flex-wrap items-center gap-2">
+            {/* Planning a route starts from the map too (26 Dec 2026). */}
+            {manager ? <Link href="/routes" className={buttonVariants({ variant: "primary", size: "sm" })}>{t("nav.planRoute", locale)}</Link> : null}
+            <Badge tone="warning">{t("map.testing", locale)}</Badge>
+          </span>
+        }
+      />
 
       {markers.length === 0 && route.length === 0 && lines.length === 0 ? (
         <EmptyState title={t("map.emptyTitle", locale)} hint={t("map.emptyHint", locale)} />

@@ -5,7 +5,7 @@ change the table in code and regenerate; `src/lib/limits-catalogue.test.ts` fail
 Media sizes are decimal (1 MB = 1,000,000 bytes) unless a limit says MiB. docs/LIMITS.md explains
 the reasoning, the provider facts and how files travel.
 
-83 limits. "Shown" means the limit is stated to customers (help, plan pages, error messages).
+84 limits. "Shown" means the limit is stated to customers (help, plan pages, error messages).
 
 ## Commercial limits (what a plan or decision promises)
 
@@ -49,6 +49,7 @@ the reasoning, the provider facts and how files travel.
 | `uploadIntentTtlMs` | 2 hours |  | A reservation is released once its upload can no longer land. |
 | `sniffHeadBytes` | 262.14 kB (262 144 bytes) |  | Enough for every header we parse, past a JPEG's 64 kB EXIF block to its frame header. |
 | `sniffTailBytes` | 524.29 kB (524 288 bytes) |  | Enough to find the last Ogg page or WebM cluster. |
+| `sniffJpegWindowBytes` | 1 MiB (1 048 576 bytes) |  | A phone's original can carry megabytes of metadata before the picture (25 Dec 2026); two or three such reads find it. |
 | `openIntentsPerUser` | 40 count |  | Stops a runaway client from reserving the pool. |
 | `clipMinBytes` | 1 kB (1 000 bytes) |  | A clip under 1 kB is a header and silence. |
 | `recogniseFileMaxBytes` | 25 MiB (26 214 400 bytes) |  | Ten minutes of 16 kHz WAV with headroom. |

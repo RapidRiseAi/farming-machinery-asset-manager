@@ -55,6 +55,7 @@ import { OfflineChoices } from "@/components/offline/offline-choices";
 import { ChatDelivered } from "@/components/chat/chat-delivered";
 import { NativePushTaps, NativeSession } from "@/components/native/native-shell";
 import { PushPrompt } from "@/components/push/push-prompt";
+import { PermissionsIntro } from "@/components/native/permissions-intro";
 import { nativePushConfigured } from "@/lib/push/fcm";
 import { SupportBanner } from "@/components/support-banner";
 import { TemporaryLoginBanner } from "@/components/partners/temporary-login-banner";
@@ -397,6 +398,8 @@ export default async function AppLayout({
   // from links inside other pages.
   const driverActivity: NavItemData = { href: "/driver/activity", label: t("nav.driverActivity", locale), icon: "pin" };
   const map: NavItemData = { href: "/map", label: t("nav.map", locale), icon: "pin" };
+  // Planning a route on its own, one tap from the menu (26 Dec 2026: it was only inside a trip).
+  const planRoute: NavItemData = { href: "/routes", label: t("nav.planRoute", locale), icon: "pin" };
   const trips: NavItemData = { href: "/trips", label: t("nav.trips", locale), icon: "work" };
   // The Rapid Rise console's own sections. They used to be one "Admin" row filed under
   // Account plus an English-only text subnav inside the page; now they are one group.
@@ -500,7 +503,7 @@ export default async function AppLayout({
           {
             key: "road",
             label: t("nav.groupRoad", locale),
-            items: [...(isAdmin ? [] : [trips, driverActivity]), ...(mapOn ? [map] : []), ...(finesAllowed ? [fines] : []), incidents],
+            items: [...(mapOn && isManagerPlus ? [planRoute] : []), ...(isAdmin ? [] : [trips, driverActivity]), ...(mapOn ? [map] : []), ...(finesAllowed ? [fines] : []), incidents],
           },
           {
             key: "money",
@@ -1021,6 +1024,8 @@ export default async function AppLayout({
           {temporaryContractor ? <TemporaryLoginBanner locale={locale} /> : null}
           {/* Not while Rapid Rise looks at a customer: the device would be the admin's own. */}
           {supporting ? null : <PushPrompt locale={locale} userId={profile.id} nativeReady={nativePushConfigured()} />}
+          {/* The app's first start on a phone: every permission asked at once (26 Dec 2026). */}
+          {supporting ? null : <PermissionsIntro locale={locale} userId={profile.id} nativeReady={nativePushConfigured()} />}
         {children}
         </main>
       </div>

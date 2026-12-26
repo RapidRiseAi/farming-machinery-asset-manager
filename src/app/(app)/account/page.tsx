@@ -31,6 +31,7 @@ import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { PushToggle } from "@/components/push/push-toggle";
+import { PhonePermissions } from "@/components/native/phone-permissions";
 import { nativePushConfigured } from "@/lib/push/fcm";
 import { AiConsentControl } from "@/components/assistant/ai-consent-control";
 import { PrefRow } from "@/components/preferences/pref-row";
@@ -563,6 +564,8 @@ export default async function AccountPage({
             subscribed. Only the browser knows the second, so it is its own row. */}
         <div className="mt-3 border-t border-sand-100 pt-3">
           <PushToggle locale={locale} bare accountPushOn={prefs.push} userId={profile.id} nativeReady={nativePushConfigured()} />
+          {/* In the app: what FLEETWISE may use on this phone, and how to change it (26 Dec 2026). */}
+          <PhonePermissions locale={locale} userId={profile.id} nativeReady={nativePushConfigured()} />
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-sand-100 pt-3" data-whatsapp-row="">
             <div className="min-w-0">
               <p className="font-medium text-sand-800">{t("whatsapp.title", locale)}</p>

@@ -109,7 +109,8 @@
     "adminUsage": "Usage",
     "adminEquipmentReviews": "Equipment reviews",
     "adminRetention": "Deletion schedule",
-    "adminAppVersion": "App versions"
+    "adminAppVersion": "App versions",
+    "planRoute": "Plan a route"
   },
   "assistant": {
     "title": "Voice assistant",
@@ -1899,7 +1900,11 @@
     "voiceNearLimit": "Less than 30 seconds left: the recording stops itself at ten minutes and keeps what you said.",
     "voiceStoppedAtLimit": "The recording reached ten minutes and stopped. Everything you said is kept.",
     "reportNeedsVehicle": "There is nothing to report a problem on yet. Add a {{asset}} first, then report problems on it from here.",
-    "reportNeedsAssignment": "You can report a problem on the {{assets}} you drive. Ask your manager to assign one to you."
+    "reportNeedsAssignment": "You can report a problem on the {{assets}} you drive. Ask your manager to assign one to you.",
+    "photoNotSent": "Not sent yet: this photo cannot be attached.",
+    "photoTryReduced": "Or untick “Keep the original photo” and FLEETWISE makes it smaller.",
+    "sentNoPhoto": "The problem was reported, but its photo was not attached.",
+    "addPhotoThere": "Add the photo to the problem"
   },
   "faultView": {
     "back": "Problems",
@@ -1919,7 +1924,9 @@
     "fromChecklist": "A checklist",
     "nextHint": "Open a job card when someone is going to fix it. The photo and description go with it.",
     "details": "Details",
-    "seeFault": "See the problem"
+    "seeFault": "See the problem",
+    "addPhoto": "Add a photo",
+    "addPhotoHint": "Take a photo or choose one from the phone. It is added to this problem for everyone who can see it."
   },
   "jobcards": {
     "title": "Job cards",
@@ -9095,7 +9102,33 @@
     "savedStops": "Planned stops",
     "savedPositions": "Recorded positions",
     "savedPositionsValue": "{n}, from {first} to {last}",
-    "savedDownload": "Download the positions (CSV)"
+    "savedDownload": "Download the positions (CSV)",
+    "freeTitle": "Plan a route",
+    "freeLead": "Where are you going? Choose the start and the destination, add stops between, pick a route, then Start in Google Maps or keep it as a {{trip}}.",
+    "managersOnly": "Routes are planned by the owner or a manager. The routes planned for you are on your {{trips}}:",
+    "fromPlaceholder": "Choose the start",
+    "toPlaceholder": "Where to?",
+    "stopPlaceholder": "Add a stop",
+    "myLocation": "Your location",
+    "useMyLocation": "Use my location",
+    "locating": "Finding where you are…",
+    "locationDenied": "FLEETWISE may not use this phone's location. Allow it in Your account, Phone permissions, or search for the start instead.",
+    "swap": "Swap start and destination",
+    "clear": "Clear",
+    "chooseOnMap": "Choose on the map",
+    "tapMapFor": "Tap the map to place {letter}.",
+    "recent": "Recent",
+    "fastest": "Fastest",
+    "shortest": "Shortest",
+    "startGoogle": "Start in Google Maps",
+    "startWaze": "Start in Waze",
+    "saveAsTrip": "Save as a {{trip}}",
+    "saveAsTripHint": "The route is kept on a new {{trip}}: choose the vehicle and, if you like, the driver and when it starts. The driver sees the route on the {{trip}}.",
+    "vehicle": "Vehicle",
+    "driver": "Driver",
+    "noDriver": "Choose later",
+    "plannedStart": "Starts at",
+    "saveTrip": "Save the {{trip}}"
   },
   "upload": {
     "err": {
@@ -9295,7 +9328,9 @@
     "startKm": "Starting km",
     "endKm": "Finishing km",
     "distance": "Recorded distance (km)",
-    "notRecorded": "Not recorded"
+    "notRecorded": "Not recorded",
+    "ended": "This drive was already finished or changed by someone else, on another phone or in the office. Refresh to see where it stands; your draft is kept.",
+    "refresh": "Refresh"
   },
   "savedRecords": {
     "title": "Saved records",
@@ -11080,5 +11115,35 @@
     "saveCheck": "Checked",
     "savedCheck": "Marked as checked.",
     "someone": "Someone"
+  },
+  "phonePerm": {
+    "introTitle": "Let FLEETWISE use your phone",
+    "introLead": "FLEETWISE asks for these once, so everything works when you need it in the field. Android asks you about each one.",
+    "doneTitle": "All set",
+    "doneLead": "This is what FLEETWISE may use on this phone.",
+    "notifications": "Notifications",
+    "notificationsWhy": "Alerts when something breaks, a service is due, or someone messages you.",
+    "location": "Location",
+    "locationWhy": "Where a problem is, the drives you record, and routes from where you are.",
+    "microphone": "Microphone",
+    "microphoneWhy": "Voice notes on a problem, and talking to the assistant.",
+    "camera": "Camera and photos",
+    "cameraWhy": "No permission needed: FLEETWISE opens your phone's camera only when you take a photo.",
+    "allowAll": "Allow all",
+    "asking": "Asking…",
+    "later": "Choose later",
+    "done": "Done",
+    "changeLater": "You can change these at any time in",
+    "changeLaterLink": "Your account, Phone permissions.",
+    "title": "Phone permissions",
+    "lead": "What FLEETWISE may use on this phone. Android lets you switch each one off or on again in the phone's settings.",
+    "on": "On",
+    "off": "Off",
+    "notAsked": "Not asked yet",
+    "unknown": "Not known",
+    "allow": "Allow",
+    "turnOff": "Turn off in phone settings",
+    "turnOn": "Turn on in phone settings",
+    "settingsByHand": "To change one, open the phone's Settings, Apps, FLEETWISE, Permissions."
   }
 }

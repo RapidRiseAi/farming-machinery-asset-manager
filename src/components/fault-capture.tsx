@@ -20,6 +20,8 @@ import { cn } from "@/components/ui/cn";
 import { fetchWithTimeout } from "@/lib/fetch-timeout";
 import { PHOTO_MAX_BYTES, RECORDER_AUDIO_BPS, RECORDING_WARN_BEFORE_MS, VOICE_NOTE_MAX_BYTES, VOICE_NOTE_MAX_MS } from "@/lib/limits";
 import { preparePhoto } from "@/lib/upload/compress";
+import { precheckUpload } from "@/lib/upload/precheck";
+import type { UploadCode } from "@/lib/upload/protocol";
 import { sendCaptureMedia } from "@/lib/offline/media";
 import { errorMessage } from "@/lib/errors";
 import { preferredMimeType } from "@/components/assistant/offline-voice";
@@ -130,7 +132,8 @@ export function FaultCapture({
   const [error, setError] = useState<string | null>(null);
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [geoDenied, setGeoDenied] = useState(false);
-  const [done, setDone] = useState<null | { kind: "sent" | "queued"; machine: string }>(null);
+  // `photoProblem`: the problem was saved but its photo was not attached (the reason, and where to add it).
+  const [done, setDone] = useState<null | { kind: "sent" | "queued"; machine: string; photoProblem?: string; faultId?: string }>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   // Seconds recorded so far, shown on the stop button; the cap stops the recorder by itself.
   const [elapsed, setElapsed] = useState(0);
@@ -273,6 +276,22 @@ export function FaultCapture({
     if ((compressedPhoto && compressedPhoto.size > PHOTO_MAX_BYTES) || (voice && voice.size > VOICE_NOTE_MAX_BYTES)) {
       setError(errorMessage("upload-too-large", locale) ?? t("offline.mediaTooLarge", locale)); setBusy(false); return;
     }
+    // The photo is judged here as the server will judge it, BEFORE the problem is saved: a
+    // photo that cannot be attached stops the report with the real reason, and nothing is half
+    // saved (25 Dec 2026: the problem was saved without its photo behind an error).
+    if (compressedPhoto) {
+      let refused: UploadCode | null = null;
+      try { refused = await precheckUpload(compressedPhoto, "photo"); } catch { refused = null; }
+      if (refused) {
+        setError([
+          t("faults.photoNotSent", locale),
+          errorMessage(refused, locale) ?? t("upload.err.failed", locale),
+          keepOriginal ? t("faults.photoTryReduced", locale) : "",
+        ].filter(Boolean).join(" "));
+        setBusy(false);
+        return;
+      }
+    }
     const name =
       variant === "public"
         ? (document.getElementById("fault-name") as HTMLInputElement | null)?.value ?? ""
@@ -306,8 +325,10 @@ export function FaultCapture({
           const media = await sendCaptureMedia({ client_id: qrAttempt.current.id, photo: compressedPhoto, voice: voice ?? undefined },
             { id: result.fault_id, farmId: result.farm_id });
           if (media.state !== "done") {
-            // The fault is saved; the form keeps the photo and the note to send again.
-            setError(errorMessage(media.state === "refused" ? media.code : "upload-interrupted", locale) ?? t("faults.error", locale));
+            // The problem IS saved: say so, and why its photo or note is not with it.
+            const why = errorMessage(media.state === "refused" ? media.code : "upload-interrupted", locale) ?? t("upload.err.failed", locale);
+            clearForm();
+            setDone({ kind: "sent", machine: "", photoProblem: why, faultId: result.fault_id });
             setBusy(false);
             return;
           }
@@ -372,8 +393,14 @@ export function FaultCapture({
           return;
         }
         if (media.state !== "done") {
-          setError(errorMessage(media.state === "refused" ? media.code : "upload-interrupted", locale) ?? t("faults.error", locale));
+          // The problem IS saved: say so, and why its photo or note is not with it, rather
+          // than an error that reads as if nothing was saved.
+          const why = errorMessage(media.state === "refused" ? media.code : "upload-interrupted", locale) ?? t("upload.err.failed", locale);
+          pendingRef.current = null;
+          clearForm();
+          setDone({ kind: "sent", machine: reportedMachine, photoProblem: why, faultId: body.entity_id });
           setBusy(false);
+          router.refresh();
           return;
         }
       }
@@ -418,6 +445,17 @@ export function FaultCapture({
             ? t("faults.sentBody", locale).replace("{machine}", done.machine || "-")
             : t("faults.queuedBody", locale)}
         </p>
+        {done.photoProblem ? (
+          <div role="alert" className="w-full max-w-sm rounded-xl border border-status-due/40 bg-callout-warn-bg p-3 text-left text-sm text-sand-800">
+            <p className="font-medium">{t("faults.sentNoPhoto", locale)}</p>
+            <p className="mt-1">{done.photoProblem}</p>
+            {done.faultId && /^[0-9a-f-]{36}$/i.test(done.faultId) ? (
+              <Link className="focus-ring mt-1 inline-flex min-h-[48px] items-center font-medium text-brand-ink underline" href={`/faults/${done.faultId}`}>
+                {t("faults.addPhotoThere", locale)}
+              </Link>
+            ) : null}
+          </div>
+        ) : null}
         {!sent ? (
           <Link className="focus-ring inline-flex min-h-[48px] items-center rounded px-2 text-sm font-medium text-brand-ink underline" href="/queue">
             {t("offline.review", locale)}

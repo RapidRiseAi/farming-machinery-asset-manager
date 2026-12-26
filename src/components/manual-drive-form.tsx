@@ -14,7 +14,7 @@ import { ReportPending } from "@/components/ui/pending-guard";
 import { DrivingLocation } from "@/components/driving-location";
 
 type Person={id:string;name:string};
-export type ManualDriveSave=(draft:ManualDriveDraft,context:ManualDriveContext)=>Promise<{ok:boolean;reason?:"invalid"|"changed"|"forbidden"|"backwards"|"stale"}>;
+export type ManualDriveSave=(draft:ManualDriveDraft,context:ManualDriveContext)=>Promise<{ok:boolean;reason?:"invalid"|"changed"|"forbidden"|"backwards"|"stale"|"ended"}>;
 export function ManualDriveForm({context,user,locale,manage,vehicles,drivers,initial,mapOn,save}: {
   context:ManualDriveContext;user:string;locale:Lang;manage:boolean;vehicles:Person[];drivers:Person[];
   initial:Partial<ManualDriveDraft>;mapOn:boolean;save:ManualDriveSave;
@@ -70,7 +70,8 @@ export function ManualDriveForm({context,user,locale,manage,vehicles,drivers,ini
         <Field label={t("driving.notes",locale)} htmlFor={`${key}-notes`}><Input id={`${key}-notes`} value={draft.notes} maxLength={2000} onChange={e=>field("notes",e.target.value)}/></Field>
         {mapOn&&draft.driver===user?<DrivingLocation locale={locale}/>:null}
         <p className="text-sm text-ink-muted">{t("manualDrive.draftHint",locale)}</p>
-        {failure?<p role="alert" className="text-sm text-status-overdue">{t(failure==="stale"?"manualDrive.stale":failure==="changed"?"manualDrive.changed":failure==="forbidden"?"manualDrive.forbidden":failure==="backwards"?"manualDrive.backwards":"manualDrive.failed",locale)}</p>:null}
+        {failure?<p role="alert" className="text-sm text-status-overdue">{t(failure==="ended"?"manualDrive.ended":failure==="stale"?"manualDrive.stale":failure==="changed"?"manualDrive.changed":failure==="forbidden"?"manualDrive.forbidden":failure==="backwards"?"manualDrive.backwards":"manualDrive.failed",locale)}</p>:null}
+        {failure==="ended"?<Button variant="secondary" onClick={()=>{setFailure(null);router.refresh();}}>{t("manualDrive.refresh",locale)}</Button>:null}
         {failure==="stale"?<Button variant="secondary" onClick={()=>{setAdoptPlan(true);router.refresh();}}>{t("manualDrive.reloadPlan",locale)}</Button>:null}
         {failure==="changed"?<Button variant="secondary" onClick={()=>{
           const value={request:crypto.randomUUID(),machine:"",driver:user,at:"",location:"",notes:"",km:"",destination:"",stops:"",lat:"",lng:"",planVersion:"0",...initial};

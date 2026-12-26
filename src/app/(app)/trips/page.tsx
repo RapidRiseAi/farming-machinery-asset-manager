@@ -8,6 +8,7 @@ import { num, shortDate } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { typeLabel } from "@/lib/machine-options";
 import { createClient } from "@/lib/supabase/server";
+import { mapsAvailable } from "@/lib/features";
 import { mustAll } from "@/lib/supabase/must";
 import { TRAILER_TYPES, TRIP_STATUS_TONE, tripDistance } from "@/lib/trips";
 import { Badge } from "@/components/ui/badge";
@@ -85,6 +86,7 @@ export default async function TripsPage({ searchParams }: { searchParams: Promis
   const underway = trips.filter((x) => x.status === "underway").length;
   const planned = trips.filter((x) => x.status === "planned").length;
 
+  const planRoute = canPlan && farmId !== "" && (await mapsAvailable(farmId, profile));
   const newTrip = canPlan ? (
     <DialogForm
       trigger={t("trips.new", locale)}
@@ -159,7 +161,15 @@ export default async function TripsPage({ searchParams }: { searchParams: Promis
         lead={t("trips.lead", locale)}
         // One action on the page; the two reports sit in "More" on the title row (3 Dec 2026:
         // three buttons over two lines made the reports look like the thing to do first).
-        actions={newTrip}
+        actions={
+          planRoute ? (
+            <span className="flex flex-wrap items-center gap-2">
+              {/* Planning a route on its own, beside the trip it may become (26 Dec 2026). */}
+              <Link href="/routes" className={buttonVariants({ variant: "secondary" })}>{t("nav.planRoute", locale)}</Link>
+              {newTrip}
+            </span>
+          ) : newTrip
+        }
         menu={
           <ActionMenu title={t("trips.title", locale)} label={t("nav.more", locale)} closeLabel={t("ui.close", locale)} trigger={t("nav.more", locale)}>
             <Link href="/trips/hours" className={menuItemClass()}>{t("trips.hoursLink", locale)}</Link>

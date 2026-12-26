@@ -5,12 +5,13 @@ import { effectiveFarmRole, homePathFor, requireProfile } from "@/lib/auth";
 import { errorMessage } from "@/lib/errors";
 import { mapsAvailable } from "@/lib/features";
 import { localeOf, t } from "@/lib/i18n";
-import { attributionFor, routingConfig } from "@/lib/routing";
+import { routingConfig } from "@/lib/routing";
+import { plannerLabels } from "@/lib/routing/planner-labels";
 import { must } from "@/lib/supabase/must";
 import { createClient } from "@/lib/supabase/server";
 import { Flash } from "@/components/ui/flash";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
-import { RoutePlanner, type PlannerLabels, type PlannerStop } from "@/components/map/route-planner";
+import { RoutePlanner, type PlannerStop } from "@/components/map/route-planner";
 import { saveTripRoute } from "../../actions";
 
 /**
@@ -19,7 +20,6 @@ import { saveTripRoute } from "../../actions";
  */
 export const dynamic = "force-dynamic";
 
-const ERRORS = ["not_configured", "no_route", "limit", "busy", "unavailable", "searchDown", "invalid", "off", "forbidden", "stopped", "auth"] as const;
 
 export default async function TripRoutePage({
   params,
@@ -52,40 +52,7 @@ export default async function TripRoutePage({
   ) as { waypoints: PlannerStop[]; distance_m: number } | null;
 
   const { config } = routingConfig();
-  const labels: PlannerLabels = {
-    start: t("routes.start", locale),
-    stop: t("routes.stop", locale),
-    end: t("routes.end", locale),
-    searchPlaceholder: t("routes.searchPlaceholder", locale),
-    search: t("routes.search", locale),
-    finding: t("routes.finding", locale),
-    noResults: t("routes.noResults", locale),
-    otherMatches: t("routes.otherMatches", locale),
-    tooShort: t("routes.tooShort", locale),
-    notPlaced: t("routes.notPlaced", locale),
-    notMoved: t("routes.notMoved", locale),
-    keepPin: t("routes.keepPin", locale),
-    unresolved: t("routes.unresolved", locale),
-    pin: t("routes.pin", locale),
-    pinning: t("routes.pinning", locale),
-    addStop: t("routes.addStop", locale),
-    remove: t("routes.removeStop", locale),
-    up: t("routes.up", locale),
-    down: t("routes.down", locale),
-    routes: t("routes.options", locale),
-    routeOption: t("routes.option", locale),
-    onlyOne: t("routes.onlyOne", locale),
-    loading: t("routes.loading", locale),
-    needEnds: t("routes.needEnds", locale),
-    save: t("routes.save", locale),
-    cancel: t("common.cancel", locale),
-    pinned: t("routes.pinned", locale),
-    dragHint: t("routes.dragHint", locale),
-    hoursMinutes: t("routes.hoursMinutes", locale),
-    minutes: t("routes.minutes", locale),
-    attribution: attributionFor(config?.provider ?? null),
-    errors: Object.fromEntries(ERRORS.map((code) => [code, t(`routes.errors.${code}`, locale)])),
-  };
+  const labels = plannerLabels(locale);
 
   return (
     <PageContainer size="wide">

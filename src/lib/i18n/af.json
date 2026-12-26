@@ -109,7 +109,8 @@
     "adminUsage": "Gebruik",
     "adminEquipmentReviews": "Toerustinghersienings",
     "adminRetention": "Skrappingskedule",
-    "adminAppVersion": "Toepweergawes"
+    "adminAppVersion": "Toepweergawes",
+    "planRoute": "Beplan 'n roete"
   },
   "assistant": {
     "title": "Stemassistent",
@@ -1899,7 +1900,11 @@
     "voiceNearLimit": "Minder as 30 sekondes oor: die opname stop self by tien minute en hou wat jy gesê het.",
     "voiceStoppedAtLimit": "Die opname het tien minute bereik en gestop. Alles wat jy gesê het, is gehou.",
     "reportNeedsVehicle": "Daar is nog niks om ’n probleem op aan te meld nie. Voeg eers ’n {{asset}} by, en meld dan probleme daarop van hier af aan.",
-    "reportNeedsAssignment": "Jy kan ’n probleem aanmeld op die {{assets}} wat jy bestuur. Vra jou bestuurder om een aan jou toe te ken."
+    "reportNeedsAssignment": "Jy kan ’n probleem aanmeld op die {{assets}} wat jy bestuur. Vra jou bestuurder om een aan jou toe te ken.",
+    "photoNotSent": "Nog nie gestuur nie: hierdie foto kan nie aangeheg word nie.",
+    "photoTryReduced": "Of merk “Hou die oorspronklike foto” af, en FLEETWISE maak dit kleiner.",
+    "sentNoPhoto": "Die probleem is aangemeld, maar sy foto is nie aangeheg nie.",
+    "addPhotoThere": "Voeg die foto by die probleem"
   },
   "faultView": {
     "back": "Probleme",
@@ -1919,7 +1924,9 @@
     "fromChecklist": "'n Kontrolelys",
     "nextHint": "Maak 'n werkkaart oop wanneer iemand dit gaan regmaak. Die foto en beskrywing gaan saam.",
     "details": "Besonderhede",
-    "seeFault": "Sien die probleem"
+    "seeFault": "Sien die probleem",
+    "addPhoto": "Voeg 'n foto by",
+    "addPhotoHint": "Neem 'n foto of kies een van die foon. Dit word by hierdie probleem gevoeg vir almal wat dit kan sien."
   },
   "jobcards": {
     "title": "Werkkaarte",
@@ -9095,7 +9102,33 @@
     "savedStops": "Beplande stoppunte",
     "savedPositions": "Opgeneemde posisies",
     "savedPositionsValue": "{n}, van {first} tot {last}",
-    "savedDownload": "Laai die posisies af (CSV)"
+    "savedDownload": "Laai die posisies af (CSV)",
+    "freeTitle": "Beplan 'n roete",
+    "freeLead": "Waarheen gaan jy? Kies die begin en die bestemming, voeg stoppe tussenin, kies 'n roete, en begin dan in Google Maps of hou dit as 'n {{trip}}.",
+    "managersOnly": "Roetes word deur die eienaar of 'n bestuurder beplan. Die roetes wat vir jou beplan is, is op jou {{trips}}:",
+    "fromPlaceholder": "Kies die begin",
+    "toPlaceholder": "Waarheen?",
+    "stopPlaceholder": "Voeg 'n stop by",
+    "myLocation": "Jou ligging",
+    "useMyLocation": "Gebruik my ligging",
+    "locating": "Soek waar jy is…",
+    "locationDenied": "FLEETWISE mag nie hierdie foon se ligging gebruik nie. Laat dit toe by Jou rekening, Foontoestemmings, of soek eerder die begin.",
+    "swap": "Ruil begin en bestemming om",
+    "clear": "Maak skoon",
+    "chooseOnMap": "Kies op die kaart",
+    "tapMapFor": "Tik op die kaart om {letter} te plaas.",
+    "recent": "Onlangs",
+    "fastest": "Vinnigste",
+    "shortest": "Kortste",
+    "startGoogle": "Begin in Google Maps",
+    "startWaze": "Begin in Waze",
+    "saveAsTrip": "Stoor as 'n {{trip}}",
+    "saveAsTripHint": "Die roete word op 'n nuwe {{trip}} gehou: kies die voertuig en, as jy wil, die bestuurder en wanneer dit begin. Die bestuurder sien die roete op die {{trip}}.",
+    "vehicle": "Voertuig",
+    "driver": "Bestuurder",
+    "noDriver": "Kies later",
+    "plannedStart": "Begin om",
+    "saveTrip": "Stoor die {{trip}}"
   },
   "upload": {
     "err": {
@@ -9295,7 +9328,9 @@
     "startKm": "Beginkilometers",
     "endKm": "Eindkilometers",
     "distance": "Aangetekende afstand (km)",
-    "notRecorded": "Nie aangeteken nie"
+    "notRecorded": "Nie aangeteken nie",
+    "ended": "Hierdie rit is reeds deur iemand anders klaargemaak of verander, op 'n ander foon of in die kantoor. Verfris om te sien waar dit staan; jou konsep word bewaar.",
+    "refresh": "Verfris"
   },
   "savedRecords": {
     "title": "Gestoorde rekords",
@@ -11080,5 +11115,35 @@
     "saveCheck": "Nagegaan",
     "savedCheck": "As nagegaan gemerk.",
     "someone": "Iemand"
+  },
+  "phonePerm": {
+    "introTitle": "Laat FLEETWISE jou foon gebruik",
+    "introLead": "FLEETWISE vra een keer hiervoor, sodat alles werk wanneer jy dit in die veld nodig het. Android vra jou oor elkeen.",
+    "doneTitle": "Alles reg",
+    "doneLead": "Dit is wat FLEETWISE op hierdie foon mag gebruik.",
+    "notifications": "Kennisgewings",
+    "notificationsWhy": "Waarskuwings wanneer iets breek, 'n diens verval of iemand jou 'n boodskap stuur.",
+    "location": "Ligging",
+    "locationWhy": "Waar 'n probleem is, die ritte wat jy opneem, en roetes van waar jy is.",
+    "microphone": "Mikrofoon",
+    "microphoneWhy": "Stemnotas by 'n probleem, en om met die assistent te praat.",
+    "camera": "Kamera en foto's",
+    "cameraWhy": "Geen toestemming nodig nie: FLEETWISE maak jou foon se kamera net oop wanneer jy 'n foto neem.",
+    "allowAll": "Laat almal toe",
+    "asking": "Vra…",
+    "later": "Kies later",
+    "done": "Klaar",
+    "changeLater": "Jy kan dit enige tyd verander by",
+    "changeLaterLink": "Jou rekening, Foontoestemmings.",
+    "title": "Foontoestemmings",
+    "lead": "Wat FLEETWISE op hierdie foon mag gebruik. Android laat jou elkeen in die foon se instellings af- of weer aanskakel.",
+    "on": "Aan",
+    "off": "Af",
+    "notAsked": "Nog nie gevra nie",
+    "unknown": "Onbekend",
+    "allow": "Laat toe",
+    "turnOff": "Skakel af in foon se instellings",
+    "turnOn": "Skakel aan in foon se instellings",
+    "settingsByHand": "Om een te verander, maak die foon se Instellings, Programme, FLEETWISE, Toestemmings oop."
   }
 }

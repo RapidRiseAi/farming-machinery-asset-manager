@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { errorCode } from "@/lib/action-errors";
-import { farmAllows, requireFarmRole, requireProfile, requireRole } from "@/lib/auth";
+import { farmAllows, requireFarmRole, requireProfile, requireRole, requireUsableFarm } from "@/lib/auth";
+import { runOnce } from "@/lib/request-claim";
 import { recordMeterReading } from "@/lib/domain/fleet-commands";
 import { todayLocal } from "@/lib/format";
 import { isUuid } from "@/lib/ids";
@@ -383,4 +384,77 @@ export async function clearTripRoute(formData: FormData) {
   if (error) redirect(`/trips/${tripId}?error=${errorCode(error, "app/trips/actions:clearTripRoute", "trip-failed")}`);
   revalidatePath(`/trips/${tripId}`);
   redirect(`/trips/${tripId}`);
+}
+
+/**
+ * A route planned on its own (/routes) kept as a new trip, with its route (26 Dec 2026): the
+ * vehicle and driver chosen, the start and destination named from the plan's first and last
+ * places. The routes are asked for again here, as when a trip's route is saved, so the planned
+ * distance a driver is measured against came from the route service. Once per tap.
+ */
+export async function createTripWithRoute(formData: FormData) {
+  return runOnce(
+    formData,
+    "trips:create-with-route",
+    async () => {
+      const profile = await requireRole(["owner", "manager"]);
+      const farmId = profile.farm_id;
+      if (!farmId) redirect("/routes?error=trip-failed");
+      await requireUsableFarm(farmId, profile);
+      const machineId = uuid(formData, "machine_id");
+      if (!machineId) redirect("/routes?error=trip-vehicle");
+      if (!(await farmAllows(farmId, "trips", profile))) redirect("/routes?error=plan-feature-trips");
+      if (!(await mapsAvailable(farmId, profile))) redirect("/routes");
+      const stops = parseStops(String(formData.get("waypoints") ?? ""));
+      if (!stops) redirect("/routes?error=route-stops");
+      const choice = Math.max(0, Math.min(5, Number.parseInt(String(formData.get("choice") ?? "0"), 10) || 0));
+
+      let planned: Awaited<ReturnType<typeof planRoutes>> | null = null;
+      let failed: string | null = null;
+      try {
+        planned = await planRoutes(farmId, stops);
+      } catch (failure) {
+        failed = routeFailureCode(failure);
+      }
+      if (!planned) redirect(`/routes?error=${failed ?? "route-unavailable"}`);
+      const option = planned.options[choice] ?? planned.options[0];
+
+      const supabase = await createClient();
+      const { data, error } = await supabase
+        .from("trips")
+        .insert({
+          farm_id: farmId,
+          number: 0,
+          machine_id: machineId,
+          driver_id: uuid(formData, "driver_id"),
+          origin: stops[0].label.slice(0, 200) || null,
+          destination: stops[stops.length - 1].label.slice(0, 200) || null,
+          planned_start: text(formData, "planned_start"),
+          created_by: profile.id,
+        })
+        .select("id")
+        .single();
+      if (error || !data) redirect(`/routes?error=${errorCode(error, "app/trips/actions:createTripWithRoute", "trip-failed")}`);
+
+      const { error: saveError } = await supabase.from("trip_routes").insert({
+        trip_id: data.id,
+        farm_id: farmId,
+        waypoints: stops,
+        geometry: option.line,
+        distance_m: option.distanceM,
+        duration_s: option.durationS,
+        provider: planned.provider,
+        planned_by: profile.id,
+        planned_at: new Date().toISOString(),
+      });
+      // The trip is made; a route that did not keep says so on the trip, where it can be planned again.
+      if (saveError) {
+        captureError(saveError, { where: "app/trips/actions:createTripWithRoute:route" });
+        return `/trips/${data.id}?error=route-unavailable`;
+      }
+      revalidatePath("/trips");
+      return `/trips/${data.id}?saved=route`;
+    },
+    { whileRunning: "/routes?error=still-saving" },
+  );
 }

@@ -122,6 +122,9 @@ export const LIMITS = {
     "Enough for every header we parse, past a JPEG's 64 kB EXIF block to its frame header."),
   /** Bytes read from the end of a recording to find its duration. */
   sniffTailBytes: entry(512 * KIB, "bytes", "abuse", false, "Enough to find the last Ogg page or WebM cluster."),
+  /** How far into a JPEG each further read goes, looking for its frame header past the head. */
+  sniffJpegWindowBytes: entry(1 * MIB, "bytes", "abuse", false,
+    "A phone's original can carry megabytes of metadata before the picture (25 Dec 2026); two or three such reads find it."),
   /** Open (not yet finalised) intents one person may hold at once. */
   openIntentsPerUser: entry(40, "count", "abuse", false, "Stops a runaway client from reserving the pool."),
 
@@ -248,6 +251,7 @@ export const UPLOAD_INTENT_TTL_MS = LIMITS.uploadIntentTtlMs.value;
 export const STORAGE_GLOBAL_LIMIT_NEEDED_BYTES = LIMITS.storageGlobalLimitNeededBytes.value;
 export const SNIFF_HEAD_BYTES = LIMITS.sniffHeadBytes.value;
 export const SNIFF_TAIL_BYTES = LIMITS.sniffTailBytes.value;
+export const SNIFF_JPEG_WINDOW_BYTES = LIMITS.sniffJpegWindowBytes.value;
 export const OPEN_INTENTS_PER_USER = LIMITS.openIntentsPerUser.value;
 export const FUNCTION_BODY_MAX_BYTES = LIMITS.functionBodyMaxBytes.value;
 export const LEGACY_MULTIPART_MAX_BYTES = LIMITS.legacyMultipartMaxBytes.value;
