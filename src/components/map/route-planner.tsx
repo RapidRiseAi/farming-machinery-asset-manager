@@ -18,7 +18,7 @@ import { cn } from "@/components/ui/cn";
 import { boundsOf } from "@/lib/map-data";
 import { googleMapsLink, wazeLink } from "@/lib/routing/links";
 import { HOME, MAP_STYLE, loadMapLibre, themeColour } from "./map-style";
-import { MapScreen, type SheetSize } from "./map-screen";
+import { MapScreen, sheetCoverPx, type SheetSize } from "./map-screen";
 
 /**
  * Planning a route the way a navigation app does (rebuilt 26 Dec 2026, the founder: "I kept
@@ -297,6 +297,7 @@ export function RoutePlanner({
   // == The map, once ===========================================================
   useEffect(() => {
     let cancelled = false;
+    const placedMarkers = markers.current;
     void loadMapLibre().then((lib) => {
       if (cancelled || !holder.current) return;
       libRef.current = lib;
@@ -346,8 +347,8 @@ export function RoutePlanner({
     });
     return () => {
       cancelled = true;
-      markers.current.forEach((m) => m.remove());
-      markers.current.clear();
+      placedMarkers.forEach((m) => m.remove());
+      placedMarkers.clear();
       mapRef.current?.remove();
       mapRef.current = null;
     };
@@ -468,7 +469,9 @@ export function RoutePlanner({
     ];
     const box = boundsOf(shown);
     const wide = window.matchMedia("(min-width: 1024px)").matches;
-    if (box && shown.length > 1) map.fitBounds(box, { padding: wide ? 60 : { top: 96, bottom: 40, left: 36, right: 36 }, maxZoom: 13, duration: 300 });
+    // On a phone the sheet rises to half as routes arrive (below): fitted above it, so the route's end shows.
+    const cover = sheetCoverPx(holder.current?.closest("[data-map-screen]"), options.length > 0 ? "half" : "peek");
+    if (box && shown.length > 1) map.fitBounds(box, { padding: wide ? 60 : { top: 96, bottom: 40 + cover, left: 36, right: 36 }, maxZoom: 13, duration: 300 });
     else if (shown.length === 1) map.easeTo({ center: [shown[0].lng, shown[0].lat], zoom: 11, duration: 300 });
     // Fitted when a new set of routes arrives, not on every choice.
     // eslint-disable-next-line react-hooks/exhaustive-deps

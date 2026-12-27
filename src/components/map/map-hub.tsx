@@ -9,8 +9,9 @@ import type { Map as MapLibreMap, Marker } from "maplibre-gl";
 import { boundsOf } from "@/lib/map-data";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
+import { segmentClass, segmentCountClass, segmentedBarClass } from "@/components/ui/segmented";
 import { ArrowUpRightIcon, ChevronRightIcon, CloseIcon, PinIcon } from "@/components/ui/icons";
-import { MapScreen, type SheetSize } from "./map-screen";
+import { MapScreen, sheetCoverPx, type SheetSize } from "./map-screen";
 import { HOME, MAP_STYLE, loadMapLibre } from "./map-style";
 
 /**
@@ -134,6 +135,8 @@ export function MapHub({
   const firstWithItems = groups.find((g) => g.items.length > 0)?.key ?? groups[0]?.key ?? "";
   const [tab, setTab] = useState(firstWithItems);
   const selectRef = useRef<(id: string, fly: boolean) => void>(() => undefined);
+  const sheetRef = useRef(sheet);
+  sheetRef.current = sheet;
 
   const shown = useMemo(() => pins.filter((p) => problems || p.tone !== "fault"), [pins, problems]);
   const chosen = selected ? (shown.find((p) => p.id === selected) ?? null) : null;
@@ -178,7 +181,9 @@ export function MapHub({
 
   const fitAll = (map: MapLibreMap, duration: number) => {
     const box = boundsOf([...shown, ...lines.flatMap((l) => l.coords.map(([lng, lat]) => ({ lat, lng })))]);
-    if (box) map.fitBounds(box, { padding: { top: 130, bottom: 40, left: 72, right: 72 }, maxZoom: 13, duration });
+    // Above the sheet as it stands, so nothing fitted sits under it.
+    const cover = sheetCoverPx(holder.current?.closest("[data-map-screen]"), sheetRef.current);
+    if (box) map.fitBounds(box, { padding: { top: 130, bottom: 40 + cover, left: 72, right: 72 }, maxZoom: 13, duration });
   };
 
   // == Pins and lines follow the data (the page refreshes every minute) =============================
@@ -311,7 +316,7 @@ export function MapHub({
   const lists = group ? (
     <section aria-label={labels.lists} className="flex flex-col gap-2">
       {groups.length > 1 ? (
-        <div role="tablist" aria-label={labels.lists} className="flex gap-1 rounded-full bg-surface-sunken p-1">
+        <div role="tablist" aria-label={labels.lists} className={segmentedBarClass()}>
           {groups.map((g) => (
             <button
               key={g.key}
@@ -319,13 +324,10 @@ export function MapHub({
               role="tab"
               aria-selected={g.key === group.key}
               onClick={() => setTab(g.key)}
-              className={cn(
-                "focus-ring flex min-h-10 min-w-0 flex-1 items-center justify-center gap-1 rounded-full px-2 text-sm font-medium",
-                g.key === group.key ? "bg-surface text-ink shadow-sm" : "text-ink-muted",
-              )}
+              className={segmentClass(g.key === group.key, "px-2")}
             >
               <span className="truncate">{g.title}</span>
-              <span className={cn("tabular-nums", g.key === group.key ? "text-brand-ink" : "text-sand-500")}>{g.items.length}</span>
+              <span className={segmentCountClass(g.key === group.key)}>{g.items.length}</span>
             </button>
           ))}
         </div>

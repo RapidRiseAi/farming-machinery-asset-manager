@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { cn } from "@/components/ui/cn";
+import { segmentClass, segmentCountClass, segmentedBarClass } from "@/components/ui/segmented";
 import { t, type Lang } from "@/lib/i18n";
 
 /** Which list the assets page shows: full-priced fleet assets, or support equipment. */
@@ -37,7 +37,7 @@ export function AssetViews({
     // A segmented control (5 Dec 2026): two views of one list are one control, a sunken track
     // with the chosen view as a white key, as on every phone's settings. It was two pills,
     // the chosen one solid black, which read as the loudest thing on the page.
-    <nav aria-label={t("assets.viewsLabel", locale)} className="flex w-full rounded-xl bg-sand-100 p-1 sm:inline-flex sm:w-auto sm:self-start">
+    <nav aria-label={t("assets.viewsLabel", locale)} className={segmentedBarClass("sm:inline-flex sm:w-auto sm:self-start")}>
       {views.map((v) => {
         const on = v.key === current;
         return (
@@ -45,15 +45,10 @@ export function AssetViews({
             key={v.key}
             href={hrefFor(v.key)}
             aria-current={on ? "page" : undefined}
-            className={cn(
-              "focus-ring inline-flex min-h-[48px] min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm transition-colors sm:min-h-[36px] sm:flex-none sm:px-4",
-              on
-                ? "bg-surface font-semibold text-ink shadow-xs ring-1 ring-sand-200 dark:bg-sand-200"
-                : "font-medium text-ink-muted hover:text-ink",
-            )}
+            className={segmentClass(on, "sm:flex-none sm:px-4")}
           >
             <span className="truncate">{v.label}</span>
-            <span className={cn("tabular-nums", on ? "text-ink-muted" : "text-ink-subtle")}>{v.count}</span>
+            <span className={segmentCountClass(on)}>{v.count}</span>
           </Link>
         );
       })}
