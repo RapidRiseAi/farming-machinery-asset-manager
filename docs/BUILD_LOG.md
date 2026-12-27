@@ -8071,3 +8071,45 @@ Job cards stuck on grey placeholders, and "it almost seems like the offline func
   list); the no-signal edits and Agri Trek documents checks pass unchanged. See docs/OFFLINE_POWERSYNC.md.
 - **Left as it is.** The sheet is moved by its handle (tap or drag), not by dragging the list itself; the drive
   page's small map keeps its plain pins.
+
+## 27 December 2026 (evening): the map as one page with buttons for everything on the road (open request 45)
+
+- **Asked.** First "the app doesn't seem to have any updates, the auto update isn't telling me to update": not broken.
+  His phone showed web version 2026-12-27 (79273b0) once he looked, app 1.4.0 is the newest (his phone registered for
+  push six minutes after 1.4.0 was published on 26 Dec), and the live update prompt, driven with a stand-in Android
+  bridge, asks an app on 1.3.0 and leaves 1.4.0 alone. Then the real ask: the location pages are not simple enough;
+  buttons instead of text links; easy to plan a route, see a route, start a route, start tracking, see where everything
+  is now and the route history; pop-up pages or page transitions; ONE page in the menu with buttons instead of three.
+- **Built `cf686f82`**, released as `3ed07e60` (CI `52156762987` green; Vercel `8yzmbtdbm` Ready), no migration. `/map` is one page: its layout holds the map
+  (`MapStage`), so the map stays on the screen while the panels change in the sheet under it, each its own page (the
+  phone's Back steps back through them), each coming up into the sheet (`fw-panel-in`), Plan a route rising over the
+  screen (`fw-page-up`). The first panel: Start driving (or the drive you are on, or your next trip) and four big
+  buttons, Plan a route, Trips, Machines or Vehicles now, History, each with one line of what is there now. Trips: To
+  drive and Done, cards A to B, New trip; a trip: its route on the map (planned dashed, driven solid, A and B), Start or
+  Finish, Directions, Plan the route when it has none, All details. Vehicles now: the ones reporting first, a tap flies
+  the map there and shows the card (Open, Directions). History: drives by day with distance and time; a drive: the
+  recorded route from A to B (or to where the vehicle is now). A panel says what the map shows (`ShowOnMap`) and how far
+  up the sheet goes (`SheetAt`); with nothing recorded the map keeps the fleet. `/map?trip=` and `?session=` open the
+  panels. The menu: one Map where the map is on (Trips and Driver activity stay rows without it).
+- **Start tracking.** Start driving asks for the vehicle, where to and the odometer (the rest under More details) with
+  Record my route ticked (its wording is the location disclosure); the route recorder on the new drive's card starts
+  by itself once (`track-after-start.ts`), red dot to record, a beating green one while it records. The driving card
+  is buttons only (Directions, Record my route, I've arrived or I'm leaving, Finish, Open), on the map, the driver's
+  home and Driver activity; one `TripWorkDialog` and one `NewTripDialog` wherever they are offered.
+- **Buttons, not links.** Every text link on the location pages is a button (Driver activity, a drive, a trip, the
+  trip planner, the driver's home). "Where am I" and "Show everything" are round buttons over the map: MapLibre's own
+  locate button had sat under the sheet on phones since 27 Dec, and the map's credits now clear the sheet's edge.
+- **Found.** Trips start switched off for a farm (`lib/modules.ts`) and all three businesses are farms with the switch
+  never set, so a Trips button gated on the switch alone hid Rivierplaas's three trips: it shows where trips are on OR
+  the business has any.
+- **Checked locally** (`pw/hub_check.mjs`, read only: dialogs opened, never saved) at 390 px as the owner, 360 px as Thabo
+  in Afrikaans with his drive running, 390 px as Johannes, and 1024 px: every panel, Back, a vehicle's card, the
+  start form; nothing wider than the screen, no button whose words do not fit, the map the same map across panels.
+  That evening this PC's internet was slow (Supabase's health check 2 to 7 s), so local taps took 4 to 30 s.
+- **Gates:** typecheck, lint, 1596 TS tests (the new `track-after-start` and `trip-back` ones included), i18n parity and
+  keys, error coverage, dashes, design lint, security inventory. The offline branch caught up (`77e11842`, 1638 tests).
+- **Live** (this PC's internet too slow for a whole browser walk that evening): every panel drawn by the live server as
+  the owner, Thabo (Afrikaans) and Johannes, each with its title and no error screen (`pw/live_panels.mjs`); the old
+  `/map?trip=` link replaced by the trip's panel; the production error log empty.
+- **Left as it is.** Plan a route keeps its own map (it places pins and draws options); the trip's own planner keeps
+  its slim way back to the trip.
