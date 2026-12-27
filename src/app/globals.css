@@ -655,6 +655,34 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
       line-height: 1rem;
     }
   }
+  /* A map screen (components/map/map-screen.tsx, 27 Dec 2026): on a phone the map fills what is
+     left between the top bar (3.5625rem with its border) and the tab bar, as a maps app does; on a
+     laptop it fills the window under the page title. --sheet-peek is the sheet let all the way down. */
+  .map-screen {
+    --sheet-peek: 13.5rem;
+    height: calc(100dvh - var(--safe-top) - 3.5625rem - var(--tabbar-h) - var(--safe-bottom));
+    min-height: 26rem;
+  }
+  @media (min-width: 1024px) {
+    .map-screen {
+      height: calc(100dvh - var(--safe-top) - 15rem);
+      min-height: 34rem;
+    }
+  }
+  /* A map screen under a slim row of its own (a trip's route: the way back). */
+  @media (max-width: 1023.98px) {
+    .map-screen.map-screen-bar {
+      height: calc(100dvh - var(--safe-top) - 3.5625rem - 2.75rem - var(--tabbar-h) - var(--safe-bottom));
+    }
+  }
+  /* The page around a phone's map screen gives up its own top and bottom padding, so the map meets
+     the top bar and the tab bar; a notice above it (alerts, a save waiting) still stacks on top. */
+  @media (max-width: 1023.98px) {
+    main:has([data-map-screen]) {
+      padding-top: 0;
+      padding-bottom: 0;
+    }
+  }
   /* A sticky header stops BELOW the status bar (see --safe-top), not under the clock. */
   .top-safe {
     top: var(--safe-top);

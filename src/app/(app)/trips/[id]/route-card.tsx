@@ -62,12 +62,15 @@ export async function TripRouteCard({
   manager,
   kmMeter,
   locale,
+  directionsAbove = false,
 }: {
   trip: RouteCardTrip;
   viewerId: string;
   manager: boolean;
   kmMeter: boolean;
   locale: Lang;
+  /** The trip card above already offers Directions (Google Maps), so this card offers Waze only. */
+  directionsAbove?: boolean;
 }) {
   const supabase = await createClient();
   const until = trip.ended_at ?? new Date().toISOString();
@@ -104,8 +107,9 @@ export async function TripRouteCard({
   const check = kmCheck({
     plannedKm: route ? route.distance_m / 1000 : null,
     odometerKm: kmMeter ? tripDistance(trip) : null,
-    // A recording with gaps is missing distance, so it is no basis for over or under.
-    recordedKm: gaps > 0 ? null : recordedKm,
+    // A recording with gaps is missing distance, so it is no basis for over or under; nor is one
+    // that never moved (a phone that recorded nothing said "100% shorter", 27 Dec 2026).
+    recordedKm: gaps > 0 || !recordedKm ? null : recordedKm,
     tolerancePct: tolerance,
   });
   const away = route && driven.length > 0 ? offRouteSegments(route.geometry, driven) : null;
@@ -113,7 +117,7 @@ export async function TripRouteCard({
   const open = trip.status === "planned" || trip.status === "underway";
   const isDriver = trip.driver_id === viewerId;
   const stops = route?.waypoints ?? [];
-  const google = route && open ? googleMapsLink(stops) : null;
+  const google = route && open && !directionsAbove ? googleMapsLink(stops) : null;
   const waze = route && open ? wazeLink(stops[stops.length - 1]) : null;
 
   const lines: MapLine[] = [

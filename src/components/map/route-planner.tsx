@@ -12,12 +12,13 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { RequestIdInput } from "@/components/ui/request-id-input";
 import {
-  ArrowUpIcon, ChevronDownIcon, CloseIcon, PinIcon, PlusIcon, SearchIcon, SwapIcon,
+  ArrowRightIcon, ArrowUpIcon, ChevronDownIcon, CloseIcon, EditIcon, PinIcon, PlusIcon, SearchIcon, SwapIcon,
 } from "@/components/ui/icons";
 import { cn } from "@/components/ui/cn";
 import { boundsOf } from "@/lib/map-data";
 import { googleMapsLink, wazeLink } from "@/lib/routing/links";
 import { HOME, MAP_STYLE, loadMapLibre, themeColour } from "./map-style";
+import { MapScreen, type SheetSize } from "./map-screen";
 
 /**
  * Planning a route the way a navigation app does (rebuilt 26 Dec 2026, the founder: "I kept
@@ -117,6 +118,11 @@ export type PlannerLabels = {
   noDriver: string;
   plannedStart: string;
   saveTrip: string;
+  /** The map screen (27 Dec 2026). */
+  done: string;
+  editPlaces: string;
+  grow: string;
+  shrink: string;
 };
 
 export type PlannerStop = { lat: number; lng: number; label: string };
@@ -186,6 +192,7 @@ export function RoutePlanner({
   saveAction,
   saveAsTrip,
   cancelHref,
+  withBar = false,
 }: {
   /** The trip being planned; null for the planner on its own (/routes). */
   tripId?: string | null;
@@ -201,6 +208,8 @@ export function RoutePlanner({
   /** The planner on its own: saves the plan as a new trip. */
   saveAsTrip?: SaveAsTrip | null;
   cancelHref?: string;
+  /** The page puts a slim row of its own above the map on a phone (a trip's way back). */
+  withBar?: boolean;
 }) {
   const [points, setPoints] = useState<Point[]>(() =>
     initialStops.length >= 2
@@ -226,6 +235,9 @@ export function RoutePlanner({
   const [ready, setReady] = useState(false);
   const [locating, setLocating] = useState(false);
   const [locationProblem, setLocationProblem] = useState<string | null>(null);
+  /** On a phone the boxes fold into one line once a route is found, as in a maps app; a tap opens them. */
+  const [editing, setEditing] = useState(true);
+  const [sheet, setSheet] = useState<SheetSize>("peek");
 
   const mapRef = useRef<MapLibreMap | null>(null);
   const markers = useRef(new Map<string, Marker>());
@@ -288,8 +300,9 @@ export function RoutePlanner({
     void loadMapLibre().then((lib) => {
       if (cancelled || !holder.current) return;
       libRef.current = lib;
-      const map = new lib.Map({ container: holder.current, style: MAP_STYLE, center: HOME, zoom: 4.5 });
-      map.addControl(new lib.NavigationControl({ showCompass: false }));
+      const map = new lib.Map({ container: holder.current, style: MAP_STYLE, center: HOME, zoom: 4.5, attributionControl: false });
+      map.addControl(new lib.AttributionControl({ compact: true, customAttribution: labels.attribution }), "bottom-right");
+      if (window.matchMedia("(min-width: 1024px)").matches) map.addControl(new lib.NavigationControl({ showCompass: false }), "top-right");
       mapRef.current = map;
 
       map.on("click", (e) => {
@@ -454,11 +467,26 @@ export function RoutePlanner({
       ...(options[0]?.line ?? []).map(([lng, lat]) => ({ lat, lng })),
     ];
     const box = boundsOf(shown);
-    if (box && shown.length > 1) map.fitBounds(box, { padding: 60, maxZoom: 13, duration: 300 });
+    const wide = window.matchMedia("(min-width: 1024px)").matches;
+    if (box && shown.length > 1) map.fitBounds(box, { padding: wide ? 60 : { top: 96, bottom: 40, left: 36, right: 36 }, maxZoom: 13, duration: 300 });
     else if (shown.length === 1) map.easeTo({ center: [shown[0].lng, shown[0].lat], zoom: 11, duration: 300 });
     // Fitted when a new set of routes arrives, not on every choice.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [options, ready]);
+
+  useEffect(() => {
+    if (options.length === 0) return;
+    // Not while a place is being chosen on the map; a box that was just searched is done with, so on
+    // a phone the keyboard closes and the route shows, as in a maps app.
+    if (activeRef.current === null) {
+      setEditing(false);
+      const typing = document.activeElement;
+      if (typing instanceof HTMLInputElement && typing.id.startsWith("rp_") && !window.matchMedia("(min-width: 1024px)").matches) typing.blur();
+    }
+    setSheet((size) => (size === "peek" ? "half" : size));
+    // Only when a new set of routes arrives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [options]);
 
   // == Searching ===============================================================
   const put = (key: string, p: Place) => {
@@ -663,280 +691,313 @@ export function RoutePlanner({
   const waze = canSave ? wazeLink(savedStops[savedStops.length - 1]) : null;
   const activeIndex = points.findIndex((p) => p.key === active);
 
+  const compact = !editing && ends && options.length > 0;
+  const first = points[0];
+  const last = points[points.length - 1];
+
   return (
-    <div className="grid gap-3 lg:grid-cols-[minmax(340px,420px)_1fr] lg:gap-4">
-      {/* == Where from, where to ============================================= */}
-      <div className="flex flex-col gap-3">
-        <div className="rounded-2xl border border-sand-200 bg-surface p-2 shadow-sm">
-          <div className="flex items-stretch gap-1">
-            <ol className="flex min-w-0 flex-1 flex-col">
-              {points.map((p, i) => {
-                const f = found[p.key];
-                const isEnd = i === 0 || i === points.length - 1;
-                const showRecent = focused === p.key && p.label.trim() === "" && !placed(p) && recent.length > 0;
-                return (
-                  <li key={p.key} className="relative">
-                    {/* The dotted line from one place to the next, as in a navigation app. */}
-                    {i < points.length - 1 ? (
-                      <span aria-hidden className="absolute left-[15px] top-9 h-[calc(100%-1.5rem)] border-l-2 border-dotted border-sand-300" />
-                    ) : null}
-                    <div className="flex items-center gap-1.5 py-1">
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          "relative z-[1] flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white",
-                          isEnd ? "bg-brand-600" : "bg-gold-600",
-                        )}
-                      >
-                        {letter(i)}
-                      </span>
-                      <label className="sr-only" htmlFor={`rp_${p.key}`}>{roleOf(i)}</label>
-                      <div className={cn("relative min-w-0 flex-1 rounded-xl", active === p.key && "ring-2 ring-brand-600")}>
-                        <input
-                          id={`rp_${p.key}`}
-                          value={p.label}
-                          placeholder={placeholderOf(i)}
-                          maxLength={160}
-                          enterKeyHint="search"
-                          autoComplete="off"
-                          onFocus={() => setFocused(p.key)}
-                          onBlur={() => setTimeout(() => setFocused((k) => (k === p.key ? null : k)), 200)}
-                          onChange={(e) => {
-                            const label = e.target.value;
-                            takeOver(p.key);
-                            setPoints((list) => list.map((x) => (x.key === p.key ? { ...x, label, auto: false, edited: true } : x)));
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") {
-                              e.preventDefault();
-                              if (!busy(p.key)) void search(p.key);
-                            }
-                          }}
-                          className="min-h-12 w-full min-w-0 rounded-xl border border-sand-200 bg-sand-50 py-2 pl-3 pr-20 text-base text-ink placeholder:text-sand-500"
-                        />
-                        <span className="absolute inset-y-0 right-1 flex items-center">
-                          {p.label.trim() !== "" && (p.edited || !placed(p)) ? (
-                            <button type="button" onClick={() => void search(p.key)} disabled={busy(p.key)} className="focus-ring inline-flex size-9 items-center justify-center rounded-full text-brand-ink hover:bg-sand-100" aria-label={`${labels.search}: ${roleOf(i)}`}>
-                              <SearchIcon />
-                            </button>
-                          ) : null}
-                          {p.label !== "" || !isEnd ? (
-                            <button type="button" onClick={() => clear(p.key, i)} className="focus-ring inline-flex size-9 items-center justify-center rounded-full text-sand-600 hover:bg-sand-100" aria-label={`${isEnd ? labels.clear : labels.remove}: ${roleOf(i)}`}>
-                              <CloseIcon />
-                            </button>
-                          ) : null}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        aria-pressed={active === p.key}
-                        onClick={() => setActive(active === p.key ? null : p.key)}
-                        className={cn(iconButton, active === p.key && "bg-brand-tint text-brand-ink")}
-                        aria-label={`${labels.chooseOnMap}: ${roleOf(i)}`}
-                        title={labels.chooseOnMap}
-                      >
-                        <PinIcon />
-                      </button>
-                      {!isEnd ? (
-                        <span className="flex flex-col">
-                          <button type="button" onClick={() => move(i, -1)} className="focus-ring inline-flex h-6 w-8 items-center justify-center rounded text-sand-600" aria-label={`${labels.up}: ${roleOf(i)}`}>
-                            <ArrowUpIcon />
-                          </button>
-                          <button type="button" onClick={() => move(i, 1)} className="focus-ring inline-flex h-6 w-8 items-center justify-center rounded text-sand-600" aria-label={`${labels.down}: ${roleOf(i)}`}>
-                            <ChevronDownIcon />
-                          </button>
-                        </span>
+    <MapScreen
+      topIn="panel"
+      className={withBar ? "map-screen-bar" : undefined}
+      size={sheet}
+      onSize={setSheet}
+      labels={{ grow: labels.grow, shrink: labels.shrink }}
+      map={<div ref={holder} className="h-full w-full" />}
+      top={
+        <>
+          {/* == Where from, where to: one line once a route is found (a phone), the boxes otherwise == */}
+          {compact ? (
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              aria-label={labels.editPlaces}
+              className="focus-ring flex min-h-12 w-full items-center gap-2 rounded-full border border-sand-200 bg-surface px-3 text-left shadow-lg lg:hidden"
+            >
+              <span aria-hidden className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-600 text-2xs font-bold text-white">A</span>
+              <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{first.label}</span>
+              <ArrowRightIcon aria-hidden className="shrink-0 text-sand-500" />
+              <span aria-hidden className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-600 text-2xs font-bold text-white">{letter(points.length - 1)}</span>
+              <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{last.label}</span>
+              <EditIcon aria-hidden className="shrink-0 text-brand-ink" />
+            </button>
+          ) : null}
+          <div className={cn("max-h-[55dvh] overflow-y-auto rounded-2xl border border-sand-200 bg-surface p-2 shadow-lg lg:max-h-none lg:overflow-visible lg:shadow-sm", compact && "max-lg:hidden")}>
+            <div className="flex items-stretch gap-1">
+              <ol className="flex min-w-0 flex-1 flex-col">
+                {points.map((p, i) => {
+                  const f = found[p.key];
+                  const isEnd = i === 0 || i === points.length - 1;
+                  const showRecent = focused === p.key && p.label.trim() === "" && !placed(p) && recent.length > 0;
+                  // Room in the box for its buttons only when they show, so "Choose the start" fits.
+                  const showSearch = p.label.trim() !== "" && (p.edited || !placed(p));
+                  const showClear = p.label !== "" || !isEnd;
+                  const buttons = Number(showSearch) + Number(showClear);
+                  return (
+                    <li key={p.key} className="relative">
+                      {/* The dotted line from one place to the next, as in a navigation app. */}
+                      {i < points.length - 1 ? (
+                        <span aria-hidden className="absolute left-[15px] top-9 h-[calc(100%-1.5rem)] border-l-2 border-dotted border-sand-300" />
                       ) : null}
-                    </div>
-                    <div className="pl-10">
-                      {i === 0 && (p.label === "" || (locating && !placed(p))) ? (
-                        <button type="button" onClick={() => fromHere(false)} disabled={locating} className="focus-ring mb-1 inline-flex min-h-9 items-center gap-1.5 rounded-full bg-brand-tint px-3 text-sm font-medium text-brand-ink">
-                          <PinIcon aria-hidden /> {locating ? labels.locating : labels.useMyLocation}
+                      <div className="flex items-center gap-1.5 py-1">
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "relative z-[1] flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white",
+                            isEnd ? "bg-brand-600" : "bg-gold-600",
+                          )}
+                        >
+                          {letter(i)}
+                        </span>
+                        <label className="sr-only" htmlFor={`rp_${p.key}`}>{roleOf(i)}</label>
+                        <div className={cn("relative min-w-0 flex-1 rounded-xl", active === p.key && "ring-2 ring-brand-600")}>
+                          <input
+                            id={`rp_${p.key}`}
+                            value={p.label}
+                            placeholder={placeholderOf(i)}
+                            maxLength={160}
+                            enterKeyHint="search"
+                            autoComplete="off"
+                            onFocus={() => setFocused(p.key)}
+                            onBlur={() => setTimeout(() => setFocused((k) => (k === p.key ? null : k)), 200)}
+                            onChange={(e) => {
+                              const label = e.target.value;
+                              takeOver(p.key);
+                              setPoints((list) => list.map((x) => (x.key === p.key ? { ...x, label, auto: false, edited: true } : x)));
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                if (!busy(p.key)) void search(p.key);
+                              }
+                            }}
+                            className={cn("min-h-12 w-full min-w-0 rounded-xl border border-sand-200 bg-sand-50 py-2 pl-3 text-base text-ink placeholder:text-sand-500", buttons === 2 ? "pr-20" : buttons === 1 ? "pr-11" : "pr-3")}
+                          />
+                          <span className="absolute inset-y-0 right-1 flex items-center">
+                            {showSearch ? (
+                              <button type="button" onClick={() => void search(p.key)} disabled={busy(p.key)} className="focus-ring inline-flex size-9 items-center justify-center rounded-full text-brand-ink hover:bg-sand-100" aria-label={`${labels.search}: ${roleOf(i)}`}>
+                                <SearchIcon />
+                              </button>
+                            ) : null}
+                            {showClear ? (
+                              <button type="button" onClick={() => clear(p.key, i)} className="focus-ring inline-flex size-9 items-center justify-center rounded-full text-sand-600 hover:bg-sand-100" aria-label={`${isEnd ? labels.clear : labels.remove}: ${roleOf(i)}`}>
+                                <CloseIcon />
+                              </button>
+                            ) : null}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          aria-pressed={active === p.key}
+                          onClick={() => setActive(active === p.key ? null : p.key)}
+                          className={cn(iconButton, active === p.key && "bg-brand-tint text-brand-ink")}
+                          aria-label={`${labels.chooseOnMap}: ${roleOf(i)}`}
+                          title={labels.chooseOnMap}
+                        >
+                          <PinIcon />
                         </button>
-                      ) : null}
-                      {i === 0 && locationProblem ? <p role="alert" className="mb-1 text-sm text-status-due">{locationProblem}</p> : null}
-                      {lookingUp(p.key) ? <p role="status" className="mb-1 text-sm text-sand-600">{labels.finding}</p> : null}
-                      {f?.error ? <p role="alert" className="mb-1 text-sm text-status-due">{f.error}</p> : null}
-                      {f?.short ? <p role="status" className="mb-1 text-sm text-sand-600">{labels.tooShort}</p> : null}
-                      {f?.none ? <p role="status" className="mb-1 text-sm text-sand-600">{labels.noResults}</p> : null}
-                      {placed(p) && p.edited && !lookingUp(p.key) ? (
-                        <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-                          <p className="font-medium text-status-due">{labels.notMoved}</p>
-                          <button type="button" onClick={() => keepPin(p.key)} className="min-h-9 rounded-lg px-2 font-medium text-brand-ink underline">
-                            {labels.keepPin}
+                        {!isEnd ? (
+                          <span className="flex flex-col">
+                            <button type="button" onClick={() => move(i, -1)} className="focus-ring inline-flex h-6 w-8 items-center justify-center rounded text-sand-600" aria-label={`${labels.up}: ${roleOf(i)}`}>
+                              <ArrowUpIcon />
+                            </button>
+                            <button type="button" onClick={() => move(i, 1)} className="focus-ring inline-flex h-6 w-8 items-center justify-center rounded text-sand-600" aria-label={`${labels.down}: ${roleOf(i)}`}>
+                              <ChevronDownIcon />
+                            </button>
+                          </span>
+                        ) : null}
+                      </div>
+                      <div className="pl-10">
+                        {i === 0 && (p.label === "" || (locating && !placed(p))) ? (
+                          <button type="button" onClick={() => fromHere(false)} disabled={locating} className="focus-ring mb-1 inline-flex min-h-9 items-center gap-1.5 rounded-full bg-brand-tint px-3 text-sm font-medium text-brand-ink">
+                            <PinIcon aria-hidden /> {locating ? labels.locating : labels.useMyLocation}
                           </button>
-                        </div>
-                      ) : null}
-                      {!placed(p) && p.label.trim() !== "" && !lookingUp(p.key) && !f ? (
-                        <p className="mb-1 text-sm text-sand-600">{labels.notPlaced}</p>
-                      ) : null}
-                      {showRecent ? (
-                        <div className="mb-1">
-                          <p className="px-1 text-xs font-medium uppercase tracking-wide text-sand-500">{labels.recent}</p>
-                          <ul className="mt-1 flex flex-col divide-y divide-sand-100 rounded-xl border border-sand-200 bg-surface">
-                            {recent.map((r, n) => (
-                              <li key={n}>
-                                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => choosePlace(p.key, r)} className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-sm text-ink hover:bg-sand-50">
-                                  <span aria-hidden className="text-sand-500"><PinIcon /></span>
-                                  <span className="min-w-0 truncate">{r.label}</span>
-                                </button>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      ) : null}
-                      {f?.others.length ? (
-                        <div className="mb-1">
-                          <p className="px-1 text-xs text-sand-600">{labels.otherMatches}</p>
-                          <ul className="mt-1 flex flex-col divide-y divide-sand-100 rounded-xl border border-sand-200 bg-surface">
-                            {f.others.map((other, n) => (
-                              <li key={n}>
-                                <button type="button" onClick={() => choosePlace(p.key, other)} className="min-h-11 w-full px-3 py-2 text-left text-sm text-ink hover:bg-sand-50">
-                                  {other.label}
-                                </button>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      ) : null}
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
-            <button type="button" onClick={swap} className={cn(iconButton, "self-center")} aria-label={labels.swap} title={labels.swap}>
-              <SwapIcon />
-            </button>
-          </div>
-          {points.length < 25 ? (
-            <button type="button" onClick={addStop} className="focus-ring ml-9 mt-1 inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-brand-ink hover:bg-brand-tint">
-              <PlusIcon aria-hidden /> {labels.addStop}
-            </button>
-          ) : null}
-        </div>
-      </div>
-
-      {/* == The map ========================================================== */}
-      <div className="flex flex-col gap-1 lg:row-span-2">
-        <p className="text-sm font-medium text-sand-700" role="status">
-          {active && activeIndex >= 0 ? labels.tapMapFor.replace("{letter}", letter(activeIndex)) : labels.dragHint}
-        </p>
-        <div ref={holder} className="h-[46vh] min-h-[300px] w-full overflow-hidden rounded-2xl border border-sand-200 lg:h-[72vh]" />
-        <p className="text-xs text-sand-500">{labels.attribution}</p>
-      </div>
-
-      {/* == The routes, and going =========================================== */}
-      <div className="flex flex-col gap-3">
-        <div>
-          <h3 className="text-sm font-semibold text-sand-900">{labels.routes}</h3>
-          <p role="status" className="text-sm text-sand-600">
-            {status === "loading"
-              ? labels.loading
-              : status === "error"
-                ? problem
-                : !ends
-                  ? labels.needEnds
-                  : unresolved
-                    ? labels.unresolved
-                    : null}
-          </p>
-          {options.length > 0 ? (
-            <ul className="mt-2 flex flex-col gap-2">
-              {options.map((o, idx) => (
-                <li key={idx}>
-                  <button
-                    type="button"
-                    aria-pressed={idx === chosen}
-                    onClick={() => setChosen(idx)}
-                    className={cn(
-                      "focus-ring flex w-full items-center justify-between gap-3 rounded-2xl border p-3 text-left",
-                      idx === chosen ? "border-brand-600 bg-brand-tint" : "border-sand-200 bg-surface",
-                    )}
-                  >
-                    <span className="min-w-0">
-                      <span className="block text-lg font-bold tabular-nums text-ink">{time(o.duration_s)}</span>
-                      <span className="block text-sm tabular-nums text-sand-700">{km(o.distance_m)}</span>
-                    </span>
-                    <span className="flex shrink-0 flex-col items-end gap-1 text-xs font-semibold">
-                      {idx === fastest ? <span className="rounded-full bg-brand-600 px-2 py-0.5 text-white">{labels.fastest}</span> : null}
-                      {idx === shortest && shortest !== fastest ? <span className="rounded-full bg-gold-600 px-2 py-0.5 text-white">{labels.shortest}</span> : null}
-                      {options.length > 1 && idx !== fastest && idx !== shortest ? (
-                        <span className="text-sand-500">{labels.routeOption.replace("{n}", String(idx + 1))}</span>
-                      ) : null}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          {options.length === 1 ? <p className="mt-2 text-sm text-sand-600">{labels.onlyOne}</p> : null}
-        </div>
-
-        {/* Start: turn-by-turn stays with the navigation apps drivers already use. */}
-        {google ? (
-          <div className="flex flex-col gap-2 rounded-2xl border border-sand-200 bg-surface p-3">
-            <a href={google} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "primary", size: "lg", fullWidth: true })}>
-              {labels.startGoogle}
-            </a>
-            {waze ? (
-              <a href={waze} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "secondary", fullWidth: true })}>
-                {labels.startWaze}
-              </a>
+                        ) : null}
+                        {i === 0 && locationProblem ? <p role="alert" className="mb-1 text-sm text-status-due">{locationProblem}</p> : null}
+                        {lookingUp(p.key) ? <p role="status" className="mb-1 text-sm text-sand-600">{labels.finding}</p> : null}
+                        {f?.error ? <p role="alert" className="mb-1 text-sm text-status-due">{f.error}</p> : null}
+                        {f?.short ? <p role="status" className="mb-1 text-sm text-sand-600">{labels.tooShort}</p> : null}
+                        {f?.none ? <p role="status" className="mb-1 text-sm text-sand-600">{labels.noResults}</p> : null}
+                        {placed(p) && p.edited && !lookingUp(p.key) ? (
+                          <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                            <p className="font-medium text-status-due">{labels.notMoved}</p>
+                            <button type="button" onClick={() => keepPin(p.key)} className="min-h-9 rounded-lg px-2 font-medium text-brand-ink underline">
+                              {labels.keepPin}
+                            </button>
+                          </div>
+                        ) : null}
+                        {!placed(p) && p.label.trim() !== "" && !lookingUp(p.key) && !f ? (
+                          <p className="mb-1 text-sm text-sand-600">{labels.notPlaced}</p>
+                        ) : null}
+                        {showRecent ? (
+                          <div className="mb-1">
+                            <p className="px-1 text-xs font-medium uppercase tracking-wide text-sand-500">{labels.recent}</p>
+                            <ul className="mt-1 flex flex-col divide-y divide-sand-100 rounded-xl border border-sand-200 bg-surface">
+                              {recent.map((r, n) => (
+                                <li key={n}>
+                                  <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => choosePlace(p.key, r)} className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-sm text-ink hover:bg-sand-50">
+                                    <span aria-hidden className="text-sand-500"><PinIcon /></span>
+                                    <span className="min-w-0 truncate">{r.label}</span>
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        ) : null}
+                        {f?.others.length ? (
+                          <div className="mb-1">
+                            <p className="px-1 text-xs text-sand-600">{labels.otherMatches}</p>
+                            <ul className="mt-1 flex flex-col divide-y divide-sand-100 rounded-xl border border-sand-200 bg-surface">
+                              {f.others.map((other, n) => (
+                                <li key={n}>
+                                  <button type="button" onClick={() => choosePlace(p.key, other)} className="min-h-11 w-full px-3 py-2 text-left text-sm text-ink hover:bg-sand-50">
+                                    {other.label}
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        ) : null}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+              <button type="button" onClick={swap} className={cn(iconButton, "self-center")} aria-label={labels.swap} title={labels.swap}>
+                <SwapIcon />
+              </button>
+            </div>
+            {points.length < 25 ? (
+              <button type="button" onClick={addStop} className="focus-ring ml-9 mt-1 inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-brand-ink hover:bg-brand-tint">
+                <PlusIcon aria-hidden /> {labels.addStop}
+              </button>
             ) : null}
-            <p className="text-xs text-sand-600">{labels.startHint}</p>
+            {options.length > 0 ? (
+              <div className="flex justify-end lg:hidden">
+                <button type="button" onClick={() => setEditing(false)} className="focus-ring inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold text-brand-ink hover:bg-brand-tint">
+                  {labels.done}
+                </button>
+              </div>
+            ) : null}
           </div>
-        ) : null}
+        </>
+      }
+      sheet={
+        <div className="flex flex-col gap-3">
+          <p className={cn("text-sm font-medium text-sand-700", options.length > 0 && !active && "order-last")} role="status">
+            {active && activeIndex >= 0 ? labels.tapMapFor.replace("{letter}", letter(activeIndex)) : labels.dragHint}
+          </p>
+          <div>
+            <h3 className="text-sm font-semibold text-sand-900">{labels.routes}</h3>
+            <p role="status" className="text-sm text-sand-600">
+              {status === "loading"
+                ? labels.loading
+                : status === "error"
+                  ? problem
+                  : !ends
+                    ? labels.needEnds
+                    : unresolved
+                      ? labels.unresolved
+                      : null}
+            </p>
+            {options.length > 0 ? (
+              <ul className="mt-2 flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible">
+                {options.map((o, idx) => (
+                  <li key={idx} className="min-w-[10.5rem] flex-1 lg:min-w-0">
+                    <button
+                      type="button"
+                      aria-pressed={idx === chosen}
+                      onClick={() => setChosen(idx)}
+                      className={cn(
+                        "focus-ring flex w-full items-center justify-between gap-3 rounded-2xl border p-3 text-left",
+                        idx === chosen ? "border-brand-600 bg-brand-tint" : "border-sand-200 bg-surface",
+                      )}
+                    >
+                      <span className="min-w-0">
+                        <span className="block text-lg font-bold tabular-nums text-ink">{time(o.duration_s)}</span>
+                        <span className="block text-sm tabular-nums text-sand-700">{km(o.distance_m)}</span>
+                      </span>
+                      <span className="flex shrink-0 flex-col items-end gap-1 text-xs font-semibold">
+                        {idx === fastest ? <span className="rounded-full bg-brand-600 px-2 py-0.5 text-white">{labels.fastest}</span> : null}
+                        {idx === shortest && shortest !== fastest ? <span className="rounded-full bg-gold-600 px-2 py-0.5 text-white">{labels.shortest}</span> : null}
+                        {options.length > 1 && idx !== fastest && idx !== shortest ? (
+                          <span className="text-sand-500">{labels.routeOption.replace("{n}", String(idx + 1))}</span>
+                        ) : null}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {options.length === 1 ? <p className="mt-2 text-sm text-sand-600">{labels.onlyOne}</p> : null}
+          </div>
 
-        {saveAction && tripId ? (
-          <form action={saveAction} className="flex flex-wrap items-center gap-3">
-            <input type="hidden" name="trip_id" value={tripId} />
-            <input type="hidden" name="waypoints" value={JSON.stringify(savedStops)} />
-            <input type="hidden" name="choice" value={String(chosen)} />
-            <SubmitButton variant={google ? "secondary" : "primary"} disabled={!canSave}>
-              {labels.save}
-            </SubmitButton>
-            {cancelHref ? <a href={cancelHref} className="text-sm font-medium underline">{labels.cancel}</a> : null}
-          </form>
-        ) : null}
+          {/* Start: turn-by-turn stays with the navigation apps drivers already use. */}
+          {google ? (
+            <div className="flex flex-col gap-2">
+              <a href={google} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "primary", size: "lg", fullWidth: true })}>
+                {labels.startGoogle}
+              </a>
+              {waze ? (
+                <a href={waze} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "secondary", fullWidth: true })}>
+                  {labels.startWaze}
+                </a>
+              ) : null}
+              <p className="text-xs text-sand-600">{labels.startHint}</p>
+            </div>
+          ) : null}
 
-        {saveAsTrip && !tripId && canSave ? (
-          <DialogForm
-            trigger={labels.saveAsTrip}
-            triggerVariant="secondary"
-            triggerFullWidth
-            title={labels.saveAsTrip}
-            description={labels.saveAsTripHint}
-            closeLabel={labels.cancel}
-            size="md"
-          >
-            <form action={saveAsTrip.action}>
-              <RequestIdInput action="trips:create-with-route" />
+          {saveAction && tripId ? (
+            <form action={saveAction} className="flex flex-wrap items-center gap-3">
+              <input type="hidden" name="trip_id" value={tripId} />
               <input type="hidden" name="waypoints" value={JSON.stringify(savedStops)} />
               <input type="hidden" name="choice" value={String(chosen)} />
-              <DialogFields columns={1}>
-                <Field label={labels.vehicle} htmlFor="rp_vehicle" required>
-                  <Select id="rp_vehicle" name="machine_id" required defaultValue="">
-                    <option value="" disabled>{labels.vehicle}</option>
-                    {saveAsTrip.vehicles.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-                  </Select>
-                </Field>
-                <Field label={labels.driver} htmlFor="rp_driver">
-                  <Select id="rp_driver" name="driver_id" defaultValue="">
-                    <option value="">{labels.noDriver}</option>
-                    {saveAsTrip.drivers.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-                  </Select>
-                </Field>
-                <Field label={labels.plannedStart} htmlFor="rp_when">
-                  <Input id="rp_when" name="planned_start" type="datetime-local" />
-                </Field>
-              </DialogFields>
-              <DialogActions cancelLabel={labels.cancel}>
-                <SubmitButton variant="primary">{labels.saveTrip}</SubmitButton>
-              </DialogActions>
+              <SubmitButton variant={google ? "secondary" : "primary"} disabled={!canSave}>
+                {labels.save}
+              </SubmitButton>
+              {cancelHref ? <a href={cancelHref} className="text-sm font-medium underline">{labels.cancel}</a> : null}
             </form>
-          </DialogForm>
-        ) : null}
-      </div>
-    </div>
+          ) : null}
+
+          {saveAsTrip && !tripId && canSave ? (
+            <DialogForm
+              trigger={labels.saveAsTrip}
+              triggerVariant="secondary"
+              triggerFullWidth
+              title={labels.saveAsTrip}
+              description={labels.saveAsTripHint}
+              closeLabel={labels.cancel}
+              size="md"
+            >
+              <form action={saveAsTrip.action}>
+                <RequestIdInput action="trips:create-with-route" />
+                <input type="hidden" name="waypoints" value={JSON.stringify(savedStops)} />
+                <input type="hidden" name="choice" value={String(chosen)} />
+                <DialogFields columns={1}>
+                  <Field label={labels.vehicle} htmlFor="rp_vehicle" required>
+                    <Select id="rp_vehicle" name="machine_id" required defaultValue="">
+                      <option value="" disabled>{labels.vehicle}</option>
+                      {saveAsTrip.vehicles.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+                    </Select>
+                  </Field>
+                  <Field label={labels.driver} htmlFor="rp_driver">
+                    <Select id="rp_driver" name="driver_id" defaultValue="">
+                      <option value="">{labels.noDriver}</option>
+                      {saveAsTrip.drivers.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                    </Select>
+                  </Field>
+                  <Field label={labels.plannedStart} htmlFor="rp_when">
+                    <Input id="rp_when" name="planned_start" type="datetime-local" />
+                  </Field>
+                </DialogFields>
+                <DialogActions cancelLabel={labels.cancel}>
+                  <SubmitButton variant="primary">{labels.saveTrip}</SubmitButton>
+                </DialogActions>
+              </form>
+            </DialogForm>
+          ) : null}
+          <p className="order-last text-xs text-sand-500">{labels.attribution}</p>
+        </div>
+      }
+    />
   );
 }

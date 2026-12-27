@@ -7290,6 +7290,8 @@
     "saved": "Saved.",
     "active": "Driving now",
     "noActive": "No active driving sessions.",
+    "noOtherActive": "Nobody else is driving right now.",
+    "onMap": "Show on the map",
     "atLocation": "At a location",
     "onJourney": "On a journey",
     "stillHere": "Still here",
@@ -8860,7 +8862,16 @@
     "hubProblems": "Problems",
     "hubOpen": "Open",
     "hubShowOnMap": "Show on the map",
-    "hubUpdated": "Updates every minute"
+    "hubUpdated": "Updates every minute",
+    "whereTo": "Where to?",
+    "showAll": "Show everything",
+    "sheetGrow": "Show more",
+    "sheetShrink": "Show less",
+    "lists": "On the map",
+    "hubVehicles": "{{Assets}}",
+    "openVehicle": "Open",
+    "openProblem": "Open the problem",
+    "allTrips": "All {{trips}}"
   },
   "trips": {
     "title": "{{Trips}}",
@@ -8880,6 +8891,11 @@
     "vehicle": "{{Asset}}",
     "driver": "Driver",
     "noDriver": "No driver yet",
+    "routeFromTo": "{from} to {to}",
+    "tabOpen": "To drive",
+    "tabDone": "Done",
+    "noneOpen": "Nothing to drive right now.",
+    "noneDone": "No finished {{trips}} yet.",
     "trailer": "Trailer",
     "secondTrailer": "Second trailer",
     "noTrailer": "None",
@@ -9147,7 +9163,9 @@
     "driver": "Driver",
     "noDriver": "Choose later",
     "plannedStart": "Starts at",
-    "saveTrip": "Save the {{trip}}"
+    "saveTrip": "Save the {{trip}}",
+    "done": "Done",
+    "editPlaces": "Change where from and where to"
   },
   "upload": {
     "err": {
