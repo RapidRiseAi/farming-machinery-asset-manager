@@ -7257,6 +7257,7 @@
     "gaps": "The route has {n} gap(s) where the phone recorded nothing. Those parts are not counted.",
     "noRoute": "No route was recorded on this drive.",
     "noRouteHint": "Tap Record my route when a drive starts. In the Android app it keeps recording with the screen locked.",
+    "fullMap": "See this drive on the full map",
     "cost": "What this drive cost",
     "costTip": "An estimate from this vehicle's own records. Fuel: litres per km from its fill-ups, at the price of its recent fills. Upkeep: its parts, labour and repair costs over the last year, per km it drove. The purchase price is not included.",
     "total": "Total",
