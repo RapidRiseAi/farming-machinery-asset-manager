@@ -11,7 +11,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { segmentClass, segmentCountClass, segmentedBarClass } from "@/components/ui/segmented";
 import { ArrowUpRightIcon, ChevronRightIcon, CloseIcon, PinIcon } from "@/components/ui/icons";
-import { MapScreen, type SheetSize } from "./map-screen";
+import { MapScreen, sheetCoverPx, type SheetSize } from "./map-screen";
 import { HOME, MAP_STYLE, loadMapLibre } from "./map-style";
 
 /**
@@ -135,6 +135,8 @@ export function MapHub({
   const firstWithItems = groups.find((g) => g.items.length > 0)?.key ?? groups[0]?.key ?? "";
   const [tab, setTab] = useState(firstWithItems);
   const selectRef = useRef<(id: string, fly: boolean) => void>(() => undefined);
+  const sheetRef = useRef(sheet);
+  sheetRef.current = sheet;
 
   const shown = useMemo(() => pins.filter((p) => problems || p.tone !== "fault"), [pins, problems]);
   const chosen = selected ? (shown.find((p) => p.id === selected) ?? null) : null;
@@ -179,7 +181,9 @@ export function MapHub({
 
   const fitAll = (map: MapLibreMap, duration: number) => {
     const box = boundsOf([...shown, ...lines.flatMap((l) => l.coords.map(([lng, lat]) => ({ lat, lng })))]);
-    if (box) map.fitBounds(box, { padding: { top: 130, bottom: 40, left: 72, right: 72 }, maxZoom: 13, duration });
+    // Above the sheet as it stands, so nothing fitted sits under it.
+    const cover = sheetCoverPx(holder.current?.closest("[data-map-screen]"), sheetRef.current);
+    if (box) map.fitBounds(box, { padding: { top: 130, bottom: 40 + cover, left: 72, right: 72 }, maxZoom: 13, duration });
   };
 
   // == Pins and lines follow the data (the page refreshes every minute) =============================

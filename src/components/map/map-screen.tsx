@@ -143,3 +143,18 @@ export function MapScreenTitle({ children, variant }: { children: ReactNode; var
     </h1>
   );
 }
+
+/**
+ * How much of a phone's map a sheet of this size hides, in pixels, so a map fitted to a route keeps
+ * the route in the part still showing (27 Dec 2026: the sheet rose to show the routes and covered
+ * where they end). The map ends under a peeking sheet, less its rounded 1.5rem; nothing is hidden on a
+ * laptop, where the sheet is a panel beside the map.
+ */
+export function sheetCoverPx(screen: Element | null | undefined, size: SheetSize): number {
+  if (!screen || typeof window === "undefined" || window.matchMedia("(min-width: 1024px)").matches) return 0;
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const peek = (parseFloat(getComputedStyle(screen).getPropertyValue("--sheet-peek")) || 13.5) * rem;
+  const height = screen.clientHeight;
+  const sheet = size === "peek" ? peek : size === "half" ? height * 0.52 : height - 4.75 * rem;
+  return Math.max(0, Math.round(sheet - (peek - 1.5 * rem)));
+}
