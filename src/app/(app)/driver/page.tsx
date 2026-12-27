@@ -5,6 +5,7 @@ import { Photo } from "@/components/ui/photo";
 import { redirect } from "next/navigation";
 import { requireProfile, currentFarmId, effectiveFarmRole, checkEntitlement, homePathFor } from "@/lib/auth";
 import { moduleOn } from "@/lib/modules";
+import { mapsAvailable } from "@/lib/features";
 import { createClient } from "@/lib/supabase/server";
 import { t } from "@/lib/i18n";
 import { meterReading, relativeDate } from "@/lib/format";
@@ -19,7 +20,7 @@ import { FaultStatus } from "@/components/ui/status";
 import { ReportFaultDialog } from "@/components/report-fault-dialog";
 import { mustAll, soft } from "@/lib/supabase/must";
 import {
-  MachinesIcon, FaultsIcon, FuelIcon, JobCardsIcon, SignOutIcon, ChevronRightIcon, CheckIcon, WorkIcon, ChecklistIcon } from "@/components/ui/icons";
+  MachinesIcon, FaultsIcon, FuelIcon, JobCardsIcon, SignOutIcon, ChevronRightIcon, CheckIcon, WorkIcon, ChecklistIcon, HistoryIcon, PinIcon } from "@/components/ui/icons";
 
 type MachineRow = {
   id: string;
@@ -80,6 +81,7 @@ export default async function DriverHomePage({
   const sp = await searchParams;
   const profile = await requireProfile();
   const farmId = await currentFarmId(profile);
+  const mapOn = farmId ? await mapsAvailable(farmId, profile) : false;
   const role = farmId ? await effectiveFarmRole(farmId, profile) : null;
   // A multi-site person's selected-farm membership is authoritative. Someone can be an
   // owner at their primary farm and the operator on this one (or the reverse).
@@ -220,7 +222,16 @@ export default async function DriverHomePage({
       {activityOn ? (
         <>
           <DriveHub profile={profile} farmId={farmId ?? null} back="/driver" />
-          <Link href="/driver/activity" className="-mt-2 text-sm font-medium text-brand-ink underline">{t("driveHub.history", locale)}</Link>
+          {/* Buttons, not a text link (27 Dec 2026, open request 45): earlier drives, and the map's page
+              where everything on the road is (trips, where the vehicles are, history). */}
+          {mapOn ? (
+            <div className="-mt-2 grid grid-cols-2 gap-2">
+              <Link href="/map/history" className={buttonVariants({ variant: "secondary", fullWidth: true })}><HistoryIcon aria-hidden /> {t("road.history", locale)}</Link>
+              <Link href="/map" className={buttonVariants({ variant: "secondary", fullWidth: true })}><PinIcon aria-hidden /> {t("map.title", locale)}</Link>
+            </div>
+          ) : (
+            <Link href="/driver/activity" className={buttonVariants({ variant: "secondary", fullWidth: true, className: "-mt-2" })}><HistoryIcon aria-hidden /> {t("driveHub.history", locale)}</Link>
+          )}
         </>
       ) : null}
       {machines.length > 0 ? (

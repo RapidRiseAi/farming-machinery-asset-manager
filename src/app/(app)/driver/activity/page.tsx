@@ -8,6 +8,7 @@ import { stopVisits, type DrivingEvent } from "@/lib/driving";
 import { isStaleDrive } from "@/lib/drive";
 import { num } from "@/lib/format";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
+import { buttonVariants } from "@/components/ui/button";
 import { DialogForm } from "@/components/ui/dialog-form";
 import { Disclosure } from "@/components/ui/disclosure";
 import { ChevronRightIcon } from "@/components/ui/icons";
@@ -223,16 +224,18 @@ export default async function ActivityPage({
                 {form(last?.kind === "arrive" ? "depart" : "arrive", s)}
                 {form("end", s, stale ? "primary" : "secondary")}
               </div>
-              <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium">
-                {mapOn ? (
-                  <Link href={`/map?session=${s.id}`} className="text-brand-ink underline underline-offset-2">{t("driving.onMap", locale)}</Link>
-                ) : null}
-                {tripOf.get(s.id) ? (
-                  <Link href={`/trips/${tripOf.get(s.id)?.id}`} className="underline underline-offset-2">
-                    {t("routes.openTrip", locale).replace("{n}", String(tripOf.get(s.id)?.number ?? ""))}
-                  </Link>
-                ) : null}
-              </div>
+              {mapOn || tripOf.get(s.id) ? (
+                <div className="grid grid-cols-2 gap-2">
+                  {mapOn ? (
+                    <Link href={`/map/drives/${s.id}`} className={buttonVariants({ variant: "secondary", fullWidth: true, className: tripOf.get(s.id) ? undefined : "col-span-2" })}>{t("driving.onMap", locale)}</Link>
+                  ) : null}
+                  {tripOf.get(s.id) ? (
+                    <Link href={mapOn ? `/map/trips/${tripOf.get(s.id)?.id}` : `/trips/${tripOf.get(s.id)?.id}`} className={buttonVariants({ variant: "secondary", fullWidth: true, className: mapOn ? undefined : "col-span-2" })}>
+                      {t("routes.openTrip", locale).replace("{n}", String(tripOf.get(s.id)?.number ?? ""))}
+                    </Link>
+                  ) : null}
+                </div>
+              ) : null}
             </article>
           );
         })}
@@ -270,14 +273,14 @@ export default async function ActivityPage({
         </section>
       ) : null}
 
-      <nav className="flex gap-4">
+      <nav className="grid grid-cols-2 gap-2">
         {page > 0 ? (
-          <Link className="underline" href={`?${new URLSearchParams({ farm, page: String(page - 1), ...(sp.driver ? { driver: sp.driver } : {}), ...(sp.machine ? { machine: sp.machine } : {}) })}`}>
+          <Link className={buttonVariants({ variant: "secondary", fullWidth: true })} href={`?${new URLSearchParams({ farm, page: String(page - 1), ...(sp.driver ? { driver: sp.driver } : {}), ...(sp.machine ? { machine: sp.machine } : {}) })}`}>
             {t("driving.previous", locale)}
           </Link>
-        ) : null}
+        ) : <span />}
         {past.length === 30 ? (
-          <Link className="underline" href={`?${new URLSearchParams({ farm, page: String(page + 1), ...(sp.driver ? { driver: sp.driver } : {}), ...(sp.machine ? { machine: sp.machine } : {}) })}`}>
+          <Link className={buttonVariants({ variant: "secondary", fullWidth: true })} href={`?${new URLSearchParams({ farm, page: String(page + 1), ...(sp.driver ? { driver: sp.driver } : {}), ...(sp.machine ? { machine: sp.machine } : {}) })}`}>
             {t("driving.older", locale)}
           </Link>
         ) : null}
@@ -291,7 +294,7 @@ export default async function ActivityPage({
               {c.name} · {t(c.active ? "driving.enabled" : "driving.awaiting", locale)}
             </p>
           ))}
-          <a className="mt-3 inline-block text-sm underline" href={`mailto:${COMPANY.email}?subject=${encodeURIComponent("Fleetwise tracking integration quote")}`}>
+          <a className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-3" })} href={`mailto:${COMPANY.email}?subject=${encodeURIComponent("Fleetwise tracking integration quote")}`}>
             {t("driving.requestQuote", locale)}
           </a>
         </Disclosure>

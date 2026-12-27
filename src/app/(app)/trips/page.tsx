@@ -6,7 +6,6 @@ import { UpgradeNotice } from "@/components/entitlement/upgrade-notice";
 import { errorMessage } from "@/lib/errors";
 import { num, shortDate } from "@/lib/format";
 import { t } from "@/lib/i18n";
-import { typeLabel } from "@/lib/machine-options";
 import { createClient } from "@/lib/supabase/server";
 import { mapsAvailable } from "@/lib/features";
 import { mustAll } from "@/lib/supabase/must";
@@ -16,21 +15,15 @@ import { buttonVariants } from "@/components/ui/button";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { menuItemClass } from "@/components/ui/menu-item";
 import { Card } from "@/components/ui/card";
-import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Field } from "@/components/ui/field";
 import { Flash } from "@/components/ui/flash";
-import { ChevronRightIcon, PlusIcon } from "@/components/ui/icons";
-import { Input } from "@/components/ui/input";
+import { ChevronRightIcon } from "@/components/ui/icons";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
-import { Select } from "@/components/ui/select";
-import { SubmitButton } from "@/components/ui/submit-button";
 import { Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui/table";
 import { Tabs } from "@/components/ui/tabs";
 import { readTab } from "@/components/ui/tabs-url";
 import { RouteLine } from "@/components/trips/route-line";
-import { Textarea } from "@/components/ui/textarea";
-import { createTrip } from "./actions";
+import { NewTripDialog } from "@/components/trips/new-trip-dialog";
 
 export const dynamic = "force-dynamic";
 
@@ -97,72 +90,7 @@ export default async function TripsPage({ searchParams }: { searchParams: Promis
   const routeLabels = { from: t("trips.from", locale), to: t("trips.to", locale) };
 
   const planRoute = canPlan && farmId !== "" && (await mapsAvailable(farmId, profile));
-  const newTrip = canPlan ? (
-    <DialogForm
-      trigger={t("trips.new", locale)}
-      triggerIcon={<PlusIcon />}
-      triggerVariant="primary"
-      title={t("trips.new", locale)}
-      closeLabel={t("ui.close", locale)}
-    >
-      <form action={createTrip}>
-        <DialogFields>
-          <Field label={t("trips.vehicle", locale)} htmlFor="nt_machine" required>
-            <Select id="nt_machine" name="machine_id" required defaultValue={vehicles[0]?.id}>
-              {vehicles.map((m) => (
-                <option key={m.id} value={m.id}>{m.name} ({typeLabel(m.type, locale)})</option>
-              ))}
-            </Select>
-          </Field>
-          <Field label={t("trips.driver", locale)} htmlFor="nt_driver">
-            <Select id="nt_driver" name="driver_id" defaultValue="">
-              <option value="">{t("trips.noDriver", locale)}</option>
-              {people.map((p) => (
-                <option key={p.id} value={p.id}>{p.name}</option>
-              ))}
-            </Select>
-          </Field>
-          {trailers.length > 0 ? (
-            <>
-              <Field label={t("trips.trailer", locale)} htmlFor="nt_trailer">
-                <Select id="nt_trailer" name="trailer_id" defaultValue="">
-                  <option value="">{t("trips.noTrailer", locale)}</option>
-                  {trailers.map((m) => (
-                    <option key={m.id} value={m.id}>{m.name}</option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label={t("trips.secondTrailer", locale)} htmlFor="nt_trailer2">
-                <Select id="nt_trailer2" name="second_trailer_id" defaultValue="">
-                  <option value="">{t("trips.noTrailer", locale)}</option>
-                  {trailers.map((m) => (
-                    <option key={m.id} value={m.id}>{m.name}</option>
-                  ))}
-                </Select>
-              </Field>
-            </>
-          ) : null}
-          <Field label={t("trips.from", locale)} htmlFor="nt_from">
-            <Input id="nt_from" name="origin" maxLength={200} />
-          </Field>
-          <Field label={t("trips.to", locale)} htmlFor="nt_to">
-            <Input id="nt_to" name="destination" maxLength={200} />
-          </Field>
-          <Field label={t("trips.plannedStart", locale)} htmlFor="nt_when">
-            <Input id="nt_when" name="planned_start" type="datetime-local" />
-          </Field>
-          <div className="sm:col-span-2">
-            <Field label={t("trips.notes", locale)} htmlFor="nt_notes">
-              <Textarea id="nt_notes" name="notes" rows={2} maxLength={2000} />
-            </Field>
-          </div>
-        </DialogFields>
-        <DialogActions cancelLabel={t("common.cancel", locale)}>
-          <SubmitButton variant="primary">{t("trips.create", locale)}</SubmitButton>
-        </DialogActions>
-      </form>
-    </DialogForm>
-  ) : null;
+  const newTrip = canPlan ? <NewTripDialog locale={locale} vehicles={vehicles} trailers={trailers} people={people} /> : null;
 
   const tripList = (rows: Row[], empty: string) =>
     rows.length === 0 ? (

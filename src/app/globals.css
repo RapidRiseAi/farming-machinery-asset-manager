@@ -683,6 +683,61 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
       padding-bottom: 0;
     }
   }
+  /* The map's own page (27 Dec 2026, open request 45: one page with buttons): its sheet lets down
+     only as far as the buttons it holds, so Start driving and the four tiles stay in reach. */
+  .map-screen.map-hub {
+    --sheet-peek: 19.5rem;
+  }
+  /* On a laptop the panel carries the page's title, so the map runs down to the window's foot. */
+  @media (min-width: 1024px) {
+    .map-screen.map-hub {
+      height: calc(100dvh - var(--safe-top) - 8rem);
+    }
+  }
+  /* Its "where am I" is the round button over the map (map-stage.tsx); MapLibre's own sits under the
+     sheet. The map's credits rise above the sheet's rounded edge, where they can be read. */
+  .map-hub .maplibregl-ctrl-group:has(.maplibregl-ctrl-geolocate) {
+    display: none;
+  }
+  @media (max-width: 1023.98px) {
+    .map-hub .maplibregl-ctrl-bottom-left {
+      bottom: 1.5rem;
+    }
+  }
+  /* A panel of the map (Trips, a trip, History...) comes up into the sheet like a page of a phone app,
+     and Plan a route rises over the screen. Nothing moves for a person who asked for less motion. */
+  @keyframes fw-panel-in {
+    from {
+      opacity: 0;
+      transform: translateY(0.75rem);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes fw-page-up {
+    from {
+      opacity: 0.4;
+      transform: translateY(2.5rem);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  .fw-panel-in {
+    animation: fw-panel-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .fw-page-up {
+    animation: fw-page-up 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .fw-panel-in,
+    .fw-page-up {
+      animation: none;
+    }
+  }
   /* A sticky header stops BELOW the status bar (see --safe-top), not under the clock. */
   .top-safe {
     top: var(--safe-top);

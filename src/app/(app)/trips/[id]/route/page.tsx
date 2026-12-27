@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { buttonVariants } from "@/components/ui/button";
 import { notFound, redirect } from "next/navigation";
 
 import { effectiveFarmRole, homePathFor, requireProfile } from "@/lib/auth";
@@ -59,7 +60,11 @@ export default async function TripRoutePage({
   return (
     <PageContainer size="wide">
       <div className="hidden lg:flex lg:flex-col lg:gap-6">
-        <p><Link href={`/trips/${id}`} className="text-sm underline">{t("routes.backToTrip", locale)}</Link></p>
+        <p>
+          <Link href={`/trips/${id}`} className={buttonVariants({ variant: "ghost", size: "sm", className: "-ml-2" })}>
+            <ChevronLeftIcon aria-hidden /> {t("routes.backToTrip", locale)}
+          </Link>
+        </p>
         <PageHeader
           title={t("routes.planTitle", locale)}
           lead={t("routes.planLead", locale).replace("{n}", String(trip.number))}

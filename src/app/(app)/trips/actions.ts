@@ -63,7 +63,8 @@ export async function createTrip(formData: FormData) {
     .single();
   if (error || !data) redirect(`/trips?error=${errorCode(error, "app/trips/actions:createTrip", "trip-failed")}`);
   revalidatePath("/trips");
-  redirect(`/trips/${data.id}`);
+  // Made from the map's Trips panel: the new trip opens in its panel there (27 Dec 2026).
+  redirect(String(formData.get("back") ?? "") === "map" ? `/map/trips/${data.id}` : `/trips/${data.id}`);
 }
 
 export async function cancelTrip(formData: FormData) {
@@ -454,7 +455,8 @@ export async function createTripWithRoute(formData: FormData) {
         return `/trips/${data.id}?error=route-unavailable`;
       }
       revalidatePath("/trips");
-      return `/trips/${data.id}?saved=route`;
+      // Planned on the map's Plan a route: the trip opens in its panel of the map, its route drawn.
+      return `/map/trips/${data.id}?saved=route`;
     },
     { whileRunning: "/routes?error=still-saving" },
   );

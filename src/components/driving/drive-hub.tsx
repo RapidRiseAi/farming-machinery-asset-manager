@@ -10,33 +10,29 @@ import { googleMapsLink, googleMapsToPlace, type Stop } from "@/lib/routing/link
 import { createClient } from "@/lib/supabase/server";
 import { soft } from "@/lib/supabase/must";
 import { buttonVariants } from "@/components/ui/button";
-import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
-import { Field } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { SubmitButton } from "@/components/ui/submit-button";
-import { ArrowUpRightIcon, PinIcon } from "@/components/ui/icons";
+import { DialogForm } from "@/components/ui/dialog-form";
+import { ArrowUpRightIcon, ChevronRightIcon, NavigateIcon, PlayIcon, RouteIcon } from "@/components/ui/icons";
 import { ManualDriveForm } from "@/components/manual-drive-form";
 import { RouteLine } from "@/components/trips/route-line";
 import { RouteRecorder } from "@/components/map/route-recorder";
 import { recorderLabels } from "@/components/map/recorder-labels";
 import { saveManualActivity } from "@/app/(app)/driver/activity/actions";
-import { finishTrip, startTrip } from "@/app/(app)/trips/actions";
+import { TripWorkDialog } from "@/components/trips/trip-work-dialog";
 
 /**
- * "Your driving" (26 Dec 2026, the founder: "the drivers' start driving workflow isn't intuitive and
- * it's hard to understand how to use it and what it's for and how to choose a trip or start one or
- * get the route"). One card, the same on the map, the driver's home and Driver activity, that shows
- * the one thing to do next:
+ * "Your driving" (26 Dec 2026, the founder: "the drivers' start driving workflow isn't intuitive"),
+ * rebuilt as buttons only on 27 Dec 2026 (open request 45: "use buttons instead of text links ... easy
+ * to start a route, start tracking"). One card, the same on the map, the driver's home and Driver
+ * activity, that shows the one thing to do next:
  *
- *   driving now ......... where to, Directions (Google Maps), record the route, Arrived or Leaving,
- *                         and Finish (the trip's own finish when the drive belongs to a trip)
- *   a trip for you ...... where it goes, how far and how long, Start (one tap, the odometer if you
- *                         have it) and Directions
- *   nothing ............. what a drive is for, and Start a drive
+ *   driving now ......... where to; Directions (Google Maps); Record my route; I've arrived or I'm
+ *                         leaving; Finish (the trip's own finish when the drive belongs to a trip)
+ *   a trip for you ...... where it goes, A to B, how far and how long; Start trip, Directions, See the
+ *                         route
+ *   nothing ............. one big Start driving (recording the route starts with it)
  *
  * Read with the person's own session: row security decides what is theirs. Shown where driver
- * activity is on for the business; `quiet` hides the "nothing" card (the map, for an owner who is
- * not driving).
+ * activity is on for the business; `quiet` hides the "nothing" card (Driver activity, for an owner).
  */
 type Session = {
   id: string;
@@ -66,7 +62,7 @@ const time = (value: string, locale: Lang) =>
     weekday: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Johannesburg",
   }).format(new Date(value));
 
-function duration(seconds: number | null, locale: Lang): string | null {
+export function tripDuration(seconds: number | null, locale: Lang): string | null {
   if (seconds == null || seconds <= 0) return null;
   const h = Math.floor(seconds / 3600);
   const m = Math.round((seconds % 3600) / 60);
@@ -120,6 +116,9 @@ export async function DriveHub({
     const route = trip ? routeOf.get(trip.id) : undefined;
     return (route ? googleMapsLink(route.waypoints) : null) ?? googleMapsToPlace(trip?.destination ?? destination);
   };
+  // Where a trip or a drive is looked at: its panel of the map, or its own page without the map.
+  const tripHref = (id: string) => (mapOn ? `/map/trips/${id}` : `/trips/${id}`);
+  const driveHref = (id: string) => (mapOn ? `/map/drives/${id}` : `/driver/activity/${id}`);
 
   let lastStop: "arrive" | "depart" | null = null;
   if (session) {
@@ -130,14 +129,15 @@ export async function DriveHub({
   }
 
   const close = t("ui.close", locale);
-  const cancel = t("common.cancel", locale);
-  const driveForm = (kind: "start" | "arrive" | "depart" | "end", variant: "primary" | "secondary", label?: string) => (
+  const driveForm = (kind: "start" | "arrive" | "depart" | "end", variant: "primary" | "secondary", label?: string, size: "md" | "lg" = "md") => (
     <DialogForm
       key={kind}
       trigger={label ?? t(`driving.${kind}`, locale)}
-      title={t(`driving.${kind}`, locale)}
+      triggerIcon={kind === "start" ? <PlayIcon /> : undefined}
+      title={t(kind === "start" ? "road.startDriving" : `driving.${kind}`, locale)}
       closeLabel={close}
       triggerVariant={variant}
+      triggerSize={size}
       triggerFullWidth
     >
       <ManualDriveForm
@@ -149,43 +149,20 @@ export async function DriveHub({
       />
     </DialogForm>
   );
-  const tripDialog = (trip: Trip, mode: "start" | "finish") => (
-    <DialogForm
-      key={`${mode}-${trip.id}`}
-      trigger={t(mode === "start" ? "trips.start" : "trips.finish", locale)}
-      triggerVariant="primary"
-      triggerFullWidth
-      title={t(mode === "start" ? "trips.start" : "trips.finish", locale)}
-      description={`${t("trips.titleOne", locale).replace("{n}", String(trip.number))} · ${vehicleName(trip.machine_id)}`}
-      closeLabel={close}
-      size="md"
-    >
-      <form action={mode === "start" ? startTrip : finishTrip}>
-        <input type="hidden" name="id" value={trip.id} />
-        <input type="hidden" name="back" value={back} />
-        <DialogFields columns={1}>
-          {mode === "start" ? <p className="text-sm text-sand-700">{t("driveHub.startExplain", locale)}</p> : null}
-          <Field
-            label={t(mode === "start" ? "trips.openingReading" : "trips.closingReading", locale)}
-            htmlFor={`dh_${mode}_${trip.id}`}
-            required={mode === "finish" && trip.opening_reading != null}
-            hint={t(mode === "start" ? "driveHub.readingOptional" : "trips.closingReadingHint", locale)}
-          >
-            <Input id={`dh_${mode}_${trip.id}`} name="reading" inputMode="decimal" required={mode === "finish" && trip.opening_reading != null} />
-          </Field>
-        </DialogFields>
-        <DialogActions cancelLabel={cancel}>
-          <SubmitButton variant="primary">{t(mode === "start" ? "trips.start" : "trips.finish", locale)}</SubmitButton>
-        </DialogActions>
-      </form>
-    </DialogForm>
+  const tripDialog = (trip: Trip, mode: "start" | "finish", variant: "primary" | "secondary" = "primary") => (
+    <TripWorkDialog key={`${mode}-${trip.id}`} trip={trip} vehicle={vehicleName(trip.machine_id)} mode={mode} back={back} locale={locale} variant={variant} />
   );
-  const directionsButton = (href: string | null) =>
+  const directionsButton = (href: string | null, variant: "primary" | "secondary") =>
     href ? (
-      <a href={href} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "primary", size: "lg", fullWidth: true })}>
-        <PinIcon aria-hidden /> {t("driveHub.directions", locale)} <ArrowUpRightIcon aria-hidden />
+      <a href={href} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant, fullWidth: true })}>
+        <NavigateIcon aria-hidden /> {t("driveHub.directions", locale)} <ArrowUpRightIcon aria-hidden />
       </a>
     ) : null;
+  const openButton = (href: string, label: string) => (
+    <Link href={href} className={buttonVariants({ variant: "ghost", fullWidth: true })}>
+      {label} <ChevronRightIcon aria-hidden />
+    </Link>
+  );
 
   // == Driving now ==================================================================================
   if (session) {
@@ -193,17 +170,17 @@ export async function DriveHub({
     const route = trip ? routeOf.get(trip.id) : undefined;
     const where = trip?.destination ?? session.destination;
     return (
-      <section aria-labelledby="drive-hub" className="flex flex-col gap-3 rounded-2xl border-2 border-brand-600 bg-surface p-4 shadow-card">
+      <section aria-labelledby="drive-hub" className="flex flex-col gap-3 rounded-2xl border-2 border-brand-600 bg-surface p-4 shadow-card" data-drive-hub="driving">
         <div className="flex items-start gap-3">
           <span aria-hidden className="relative mt-1.5 flex size-3 shrink-0">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-status-ok opacity-60" />
             <span className="relative inline-flex size-3 rounded-full bg-status-ok" />
           </span>
           <div className="min-w-0">
-            <h2 id="drive-hub" className="text-lg font-bold text-ink">
+            <h2 id="drive-hub" className="break-words text-lg font-bold leading-tight text-ink">
               {t("driveHub.drivingTitle", locale).replace("{vehicle}", vehicleName(session.machine_id))}
             </h2>
-            <p className="text-sm text-ink-muted">
+            <p className="mt-0.5 text-sm text-ink-muted">
               {[
                 t("driveHub.since", locale).replace("{time}", time(session.started_at, locale)),
                 where ? t("driveHub.to", locale).replace("{place}", where) : null,
@@ -213,68 +190,64 @@ export async function DriveHub({
             </p>
           </div>
         </div>
-        {directionsButton(directions(trip, session.destination))}
+        {directionsButton(directions(trip, session.destination), "primary")}
         {mapOn ? <RouteRecorder sessionId={session.id} ownerId={profile.id} labels={recorderLabels(locale)} /> : null}
         <div className="grid grid-cols-2 gap-2">
           {driveForm(lastStop === "arrive" ? "depart" : "arrive", "secondary",
-            t(lastStop === "arrive" ? "driveHub.leaving" : "driveHub.arrived", locale))}
-          {trip && trip.status === "underway" ? tripDialog(trip, "finish") : driveForm("end", "secondary")}
+            t(lastStop === "arrive" ? "road.leaving" : "road.arrived", locale))}
+          {trip && trip.status === "underway" ? tripDialog(trip, "finish", "secondary") : driveForm("end", "secondary", t("road.finish", locale))}
         </div>
-        <p className="text-xs text-ink-muted">{t("driveHub.drivingHint", locale)}</p>
-        <Link href={trip ? `/trips/${trip.id}` : `/driver/activity/${session.id}`} className="text-sm font-medium text-brand-ink underline">
-          {t(trip ? "driveHub.openTrip" : "driveHub.openDrive", locale)}
-        </Link>
+        {openButton(trip ? tripHref(trip.id) : driveHref(session.id), t(trip ? "driveHub.openTrip" : "driveHub.openDrive", locale))}
       </section>
     );
   }
 
   // == A trip for you ===============================================================================
   if (trips.length > 0) {
+    const trip = trips[0];
+    const route = routeOf.get(trip.id);
+    const href = directions(trip, null);
     return (
-      <section aria-labelledby="drive-hub" className="flex flex-col gap-3">
-        <h2 id="drive-hub" className="section-mark text-lg font-bold tracking-tight text-ink">
-          {t(trips.length === 1 ? "driveHub.yourTrip" : "driveHub.yourTrips", locale)}
-        </h2>
-        {trips.map((trip) => {
-          const route = routeOf.get(trip.id);
-          return (
-            <article key={trip.id} className="flex flex-col gap-3 rounded-2xl border border-sand-200 bg-surface p-4 shadow-card">
-              {/* Where it goes first, A to B as the planner and the map show it (27 Dec 2026). */}
-              <div className="flex min-w-0 flex-col gap-2">
-                <p className="text-sm font-medium text-ink-muted">
-                  {[
-                    t("trips.titleOne", locale).replace("{n}", String(trip.number)),
-                    vehicleName(trip.machine_id),
-                    trip.planned_start ? t("driveHub.starts", locale).replace("{time}", time(trip.planned_start, locale)) : null,
-                  ].filter(Boolean).join(" · ")}
-                </p>
-                <RouteLine from={trip.origin} to={trip.destination} size="lg" labels={{ from: t("trips.from", locale), to: t("trips.to", locale) }} />
-                {route ? (
-                  <p className="text-sm font-semibold text-brand-ink">
-                    {[`${num(route.distance_m / 1000)} km`, duration(route.duration_s, locale)].filter(Boolean).join(" · ")}
-                  </p>
-                ) : null}
-              </div>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {trip.status === "planned" ? tripDialog(trip, "start") : tripDialog(trip, "finish")}
-                {(() => {
-                  const href = directions(trip, null);
-                  return href ? (
-                    <a href={href} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "secondary", size: "lg", fullWidth: true })}>
-                      {t("driveHub.directions", locale)}
-                    </a>
-                  ) : null;
-                })()}
-              </div>
-              <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                {mapOn && route ? <Link href={`/map?trip=${trip.id}`} className="font-medium text-brand-ink underline">{t("driveHub.seeRoute", locale)}</Link> : null}
-                <Link href={`/trips/${trip.id}`} className="font-medium text-brand-ink underline">{t("driveHub.openTrip", locale)}</Link>
-              </div>
-            </article>
-          );
-        })}
-        <p className="text-xs text-ink-muted">{t("driveHub.noTripHint", locale)}</p>
-        <div className="max-w-xs">{driveForm("start", "secondary", t("driveHub.startOther", locale))}</div>
+      <section aria-labelledby="drive-hub" className="flex flex-col gap-3 rounded-2xl border border-sand-200 bg-surface p-4 shadow-card" data-drive-hub="trip">
+        <div className="flex min-w-0 flex-col gap-2">
+          <p className="flex items-center justify-between gap-2">
+            <span id="drive-hub" className="text-base font-bold text-ink">
+              {t(trips.length === 1 ? "driveHub.yourTrip" : "road.nextTrip", locale)}
+            </span>
+            {trips.length > 1 && mapOn ? (
+              <span className="shrink-0 rounded-full bg-surface-sunken px-2.5 py-0.5 text-xs font-medium text-ink-muted">
+                {t("road.moreTrips", locale).replace("{n}", String(trips.length - 1))}
+              </span>
+            ) : null}
+          </p>
+          <p className="text-sm font-medium text-ink-muted">
+            {[
+              t("trips.titleOne", locale).replace("{n}", String(trip.number)),
+              vehicleName(trip.machine_id),
+              trip.planned_start ? t("driveHub.starts", locale).replace("{time}", time(trip.planned_start, locale)) : null,
+            ].filter(Boolean).join(" · ")}
+          </p>
+          {/* Where it goes first, A to B as the planner and the map show it. */}
+          <RouteLine from={trip.origin} to={trip.destination} size="lg" labels={{ from: t("trips.from", locale), to: t("trips.to", locale) }} />
+          {route ? (
+            <p className="text-sm font-semibold text-brand-ink">
+              {[`${num(route.distance_m / 1000)} km`, tripDuration(route.duration_s, locale)].filter(Boolean).join(" · ")}
+            </p>
+          ) : null}
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          {/* Alone (no place to give directions to), Start takes the whole row. */}
+          <div className={href ? undefined : "col-span-2"}>{trip.status === "planned" ? tripDialog(trip, "start") : tripDialog(trip, "finish")}</div>
+          {href ? directionsButton(href, "secondary") : null}
+        </div>
+        {mapOn ? (
+          <Link href={tripHref(trip.id)} className={buttonVariants({ variant: "secondary", fullWidth: true })}>
+            <RouteIcon aria-hidden /> {t(route ? "driveHub.seeRoute" : "driveHub.openTrip", locale)}
+          </Link>
+        ) : (
+          openButton(tripHref(trip.id), t("driveHub.openTrip", locale))
+        )}
+        {driveForm("start", "secondary", t("driveHub.startOther", locale))}
       </section>
     );
   }
@@ -282,11 +255,9 @@ export async function DriveHub({
   // == Nothing to drive yet =========================================================================
   if (quiet) return null;
   return (
-    <section aria-labelledby="drive-hub" className="flex flex-col gap-2 rounded-2xl border border-sand-200 bg-surface p-4 shadow-card">
-      <h2 id="drive-hub" className="text-lg font-bold text-ink">{t("driveHub.notDriving", locale)}</h2>
-      <p className="text-sm text-ink-muted">{t("driveHub.whatFor", locale)}</p>
-      {driveForm("start", "primary", t("driveHub.startDrive", locale))}
-      {tripsOn ? <p className="text-xs text-ink-muted">{t("driveHub.tripsAppearHere", locale)}</p> : null}
+    <section aria-labelledby="drive-hub" className="flex flex-col gap-2" data-drive-hub="idle">
+      <h2 id="drive-hub" className="sr-only">{t("driveHub.notDriving", locale)}</h2>
+      {driveForm("start", "primary", t("road.startDriving", locale), "lg")}
     </section>
   );
 }

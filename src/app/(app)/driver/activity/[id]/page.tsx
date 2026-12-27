@@ -13,6 +13,7 @@ import { must } from "@/lib/supabase/must";
 import { readAll } from "@/lib/supabase/read-all";
 import { createClient } from "@/lib/supabase/server";
 import { addDaysYmd } from "@/lib/analytics";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { DialogForm } from "@/components/ui/dialog-form";
 import { Disclosure } from "@/components/ui/disclosure";
@@ -182,7 +183,7 @@ export default async function DrivePage({ params }: { params: Promise<{ id: stri
           <>
             <FleetMap markers={ends} lines={lines} size="card" />
             {/* The whole screen for this drive, laid out as the map is (27 Dec 2026). */}
-            <Link href={`/map?session=${session.id}`} className="mt-2 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand-ink underline underline-offset-2">
+            <Link href={`/map/drives/${session.id}`} className={buttonVariants({ variant: "secondary", fullWidth: true, className: "mt-3" })}>
               {t("drive.fullMap", locale)}
             </Link>
           </>
@@ -278,7 +279,7 @@ export default async function DrivePage({ params }: { params: Promise<{ id: stri
 
       <div className="flex flex-wrap gap-2">
         {linked ? (
-          <Link href={`/trips/${linked.id}`} className="focus-ring inline-flex min-h-[48px] items-center rounded-lg px-1 font-medium underline underline-offset-2">
+          <Link href={mapOn ? `/map/trips/${linked.id}` : `/trips/${linked.id}`} className={buttonVariants({ variant: "secondary" })}>
             {t("routes.openTrip", locale).replace("{n}", String(linked.number))}
           </Link>
         ) : null}

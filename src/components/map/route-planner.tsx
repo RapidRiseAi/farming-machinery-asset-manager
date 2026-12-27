@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { GeoJSONSource, Map as MapLibreMap, Marker } from "maplibre-gl";
 
@@ -12,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { RequestIdInput } from "@/components/ui/request-id-input";
 import {
+  ChevronLeftIcon,
   ArrowRightIcon, ArrowUpIcon, ChevronDownIcon, CloseIcon, EditIcon, PinIcon, PlusIcon, SearchIcon, SwapIcon,
 } from "@/components/ui/icons";
 import { cn } from "@/components/ui/cn";
@@ -193,6 +195,8 @@ export function RoutePlanner({
   saveAsTrip,
   cancelHref,
   withBar = false,
+  back,
+  heading,
 }: {
   /** The trip being planned; null for the planner on its own (/routes). */
   tripId?: string | null;
@@ -210,6 +214,10 @@ export function RoutePlanner({
   cancelHref?: string;
   /** The page puts a slim row of its own above the map on a phone (a trip's way back). */
   withBar?: boolean;
+  /** The planner on its own, opened from the map: a round Back to it on a phone, as every panel has. */
+  back?: { href: string; label: string };
+  /** The screen's name beside Back on a phone (the page's title). */
+  heading?: ReactNode;
 }) {
   const [points, setPoints] = useState<Point[]>(() =>
     initialStops.length >= 2
@@ -708,6 +716,19 @@ export function RoutePlanner({
       map={<div ref={holder} className="h-full w-full" />}
       top={
         <>
+          {back ? (
+            <div className="flex items-center gap-2 lg:hidden">
+              <Link
+                href={back.href}
+                aria-label={back.label}
+                title={back.label}
+                className="focus-ring inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-sand-200 bg-surface text-xl text-ink shadow-md active:translate-y-px"
+              >
+                <ChevronLeftIcon aria-hidden />
+              </Link>
+              {heading}
+            </div>
+          ) : null}
           {/* == Where from, where to: one line once a route is found (a phone), the boxes otherwise == */}
           {compact ? (
             <button
@@ -823,7 +844,7 @@ export function RoutePlanner({
                         {placed(p) && p.edited && !lookingUp(p.key) ? (
                           <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                             <p className="font-medium text-status-due">{labels.notMoved}</p>
-                            <button type="button" onClick={() => keepPin(p.key)} className="min-h-9 rounded-lg px-2 font-medium text-brand-ink underline">
+                            <button type="button" onClick={() => keepPin(p.key)} className={buttonVariants({ variant: "secondary", size: "sm" })}>
                               {labels.keepPin}
                             </button>
                           </div>
@@ -957,7 +978,7 @@ export function RoutePlanner({
               <SubmitButton variant={google ? "secondary" : "primary"} disabled={!canSave}>
                 {labels.save}
               </SubmitButton>
-              {cancelHref ? <a href={cancelHref} className="text-sm font-medium underline">{labels.cancel}</a> : null}
+              {cancelHref ? <a href={cancelHref} className={buttonVariants({ variant: "ghost" })}>{labels.cancel}</a> : null}
             </form>
           ) : null}
 

@@ -398,8 +398,6 @@ export default async function AppLayout({
   // from links inside other pages.
   const driverActivity: NavItemData = { href: "/driver/activity", label: t("nav.driverActivity", locale), icon: "pin" };
   const map: NavItemData = { href: "/map", label: t("nav.map", locale), icon: "pin" };
-  // Planning a route on its own, one tap from the menu (26 Dec 2026: it was only inside a trip).
-  const planRoute: NavItemData = { href: "/routes", label: t("nav.planRoute", locale), icon: "pin" };
   const trips: NavItemData = { href: "/trips", label: t("nav.trips", locale), icon: "work" };
   // The Rapid Rise console's own sections. They used to be one "Admin" row filed under
   // Account plus an English-only text subnav inside the page; now they are one group.
@@ -468,7 +466,10 @@ export default async function AppLayout({
     ? [
         { key: "home", label: t("nav.groupHome", locale), items: [driverHome, ...chatItems, ...(assistantNavVisible ? [assistant] : []), calendar] },
         { key: "fleet", label: t("nav.theFleet", locale), items: [machines, faults, checklists, ...(fuelAllowed ? [fuel] : []), tyres, ...(canParts ? [parts] : [])] },
-        { key: "road", label: t("nav.groupRoad", locale), items: [trips, driverActivity, ...(mapOn ? [map] : []), ...(finesAllowed ? [fines] : []), incidents] },
+        // One Map with buttons for everything on the road where the map is on (27 Dec 2026, open
+        // request 45: "instead of 3 different pages in the menu maybe only have one page"); Trips and
+        // Driver activity as their own rows only without it.
+        { key: "road", label: t("nav.groupRoad", locale), items: [...(mapOn ? [map] : [trips, driverActivity]), ...(finesAllowed ? [fines] : []), incidents] },
         { key: "company", label: t("nav.groupFarm", locale), items: [...(canPartners ? [partners] : []), ...(apiTokensAllowed ? [apiTokens] : [])] },
         helpGroup,
       ]
@@ -503,7 +504,8 @@ export default async function AppLayout({
           {
             key: "road",
             label: t("nav.groupRoad", locale),
-            items: [...(mapOn && isManagerPlus ? [planRoute] : []), ...(isAdmin ? [] : [trips, driverActivity]), ...(mapOn ? [map] : []), ...(finesAllowed ? [fines] : []), incidents],
+            // The map's one page holds Plan a route, Trips, Vehicles now and History (open request 45).
+            items: [...(mapOn ? [map] : isAdmin ? [] : [trips, driverActivity]), ...(finesAllowed ? [fines] : []), incidents],
           },
           {
             key: "money",

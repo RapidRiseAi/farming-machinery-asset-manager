@@ -12,3 +12,10 @@ test("a trip started on the driving card goes back there, and only to its own sc
     assert.equal(tripBack(form(bad), "t1"), "/trips/t1", String(bad));
   }
 });
+
+test("a trip started or finished in its panel of the map goes back to that panel, and no other trip's", () => {
+  assert.equal(tripBack(form("/map/trips/t1"), "t1"), "/map/trips/t1");
+  assert.equal(tripBack(form("/map/trips/t2"), "t1"), "/trips/t1", "another trip's panel is refused");
+  assert.equal(tripBack(form("/map/trips/t1?x=//evil.example"), "t1"), "/trips/t1");
+  assert.equal(tripBack(form("/map/trips/"), "t1"), "/trips/t1");
+});
