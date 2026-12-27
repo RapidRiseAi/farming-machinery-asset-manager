@@ -59,7 +59,16 @@ export default async function PlanRoutePage({ searchParams }: { searchParams: Pr
   const { config } = routingConfig();
   return (
     <PageContainer size="wide">
-      <PageHeader title={t("routes.freeTitle", locale)} lead={t("routes.freeLead", locale)} />
+      {manager ? (
+        <>
+          <div className="hidden lg:block">
+            <PageHeader title={t("routes.freeTitle", locale)} lead={t("routes.freeLead", locale)} />
+          </div>
+          <h1 className="sr-only lg:hidden">{t("routes.freeTitle", locale)}</h1>
+        </>
+      ) : (
+        <PageHeader title={t("routes.freeTitle", locale)} lead={t("routes.freeLead", locale)} />
+      )}
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
       {!config ? <Flash tone="error" message={t("routes.errors.not_configured", locale)} /> : null}
       {manager ? (

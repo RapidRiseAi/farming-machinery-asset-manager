@@ -8,7 +8,8 @@ import { mapsAvailable } from "@/lib/features";
 import { dateTime, num } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { rands } from "@/lib/money";
-import { must } from "@/lib/supabase/must";
+import { must, soft } from "@/lib/supabase/must";
+import { googleMapsLink, googleMapsToPlace, type Stop } from "@/lib/routing/links";
 import { signedUrlsByPath } from "@/lib/signed-urls";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -25,6 +26,9 @@ import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Textarea } from "@/components/ui/textarea";
 import { SignaturePad } from "@/components/trips/signature-pad";
+import { RouteLine } from "@/components/trips/route-line";
+import { buttonVariants } from "@/components/ui/button";
+import { ArrowUpRightIcon, PinIcon } from "@/components/ui/icons";
 import {
   addTripExpense,
   addTripJob,
@@ -141,11 +145,19 @@ export default async function TripPage({
   const expenseTotal = expenseRows.reduce((sum, e) => sum + Number(e.amount_cents), 0);
   const result = tripResultCents(incomeRow ? Number(incomeRow.amount_cents) : null, expenseTotal);
   const label = t("trips.titleOne", locale).replace("{n}", String(trip.number));
+  // Directions for a trip still to drive: its planned route when it has one, else its destination.
+  const open = trip.status === "planned" || trip.status === "underway";
+  const plannedStops = open && mapOn
+    ? ((soft(await supabase.from("trip_routes").select("waypoints").eq("trip_id", id).maybeSingle(), "trip:waypoints") as { waypoints: Stop[] } | null)?.waypoints ?? [])
+    : [];
+  const directions = open ? (googleMapsLink(plannedStops) ?? googleMapsToPlace(trip.destination)) : null;
+  const fromTo = (a: string | null, b: string | null) =>
+    a && b ? t("trips.routeFromTo", locale).replace("{from}", () => a).replace("{to}", () => b) : (a ?? b);
 
   return (
     <PageContainer>
       <p><Link href="/trips" className="text-sm underline">{t("trips.back", locale)}</Link></p>
-      <PageHeader title={label} actions={<Badge tone={TRIP_STATUS_TONE[trip.status] ?? "neutral"}>{t(`trips.statusName.${trip.status}`, locale)}</Badge>} />
+      <PageHeader title={label} badge={<Badge tone={TRIP_STATUS_TONE[trip.status] ?? "neutral"}>{t(`trips.statusName.${trip.status}`, locale)}</Badge>} />
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
       <Flash tone="success" message={sp.saved === "route" ? t("routes.savedFlash", locale) : undefined} />
       {!tripsOn ? (
@@ -155,12 +167,13 @@ export default async function TripPage({
       ) : null}
 
       <Card>
+        <RouteLine from={trip.origin} to={trip.destination} size="lg" labels={{ from: t("trips.from", locale), to: t("trips.to", locale) }} className="mb-4" />
         <FactList>
           <Fact label={t("trips.vehicle", locale)} value={names.get(trip.machine_id) ?? "-"} />
           {trip.trailer_id ? <Fact label={t("trips.trailer", locale)} value={names.get(trip.trailer_id) ?? "-"} /> : null}
           {trip.second_trailer_id ? <Fact label={t("trips.secondTrailer", locale)} value={names.get(trip.second_trailer_id) ?? "-"} /> : null}
           <Fact label={t("trips.driver", locale)} value={driverName ?? "-"} />
-          <Fact label={t("trips.route", locale)} value={[trip.origin, trip.destination].filter(Boolean).join(" to ") || "-"} />
+          {!trip.origin && !trip.destination ? <Fact label={t("trips.route", locale)} value="-" /> : null}
           {trip.started_at ? <Fact label={t("trips.started", locale)} value={dateTime(trip.started_at, locale)} /> : null}
           {trip.ended_at ? <Fact label={t("trips.ended", locale)} value={dateTime(trip.ended_at, locale)} /> : null}
           {km != null ? <Fact label={t("trips.distance", locale)} value={num(km)} /> : null}
@@ -170,9 +183,10 @@ export default async function TripPage({
         {/* Start and finish are dialogs (6 Dec 2026). They sat on the card as a box and a
             button, so one tap, even one that landed there while the page was still arriving,
             ended a trip with no closing reading and its loads still waiting. */}
+        <div className="mt-4 grid grid-cols-1 gap-2 empty:hidden sm:grid-cols-2">
         {canWork && tripsOn && trip.status === "planned" ? (
-          <div className="mt-4">
-            <DialogForm trigger={t("trips.start", locale)} triggerVariant="primary" title={t("trips.start", locale)} description={label} closeLabel={close} size="md">
+          <div>
+            <DialogForm trigger={t("trips.start", locale)} triggerVariant="primary" triggerFullWidth title={t("trips.start", locale)} description={label} closeLabel={close} size="md">
               <form action={startTrip}>
                 <input type="hidden" name="id" value={trip.id} />
                 <DialogFields columns={1}>
@@ -188,8 +202,8 @@ export default async function TripPage({
           </div>
         ) : null}
         {canWork && trip.status === "underway" ? (
-          <div className="mt-4">
-            <DialogForm trigger={t("trips.finish", locale)} triggerVariant="primary" title={t("trips.finish", locale)} description={label} closeLabel={close} size="md">
+          <div>
+            <DialogForm trigger={t("trips.finish", locale)} triggerVariant="primary" triggerFullWidth title={t("trips.finish", locale)} description={label} closeLabel={close} size="md">
               <form action={finishTrip}>
                 <input type="hidden" name="id" value={trip.id} />
                 <DialogFields columns={1}>
@@ -209,6 +223,17 @@ export default async function TripPage({
             </DialogForm>
           </div>
         ) : null}
+        {directions && canWork ? (
+          <a href={directions} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "secondary", fullWidth: true })}>
+            <PinIcon aria-hidden /> {t("driveHub.directions", locale)} <ArrowUpRightIcon aria-hidden />
+          </a>
+        ) : null}
+        {mapOn && open ? (
+          <Link href={`/map?trip=${trip.id}`} className={buttonVariants({ variant: "secondary", fullWidth: true })}>
+            {t("driveHub.seeRoute", locale)}
+          </Link>
+        ) : null}
+        </div>
         {manager && trip.status === "planned" ? (
           <form action={cancelTrip} className="mt-3">
             <input type="hidden" name="id" value={trip.id} />
@@ -218,7 +243,7 @@ export default async function TripPage({
       </Card>
 
       {mapOn
-        ? <TripRouteCard trip={trip} viewerId={profile.id} manager={manager} kmMeter={kmMeter} locale={locale} />
+        ? <TripRouteCard trip={trip} viewerId={profile.id} manager={manager} kmMeter={kmMeter} locale={locale} directionsAbove={!!directions && canWork} />
         : <TripSavedTracking trip={trip} locale={locale} />}
 
       <Card>
@@ -286,7 +311,7 @@ export default async function TripPage({
               <p className="mt-1 break-words text-sm text-sand-600">
                 {[
                   j.reference,
-                  j.pickup && j.dropoff ? `${j.pickup} to ${j.dropoff}` : (j.dropoff ?? j.pickup),
+                  fromTo(j.pickup, j.dropoff),
                   j.weight_kg != null ? `${num(Number(j.weight_kg))} kg` : null,
                   j.passengers != null ? t("trips.paxCount", locale).replace("{n}", String(j.passengers)) : null,
                   j.seal_no ? `${t("trips.seal", locale)} ${j.seal_no}` : null,

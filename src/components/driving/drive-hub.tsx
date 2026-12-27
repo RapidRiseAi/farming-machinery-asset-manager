@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ArrowUpRightIcon, PinIcon } from "@/components/ui/icons";
 import { ManualDriveForm } from "@/components/manual-drive-form";
+import { RouteLine } from "@/components/trips/route-line";
 import { RouteRecorder } from "@/components/map/route-recorder";
 import { recorderLabels } from "@/components/map/recorder-labels";
 import { saveManualActivity } from "@/app/(app)/driver/activity/actions";
@@ -238,22 +239,18 @@ export async function DriveHub({
           const route = routeOf.get(trip.id);
           return (
             <article key={trip.id} className="flex flex-col gap-3 rounded-2xl border border-sand-200 bg-surface p-4 shadow-card">
-              <div className="min-w-0">
-                <p className="text-lg font-semibold text-ink">
-                  {trip.destination
-                    ? t("driveHub.to", locale).replace("{place}", trip.destination)
-                    : t("trips.titleOne", locale).replace("{n}", String(trip.number))}
-                </p>
-                <p className="text-sm text-ink-muted">
+              {/* Where it goes first, A to B as the planner and the map show it (27 Dec 2026). */}
+              <div className="flex min-w-0 flex-col gap-2">
+                <p className="text-sm font-medium text-ink-muted">
                   {[
                     t("trips.titleOne", locale).replace("{n}", String(trip.number)),
                     vehicleName(trip.machine_id),
-                    trip.origin ? t("driveHub.from", locale).replace("{place}", trip.origin) : null,
                     trip.planned_start ? t("driveHub.starts", locale).replace("{time}", time(trip.planned_start, locale)) : null,
                   ].filter(Boolean).join(" · ")}
                 </p>
+                <RouteLine from={trip.origin} to={trip.destination} size="lg" labels={{ from: t("trips.from", locale), to: t("trips.to", locale) }} />
                 {route ? (
-                  <p className="mt-1 text-sm font-medium text-ink">
+                  <p className="text-sm font-semibold text-brand-ink">
                     {[`${num(route.distance_m / 1000)} km`, duration(route.duration_s, locale)].filter(Boolean).join(" · ")}
                   </p>
                 ) : null}

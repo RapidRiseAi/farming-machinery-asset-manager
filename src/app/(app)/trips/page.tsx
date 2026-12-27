@@ -24,9 +24,11 @@ import { ChevronRightIcon, PlusIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
-import { Stat, StatGrid } from "@/components/ui/stat";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui/table";
+import { Tabs } from "@/components/ui/tabs";
+import { readTab } from "@/components/ui/tabs-url";
+import { RouteLine } from "@/components/trips/route-line";
 import { Textarea } from "@/components/ui/textarea";
 import { createTrip } from "./actions";
 
@@ -47,7 +49,7 @@ type Row = {
   created_at: string;
 };
 
-export default async function TripsPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default async function TripsPage({ searchParams }: { searchParams: Promise<{ error?: string; show?: string }> }) {
   const profile = await requireProfile();
   if (profile.role === "workshop" || profile.role === "rr_admin") redirect(`${homePathFor(profile.role)}?denied=1`);
   const sp = await searchParams;
@@ -83,8 +85,16 @@ export default async function TripsPage({ searchParams }: { searchParams: Promis
   const trailers = machines.filter((m) => TRAILER_TYPES.includes(m.type));
   const vehicles = machines.filter((m) => !TRAILER_TYPES.includes(m.type) && m.profile !== "equipment");
 
-  const underway = trips.filter((x) => x.status === "underway").length;
-  const planned = trips.filter((x) => x.status === "planned").length;
+  // Still to drive (under way first, then the next to start) and done (finished or called off).
+  const open = trips
+    .filter((x) => x.status === "underway" || x.status === "planned")
+    .sort((a, b) => (a.status === b.status ? (a.planned_start ?? a.created_at).localeCompare(b.planned_start ?? b.created_at) : a.status === "underway" ? -1 : 1));
+  const done = trips.filter((x) => x.status !== "underway" && x.status !== "planned");
+  const routeText = (x: Row) =>
+    x.origin && x.destination
+      ? t("trips.routeFromTo", locale).replace("{from}", () => x.origin as string).replace("{to}", () => x.destination as string)
+      : (x.origin ?? x.destination ?? "");
+  const routeLabels = { from: t("trips.from", locale), to: t("trips.to", locale) };
 
   const planRoute = canPlan && farmId !== "" && (await mapsAvailable(farmId, profile));
   const newTrip = canPlan ? (
@@ -154,6 +164,77 @@ export default async function TripsPage({ searchParams }: { searchParams: Promis
     </DialogForm>
   ) : null;
 
+  const tripList = (rows: Row[], empty: string) =>
+    rows.length === 0 ? (
+      <p className="py-4 text-sm text-ink-muted">{empty}</p>
+    ) : (
+      <>
+        {/* A phone gets one tappable card per trip (7 Dec 2026): the seven-column table
+            scrolled sideways with the number as a tiny "3" link, and the route, date and
+            status off-screen to the right. From `lg` it is the table. 27 Dec 2026: the route
+            reads A to B, as the planner and the map show it. */}
+        <ul className="flex flex-col gap-2 lg:hidden">
+          {rows.map((x) => {
+            const km = tripDistance(x);
+            const when = x.started_at ?? x.planned_start ?? x.created_at;
+            return (
+              <li key={x.id}>
+                <Link href={`/trips/${x.id}`} className="focus-ring flex min-h-[48px] items-center gap-3 rounded-2xl border border-sand-200 bg-surface px-4 py-3 shadow-card hover:bg-sand-50">
+                  <span className="flex min-w-0 flex-1 flex-col gap-2">
+                    <span className="flex items-start justify-between gap-2">
+                      <span className="min-w-0 break-words font-semibold text-ink">
+                        {t("trips.number", locale)} {x.number} · {vehicleName.get(x.machine_id) ?? "-"}
+                      </span>
+                      <Badge tone={TRIP_STATUS_TONE[x.status] ?? "neutral"} className="shrink-0">{t(`trips.statusName.${x.status}`, locale)}</Badge>
+                    </span>
+                    <RouteLine from={x.origin} to={x.destination} labels={routeLabels} />
+                    <span className="block text-xs text-sand-500">
+                      {[shortDate(when, locale), x.driver_id ? personName.get(x.driver_id) : t("trips.noDriver", locale), km == null ? null : `${num(km)} km`].filter(Boolean).join(" · ")}
+                    </span>
+                  </span>
+                  <ChevronRightIcon aria-hidden className="shrink-0 text-sand-400" />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+        <Card flush className="hidden lg:block">
+          <div className="overflow-x-auto">
+            <Table>
+              <Thead>
+                <Tr>
+                  <Th>{t("trips.number", locale)}</Th>
+                  <Th>{t("trips.vehicle", locale)}</Th>
+                  <Th>{t("trips.driver", locale)}</Th>
+                  <Th>{t("trips.route", locale)}</Th>
+                  <Th>{t("trips.when", locale)}</Th>
+                  <Th>{t("trips.distance", locale)}</Th>
+                  <Th>{t("trips.status", locale)}</Th>
+                </Tr>
+              </Thead>
+              <Tbody>
+                {rows.map((x) => {
+                  const km = tripDistance(x);
+                  const when = x.started_at ?? x.planned_start ?? x.created_at;
+                  return (
+                    <Tr key={x.id}>
+                      <Td><Link href={`/trips/${x.id}`} className="font-medium underline">{x.number}</Link></Td>
+                      <Td>{vehicleName.get(x.machine_id) ?? "-"}</Td>
+                      <Td>{x.driver_id ? (personName.get(x.driver_id) ?? "-") : "-"}</Td>
+                      <Td>{routeText(x) || "-"}</Td>
+                      <Td>{shortDate(when, locale)}</Td>
+                      <Td className="tnum">{km == null ? "-" : num(km)}</Td>
+                      <Td><Badge tone={TRIP_STATUS_TONE[x.status] ?? "neutral"}>{t(`trips.statusName.${x.status}`, locale)}</Badge></Td>
+                    </Tr>
+                  );
+                })}
+              </Tbody>
+            </Table>
+          </div>
+        </Card>
+      </>
+    );
+
   return (
     <PageContainer size="wide">
       <PageHeader
@@ -189,79 +270,17 @@ export default async function TripsPage({ searchParams }: { searchParams: Promis
         />
       ) : null}
 
-      <StatGrid columns={2}>
-        <Stat label={t("trips.statUnderway", locale)} value={num(underway)} size="md" />
-        <Stat label={t("trips.statPlanned", locale)} value={num(planned)} size="md" />
-      </StatGrid>
-
       {trips.length === 0 ? (
         <EmptyState title={t("trips.emptyTitle", locale)} hint={canPlan ? t("trips.emptyHint", locale) : t("trips.emptyHintDriver", locale)} />
       ) : (
-        <>
-        {/* A phone gets one tappable card per trip (7 Dec 2026): the seven-column table
-            scrolled sideways with the number as a tiny "3" link, and the route, date and
-            status off-screen to the right. From `lg` it is the table. */}
-        <ul className="flex flex-col gap-2 lg:hidden">
-          {trips.map((x) => {
-            const km = tripDistance(x);
-            const when = x.started_at ?? x.planned_start ?? x.created_at;
-            const route = [x.origin, x.destination].filter(Boolean).join(" to ");
-            return (
-              <li key={x.id}>
-                <Link href={`/trips/${x.id}`} className="focus-ring flex min-h-[48px] items-center gap-3 rounded-2xl border border-sand-200 bg-surface px-4 py-3 shadow-card hover:bg-sand-50">
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-start justify-between gap-2">
-                      <span className="min-w-0 break-words font-semibold text-ink">
-                        {t("trips.number", locale)} {x.number} · {vehicleName.get(x.machine_id) ?? "-"}
-                      </span>
-                      <Badge tone={TRIP_STATUS_TONE[x.status] ?? "neutral"} className="shrink-0">{t(`trips.statusName.${x.status}`, locale)}</Badge>
-                    </span>
-                    {route ? <span className="mt-0.5 block break-words text-sm text-sand-700">{route}</span> : null}
-                    <span className="mt-0.5 block text-xs text-sand-500">
-                      {[shortDate(when, locale), x.driver_id ? personName.get(x.driver_id) : null, km == null ? null : `${num(km)} km`].filter(Boolean).join(" · ")}
-                    </span>
-                  </span>
-                  <ChevronRightIcon aria-hidden className="shrink-0 text-sand-400" />
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-        <Card flush className="hidden lg:block">
-          <div className="overflow-x-auto">
-            <Table>
-              <Thead>
-                <Tr>
-                  <Th>{t("trips.number", locale)}</Th>
-                  <Th>{t("trips.vehicle", locale)}</Th>
-                  <Th>{t("trips.driver", locale)}</Th>
-                  <Th>{t("trips.route", locale)}</Th>
-                  <Th>{t("trips.when", locale)}</Th>
-                  <Th>{t("trips.distance", locale)}</Th>
-                  <Th>{t("trips.status", locale)}</Th>
-                </Tr>
-              </Thead>
-              <Tbody>
-                {trips.map((x) => {
-                  const km = tripDistance(x);
-                  const when = x.started_at ?? x.planned_start ?? x.created_at;
-                  return (
-                    <Tr key={x.id}>
-                      <Td><Link href={`/trips/${x.id}`} className="font-medium underline">{x.number}</Link></Td>
-                      <Td>{vehicleName.get(x.machine_id) ?? "-"}</Td>
-                      <Td>{x.driver_id ? (personName.get(x.driver_id) ?? "-") : "-"}</Td>
-                      <Td>{[x.origin, x.destination].filter(Boolean).join(" to ") || "-"}</Td>
-                      <Td>{shortDate(when, locale)}</Td>
-                      <Td className="tnum">{km == null ? "-" : num(km)}</Td>
-                      <Td><Badge tone={TRIP_STATUS_TONE[x.status] ?? "neutral"}>{t(`trips.statusName.${x.status}`, locale)}</Badge></Td>
-                    </Tr>
-                  );
-                })}
-              </Tbody>
-            </Table>
-          </div>
-        </Card>
-        </>
+        <Tabs
+          param="show"
+          defaultTab={readTab(sp.show, ["open", "done"]) ?? (open.length === 0 && done.length > 0 ? "done" : "open")}
+          tabs={[
+            { key: "open", label: `${t("trips.tabOpen", locale)} ${num(open.length)}`, content: tripList(open, t("trips.noneOpen", locale)) },
+            { key: "done", label: `${t("trips.tabDone", locale)} ${num(done.length)}`, content: tripList(done, t("trips.noneDone", locale)) },
+          ]}
+        />
       )}
     </PageContainer>
   );

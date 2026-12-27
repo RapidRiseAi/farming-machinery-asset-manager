@@ -11,6 +11,7 @@ import { must } from "@/lib/supabase/must";
 import { createClient } from "@/lib/supabase/server";
 import { Flash } from "@/components/ui/flash";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
+import { ChevronLeftIcon } from "@/components/ui/icons";
 import { RoutePlanner, type PlannerStop } from "@/components/map/route-planner";
 import { saveTripRoute } from "../../actions";
 
@@ -56,11 +57,20 @@ export default async function TripRoutePage({
 
   return (
     <PageContainer size="wide">
-      <p><Link href={`/trips/${id}`} className="text-sm underline">{t("routes.backToTrip", locale)}</Link></p>
-      <PageHeader
-        title={t("routes.planTitle", locale)}
-        lead={t("routes.planLead", locale).replace("{n}", String(trip.number))}
-      />
+      <div className="hidden lg:flex lg:flex-col lg:gap-6">
+        <p><Link href={`/trips/${id}`} className="text-sm underline">{t("routes.backToTrip", locale)}</Link></p>
+        <PageHeader
+          title={t("routes.planTitle", locale)}
+          lead={t("routes.planLead", locale).replace("{n}", String(trip.number))}
+        />
+      </div>
+      {/* A phone: the way back and what this is, in one slim row over the map screen. */}
+      <div className="-mb-6 flex h-11 min-w-0 items-center gap-2 lg:hidden">
+        <Link href={`/trips/${id}`} className="focus-ring inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg pr-2 text-sm font-medium text-brand-ink">
+          <ChevronLeftIcon aria-hidden /> {t("routes.backToTrip", locale)}
+        </Link>
+        <h1 className="min-w-0 truncate text-sm font-semibold text-ink">{t("routes.planTitle", locale)}</h1>
+      </div>
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
       {!config ? <Flash tone="error" message={t("routes.errors.not_configured", locale)} /> : null}
       <RoutePlanner
@@ -73,6 +83,7 @@ export default async function TripRoutePage({
         numberLocale={`${localeOf(locale)}-ZA`}
         saveAction={saveTripRoute}
         cancelHref={`/trips/${id}`}
+        withBar
       />
     </PageContainer>
   );

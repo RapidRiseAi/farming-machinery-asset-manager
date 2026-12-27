@@ -7290,6 +7290,8 @@
     "saved": "Gestoor.",
     "active": "Bestuur tans",
     "noActive": "Geen aktiewe bestuursessies nie.",
+    "noOtherActive": "Niemand anders bestuur nou nie.",
+    "onMap": "Wys op die kaart",
     "atLocation": "By ’n ligging",
     "onJourney": "Op pad",
     "stillHere": "Steeds hier",
@@ -8860,7 +8862,16 @@
     "hubProblems": "Probleme",
     "hubOpen": "Maak oop",
     "hubShowOnMap": "Wys op die kaart",
-    "hubUpdated": "Word elke minuut opgedateer"
+    "hubUpdated": "Word elke minuut opgedateer",
+    "whereTo": "Waarheen?",
+    "showAll": "Wys alles",
+    "sheetGrow": "Wys meer",
+    "sheetShrink": "Wys minder",
+    "lists": "Op die kaart",
+    "hubVehicles": "{{Assets}}",
+    "openVehicle": "Maak oop",
+    "openProblem": "Maak die probleem oop",
+    "allTrips": "Alle {{trips}}"
   },
   "trips": {
     "title": "{{Trips}}",
@@ -8880,6 +8891,11 @@
     "vehicle": "{{Asset}}",
     "driver": "Bestuurder",
     "noDriver": "Nog geen bestuurder nie",
+    "routeFromTo": "{from} na {to}",
+    "tabOpen": "Om te ry",
+    "tabDone": "Klaar",
+    "noneOpen": "Niks om nou te ry nie.",
+    "noneDone": "Nog geen voltooide {{trips}} nie.",
     "trailer": "Sleepwa",
     "secondTrailer": "Tweede sleepwa",
     "noTrailer": "Geen",
@@ -9147,7 +9163,9 @@
     "driver": "Bestuurder",
     "noDriver": "Kies later",
     "plannedStart": "Begin om",
-    "saveTrip": "Stoor die {{trip}}"
+    "saveTrip": "Stoor die {{trip}}",
+    "done": "Klaar",
+    "editPlaces": "Verander van waar en waarheen"
   },
   "upload": {
     "err": {

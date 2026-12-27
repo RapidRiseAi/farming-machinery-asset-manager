@@ -67,5 +67,9 @@ export function plannerLabels(locale: Lang): PlannerLabels {
     noDriver: r("noDriver"),
     plannedStart: r("plannedStart"),
     saveTrip: r("saveTrip"),
+    done: r("done"),
+    editPlaces: r("editPlaces"),
+    grow: t("map.sheetGrow", locale),
+    shrink: t("map.sheetShrink", locale),
   };
 }

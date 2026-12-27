@@ -10,9 +10,8 @@ import { lastSeen, positionFreshness, routeSegments, segmentsKm, type TrackedPoi
 import { POSITION_RECENT_MS } from "@/lib/limits";
 import { createClient } from "@/lib/supabase/server";
 import { mustAll } from "@/lib/supabase/must";
-import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
+import { SearchIcon } from "@/components/ui/icons";
 import { MapHub, type HubGroup, type HubLine, type HubPin } from "@/components/map/map-hub";
 import { DriveHub } from "@/components/driving/drive-hub";
 import type { LngLat } from "@/lib/routing/geometry";
@@ -151,7 +150,6 @@ export default async function MapPage({ searchParams }: { searchParams: Promise<
   // == What goes on the map =========================================================================
   let pins: HubPin[];
   let lines: HubLine[];
-  let focus: string | null = null;
   if (trip) {
     const planned = plannedOf.get(trip.id);
     const vehicle = seenOf.get(trip.machine_id);
@@ -181,11 +179,12 @@ export default async function MapPage({ searchParams }: { searchParams: Promise<
           detail: [driver ? personName.get(driver) : null, fresh.text].filter(Boolean).join(" · "),
           tone: (fresh.recent ? (driver ? "live" : "seen") : "old") as HubPin["tone"],
           href: `/machines/${p.machineId}`,
+          openLabel: t("map.openVehicle", locale),
         };
       }),
       ...faults.map((f) => ({
         id: `fault-${f.id}`, lat: f.lat, lng: f.lng, label: f.description || t("map.fault", locale),
-        detail: `${nameOf.get(f.machine_id) ?? ""} · ${dateTime(f.created_at, locale)}`, tone: "fault" as const, href: `/faults/${f.id}`,
+        detail: `${nameOf.get(f.machine_id) ?? ""} · ${dateTime(f.created_at, locale)}`, tone: "fault" as const, href: `/faults/${f.id}`, openLabel: t("map.openProblem", locale),
       })),
     ];
     // Trips still to drive show where they will go; drives under way show where they went today.
@@ -199,10 +198,9 @@ export default async function MapPage({ searchParams }: { searchParams: Promise<
           .map((coords, i) => ({ id: `driving-${s.id}-${i}`, kind: "driven" as const, coords }))),
     ];
   }
-  if (trip) focus = seenOf.has(trip.machine_id) ? trip.machine_id : null;
 
   // == The same things as lists =====================================================================
-  const groups: HubGroup[] = trip || chosen ? [] : [
+  const allGroups: HubGroup[] = trip || chosen ? [] : [
     {
       key: "driving",
       title: t("map.hubDrivingNow", locale),
@@ -225,6 +223,7 @@ export default async function MapPage({ searchParams }: { searchParams: Promise<
       key: "trips",
       title: t("map.hubTrips", locale),
       empty: t("map.hubTripsEmpty", locale),
+      more: manager ? { href: "/trips", label: t("map.allTrips", locale) } : undefined,
       items: trips.filter((tr) => tr.status !== "completed" || (tr.ended_at && now.getTime() - Date.parse(tr.ended_at) < 86_400_000)).map((tr) => {
         const planned = plannedOf.get(tr.id);
         return {
@@ -241,7 +240,7 @@ export default async function MapPage({ searchParams }: { searchParams: Promise<
     },
     {
       key: "where",
-      title: t("map.hubWhere", locale),
+      title: t("map.hubVehicles", locale),
       empty: t("map.hubWhereEmpty", locale),
       items: [...seen].sort((a, b) => b.at.localeCompare(a.at)).map((p) => {
         const fresh = ago(p.at);
@@ -257,54 +256,98 @@ export default async function MapPage({ searchParams }: { searchParams: Promise<
       }),
     },
   ];
+  // A driver sees only their own, so empty lists would only be noise; the office sees every list.
+  const groups = manager ? allGroups : allGroups.filter((g) => g.items.length > 0);
 
   const planned = trip ? plannedOf.get(trip.id) : undefined;
   const chosenKm = chosen && !trip ? segmentsKm(lines.map((l) => l.coords)) : 0;
+  const nothing = pins.length === 0 && lines.length === 0;
 
-  return (
-    <PageContainer size="wide">
-      <PageHeader
-        title={t("map.title", locale)}
-        lead={t("map.hubLead", locale)}
-        actions={
-          <span className="flex flex-wrap items-center gap-2">
-            {manager ? <Link href="/routes" className={buttonVariants({ variant: "primary" })}>{t("nav.planRoute", locale)}</Link> : null}
-            {manager ? <Link href="/trips" className={buttonVariants({ variant: "secondary" })}>{t("map.hubTripsLink", locale)}</Link> : null}
-            <Badge tone="warning">{t("map.testing", locale)}</Badge>
-          </span>
-        }
-      />
-
-      {!trip && !chosen ? <DriveHub profile={profile} farmId={farmId} back="/map" quiet={manager} /> : null}
-
-      {trip ? (
-        <p className="text-sm text-sand-700">
+  // == First in the sheet ===========================================================================
+  // One trip or one drive opened from its own page: what it is, and the way back to everything.
+  const summary = trip ? (
+    <section className="flex flex-col gap-3">
+      <div>
+        <h2 className="text-lg font-bold text-ink">{`${tripTitle(trip)} · ${nameOf.get(trip.machine_id) ?? ""}`}</h2>
+        <p className="text-sm text-ink-muted">
           {t("map.tripSummary", locale)
             .replace("{n}", String(trip.number))
             .replace("{planned}", planned ? num(planned.distance_m / 1000) : "-")
             .replace("{driven}", tripDriven.length > 0 ? num(segmentsKm(tripDriven)) : "-")}{" "}
-          {tripDriven.length > 1 ? `${t("routes.gaps", locale).replace("{n}", String(tripDriven.length - 1))} ` : null}
-          <Link href={`/trips/${trip.id}`} className="font-medium underline">{t("map.openTrip", locale)}</Link>{" · "}
-          <Link href="/map" className="font-medium underline">{t("map.backToFleet", locale)}</Link>
+          {tripDriven.length > 1 ? t("routes.gaps", locale).replace("{n}", String(tripDriven.length - 1)) : null}
         </p>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <Link href={`/trips/${trip.id}`} className={buttonVariants({ variant: "primary", fullWidth: true })}>{t("map.openTrip", locale)}</Link>
+        <Link href="/map" className={buttonVariants({ variant: "secondary", fullWidth: true })}>{t("map.backToFleet", locale)}</Link>
+      </div>
+    </section>
+  ) : chosen ? (
+    <section className="flex flex-col gap-3">
+      <p className="text-sm text-ink-muted">
+        {lines.length > 0 ? t("map.routeKm", locale).replace("{km}", () => num(chosenKm)) : t("map.noRoute", locale)}{" "}
+        {lines.length > 1 ? t("routes.gaps", locale).replace("{n}", String(lines.length - 1)) : null}
+      </p>
+      <Link href="/map" className={buttonVariants({ variant: "secondary", fullWidth: true })}>{t("map.backToFleet", locale)}</Link>
+    </section>
+  ) : null;
+  const lead = summary ?? (
+    <>
+      <DriveHub profile={profile} farmId={farmId} back="/map" quiet={manager} />
+      {nothing ? (
+        <div className="rounded-2xl bg-surface-sunken p-4">
+          <p className="font-semibold text-ink">{t("map.emptyTitle", locale)}</p>
+          <p className="mt-1 text-sm text-ink-muted">{t("map.emptyHint", locale)}</p>
+        </div>
       ) : null}
-      {chosen && !trip ? (
-        <p className="text-sm text-sand-700">
-          {lines.length > 0 ? t("map.routeKm", locale).replace("{km}", () => num(chosenKm)) : t("map.noRoute", locale)}{" "}
-          {lines.length > 1 ? `${t("routes.gaps", locale).replace("{n}", String(lines.length - 1))} ` : null}
-          <Link href="/map" className="font-medium underline">{t("map.backToFleet", locale)}</Link>
-        </p>
-      ) : null}
+    </>
+  );
 
-      {pins.length === 0 && lines.length === 0 ? (
-        <EmptyState title={t("map.emptyTitle", locale)} hint={t("map.emptyHint", locale)} />
-      ) : null}
+  // == Over the top of the map ======================================================================
+  // Managers get the familiar search box: "Where to?" plans a route. Everyone sees the page's name.
+  const top = manager ? (
+    <div className="flex items-center gap-2">
+      <Link
+        href="/routes"
+        className="focus-ring flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-full border border-sand-200 bg-surface pl-4 pr-1.5 shadow-lg"
+      >
+        <SearchIcon aria-hidden className="shrink-0 text-lg text-sand-600" />
+        <span className="min-w-0 flex-1 truncate text-base text-ink-muted">{t("map.whereTo", locale)}</span>
+        <span className="shrink-0 rounded-full bg-brand-600 px-3.5 py-2 text-sm font-semibold text-white">{t("nav.planRoute", locale)}</span>
+      </Link>
+      <h1 className="sr-only">{t("map.title", locale)}</h1>
+    </div>
+  ) : (
+    <h1 className="w-fit rounded-full border border-sand-200 bg-surface/95 px-4 py-2 text-base font-bold text-ink shadow-md backdrop-blur">
+      {t("map.title", locale)}
+    </h1>
+  );
+
+  return (
+    <PageContainer size="wide">
+      {/* On a laptop the page keeps its title row; on a phone the map is the screen (MapScreen). */}
+      <div className="hidden lg:block">
+        <PageHeader
+          title={t("map.title", locale)}
+          lead={t("map.hubLead", locale)}
+          actions={
+            manager ? (
+              <span className="flex flex-wrap items-center gap-2">
+                <Link href="/routes" className={buttonVariants({ variant: "primary" })}>{t("nav.planRoute", locale)}</Link>
+                <Link href="/trips" className={buttonVariants({ variant: "secondary" })}>{t("map.hubTripsLink", locale)}</Link>
+              </span>
+            ) : undefined
+          }
+        />
+      </div>
 
       <MapHub
         pins={pins}
         lines={lines}
         groups={groups}
-        focus={focus}
+        lead={lead}
+        sheetStart={summary ? "peek" : undefined}
+        top={<div className="lg:hidden">{top}</div>}
         labels={{
           problems: t("map.hubProblems", locale),
           live: t("map.hubLive", locale),
@@ -314,6 +357,12 @@ export default async function MapPage({ searchParams }: { searchParams: Promise<
           open: t("map.hubOpen", locale),
           showOnMap: t("map.hubShowOnMap", locale),
           updated: t("map.hubUpdated", locale),
+          directions: t("driveHub.directions", locale),
+          close: t("ui.close", locale),
+          showAll: t("map.showAll", locale),
+          grow: t("map.sheetGrow", locale),
+          shrink: t("map.sheetShrink", locale),
+          lists: t("map.lists", locale),
         }}
       />
     </PageContainer>

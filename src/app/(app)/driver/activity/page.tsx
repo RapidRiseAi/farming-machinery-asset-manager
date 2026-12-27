@@ -152,12 +152,18 @@ export default async function ActivityPage({
     return minutes >= 0 ? minutesText(minutes, locale) : null;
   };
 
+  // The Your driving card shows the person's own drive (or Start a drive) on the unfiltered page, so
+  // the list under it holds everyone else's, and a driver, who sees only their own, needs no list.
+  const ownCard = !sp.driver && !sp.machine;
+  const others = ownCard ? running.filter((s) => s.driver_id !== profile.id) : running;
+  const showRunning = manage || !ownCard;
+
   return (
     <PageContainer>
       <PageHeader
         title={t("driving.title", locale)}
         lead={<>{t("driving.lead", locale)} {t("driving.timezone", locale)}</>}
-        actions={form("start")}
+        actions={manage || !ownCard ? form("start") : undefined}
       />
       {/* Your own driving first, the same card as on the map and your home (26 Dec 2026). */}
       {!sp.driver && !sp.machine ? <DriveHub profile={profile} farmId={farm} back="/driver/activity" quiet={manage} /> : null}
@@ -165,10 +171,11 @@ export default async function ActivityPage({
       {sp.error ? <p role="alert" className="rounded-xl border border-status-overdue p-4">{t("driving.error", locale)}</p> : null}
       {sp.saved ? <p role="status" className="text-sm text-ink-muted">{t("driving.saved", locale)}</p> : null}
 
+      {showRunning ? (
       <section aria-labelledby="driving-now" className="flex flex-col gap-3">
         <h2 id="driving-now" className="section-mark text-lg font-bold tracking-tight text-ink">{t("driving.active", locale)}</h2>
-        {running.length === 0 ? <p className="text-sm text-ink-muted">{t("driving.noActive", locale)}</p> : null}
-        {running.map((s) => {
+        {others.length === 0 ? <p className="text-sm text-ink-muted">{t(ownCard && running.length > 0 ? "driving.noOtherActive" : "driving.noActive", locale)}</p> : null}
+        {others.map((s) => {
           const detail = details.find((d) => d.session_id === s.id);
           const stopEvents = detail?.stop_events ?? [];
           const last = stopEvents.filter((e) => e.kind === "arrive" || e.kind === "depart").at(-1);
@@ -216,15 +223,21 @@ export default async function ActivityPage({
                 {form(last?.kind === "arrive" ? "depart" : "arrive", s)}
                 {form("end", s, stale ? "primary" : "secondary")}
               </div>
-              {tripOf.get(s.id) ? (
-                <Link href={`/trips/${tripOf.get(s.id)?.id}`} className="text-sm font-medium underline underline-offset-2">
-                  {t("routes.openTrip", locale).replace("{n}", String(tripOf.get(s.id)?.number ?? ""))}
-                </Link>
-              ) : null}
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm font-medium">
+                {mapOn ? (
+                  <Link href={`/map?session=${s.id}`} className="text-brand-ink underline underline-offset-2">{t("driving.onMap", locale)}</Link>
+                ) : null}
+                {tripOf.get(s.id) ? (
+                  <Link href={`/trips/${tripOf.get(s.id)?.id}`} className="underline underline-offset-2">
+                    {t("routes.openTrip", locale).replace("{n}", String(tripOf.get(s.id)?.number ?? ""))}
+                  </Link>
+                ) : null}
+              </div>
             </article>
           );
         })}
       </section>
+      ) : null}
 
       {past.length > 0 ? (
         <section aria-labelledby="driving-past" className="flex flex-col gap-2">
