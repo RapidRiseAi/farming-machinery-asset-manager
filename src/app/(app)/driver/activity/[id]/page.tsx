@@ -179,7 +179,13 @@ export default async function DrivePage({ params }: { params: Promise<{ id: stri
 
       <Card>
         {summary.km != null && mapOn ? (
-          <FleetMap markers={ends} lines={lines} size="card" />
+          <>
+            <FleetMap markers={ends} lines={lines} size="card" />
+            {/* The whole screen for this drive, laid out as the map is (27 Dec 2026). */}
+            <Link href={`/map?session=${session.id}`} className="mt-2 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-brand-ink underline underline-offset-2">
+              {t("drive.fullMap", locale)}
+            </Link>
+          </>
         ) : summary.km == null ? (
           <div className="flex flex-col gap-1">
             <p className="font-medium text-ink">{t("drive.noRoute", locale)}</p>
