@@ -9,6 +9,7 @@ import type { Map as MapLibreMap, Marker } from "maplibre-gl";
 import { boundsOf } from "@/lib/map-data";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
+import { segmentClass, segmentCountClass, segmentedBarClass } from "@/components/ui/segmented";
 import { ArrowUpRightIcon, ChevronRightIcon, CloseIcon, PinIcon } from "@/components/ui/icons";
 import { MapScreen, type SheetSize } from "./map-screen";
 import { HOME, MAP_STYLE, loadMapLibre } from "./map-style";
@@ -311,7 +312,7 @@ export function MapHub({
   const lists = group ? (
     <section aria-label={labels.lists} className="flex flex-col gap-2">
       {groups.length > 1 ? (
-        <div role="tablist" aria-label={labels.lists} className="flex gap-1 rounded-full bg-surface-sunken p-1">
+        <div role="tablist" aria-label={labels.lists} className={segmentedBarClass()}>
           {groups.map((g) => (
             <button
               key={g.key}
@@ -319,13 +320,10 @@ export function MapHub({
               role="tab"
               aria-selected={g.key === group.key}
               onClick={() => setTab(g.key)}
-              className={cn(
-                "focus-ring flex min-h-10 min-w-0 flex-1 items-center justify-center gap-1 rounded-full px-2 text-sm font-medium",
-                g.key === group.key ? "bg-surface text-ink shadow-sm" : "text-ink-muted",
-              )}
+              className={segmentClass(g.key === group.key, "px-2")}
             >
               <span className="truncate">{g.title}</span>
-              <span className={cn("tabular-nums", g.key === group.key ? "text-brand-ink" : "text-sand-500")}>{g.items.length}</span>
+              <span className={segmentCountClass(g.key === group.key)}>{g.items.length}</span>
             </button>
           ))}
         </div>
