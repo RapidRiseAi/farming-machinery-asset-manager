@@ -74,7 +74,12 @@ Supabase auth shim, applies every migration in order, then runs the RLS isolatio
 
 ## Current state
 
-**Release update, 2026-12-27:** production is `79273b0d` (CI green), no new migration: the map and Plan a route laid out
+**Release update, 2026-12-27 (evening):** production is `3ed07e60` (CI green), no new migration: the map is ONE page with buttons
+(`map/layout.tsx` holds the map, `MapStage`; panels under /map: Trips, a trip, Vehicles now, History, a drive; `ShowOnMap`/`SheetAt`),
+one Map in the menu, Start driving starts Record my route (`track-after-start.ts`), location pages use buttons, not text links.
+Details: `docs/BUILD_LOG.md`, "27 December 2026 (evening)".
+
+**Release update, 2026-12-27:** production was `79273b0d` (CI green), no new migration: the map and Plan a route laid out
 like a phone's maps app (`MapScreen`: the map fills a phone's screen, a sheet at the bottom holds the rest, `sheetCoverPx` keeps
 what is fitted above it; on a laptop a panel), trips read A to B (`RouteLine`), one segmented switch (`components/ui/segmented.ts`).
 Details: `docs/BUILD_LOG.md`, "27 December 2026".
