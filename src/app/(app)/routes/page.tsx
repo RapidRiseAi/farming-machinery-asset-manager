@@ -10,6 +10,7 @@ import { plannerLabels } from "@/lib/routing/planner-labels";
 import { mustAll } from "@/lib/supabase/must";
 import { createClient } from "@/lib/supabase/server";
 import { Flash } from "@/components/ui/flash";
+import { buttonVariants } from "@/components/ui/button";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { RoutePlanner, type SaveAsTrip } from "@/components/map/route-planner";
 import { MapScreenTitle } from "@/components/map/map-screen";
@@ -24,6 +25,10 @@ import { TRAILER_TYPES } from "@/lib/trips";
  * are going, stops between, the routes offered, Start in Google Maps or Waze, and, where trips are
  * on the plan, Save as a trip. The owner and managers, where the map is on (routes cost money past
  * the free allowance, so the routing endpoints refuse anyone else too).
+ *
+ * 27 Dec 2026 (open request 45): opened from the map's page (Plan a route is one of its buttons, no
+ * longer a menu row), it rises over the screen as a pop-up page with a round Back to the map, and a
+ * trip saved here opens in its panel there, its route drawn.
  */
 export const dynamic = "force-dynamic";
 
@@ -65,7 +70,6 @@ export default async function PlanRoutePage({ searchParams }: { searchParams: Pr
           <div className="hidden lg:block">
             <PageHeader title={t("routes.freeTitle", locale)} lead={t("routes.freeLead", locale)} />
           </div>
-          <MapScreenTitle variant="hidden">{t("routes.freeTitle", locale)}</MapScreenTitle>
         </>
       ) : (
         <PageHeader title={t("routes.freeTitle", locale)} lead={t("routes.freeLead", locale)} />
@@ -73,7 +77,10 @@ export default async function PlanRoutePage({ searchParams }: { searchParams: Pr
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
       {!config ? <Flash tone="error" message={t("routes.errors.not_configured", locale)} /> : null}
       {manager ? (
+        <div className="fw-page-up">
         <RoutePlanner
+          back={{ href: "/map", label: t("road.backToMap", locale) }}
+          heading={<MapScreenTitle variant="pill">{t("routes.freeTitle", locale)}</MapScreenTitle>}
           initialStops={[]}
           origin=""
           destination=""
@@ -82,11 +89,12 @@ export default async function PlanRoutePage({ searchParams }: { searchParams: Pr
           numberLocale={`${localeOf(locale)}-ZA`}
           saveAsTrip={saveAsTrip}
         />
+        </div>
       ) : (
-        <p className="text-sm text-sand-700">
-          {t("routes.managersOnly", locale)}{" "}
-          <Link href="/trips" className="font-medium text-brand-ink underline">{t("nav.trips", locale)}</Link>
-        </p>
+        <div className="flex flex-col gap-3">
+          <p className="text-sm text-sand-700">{t("routes.managersOnly", locale)}</p>
+          <Link href="/map" className={buttonVariants({ variant: "primary", fullWidth: true, className: "sm:w-auto" })}>{t("road.backToMap", locale)}</Link>
+        </div>
       )}
     </PageContainer>
   );

@@ -276,6 +276,9 @@ const MOBILE_ROUTES = [
   "/assistant", "/onboarding", "/queue", "/closed", "/home", "/offline",
   // Final development (B2 chat, B3 trips and maps, B5 imports and custom fields).
   "/chat", "/imports", "/settings/fields", "/map", "/trips", "/trips/report",
+  // The map's one page (27 Dec 2026, open request 45): its panels and Plan a route. A trip's and a
+  // drive's own panels (/map/trips/[id], /map/drives/[id]) need one of each to mean anything.
+  "/map/trips", "/map/vehicles", "/map/history", "/routes",
   // Two people changed the same record (20261217090000) and a record made offline (/on-phone, which
   // says "not on this phone" when opened directly). /conflicts/[id] needs a clash to mean anything.
   "/conflicts", "/on-phone",

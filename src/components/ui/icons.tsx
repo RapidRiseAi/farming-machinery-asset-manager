@@ -398,6 +398,42 @@ export const PinIcon = (p: IconProps) => (
   </Svg>
 );
 
+/** A route from A to B: two places joined by the road between them (the map's Plan a route). */
+export const RouteIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="6" cy="18" r="2.25" />
+    <circle cx="18" cy="6" r="2.25" />
+    <path d="M8.25 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.75" />
+  </Svg>
+);
+
+/** Earlier drives: a clock turning back. */
+export const HistoryIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M3.5 12a8.5 8.5 0 1 0 2.5-6" />
+    <path d="M3.5 4.5V8H7" />
+    <path d="M12 7.5V12l3 2" />
+  </Svg>
+);
+
+/** Directions in a navigation app: the arrow a maps app draws for "you, heading this way". */
+export const NavigateIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="m4 11 16-7-7 16-2-7-7-2z" />
+  </Svg>
+);
+
+/** Fit everything on the map into view. */
+export const FrameIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9" />
+    <path d="M15 4h3.5A1.5 1.5 0 0 1 20 5.5V9" />
+    <path d="M20 15v3.5a1.5 1.5 0 0 1-1.5 1.5H15" />
+    <path d="M9 20H5.5A1.5 1.5 0 0 1 4 18.5V15" />
+    <circle cx="12" cy="12" r="2.5" />
+  </Svg>
+);
+
 export const LockIcon = (p: IconProps) => (
   <Svg {...p}>
     <rect x="4.5" y="10.5" width="15" height="9.5" rx="2" />
@@ -686,6 +722,7 @@ const iconByName = {
   mic: MicIcon,
   stop: StopIcon,
   pin: PinIcon,
+  route: RouteIcon,
   lock: LockIcon,
   square: SquareIcon,
   download: DownloadIcon,

@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 
 import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/components/ui/cn";
 import { isNativeApp } from "@/lib/native/platform";
+import { takeTrackAfterStart } from "@/lib/native/track-after-start";
 import {
   nativeRecordingState, openNativeSettings, startNativeRecording, stopNativeRecording, subscribeNativeRecording,
   type NativeRecordingState,
@@ -17,6 +19,10 @@ import type { RecorderLabels } from "./recorder-labels";
  * next. In the Android app (B6) it starts the app's own recorder instead: a foreground service with
  * a notification that keeps going with the screen locked, until the person stops it or the drive
  * ends.
+ *
+ * 27 Dec 2026 (open request 45, "start tracking"): a drive started with Record my route ticked starts
+ * recording here by itself, once (track-after-start.ts), and the button says plainly which it is: a
+ * red dot to record, a beating green one while it records.
  */
 const SEND_EVERY_MS = 30_000;
 
@@ -35,6 +41,8 @@ function NativeRouteRecorder({ sessionId, ownerId, labels }: { sessionId: string
   const [busy, setBusy] = useState(false);
   useEffect(() => subscribeNativeRecording(setRecording), []);
   const mine = recording.status === "recording" && recording.sessionId === sessionId;
+  const mineRef = useRef(mine);
+  mineRef.current = mine;
 
   const toggle = async () => {
     setBusy(true);
@@ -46,6 +54,13 @@ function NativeRouteRecorder({ sessionId, ownerId, labels }: { sessionId: string
     }
   };
 
+  // Ticked on Start driving: record now, as if the person had tapped it.
+  useEffect(() => {
+    if (!mineRef.current && takeTrackAfterStart()) void toggle();
+    // Once, when the card first shows.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const status =
     recording.status === "denied" ? labels.nativeDenied
     : recording.status === "stopped" && recording.reason === "ended" ? labels.nativeEnded
@@ -54,10 +69,10 @@ function NativeRouteRecorder({ sessionId, ownerId, labels }: { sessionId: string
 
   return (
     <div className="flex flex-col gap-2">
-      <button type="button" disabled={busy} className={buttonVariants({ variant: mine ? "secondary" : "primary" })} onClick={() => void toggle()}>
-        {mine ? labels.stop : labels.start}
+      <button type="button" disabled={busy} aria-pressed={mine} className={recordButtonClass(mine)} onClick={() => void toggle()}>
+        <RecordDot on={mine} /> {mine ? labels.stop : labels.start}
       </button>
-      <p role="status" className="text-sm text-ink-muted">{status}</p>
+      <p role="status" className="text-xs text-ink-muted">{status}</p>
       {recording.status === "denied" ? (
         <button type="button" className={buttonVariants({ variant: "ghost", size: "sm" })} onClick={() => void openNativeSettings()}>
           {labels.openSettings}
@@ -71,6 +86,11 @@ function BrowserRouteRecorder({ sessionId, labels }: { sessionId: string; labels
   const [on, setOn] = useState(false);
   const [denied, setDenied] = useState(false);
   const held = useRef<Held[]>([]);
+
+  // Ticked on Start driving: record now.
+  useEffect(() => {
+    if (takeTrackAfterStart()) setOn(true);
+  }, []);
 
   useEffect(() => {
     if (!on) return;
@@ -129,17 +149,33 @@ function BrowserRouteRecorder({ sessionId, labels }: { sessionId: string; labels
     <div className="flex flex-col gap-2">
       <button
         type="button"
-        className={buttonVariants({ variant: "secondary" })}
+        aria-pressed={on}
+        className={recordButtonClass(on)}
         onClick={() => {
           setDenied(false);
           setOn(!on);
         }}
       >
-        {on ? labels.stop : labels.start}
+        <RecordDot on={on} /> {on ? labels.stop : labels.start}
       </button>
-      <p role="status" className="text-sm text-ink-muted">
+      <p role="status" className="text-xs text-ink-muted">
         {denied ? labels.denied : on ? `${labels.recording} ${labels.keepOpen}` : labels.keepOpen}
       </p>
     </div>
+  );
+}
+
+/** Record my route, or Stop while it records: the same size as the driving card's other buttons. */
+function recordButtonClass(on: boolean): string {
+  return cn(buttonVariants({ variant: "secondary", fullWidth: true }), on && "border-brand-600 bg-callout-ok-bg text-brand-ink");
+}
+
+/** A red dot to record; a beating green one while it records, as a recording app shows it. */
+function RecordDot({ on }: { on: boolean }) {
+  return (
+    <span aria-hidden className="relative flex size-3 shrink-0">
+      {on ? <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-status-ok opacity-60" /> : null}
+      <span className={cn("relative inline-flex size-3 rounded-full", on ? "bg-status-ok" : "bg-status-overdue")} />
+    </span>
   );
 }
