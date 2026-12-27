@@ -8035,3 +8035,39 @@ Job cards stuck on grey placeholders, and "it almost seems like the offline func
   with no signal (New job card, Ask a contractor; see docs/OFFLINE_POWERSYNC.md, 26 Dec).
 - **Left as it is.** Starting and finishing a trip from the card were not pressed live (they would write a drive on the
   test farm); they post the same actions the trip page uses.
+
+## 27 December 2026: the map screens laid out like a phone's maps app, trips A to B, the offline app in the live look (open request 44)
+
+- **Asked.** Wait for PowerSync (the founder activates it): email what he must do. Carry on with the UI: the drivers'
+  map, planning and every location page simplified, upgraded, better looking and easier to use, and the same look on
+  the online app (so the Android app gets it too) and the new offline app.
+- **Emailed** (Resend, delivered): Supabase Pro (the org is on Free; about $35 a month with the staging copy), the
+  staging project and the four lines it puts in `.env.local`, a free PowerSync account and its token
+  (`PS_ADMIN_TOKEN`), and a yes to push the offline branch for a preview pointed at staging only; PowerSync Pro (from
+  $49) and its data terms at release.
+- **Built `4d23a0b0` and `1bba9515`, released as `53547bd5` (CI `52059993239` green; the first run `52059528158` failed on the design lint), no migration.**
+  `MapScreen`: on a phone the map fills the screen between the top bar and the tab bar, filters float over it,
+  everything else is in a sheet pulled up or let down (peek, half, nearly all; `main:has([data-map-screen])` drops the
+  page padding); on a laptop the sheet is a panel on the left. The map: "Where to? Plan a route" over it for
+  managers; a tap on a vehicle or problem gives its card (Open, Directions to it) instead of a popup; Your driving
+  first in the sheet, then Driving now, Trips and Vehicles as tabs (a driver sees only lists with something in them);
+  a trip opened on the map shows the trip first and fits its whole route. Plan a route: the boxes over the map fold
+  into one line once a route is found (the keyboard closes), routes side by side, Start in Google Maps or Waze, Save
+  as a trip in the sheet; a trip's own planner the same with a slim way back. Trips: To drive and Done tabs; routes
+  as A to B (`RouteLine`, also on a trip's page and the driver's trip card); a trip's page has Start or Finish,
+  Directions and Show on the map together and no second Google Maps button; "pickup to dropoff" and the table's route
+  now in the person's language; a route recorded as 0 km no longer says "100% shorter". Driver activity: your own drive
+  once, one Start, each drive under way a tap from the map. The design lint wants one page-title look, so a map
+  screen's own title is `MapScreenTitle`.
+- **Live, 390 px** (owner, Thabo in Afrikaans with trip 3 running): every map screen meets the top bar (57 px) and the
+  tab bar (779 px) with nothing to scroll; tabs, the vehicle card, the trip view; Malmesbury to Paarl planned with the
+  real route service (two routes, the boxes folded). No page errors; the production error log empty.
+- **Found live and fixed next (`2abd8191`, released as `c45cd118`, CI `52062131348`):** the sheet rising to show the routes covered where they end
+  (`sheetCoverPx`: fitted above the sheet). Also one segmented switch look (`components/ui/segmented.ts`) for the
+  vehicle list's views and the map's lists; and a drive's page links to that drive on the full map (`491b087e`, released as
+  `79273b0d`, CI `52062789015`). Live after each: the route's both ends above the sheet; production error log empty.
+- **The offline app (branch `offline/powersync`, NOT released):** its screens now use the live pieces themselves
+  (PageHeader, the segmented switch, the status pills, action tiles on a vehicle, job cards grouped as the live
+  list); the no-signal edits and Agri Trek documents checks pass unchanged. See docs/OFFLINE_POWERSYNC.md.
+- **Left as it is.** The sheet is moved by its handle (tap or drag), not by dragging the list itself; the drive
+  page's small map keeps its plain pins.
