@@ -12,6 +12,7 @@ import { createClient } from "@/lib/supabase/server";
 import { Flash } from "@/components/ui/flash";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { ChevronLeftIcon } from "@/components/ui/icons";
+import { MapScreenTitle } from "@/components/map/map-screen";
 import { RoutePlanner, type PlannerStop } from "@/components/map/route-planner";
 import { saveTripRoute } from "../../actions";
 
@@ -69,7 +70,7 @@ export default async function TripRoutePage({
         <Link href={`/trips/${id}`} className="focus-ring inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg pr-2 text-sm font-medium text-brand-ink">
           <ChevronLeftIcon aria-hidden /> {t("routes.backToTrip", locale)}
         </Link>
-        <h1 className="min-w-0 truncate text-sm font-semibold text-ink">{t("routes.planTitle", locale)}</h1>
+        <MapScreenTitle variant="bar">{t("routes.planTitle", locale)}</MapScreenTitle>
       </div>
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
       {!config ? <Flash tone="error" message={t("routes.errors.not_configured", locale)} /> : null}

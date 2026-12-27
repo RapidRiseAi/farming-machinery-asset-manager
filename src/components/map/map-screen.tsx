@@ -127,3 +127,19 @@ export function MapScreen({
     </div>
   );
 }
+
+/**
+ * A map screen's own name. On a phone the map is the screen, so the page title is a label floating
+ * over it ("pill", as a maps app names a place), a slim row above it ("bar", with a way back), or
+ * spoken only ("hidden", where the search box says what the screen is for); on a laptop the page
+ * keeps its ordinary title and this is not shown.
+ */
+export function MapScreenTitle({ children, variant }: { children: ReactNode; variant: "pill" | "bar" | "hidden" }) {
+  if (variant === "hidden") return <h1 className="sr-only lg:hidden">{children}</h1>;
+  if (variant === "bar") return <h1 className="min-w-0 truncate text-sm font-semibold text-ink">{children}</h1>;
+  return (
+    <h1 className="w-fit rounded-full border border-sand-200 bg-surface/95 px-4 py-2 text-base font-bold text-ink shadow-md backdrop-blur">
+      {children}
+    </h1>
+  );
+}

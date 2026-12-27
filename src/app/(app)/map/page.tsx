@@ -14,6 +14,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { SearchIcon } from "@/components/ui/icons";
 import { MapHub, type HubGroup, type HubLine, type HubPin } from "@/components/map/map-hub";
 import { DriveHub } from "@/components/driving/drive-hub";
+import { MapScreenTitle } from "@/components/map/map-screen";
 import type { LngLat } from "@/lib/routing/geometry";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 
@@ -315,12 +316,10 @@ export default async function MapPage({ searchParams }: { searchParams: Promise<
         <span className="min-w-0 flex-1 truncate text-base text-ink-muted">{t("map.whereTo", locale)}</span>
         <span className="shrink-0 rounded-full bg-brand-600 px-3.5 py-2 text-sm font-semibold text-white">{t("nav.planRoute", locale)}</span>
       </Link>
-      <h1 className="sr-only">{t("map.title", locale)}</h1>
+      <MapScreenTitle variant="hidden">{t("map.title", locale)}</MapScreenTitle>
     </div>
   ) : (
-    <h1 className="w-fit rounded-full border border-sand-200 bg-surface/95 px-4 py-2 text-base font-bold text-ink shadow-md backdrop-blur">
-      {t("map.title", locale)}
-    </h1>
+    <MapScreenTitle variant="pill">{t("map.title", locale)}</MapScreenTitle>
   );
 
   return (

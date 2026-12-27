@@ -12,6 +12,7 @@ import { createClient } from "@/lib/supabase/server";
 import { Flash } from "@/components/ui/flash";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { RoutePlanner, type SaveAsTrip } from "@/components/map/route-planner";
+import { MapScreenTitle } from "@/components/map/map-screen";
 import { createTripWithRoute } from "../trips/actions";
 import { TRAILER_TYPES } from "@/lib/trips";
 
@@ -64,7 +65,7 @@ export default async function PlanRoutePage({ searchParams }: { searchParams: Pr
           <div className="hidden lg:block">
             <PageHeader title={t("routes.freeTitle", locale)} lead={t("routes.freeLead", locale)} />
           </div>
-          <h1 className="sr-only lg:hidden">{t("routes.freeTitle", locale)}</h1>
+          <MapScreenTitle variant="hidden">{t("routes.freeTitle", locale)}</MapScreenTitle>
         </>
       ) : (
         <PageHeader title={t("routes.freeTitle", locale)} lead={t("routes.freeLead", locale)} />
