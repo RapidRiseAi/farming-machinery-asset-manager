@@ -23,7 +23,7 @@ export function RouteLine({
   if (!ends[0] && !ends[1]) return null;
   const dot = cn(
     "relative z-[1] flex shrink-0 items-center justify-center rounded-full bg-brand-600 font-bold text-white",
-    size === "lg" ? "size-7 text-xs" : "size-5 text-[0.625rem]",
+    size === "lg" ? "size-7 text-xs" : "size-5 text-2xs",
   );
   return (
     <ol className={cn("flex flex-col", size === "lg" ? "gap-2" : "gap-1", className)}>
