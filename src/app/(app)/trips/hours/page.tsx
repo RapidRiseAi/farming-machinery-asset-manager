@@ -16,6 +16,8 @@ import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui/table";
 import { updateSettings } from "../../settings/actions";
+import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
+import { Fact, FactList } from "@/components/ui/facts";
 
 /**
  * Driving time against the company's own policy, for a fatigue audit or a morning check. Built
@@ -101,24 +103,45 @@ export default async function DriverHoursPage() {
 
       {manager ? (
         <Card>
-          <CardHeader><CardTitle as="h3">{t("hours.policy", locale)}</CardTitle></CardHeader>
-          <p className="mb-3 text-sm text-sand-600">{t("hours.policyHint", locale)}</p>
-          <form action={updateSettings} className="grid gap-3 sm:grid-cols-3">
-            <input type="hidden" name={OWNED_FIELD} value={POLICY_KEYS.join(" ")} />
-            <input type="hidden" name="return_to" value="/trips/hours" />
-            <Field label={t("hours.maxDay", locale)} htmlFor="driver_max_hours_day">
-              <Input id="driver_max_hours_day" name="driver_max_hours_day" inputMode="numeric" defaultValue={policy.maxDay} />
-            </Field>
-            <Field label={t("hours.maxWeek", locale)} htmlFor="driver_max_hours_week">
-              <Input id="driver_max_hours_week" name="driver_max_hours_week" inputMode="numeric" defaultValue={policy.maxWeek} />
-            </Field>
-            <Field label={t("hours.minRest", locale)} htmlFor="driver_min_rest_hours">
-              <Input id="driver_min_rest_hours" name="driver_min_rest_hours" inputMode="numeric" defaultValue={policy.minRest} />
-            </Field>
-            <div className="sm:col-span-3">
-              <SubmitButton>{t("common.save", locale)}</SubmitButton>
-            </div>
-          </form>
+          <CardHeader
+            action={
+              <DialogForm
+                trigger={t("common.edit", locale)}
+                triggerVariant="secondary"
+                triggerSize="sm"
+                title={t("hours.policy", locale)}
+                description={t("hours.policyHint", locale)}
+                closeLabel={t("ui.close", locale)}
+                size="md"
+              >
+                <form action={updateSettings}>
+                  <input type="hidden" name={OWNED_FIELD} value={POLICY_KEYS.join(" ")} />
+                  <input type="hidden" name="return_to" value="/trips/hours" />
+                  <DialogFields columns={1}>
+                    <Field label={t("hours.maxDay", locale)} htmlFor="driver_max_hours_day">
+                      <Input id="driver_max_hours_day" name="driver_max_hours_day" inputMode="numeric" defaultValue={policy.maxDay} />
+                    </Field>
+                    <Field label={t("hours.maxWeek", locale)} htmlFor="driver_max_hours_week">
+                      <Input id="driver_max_hours_week" name="driver_max_hours_week" inputMode="numeric" defaultValue={policy.maxWeek} />
+                    </Field>
+                    <Field label={t("hours.minRest", locale)} htmlFor="driver_min_rest_hours">
+                      <Input id="driver_min_rest_hours" name="driver_min_rest_hours" inputMode="numeric" defaultValue={policy.minRest} />
+                    </Field>
+                  </DialogFields>
+                  <DialogActions cancelLabel={t("common.cancel", locale)}>
+                    <SubmitButton>{t("common.save", locale)}</SubmitButton>
+                  </DialogActions>
+                </form>
+              </DialogForm>
+            }
+          >
+            <CardTitle>{t("hours.policy", locale)}</CardTitle>
+          </CardHeader>
+          <FactList>
+            <Fact label={t("hours.maxDay", locale)} value={num(policy.maxDay)} />
+            <Fact label={t("hours.maxWeek", locale)} value={num(policy.maxWeek)} />
+            <Fact label={t("hours.minRest", locale)} value={num(policy.minRest)} />
+          </FactList>
         </Card>
       ) : null}
     </PageContainer>

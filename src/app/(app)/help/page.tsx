@@ -17,7 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { RowHead } from "@/components/ui/row-head";
 import { Flash } from "@/components/ui/flash";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { Disclosure } from "@/components/ui/disclosure";
+import { Disclosure, DisclosureList } from "@/components/ui/disclosure";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { RequestIdInput } from "@/components/ui/request-id-input";
@@ -208,25 +208,29 @@ export default async function HelpPage({
       {/* Beside "Talk to a person" on a PC (PageContainer pairs it with that card). */}
       <section data-span="half" className="flex flex-col gap-2" aria-labelledby="help-quick">
         <h2 id="help-quick" className="section-mark text-lg font-bold tracking-tight text-ink">{t("help.quickTitle", locale)}</h2>
-        {answers.map((key) => (
-          <Disclosure key={key} summary={t(`pageInfo.${key}Title`, locale)}>
-            <div className="flex flex-col gap-2 text-sm leading-relaxed text-sand-700">
-              <p>{t(`pageInfo.${key}What`, locale)}</p>
-              <p>{t(`pageInfo.${key}Does`, locale)}</p>
-            </div>
-          </Disclosure>
-        ))}
+        <DisclosureList>
+          {answers.map((key) => (
+            <Disclosure key={key} summary={t(`pageInfo.${key}Title`, locale)}>
+              <div className="flex flex-col gap-2 text-sm leading-relaxed text-sand-700">
+                <p>{t(`pageInfo.${key}What`, locale)}</p>
+                <p>{t(`pageInfo.${key}Does`, locale)}</p>
+              </div>
+            </Disclosure>
+          ))}
+        </DisclosureList>
       </section>
 
       {/* How the plan, storage, spending, chat, exports, payments and phones behave (task A5),
           in the customer's language; the figures are docs/commercial-source.json's. */}
       <section data-span="half" className="flex flex-col gap-2" aria-labelledby="help-guide">
         <h2 id="help-guide" className="section-mark text-lg font-bold tracking-tight text-ink">{t("help.guideTitle", locale)}</h2>
-        {GUIDE_TOPICS.map((topic) => (
-          <Disclosure key={topic} summary={t(`help.guide.${topic}Title`, locale)}>
-            <p className="text-sm leading-relaxed text-sand-700">{t(`help.guide.${topic}Body`, locale)}</p>
-          </Disclosure>
-        ))}
+        <DisclosureList>
+          {GUIDE_TOPICS.map((topic) => (
+            <Disclosure key={topic} summary={t(`help.guide.${topic}Title`, locale)}>
+              <p className="text-sm leading-relaxed text-sand-700">{t(`help.guide.${topic}Body`, locale)}</p>
+            </Disclosure>
+          ))}
+        </DisclosureList>
       </section>
 
       {requests.length > 0 ? (

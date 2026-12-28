@@ -3,6 +3,8 @@ import Link from "next/link";
 import { cn } from "@/components/ui/cn";
 import { t, type Lang } from "@/lib/i18n";
 import type { AssetView } from "./asset-views";
+import { CheckIcon } from "@/components/ui/icons";
+import { Disclosure } from "@/components/ui/disclosure";
 
 /**
  * "Which kind is this?", asked before anything else on the add page, with what each can
@@ -20,16 +22,18 @@ export function AssetKindChooser({
   hrefFor: (kind: AssetView) => string;
   locale: Lang;
 }) {
-  const kinds: { key: AssetView; title: string; who: string; has: string[]; not?: string }[] = [
+  const kinds: { key: AssetView; title: string; short: string; who: string; has: string[]; not?: string }[] = [
     {
       key: "fleet",
       title: t("assets.kindFleetTitle", locale),
+      short: t("assets.kindFleetShort", locale),
       who: t("assets.kindFleetWho", locale),
       has: [t("assets.kindFleetHas1", locale), t("assets.kindFleetHas2", locale), t("assets.kindFleetHas3", locale)],
     },
     {
       key: "equipment",
       title: t("assets.kindEquipmentTitle", locale),
+      short: t("assets.kindEquipmentShort", locale),
       who: t("assets.kindEquipmentWho", locale),
       has: [t("assets.kindEquipmentHas1", locale), t("assets.kindEquipmentHas2", locale), t("assets.kindEquipmentHas3", locale)],
       not: t("assets.kindEquipmentNot", locale),
@@ -49,25 +53,46 @@ export function AssetKindChooser({
               href={hrefFor(k.key)}
               aria-current={on ? "page" : undefined}
               className={cn(
-                "focus-ring flex flex-col gap-2 rounded-xl border p-4 text-sm transition-colors",
+                "focus-ring flex items-start gap-3 rounded-2xl border p-4 text-sm transition-colors",
                 on ? "border-brand-600 bg-brand-tint ring-1 ring-brand-600" : "border-sand-200 bg-surface hover:border-sand-300",
               )}
             >
-              <span className="flex items-center justify-between gap-2">
-                <span className="font-semibold text-sand-900">{k.title}</span>
-                {on ? <span className="text-xs font-semibold text-brand-ink">{t("assets.kindChosen", locale)}</span> : null}
+              <span
+                aria-hidden
+                className={cn(
+                  "mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border text-sm",
+                  on ? "border-brand-600 bg-brand-600 text-white" : "border-edge-mid text-transparent",
+                )}
+              >
+                <CheckIcon />
               </span>
-              <span className="text-sand-600">{k.who}</span>
-              <ul className="list-disc pl-5 text-sand-700">
-                {k.has.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
-              {k.not ? <span className="text-sand-600">{k.not}</span> : null}
+              <span className="min-w-0">
+                <span className="block font-semibold text-ink">
+                  {k.title}
+                  {on ? <span className="sr-only"> ({t("assets.kindChosen", locale)})</span> : null}
+                </span>
+                <span className="mt-0.5 block text-ink-muted">{k.short}</span>
+              </span>
             </Link>
           );
         })}
       </div>
+      <Disclosure variant="inline" summary={t("assets.kindDifference", locale)}>
+        <div className="grid gap-4 text-sm sm:grid-cols-2">
+          {kinds.map((k) => (
+            <div key={k.key} className="flex flex-col gap-2">
+              <p className="font-semibold text-ink">{k.title}</p>
+              <p className="text-ink-muted">{k.who}</p>
+              <ul className="list-disc pl-5 text-ink">
+                {k.has.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+              {k.not ? <p className="text-ink-muted">{k.not}</p> : null}
+            </div>
+          ))}
+        </div>
+      </Disclosure>
     </section>
   );
 }

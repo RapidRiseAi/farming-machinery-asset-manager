@@ -16,11 +16,11 @@ import { Flash } from "@/components/ui/flash";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { buttonVariants } from "@/components/ui/button";
 import { ActionMenu } from "@/components/ui/action-menu";
-import { menuItemClass } from "@/components/ui/menu-item";
-import { ChevronRightIcon, CheckIcon, ChecklistIcon, CopyIcon, EditIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
+import { CheckIcon, ChecklistIcon, CopyIcon, EditIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { acceptPartnerChecklist, deleteChecklistTemplate, duplicateChecklistTemplate } from "./actions";
 import { num, relativeDate } from "@/lib/format";
+import { LinkRow, RowList } from "@/components/ui/link-row";
 
 type Named = { name: string } | { name: string }[] | null;
 
@@ -214,26 +214,18 @@ export default async function ChecklistsPage({ searchParams }: { searchParams: P
           <h2 id="checklists-recent" className="section-mark text-lg font-bold tracking-tight text-ink">
             {t("checklists.recentTitle", locale)}
           </h2>
-          <ul className="mt-3 flex flex-col divide-y divide-sand-100 rounded-2xl border border-sand-200 bg-surface px-4">
+          <RowList className="mt-3">
             {recent.map((r) => (
-              <li key={r.id}>
-                <Link
-                  href={`/machines/${r.machine_id}/checklists/${r.id}`}
-                  className="focus-ring flex min-h-[56px] items-center gap-3 rounded py-2.5"
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium text-sand-900">{r.template_name}</span>
-                    <span className="block truncate text-sm text-sand-500">
-                      {machineName(r)} · {relativeDate(r.completed_at ?? r.created_at, locale)}
-                    </span>
-                  </span>
-                  {/* Nearly every one is finished, so only a draft says what it is. */}
-                  {r.status === "draft" ? <Badge tone="warning">{t("checklists.statusDraft", locale)}</Badge> : null}
-                  <ChevronRightIcon className="shrink-0 text-base text-ink-subtle" />
-                </Link>
-              </li>
+              <LinkRow
+                key={r.id}
+                href={`/machines/${r.machine_id}/checklists/${r.id}`}
+                title={r.template_name}
+                sub={`${machineName(r)} · ${relativeDate(r.completed_at ?? r.created_at, locale)}`}
+                // Nearly every one is finished, so only a draft says what it is.
+                badges={r.status === "draft" ? <Badge tone="warning">{t("checklists.statusDraft", locale)}</Badge> : undefined}
+              />
             ))}
-          </ul>
+          </RowList>
         </section>
       ) : null}
 

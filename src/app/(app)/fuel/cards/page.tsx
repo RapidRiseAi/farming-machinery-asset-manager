@@ -143,14 +143,16 @@ export default async function FuelCardsPage({
                       {f.flags.length === 0 ? (
                         <Badge tone="ok">{t("fuelCards.fine", locale)}</Badge>
                       ) : (
-                        <span className="flex flex-wrap items-center gap-1">
-                          {f.flags.map((flag) => (
-                            <Badge key={flag} tone={f.checked_at ? "neutral" : "warning"}>{t(`fuelCards.flag.${flag}`, locale)}</Badge>
-                          ))}
+                        <span className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center">
+                          <span className="flex flex-wrap items-center gap-1">
+                            {f.flags.map((flag) => (
+                              <Badge key={flag} tone={f.checked_at ? "neutral" : "warning"}>{t(`fuelCards.flag.${flag}`, locale)}</Badge>
+                            ))}
+                          </span>
                           {f.checked_at ? null : (
                             <form action={markFillChecked}>
                               <input type="hidden" name="id" value={f.id} />
-                              <SubmitButton variant="ghost" size="sm">{t("fuelCards.markChecked", locale)}</SubmitButton>
+                              <SubmitButton variant="secondary" size="sm" fullWidth>{t("fuelCards.markChecked", locale)}</SubmitButton>
                             </form>
                           )}
                         </span>

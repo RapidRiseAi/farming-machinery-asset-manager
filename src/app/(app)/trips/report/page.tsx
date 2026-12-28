@@ -23,6 +23,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui/table";
 import { updateSettings } from "../../settings/actions";
+import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
 
 /** The window this report covers, said on the page: it is not an all-time total. */
 const WINDOW_DAYS = TRIP_REPORT_WINDOW_DAYS;
@@ -115,20 +116,6 @@ export default async function TripReportPage() {
         lead={t("tripReport.lead", locale).replace("{days}", String(WINDOW_DAYS))}
         back={{ href: "/trips", label: t("trips.back", locale) }}
       />
-      {report.withoutReadings + report.zeroKm + report.cancelled + report.unfinished > 0 ? (
-        <ul className="flex flex-col gap-1 text-sm text-sand-600">
-          {report.withoutReadings > 0 ? <li>{t("tripReport.withoutReadings", locale).replace("{n}", String(report.withoutReadings))}</li> : null}
-          {report.zeroKm > 0 ? <li>{t("tripReport.zeroKm", locale).replace("{n}", String(report.zeroKm))}</li> : null}
-          {report.cancelled + report.unfinished > 0 ? (
-            <li>
-              {t("tripReport.notCounted", locale)
-                .replace("{cancelled}", String(report.cancelled))
-                .replace("{unfinished}", String(report.unfinished))
-                .replace("{days}", String(WINDOW_DAYS))}
-            </li>
-          ) : null}
-        </ul>
-      ) : null}
       {report.vehicles.length === 0 ? (
         <EmptyState title={t("tripReport.emptyTitle", locale)} hint={t("tripReport.emptyHint", locale)} />
       ) : (
@@ -168,11 +155,51 @@ export default async function TripReportPage() {
           </Table>
         </Card>
       )}
+      {report.withoutReadings + report.zeroKm + report.cancelled + report.unfinished > 0 ? (
+        <ul className="flex flex-col gap-1 text-sm text-ink-muted">
+          {report.withoutReadings > 0 ? <li>{t("tripReport.withoutReadings", locale).replace("{n}", String(report.withoutReadings))}</li> : null}
+          {report.zeroKm > 0 ? <li>{t("tripReport.zeroKm", locale).replace("{n}", String(report.zeroKm))}</li> : null}
+          {report.cancelled + report.unfinished > 0 ? (
+            <li>
+              {t("tripReport.notCounted", locale)
+                .replace("{cancelled}", String(report.cancelled))
+                .replace("{unfinished}", String(report.unfinished))
+                .replace("{days}", String(WINDOW_DAYS))}
+            </li>
+          ) : null}
+        </ul>
+      ) : null}
 
       {mapOn ? (
         <Card>
-          <CardHeader><CardTitle as="h3">{t("routes.reportTitle", locale)}</CardTitle></CardHeader>
-          <p className="mb-3 text-sm text-sand-600">
+          <CardHeader
+            action={
+              <DialogForm
+                trigger={t("common.edit", locale)}
+                triggerVariant="secondary"
+                triggerSize="sm"
+                title={t("routes.tolerance", locale)}
+                description={t("routes.toleranceHint", locale)}
+                closeLabel={t("ui.close", locale)}
+              >
+                <form action={updateSettings}>
+                  <input type="hidden" name={OWNED_FIELD} value="route_km_tolerance_pct" />
+                  <input type="hidden" name="return_to" value="/trips/report" />
+                  <DialogFields columns={1}>
+                    <Field label={t("routes.tolerance", locale)} htmlFor="route_km_tolerance_pct">
+                      <Input id="route_km_tolerance_pct" name="route_km_tolerance_pct" inputMode="numeric" defaultValue={tolerance} />
+                    </Field>
+                  </DialogFields>
+                  <DialogActions cancelLabel={t("common.cancel", locale)}>
+                    <SubmitButton>{t("common.save", locale)}</SubmitButton>
+                  </DialogActions>
+                </form>
+              </DialogForm>
+            }
+          >
+            <CardTitle>{t("routes.reportTitle", locale)}</CardTitle>
+          </CardHeader>
+          <p className="text-sm text-ink-muted">
             {checked.length === 0
               ? t("routes.reportNone", locale)
               : outside.length === 0
@@ -180,7 +207,7 @@ export default async function TripReportPage() {
                 : t("routes.reportSome", locale).replace("{n}", String(outside.length)).replace("{total}", String(checked.length)).replace("{pct}", String(tolerance))}
           </p>
           {outside.length > 0 ? (
-            <Table stacked>
+            <Table stacked className="mt-3">
               <Thead>
                 <Tr>
                   <Th>{t("routes.reportTrip", locale)}</Th>
@@ -205,16 +232,6 @@ export default async function TripReportPage() {
               </Tbody>
             </Table>
           ) : null}
-          <form action={updateSettings} className="mt-4 flex flex-wrap items-end gap-3">
-            <input type="hidden" name={OWNED_FIELD} value="route_km_tolerance_pct" />
-            <input type="hidden" name="return_to" value="/trips/report" />
-            <div className="min-w-0 basis-56">
-              <Field label={t("routes.tolerance", locale)} htmlFor="route_km_tolerance_pct" hint={t("routes.toleranceHint", locale)}>
-                <Input id="route_km_tolerance_pct" name="route_km_tolerance_pct" inputMode="numeric" defaultValue={tolerance} />
-              </Field>
-            </div>
-            <SubmitButton>{t("common.save", locale)}</SubmitButton>
-          </form>
         </Card>
       ) : null}
     </PageContainer>

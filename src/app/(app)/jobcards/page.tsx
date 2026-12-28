@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireProfile, effectiveFarmRole, currentFarmId } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -8,9 +7,8 @@ import { newOn } from "@/lib/days";
 import { shortDate } from "@/lib/format";
 import { t, type Lang } from "@/lib/i18n";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
-import { Card } from "@/components/ui/card";
 import { EmptyState, FilteredEmpty } from "@/components/ui/empty-state";
-import { JobCardsIcon, ChevronRightIcon } from "@/components/ui/icons";
+import { JobCardsIcon } from "@/components/ui/icons";
 import { JobStatus } from "@/components/ui/status";
 import { FilterBar } from "@/components/ui/filter-bar";
 import { filterState } from "@/components/ui/filter-state";
@@ -21,6 +19,7 @@ import { Flash } from "@/components/ui/flash";
 import { errorMessage } from "@/lib/errors";
 import { isUuid } from "@/lib/ids";
 import { JOB_STATUSES } from "@/lib/job-options";
+import { LinkRow, ListHeading, RowList } from "@/components/ui/link-row";
 
 /** Every value of `job_card_status`: the working ones, and approved history. */
 const JOB_CARD_STATUSES = [...JOB_STATUSES, "approved"] as const;
@@ -151,11 +150,9 @@ export default async function JobCardsPage({
   const active = cards.filter((c) => ACTIVE.has(c.status));
   const done = cards.filter((c) => c.status === "approved");
   const rows = (list: JobCard[]) => (
-    <Card flush>
-      <ul className="divide-y divide-sand-100">
-        {list.map((c) => <JobRow key={c.id} card={c} machine={nameById[c.machine_id] ?? "-"} who={who(c)} locale={locale} />)}
-      </ul>
-    </Card>
+    <RowList>
+      {list.map((c) => <JobRow key={c.id} card={c} machine={nameById[c.machine_id] ?? "-"} who={who(c)} locale={locale} />)}
+    </RowList>
   );
 
   return (
@@ -185,21 +182,21 @@ export default async function JobCardsPage({
         <div className="flex flex-col gap-6 xl:grid xl:grid-cols-[repeat(auto-fit,minmax(24rem,1fr))] xl:items-start">
           {review.length > 0 ? (
             <section className="flex flex-col gap-2">
-              <h2 className="section-mark text-base font-bold tracking-tight text-ink">{t("jobview.list.review", locale)} <span className="ml-1 rounded-full bg-sand-100 px-2 py-0.5 text-xs font-semibold text-ink-muted">{review.length}</span></h2>
+              <ListHeading count={review.length}>{t("jobview.list.review", locale)}</ListHeading>
               {rows(review)}
             </section>
           ) : null}
           {active.length > 0 ? (
             <section className="flex flex-col gap-2">
-              <h2 className="section-mark text-base font-bold tracking-tight text-ink">{t("jobview.list.active", locale)} <span className="ml-1 rounded-full bg-sand-100 px-2 py-0.5 text-xs font-semibold text-ink-muted">{active.length}</span></h2>
+              <ListHeading count={active.length}>{t("jobview.list.active", locale)}</ListHeading>
               {rows(active)}
             </section>
           ) : null}
           {done.length > 0 ? (
             <Disclosure summary={t("jobview.list.done", locale)} meta={String(approvedCount)} defaultOpen={page > 1}>
-              <ul className="-mx-1 divide-y divide-sand-100">
+              <RowList bleed>
                 {done.map((c) => <JobRow key={c.id} card={c} machine={nameById[c.machine_id] ?? "-"} who={who(c)} locale={locale} />)}
-              </ul>
+              </RowList>
               {pager}
             </Disclosure>
           ) : null}
@@ -211,27 +208,13 @@ export default async function JobCardsPage({
 
 function JobRow({ card, machine, who, locale }: { card: JobCard; machine: string; who: string; locale: Lang }) {
   return (
-    <li>
-      <Link href={`/jobcards/${card.id}`} className="focus-ring flex items-center gap-3 rounded-xl px-4 py-3 hover:bg-sand-50">
-        {/* On a phone the status and amount join the text column (7 Dec 2026): as a column
-            of their own they left the name about 120px, so it was cut ("Lugkompr...") and,
-            once allowed to wrap, broke mid-word ("Besproeiingspo / mp 1"). */}
-        <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className="min-w-0 break-words font-medium text-sand-900">{machine}</span>
-            <span className="sm:hidden"><JobStatus value={card.status} locale={locale} /></span>
-          </span>
-          <span className="block break-words text-sm text-sand-500">
-            {t(`jobType.${card.type}`, locale)} · {who}{card.date_in ? ` · ${shortDate(card.date_in, locale)}` : ""}
-            {card.total_cents ? <span className="font-medium tabular-nums text-sand-900 sm:hidden"> · {rands(card.total_cents)}</span> : null}
-          </span>
-        </span>
-        <span className="hidden shrink-0 flex-col items-end gap-1 sm:flex">
-          <JobStatus value={card.status} locale={locale} />
-          {card.total_cents ? <span className="text-sm font-medium tabular-nums text-sand-900">{rands(card.total_cents)}</span> : null}
-        </span>
-        <ChevronRightIcon aria-hidden className="shrink-0 text-sand-400" />
-      </Link>
-    </li>
+    <LinkRow
+      href={`/jobcards/${card.id}`}
+      title={machine}
+      figure={card.total_cents ? rands(card.total_cents) : undefined}
+      sub={t(`jobType.${card.type}`, locale)}
+      badges={<JobStatus value={card.status} locale={locale} />}
+      meta={[who, card.date_in ? shortDate(card.date_in, locale) : null].filter(Boolean).join(" · ")}
+    />
   );
 }

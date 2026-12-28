@@ -132,7 +132,7 @@ export default async function FaultDetail({ params, searchParams }: {
           : null;
 
   const menu = canJob || canResolve ? (
-    <ActionMenu title={machineName} label={t("common.actions", locale)} closeLabel={closeLabel} trigger={t("nav.more", locale)}>
+    <ActionMenu title={machineName} label={t("common.actions", locale)} closeLabel={closeLabel}>
       {canJob && fault.status === "open" ? (
         <form action={acknowledgeFault}>
           <input type="hidden" name="id" value={fault.id} />

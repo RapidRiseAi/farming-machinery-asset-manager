@@ -15,6 +15,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/components/ui/cn";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
 import { Flash } from "@/components/ui/flash";
 import {
@@ -238,8 +239,9 @@ export function ChecklistTemplateBuilder({
           hint={t("checklists.descriptionHint", locale)}
           className="sm:col-span-2"
         >
-          <Input
+          <Textarea
             id="tpl-desc"
+            rows={2}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             spellCheck

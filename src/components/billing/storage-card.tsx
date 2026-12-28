@@ -11,6 +11,7 @@ import { shortDate } from "@/lib/format";
 import { t, type Lang } from "@/lib/i18n";
 import { rands } from "@/lib/money";
 import { gigabytes, minimumCeilingCents, percentUsed } from "@/lib/storage-allowance";
+import { Disclosure } from "@/components/ui/disclosure";
 
 type Action = (formData: FormData) => Promise<void>;
 
@@ -104,14 +105,18 @@ export function StorageCard({
         ) : null}
       </FactList>
 
-      <p className="mt-3 text-sm leading-relaxed text-sand-700">{t("billing.storagePoolNote", locale)}</p>
-      {money ? (
-        <p className="mt-2 text-sm leading-relaxed text-sand-700">
-          {t(money.billing_period === "annual" ? "billing.storageAnnualNote" : "billing.storageMonthlyNote", locale)
-            .replace("{price}", rands(money.block_monthly_cents))}
-        </p>
-      ) : null}
-      <p className="mt-2 text-sm leading-relaxed text-sand-700">{t("billing.storageTransferNote", locale)}</p>
+      <Disclosure variant="inline" summary={t("billing.storageHow", locale)}>
+        <div className="flex flex-col gap-2 text-sm leading-relaxed text-ink-muted">
+          <p>{t("billing.storagePoolNote", locale)}</p>
+          {money ? (
+            <p>
+              {t(money.billing_period === "annual" ? "billing.storageAnnualNote" : "billing.storageMonthlyNote", locale)
+                .replace("{price}", rands(money.block_monthly_cents))}
+            </p>
+          ) : null}
+          <p>{t("billing.storageTransferNote", locale)}</p>
+        </div>
+      </Disclosure>
       {money ? (
         <p className="mt-2 text-sm leading-relaxed text-sand-700">
           {money.auto_blocks && money.auto_ceiling_cents != null

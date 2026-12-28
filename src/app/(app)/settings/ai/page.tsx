@@ -26,6 +26,7 @@ import {
   setFarmAiSwitches,
   setMemberAiLimit,
 } from "./actions";
+import { EditIcon } from "@/components/ui/icons";
 
 export const dynamic = "force-dynamic";
 
@@ -243,6 +244,7 @@ export default async function AiSettingsPage({ searchParams }: { searchParams: P
                 <Th>{t("aiUsage.aiRequests", locale)}</Th>
                 <Th>{t("aiUsage.cost", locale)}</Th>
                 <Th>{t("aiUsage.personalLimit", locale)}</Th>
+                <Th><span className="sr-only">{t("common.actions", locale)}</span></Th>
               </Tr>
             </Thead>
             <Tbody>
@@ -253,14 +255,16 @@ export default async function AiSettingsPage({ searchParams }: { searchParams: P
                   <Td label={t("aiUsage.aiRequests", locale)}>{num(Number(person.ai_requests), 0)}</Td>
                   <Td label={t("aiUsage.cost", locale)}>{cents(person.billed_cents)}</Td>
                   <Td label={t("aiUsage.personalLimit", locale)}>
+                    {person.limit_cents === null ? t("aiUsage.noPersonalLimit", locale) : cents(person.limit_cents)}
+                  </Td>
+                  <Td corner className="text-right">
                     <DialogForm
-                      trigger={person.limit_cents === null ? t("aiUsage.noPersonalLimit", locale) : cents(person.limit_cents)}
+                      trigger={<EditIcon aria-hidden />}
                       triggerLabel={t("aiUsage.setPersonalLimitFor", locale).replace("{name}", person.name)}
                       title={t("aiUsage.personalLimitTitle", locale).replace("{name}", person.name)}
                       description={t("aiUsage.personalLimitHelp", locale)}
                       closeLabel={t("ui.close", locale)}
-                      triggerVariant="ghost"
-                      triggerSize="sm"
+                      triggerVariant="icon"
                     >
                       <form action={setMemberAiLimit}>
                         <input type="hidden" name="farm_id" value={farmId} />

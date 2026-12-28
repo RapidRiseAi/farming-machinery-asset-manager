@@ -1,4 +1,3 @@
-import Link from "next/link";
 
 import { currentFarmId, requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -10,9 +9,9 @@ import { typeLabel } from "@/lib/machine-options";
 
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { ChevronRightIcon } from "@/components/ui/icons";
 import { SearchField } from "@/components/ui/search-field";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
+import { LinkRow, RowList } from "@/components/ui/link-row";
 
 export const dynamic = "force-dynamic";
 
@@ -94,26 +93,16 @@ export default async function FillChecklistPage({
           />
         </Card>
       ) : (
-        <Card flush>
-          <ul className="divide-y divide-sand-200">
-            {machines.map((m) => (
-              <li key={m.id}>
-                <Link
-                  href={`/machines/${m.id}/checklists/new${suffix}`}
-                  className="focus-ring flex min-h-[60px] items-center gap-3 px-4 py-3 hover:bg-surface-hover sm:px-5"
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-medium text-ink">{m.name}</span>
-                    <span className="block text-sm text-ink-muted">
-                      {[m.type ? typeLabel(m.type, locale) : null, m.location].filter(Boolean).join(" · ")}
-                    </span>
-                  </span>
-                  <ChevronRightIcon className="shrink-0 text-base text-ink-subtle" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </Card>
+        <RowList>
+          {machines.map((m) => (
+            <LinkRow
+              key={m.id}
+              href={`/machines/${m.id}/checklists/new${suffix}`}
+              title={m.name}
+              sub={[m.type ? typeLabel(m.type, locale) : null, m.location].filter(Boolean).join(" · ")}
+            />
+          ))}
+        </RowList>
       )}
     </PageContainer>
   );

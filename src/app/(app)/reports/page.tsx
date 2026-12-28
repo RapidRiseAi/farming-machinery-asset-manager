@@ -17,7 +17,7 @@ import { readTab } from "@/components/ui/tabs-url";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { menuItemClass } from "@/components/ui/menu-item";
 import { FilterBar, type FilterGroup } from "@/components/ui/filter-bar";
-import { DownloadIcon, MailIcon, ChevronRightIcon } from "@/components/ui/icons";
+import { DownloadIcon, MailIcon } from "@/components/ui/icons";
 import { FleetCompliancePackLink } from "@/components/reports/compliance-packs";
 import { PrintMenuItem } from "@/components/reports/print-menu-item";
 import { UpgradeNotice } from "@/components/entitlement/upgrade-notice";
@@ -25,6 +25,7 @@ import { budgetTone, budgetPeriodLabel, budgetCategoryLabel } from "@/lib/budget
 import { DownloadLink } from "@/components/ui/download-link";
 import { downloadLabels } from "@/lib/interaction-labels";
 import { isIsoDate } from "@/lib/ids";
+import { LinkRow, RowList } from "@/components/ui/link-row";
 
 /**
  * Reports (FR-11).
@@ -249,7 +250,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const costsTab = (
     <div className="flex flex-col gap-5">
       <Card flush>
-        <CardHeader className="px-4 pt-4" action={csvLink("/reports/cost.csv")}>
+        <CardHeader className="px-4 pt-4 sm:px-5 sm:pt-5" action={csvLink("/reports/cost.csv")}>
           <CardTitle>{t("reports.costPerMachine", locale)}</CardTitle>
         </CardHeader>
         {data.costPerMachine.length === 0 ? (
@@ -321,7 +322,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
       {/* Budget vs actual (G1 · FR-10.4) */}
       <Card flush>
-        <CardHeader className="px-4 pt-4" action={csvLink("/reports/budgets.csv")}>
+        <CardHeader className="px-4 pt-4 sm:px-5 sm:pt-5" action={csvLink("/reports/budgets.csv")}>
           <CardTitle>{t("budget.reportTitle", locale)}</CardTitle>
         </CardHeader>
         {data.budgets.length === 0 ? (
@@ -368,16 +369,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
       {/* The once-a-year question, gated on the same cost visibility as the workbook: a
           register built from purchase prices belongs behind the same door they do. */}
-      <Link
-        href="/reports/assets"
-        className="focus-ring flex min-h-[48px] items-center justify-between gap-3 rounded-xl border border-sand-200 bg-surface px-4 py-3 hover:bg-sand-50 print:hidden"
-      >
-        <span className="min-w-0">
-          <span className="block font-medium text-sand-900">{t("depreciation.reportsLink", locale)}</span>
-          <span className="block text-sm text-sand-500">{t("reports.assetsLinkHint", locale)}</span>
-        </span>
-        <ChevronRightIcon className="shrink-0 text-lg text-sand-400" />
-      </Link>
+      <RowList className="print:hidden">
+        <LinkRow href="/reports/assets" title={t("depreciation.reportsLink", locale)} sub={t("reports.assetsLinkHint", locale)} />
+      </RowList>
     </div>
   );
 
@@ -442,7 +436,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const fuelTab = (
     <div className="flex flex-col gap-5">
       <Card flush>
-        <CardHeader className="px-4 pt-4" action={costsVisible ? csvLink("/reports/fuel.csv") : null}>
+        <CardHeader className="px-4 pt-4 sm:px-5 sm:pt-5" action={costsVisible ? csvLink("/reports/fuel.csv") : null}>
           <CardTitle>{t("reports.fuel", locale)}</CardTitle>
         </CardHeader>
         <StatGrid columns={4} className="px-4">
@@ -507,7 +501,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   // == Use and downtime (G1 · §23) ======================================================
   const usageTab = (
     <Card flush>
-      <CardHeader className="px-4 pt-4" action={csvLink("/reports/utilisation.csv")}>
+      <CardHeader className="px-4 pt-4 sm:px-5 sm:pt-5" action={csvLink("/reports/utilisation.csv")}>
         <CardTitle>{t("util.reportTitle", locale)}</CardTitle>
       </CardHeader>
       <p className="px-4 text-xs text-sand-500">
@@ -553,7 +547,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   // == Contractors (F13): outstanding value, throughput, responsiveness, spend ==========
   const contractorsTab = (
     <Card flush>
-      <CardHeader className="px-4 pt-4" action={costsVisible ? csvLink("/reports/contractors.csv") : null}>
+      <CardHeader className="px-4 pt-4 sm:px-5 sm:pt-5" action={costsVisible ? csvLink("/reports/contractors.csv") : null}>
         <CardTitle>{t("reports.contractors", locale)}</CardTitle>
       </CardHeader>
       <StatGrid columns={4} className="px-4">

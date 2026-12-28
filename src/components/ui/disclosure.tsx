@@ -79,3 +79,18 @@ export function Disclosure({
     </details>
   );
 }
+
+/**
+ * Several folds as one list: a set of questions, a set of rules. One surface with hairlines between them, instead of a
+ * column of separate cards each with its own edge and shadow (28 Dec 2026, open request 48).
+ */
+export function DisclosureList({ children }: { children: ReactNode }) {
+  return (
+    <div
+      data-card=""
+      className="divide-y divide-edge-soft overflow-hidden rounded-2xl border border-sand-200 bg-surface shadow-xs [&>details]:rounded-none [&>details]:border-x-0 [&>details]:border-b-0 [&>details]:border-edge-soft [&>details]:shadow-none [&>details:first-child]:border-t-0 [&_summary_.section-mark]:text-base [&_summary_.section-mark]:font-semibold"
+    >
+      {children}
+    </div>
+  );
+}

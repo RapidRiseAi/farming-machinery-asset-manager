@@ -110,7 +110,8 @@
     "adminEquipmentReviews": "Equipment reviews",
     "adminRetention": "Deletion schedule",
     "adminAppVersion": "App versions",
-    "planRoute": "Plan a route"
+    "planRoute": "Plan a route",
+    "documentsShort": "Quotes"
   },
   "assistant": {
     "title": "Voice assistant",
@@ -970,7 +971,7 @@
     "trendAriaHigh": "Latest interval {last} is well above the usual {usual}",
     "trendAriaOne": "One interval: {last}",
     "litresAt": "{litres} at {reading}",
-    "ofCapacity": "{n} of {cap} L, {pct}%",
+    "ofCapacity": "Holds {cap}",
     "runningLow": "Running low",
     "monthOut": "Out this month",
     "monthIn": "In this month",
@@ -1758,7 +1759,7 @@
     "perHour": "R / hour",
     "perKm": "R / km",
     "spend": "Spend",
-    "tco": "TCO",
+    "tco": "Total cost to own",
     "site": "Site / group",
     "allGroups": "All sites",
     "breaksMostOften": "Breaks most often",
@@ -2236,15 +2237,15 @@
   },
   "offline": {
     "mediaTooLarge": "Use a JPEG, PNG or WebP photo up to 20 MB and a voice note up to 20 MB (ten minutes). Remove or replace the attachment, then try again.",
-    "review": "Review saved captures",
-    "reviewHelp": "These captures are stored on this device. Retry when connected. A rejected capture or conflict stays here: check the {{asset}} or job card, export a backup if needed, then record any correction before removing the saved copy. Exports include media and may contain private information.",
+    "review": "Waiting to be sent",
+    "reviewHelp": "What you recorded without signal waits here on this phone. Send it again when you have signal. Something that was refused stays here: read why, put it right on the {{asset}} or the job card, then remove this copy. A backup includes the photos and may hold private information.",
     "storageFailed": "Could not save or read this device's drafts. Your form has not been cleared. Keep it open and try again when connected.",
     "otherAccount": "Other captures belong to a different account or were saved before account tracking. Sign in to the original account; older unowned captures need support review and will not be submitted automatically.",
-    "retryAll": "Retry saved captures",
-    "emptyQueue": "No saved captures for this account or public QR pages.",
+    "retryAll": "Send again now",
+    "emptyQueue": "Everything recorded on this phone has been sent.",
     "needsReview": "This capture needs review. It has not been discarded. Check permissions, the current reading or whether the job card was locked before recording a correction.",
-    "exportCapture": "Download capture backup",
-    "removeCopy": "Remove saved copy",
+    "exportCapture": "Download a backup",
+    "removeCopy": "Remove this copy",
     "removeConfirm": "Remove this capture and its media from this device? Do this only after confirming it was saved correctly or downloading a backup. This cannot be undone.",
     "types": {
       "log_reading": "Meter reading",
@@ -2348,7 +2349,8 @@
     "localLines": "Lines ({count})",
     "localLineRemove": "Take it out",
     "localNoLines": "No lines yet.",
-    "localAddDocLine": "Add a line"
+    "localAddDocLine": "Add a line",
+    "emptyTitle": "Nothing waiting to be sent"
   },
   "meterSource": {
     "app": "In-app",
@@ -4322,7 +4324,8 @@
     "termsHint": "Leave blank to use your own default.",
     "creditLimit": "Credit limit (R)",
     "creditLimitHint": "Optional, just a note to yourself.",
-    "countMeta": "{n} in your book"
+    "countMeta": "{n} in your book",
+    "oneVehicle": "1 vehicle"
   },
   "access": {
     "title": "What they can see",
@@ -6514,7 +6517,8 @@
     "creditField": "Account credit",
     "cancelRefund": "Cancelling does not refund the unused part of a period automatically. If you think you are owed money back, email us: a person looks at each request, and this does not take away any right the law gives you.",
     "savedAgreementAccepted": "Agreement accepted. It starts at the renewal shown below.",
-    "savedOrderAccepted": "Order accepted. We will send you the invoice."
+    "savedOrderAccepted": "Order accepted. We will send you the invoice.",
+    "storageHow": "How storage works"
   },
   "adminBilling": {
     "testTitle": "Paystack test signup",
@@ -9447,7 +9451,10 @@
     "reviewHint": "For an unusual item: say what it is and how it is used. A person looks at it; nothing is billed or changed automatically.",
     "reviewReason": "What is unusual about it",
     "reviewSend": "Send",
-    "convertSpacePrice": "For the payer: buying it now costs {amount} for the days left to your renewal."
+    "convertSpacePrice": "For the payer: buying it now costs {amount} for the days left to your renewal.",
+    "kindFleetShort": "Cars, bakkies, trucks, tractors, harvesters and forklifts",
+    "kindEquipmentShort": "Pumps, generators, compressors, workshop tools, implements and trailers",
+    "kindDifference": "What is the difference?"
   },
   "lifecycle": {
     "ownerUntil": "Until {date}, you, the owner, can read and export everything. Your team can no longer use FLEETWISE, and nothing new can be added.",

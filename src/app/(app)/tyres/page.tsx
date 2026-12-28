@@ -326,7 +326,7 @@ export default async function TyresPage({
         >
           <p className="font-semibold text-ink">
             {[r.brand, r.pattern].filter(Boolean).join(" ") || t("tyres.title", locale)}
-            {r.size ? <span className="font-normal text-ink-muted"> · {r.size}</span> : null}
+            {r.size ? <>{" "}<span className="whitespace-nowrap font-normal text-ink-muted">· {r.size}</span></> : null}
           </p>
           {place ? <p className="mt-0.5 text-sm text-ink-muted">{place}</p> : null}
         </RowHead>

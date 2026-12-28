@@ -23,8 +23,8 @@ import { Flash } from "@/components/ui/flash";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
 import { VatRateField } from "@/components/vat-rate-field";
 import { SupportVisits } from "@/components/support/support-visits";
-import { PrefRow } from "@/components/preferences/pref-row";
 import { buttonVariants } from "@/components/ui/button";
+import { LinkRow, RowList } from "@/components/ui/link-row";
 import { OWNED_FIELD } from "@/lib/settings";
 import { MODULE_KEYS, moduleOn, moduleSettingKey, simpleDriverMode } from "@/lib/modules";
 import { CompleteExport } from "@/components/export/complete-export";
@@ -204,56 +204,18 @@ export default async function SettingsPage({
         <CardHeader>
           <CardTitle as="h3">{t("settings.moreTitle", locale)}</CardTitle>
         </CardHeader>
-        <FactList>
+        <RowList bleed>
           {/* Personal settings (language, wording, alerts) belong to the person, not the
               company. They live in Your account and preferences, which every role can open. */}
-          <PrefRow
-            label={t("nav.accountAndPrefs", locale)}
-            value={t("settings.rowAccount", locale)}
-            action={
-              <Link href="/account" className={buttonVariants({ variant: "secondary", size: "sm" })}>
-                {t("settings.openScreen", locale)}
-              </Link>
-            }
-          />
+          <LinkRow href="/account" title={t("nav.accountAndPrefs", locale)} sub={t("settings.rowAccount", locale)} />
           {/* /settings/api names Settings in its back link; this is the way there from here,
               not only from the nav. */}
-          {apiAllowed ? (
-            <PrefRow
-              label={t("nav.apiTokens", locale)}
-              value={t("settings.apiLink", locale)}
-              action={
-                <Link href="/settings/api" className={buttonVariants({ variant: "secondary", size: "sm" })}>
-                  {t("settings.openScreen", locale)}
-                </Link>
-              }
-            />
-          ) : null}
+          {apiAllowed ? <LinkRow href="/settings/api" title={t("nav.apiTokens", locale)} sub={t("settings.apiLink", locale)} /> : null}
           {/* The business's own asset fields (B5): owners and managers, Professional and up. */}
-          {customFieldsAllowed ? (
-            <PrefRow
-              label={t("customFields.title", locale)}
-              value={t("customFields.settingsLink", locale)}
-              action={
-                <Link href="/settings/fields" className={buttonVariants({ variant: "secondary", size: "sm" })}>
-                  {t("settings.openScreen", locale)}
-                </Link>
-              }
-            />
-          ) : null}
+          {customFieldsAllowed ? <LinkRow href="/settings/fields" title={t("customFields.title", locale)} sub={t("customFields.settingsLink", locale)} /> : null}
           {/* What voice and AI cost, and the limit: money, so the owner's alone (BILLING.md 10). */}
-          {profile.role === "owner" ? (
-            <PrefRow
-              label={t("aiUsage.title", locale)}
-              value={t("settings.rowAi", locale)}
-              action={
-                <Link href="/settings/ai" className={buttonVariants({ variant: "secondary", size: "sm" })}>
-                  {t("settings.openScreen", locale)}
-                </Link>
-              }
-            />
-          ) : null}
-        </FactList>
+          {profile.role === "owner" ? <LinkRow href="/settings/ai" title={t("aiUsage.title", locale)} sub={t("settings.rowAi", locale)} /> : null}
+        </RowList>
       </Card>
 
       {/* == Money and invoices ================================================ */}

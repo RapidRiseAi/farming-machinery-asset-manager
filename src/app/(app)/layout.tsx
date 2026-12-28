@@ -286,7 +286,7 @@ export default async function AppLayout({
   const switcherLabel = t("nav.switchFarm", locale);
 
   // Nav catalogue (translated once, reused across shells).
-  const contractor: NavItemData = { href: "/contractor", label: t("nav.contractor", locale), icon: "dashboard" };
+  const contractor: NavItemData = { href: "/contractor", label: t("nav.contractor", locale), short: t("nav.driverHome", locale), icon: "dashboard" };
   const driverHome: NavItemData = { href: "/driver", label: t("nav.driverHome", locale), icon: "dashboard" };
   const dashboard: NavItemData = { href: "/dashboard", label: t("nav.dashboard", locale), icon: "dashboard" };
   const machines: NavItemData = { href: "/machines", label: t("nav.machines", locale), icon: "machines" };
@@ -302,7 +302,7 @@ export default async function AppLayout({
   const work: NavItemData = { href: "/work", label: t("nav.work", locale), icon: "work" };
   // Quotes & invoices (F14). Both sides of the same route: what a partner has issued,
   // what a farm has been sent. Never shown to operators, the RLS policy excludes them.
-  const documents: NavItemData = { href: "/documents", label: t("nav.documents", locale), icon: "documents" };
+  const documents: NavItemData = { href: "/documents", label: t("nav.documents", locale), short: t("nav.documentsShort", locale), icon: "documents" };
   // A customer's account: what they owe and how it got there (G2). Partner-only, a farm
   // reads the same ledger from the other side, on the documents they were sent.
   const statements: NavItemData = { href: "/statements", label: t("nav.statements", locale), icon: "reports" };
@@ -437,7 +437,9 @@ export default async function AppLayout({
     ? [contractor, clients, work, documents]
     : isOperator
       ? [driverHome, machines, ...(fuelAllowed ? [fuel] : [])]
-      : [...(dashAllowed ? [dashboard] : []), machines, jobcards];
+      : isAdmin
+        ? [adminOverview, admin, adminSupport, adminBilling]
+        : [...(dashAllowed ? [dashboard] : []), machines, jobcards];
   // The eight screens that make up running the books here (0492). Listed once and reused
   // by both shells, so the phone and the desktop can never disagree about what a
   // partner's product includes.
@@ -1055,7 +1057,7 @@ export default async function AppLayout({
               `?report=1` asks /faults to open its report dialog on arrival.
               5 Dec 2026: a green disc the size of the other tabs pill, not a solid green
               block filling a whole slot; still the one filled shape in the bar. */}
-          {!isWorkshop ? (
+          {!isWorkshop && !isAdmin ? (
             <Link
               href="/faults?report=1"
               className="focus-ring group flex min-h-[56px] min-w-[60px] flex-1 flex-col items-center justify-center gap-1 rounded-xl text-2xs font-semibold text-ink"

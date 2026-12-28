@@ -667,10 +667,7 @@ export default async function FuelPage({
                           />
                         </div>
                         <p className="mt-1.5 text-xs tabular-nums text-ink-muted">
-                          {t("fuel.ofCapacity", locale)
-                            .replace("{n}", num(Math.max(0, bal), 0))
-                            .replace("{cap}", num(cap, 0))
-                            .replace("{pct}", String(pct))}
+                          {t("fuel.ofCapacity", locale).replace("{cap}", litres(cap))}
                         </p>
                       </div>
                     ) : null}

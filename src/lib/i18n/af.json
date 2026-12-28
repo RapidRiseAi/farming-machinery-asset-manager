@@ -110,7 +110,8 @@
     "adminEquipmentReviews": "Toerustinghersienings",
     "adminRetention": "Skrappingskedule",
     "adminAppVersion": "Toepweergawes",
-    "planRoute": "Beplan 'n roete"
+    "planRoute": "Beplan 'n roete",
+    "documentsShort": "Kwotasies"
   },
   "assistant": {
     "title": "Stemassistent",
@@ -970,7 +971,7 @@
     "trendAriaHigh": "Jongste interval {last} is ver bo die gewone {usual}",
     "trendAriaOne": "Een interval: {last}",
     "litresAt": "{litres} by {reading}",
-    "ofCapacity": "{n} van {cap} L, {pct}%",
+    "ofCapacity": "Hou {cap}",
     "runningLow": "Raak min",
     "monthOut": "Uit hierdie maand",
     "monthIn": "In hierdie maand",
@@ -1758,7 +1759,7 @@
     "perHour": "R / uur",
     "perKm": "R / km",
     "spend": "Besteding",
-    "tco": "TEK",
+    "tco": "Totale eienaarskapskoste",
     "site": "Terrein / groep",
     "allGroups": "Alle terreine",
     "breaksMostOften": "Breek die meeste",
@@ -2236,15 +2237,15 @@
   },
   "offline": {
     "mediaTooLarge": "Gebruik 'n JPEG-, PNG- of WebP-foto van tot 20 MB en 'n stemnota van tot 20 MB (tien minute). Verwyder of vervang die aanhegsel en probeer weer.",
-    "review": "Hersien gestoorde inskrywings",
-    "reviewHelp": "Dié inskrywings is op hierdie toestel gestoor. Probeer weer wanneer jy verbind is. ’n Geweierde inskrywing of konflik bly hier: kontroleer die {{asset}} of werkkaart, laai ’n rugsteun af indien nodig, en teken enige regstelling aan voordat jy die gestoorde kopie verwyder. Rugsteune bevat media en kan privaat inligting bevat.",
+    "review": "Wag om gestuur te word",
+    "reviewHelp": "Wat jy sonder sein aangeteken het, wag hier op hierdie foon. Stuur dit weer wanneer jy sein het. Iets wat geweier is, bly hier: lees hoekom, maak dit reg op die {{asset}} of die werkkaart, en verwyder dan hierdie kopie. 'n Rugsteun sluit die foto's in en kan privaat inligting bevat.",
     "storageFailed": "Kon nie hierdie toestel se konsepte stoor of lees nie. Jou vorm is nie skoongemaak nie. Hou dit oop en probeer weer wanneer jy verbind is.",
     "otherAccount": "Ander inskrywings behoort aan ’n ander rekening of is gestoor voordat rekeninge nagespoor is. Meld by die oorspronklike rekening aan; ouer inskrywings sonder ’n eienaar benodig ondersteuning en word nie outomaties ingestuur nie.",
-    "retryAll": "Probeer gestoorde inskrywings weer",
-    "emptyQueue": "Geen gestoorde inskrywings vir hierdie rekening of openbare QR-bladsye nie.",
+    "retryAll": "Stuur nou weer",
+    "emptyQueue": "Alles wat op hierdie foon aangeteken is, is gestuur.",
     "needsReview": "Dié inskrywing moet hersien word. Dit is nie weggegooi nie. Kontroleer toestemmings, die huidige lesing of of die werkkaart gesluit is voordat jy ’n regstelling aanteken.",
-    "exportCapture": "Laai inskrywing se rugsteun af",
-    "removeCopy": "Verwyder gestoorde kopie",
+    "exportCapture": "Laai 'n rugsteun af",
+    "removeCopy": "Verwyder hierdie kopie",
     "removeConfirm": "Verwyder hierdie inskrywing en sy media van die toestel? Doen dit slegs nadat jy bevestig het dat dit korrek gestoor is of ’n rugsteun afgelaai het. Dit kan nie ongedaan gemaak word nie.",
     "types": {
       "log_reading": "Meterlesing",
@@ -2348,7 +2349,8 @@
     "localLines": "Reëls ({count})",
     "localLineRemove": "Haal dit uit",
     "localNoLines": "Nog geen reëls nie.",
-    "localAddDocLine": "Voeg 'n reël by"
+    "localAddDocLine": "Voeg 'n reël by",
+    "emptyTitle": "Niks wag om gestuur te word nie"
   },
   "meterSource": {
     "app": "In-toep",
@@ -4322,7 +4324,8 @@
     "termsHint": "Los leeg om jou eie verstek te gebruik.",
     "creditLimit": "Kredietperk (R)",
     "creditLimitHint": "Opsioneel, net 'n nota vir jouself.",
-    "countMeta": "{n} in jou boek"
+    "countMeta": "{n} in jou boek",
+    "oneVehicle": "1 voertuig"
   },
   "access": {
     "title": "Wat hulle kan sien",
@@ -6514,7 +6517,8 @@
     "creditField": "Rekeningkrediet",
     "cancelRefund": "Kansellering betaal nie die ongebruikte deel van 'n tydperk outomaties terug nie. As jy dink jy is geld terug verskuldig, e-pos ons: 'n persoon kyk na elke versoek, en dit neem geen reg weg wat die wet aan jou gee nie.",
     "savedAgreementAccepted": "Ooreenkoms aanvaar. Dit begin by die hernuwing hieronder.",
-    "savedOrderAccepted": "Bestelling aanvaar. Ons stuur vir u die faktuur."
+    "savedOrderAccepted": "Bestelling aanvaar. Ons stuur vir u die faktuur.",
+    "storageHow": "Hoe berging werk"
   },
   "adminBilling": {
     "testTitle": "Paystack-toetsregistrasie",
@@ -9447,7 +9451,10 @@
     "reviewHint": "Vir 'n ongewone item: sê wat dit is en hoe dit gebruik word. 'n Persoon kyk daarna; niks word outomaties gefaktureer of verander nie.",
     "reviewReason": "Wat ongewoon daaraan is",
     "reviewSend": "Stuur",
-    "convertSpacePrice": "Vir die betaler: om dit nou te koop kos {amount} vir die dae tot jou hernuwing."
+    "convertSpacePrice": "Vir die betaler: om dit nou te koop kos {amount} vir die dae tot jou hernuwing.",
+    "kindFleetShort": "Motors, bakkies, vragmotors, trekkers, stropers en vurkhysers",
+    "kindEquipmentShort": "Pompe, kragopwekkers, kompressors, werkswinkelgereedskap, implemente en sleepwaens",
+    "kindDifference": "Wat is die verskil?"
   },
   "lifecycle": {
     "ownerUntil": "Tot {date} kan jy, die eienaar, alles lees en uitvoer. Jou span kan nie meer FLEETWISE gebruik nie, en niks nuuts kan bygevoeg word nie.",

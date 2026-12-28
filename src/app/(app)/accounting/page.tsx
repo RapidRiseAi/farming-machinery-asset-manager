@@ -221,7 +221,7 @@ export default async function AccountingPage({
       <Card>
         <CardHeader><CardTitle>{t("accounting.downloadTitle", locale)}</CardTitle></CardHeader>
         <p className="text-sm text-sand-600">{t("accounting.layoutBody", locale)}</p>
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-3 grid gap-2 sm:flex sm:flex-wrap">
           <DownloadLink
             href={`/api/accounting/journal.csv?${q}&layout=dc`}
             className={buttonVariants({ variant: "primary", size: "sm" })}

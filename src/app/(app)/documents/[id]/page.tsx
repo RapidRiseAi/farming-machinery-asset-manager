@@ -43,6 +43,8 @@ import { RequestIdInput } from "@/components/ui/request-id-input";
 import { errorMessage } from "@/lib/errors";
 import { must, mustAll, soft } from "@/lib/supabase/must";
 import { isUuid } from "@/lib/ids";
+import { RowHead } from "@/components/ui/row-head";
+import { ActionMenu } from "@/components/ui/action-menu";
 
 /**
  * One quote or invoice, as both sides see it (F14c/F14d).
@@ -103,6 +105,12 @@ function docError(code: string | undefined, locale: Lang): string | undefined {
   if (!code) return undefined;
   // Anything else through the shared table, never the raw code on screen.
   return DOC_ERRORS[code] ? t(DOC_ERRORS[code], locale) : errorMessage(code, locale);
+}
+
+/** How the money came, in words ("eft" stood on the page as the database has it). */
+const METHOD_KEYS: Record<string, string> = { eft: "doc.methodEft", cash: "doc.methodCash", card: "doc.methodCard", other: "doc.methodOther" };
+function methodLabel(method: string, locale: Lang): string {
+  return METHOD_KEYS[method] ? t(METHOD_KEYS[method], locale) : method;
 }
 
 export default async function DocumentPage({
@@ -608,12 +616,12 @@ export default async function DocumentPage({
           <DownloadIcon /> {t("doc.downloadPdf", locale)}
         </DownloadLink>
         {doc.work_request_id ? (
-          <Link href={`/work/${doc.work_request_id}`} className={buttonVariants({ variant: "ghost", size: "sm" })}>
+          <Link href={`/work/${doc.work_request_id}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
             {t("doc.viewWorkRequest", locale)}
           </Link>
         ) : null}
         {doc.quote_id ? (
-          <Link href={`/documents/${doc.quote_id}`} className={buttonVariants({ variant: "ghost", size: "sm" })}>
+          <Link href={`/documents/${doc.quote_id}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
             {t("doc.viewQuote", locale)}
           </Link>
         ) : null}
@@ -884,35 +892,39 @@ export default async function DocumentPage({
         <Card>
           <CardHeader><CardTitle>{t("doc.payments", locale)}</CardTitle></CardHeader>
           {payments.length > 0 ? (
-            <ul className="mb-3 flex flex-col divide-y divide-sand-100 text-sm">
+            <ul className="mb-3 divide-y divide-edge-soft">
               {payments.map((p) => (
-                <li key={p.id} className="flex flex-wrap items-center gap-2 py-2">
-                  <span className="font-medium tabular-nums text-sand-900">
-                    {p.is_refund ? `− ${rands(Math.abs(p.amount_cents))}` : rands(p.amount_cents)}
-                  </span>
-                  {p.is_refund ? <Badge tone="warning">{t("doc.refundBadge", locale)}</Badge> : null}
-                  <span className="text-sand-500">{shortDate(p.paid_on, locale)}</span>
-                  {p.method ? <Badge tone="neutral">{p.method}</Badge> : null}
-                  {p.reference ? <span className="font-mono text-xs text-sand-500">{p.reference}</span> : null}
-                  {canPay ? (
-                    <span className="ml-auto">
-                      <ConfirmDialog
-                        action={removePayment}
-                        triggerLabel={t("common.remove", locale)}
-                        triggerIcon={<TrashIcon />}
-                        triggerVariant="ghost"
-                        triggerSize="sm"
-                        title={t("doc.removePayment", locale)}
-                        intro={rands(p.amount_cents)}
-                        confirmLabel={t("common.remove", locale)}
-                        cancelLabel={t("common.cancel", locale)}
-                        closeLabel={t("ui.close", locale)}
-                      >
-                        <input type="hidden" name="document_id" value={doc.id} />
-                        <input type="hidden" name="payment_id" value={p.id} />
-                      </ConfirmDialog>
-                    </span>
-                  ) : null}
+                <li key={p.id} className="py-3 first:pt-0">
+                  <RowHead
+                    badges={p.is_refund ? <Badge tone="warning">{t("doc.refundBadge", locale)}</Badge> : undefined}
+                    menu={
+                      canPay ? (
+                        <ActionMenu title={p.is_refund ? `− ${rands(Math.abs(p.amount_cents))}` : rands(p.amount_cents)} label={t("common.actions", locale)} closeLabel={t("ui.close", locale)}>
+                          <ConfirmDialog
+                            action={removePayment}
+                            triggerLook="menuItem"
+                            triggerLabel={t("doc.removePayment", locale)}
+                            triggerIcon={<TrashIcon />}
+                            title={t("doc.removePayment", locale)}
+                            intro={rands(p.amount_cents)}
+                            confirmLabel={t("common.remove", locale)}
+                            cancelLabel={t("common.cancel", locale)}
+                            closeLabel={t("ui.close", locale)}
+                          >
+                            <input type="hidden" name="document_id" value={doc.id} />
+                            <input type="hidden" name="payment_id" value={p.id} />
+                          </ConfirmDialog>
+                        </ActionMenu>
+                      ) : undefined
+                    }
+                  >
+                    <p className="font-semibold tabular-nums text-ink">
+                      {p.is_refund ? `− ${rands(Math.abs(p.amount_cents))}` : rands(p.amount_cents)}
+                    </p>
+                    <p className="mt-0.5 break-words text-sm text-ink-muted">
+                      {[shortDate(p.paid_on, locale), p.method ? methodLabel(p.method, locale) : null, p.reference].filter(Boolean).join(" · ")}
+                    </p>
+                  </RowHead>
                 </li>
               ))}
             </ul>

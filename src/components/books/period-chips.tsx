@@ -1,7 +1,7 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { cn } from "@/components/ui/cn";
 import { CheckIcon } from "@/components/ui/icons";
+import { PeriodSelect } from "./period-select";
 
 /**
  * Which stretch of time a books screen is showing, as one row of chips.
@@ -18,7 +18,8 @@ import { CheckIcon } from "@/components/ui/icons";
 export type PeriodChip = {
   key: string;
   href: string;
-  label: ReactNode;
+  /** Text, so a long list can be a picker. */
+  label: string;
   active: boolean;
 };
 
@@ -32,6 +33,15 @@ export function PeriodChips({
   label: string;
   className?: string;
 }) {
+  if (items.length > 5) {
+    return (
+      <PeriodSelect
+        label={label}
+        options={items.map((p) => ({ href: p.href, label: p.label }))}
+        value={(items.find((p) => p.active) ?? items[0]).href}
+      />
+    );
+  }
   return (
     <nav aria-label={label} className={cn("flex min-w-0 flex-wrap gap-2", className)}>
       {items.map((p) => (

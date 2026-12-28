@@ -10,6 +10,8 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { Badge } from "@/components/ui/badge";
 import { billQuoteStage } from "@/app/(app)/documents/actions";
 import { RequestIdInput } from "@/components/ui/request-id-input";
+import { DialogActions, DialogForm } from "@/components/ui/dialog-form";
+import { buttonVariants } from "@/components/ui/button";
 
 export type QuoteBilling = {
   quoted_cents: number;
@@ -93,78 +95,92 @@ export function BillInStages({
         </p>
       ) : null}
 
-      <form action={billQuoteStage} className="mt-4 flex flex-col gap-3">
-        <RequestIdInput action="documents:bill-stage" />
-        <input type="hidden" name="document_id" value={documentId} />
-
-        <div className="flex flex-wrap gap-2">
-          {[25, 50, 75].map((p) => (
-            <button
-              key={p}
-              type="button"
-              onClick={() => setPct(p)}
-              className="focus-ring min-h-[48px] rounded-lg border border-sand-300 px-3 text-sm font-medium text-sand-800 hover:bg-sand-50 sm:min-h-[40px]"
-            >
-              {p}%
-            </button>
-          ))}
-          <button
-            type="button"
-            onClick={billTheRest}
-            className="focus-ring min-h-[48px] rounded-lg border border-sand-300 px-3 text-sm font-medium text-sand-800 hover:bg-sand-50 sm:min-h-[40px]"
-          >
-            {t("stage.theRest", locale)}
-          </button>
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label={t("stage.percent", locale)} htmlFor="stage_percent">
-            <div className="relative">
-              <Input
-                id="stage_percent"
-                name="percent"
-                inputMode="decimal"
-                value={percent}
-                onChange={(e) => { setPercent(e.target.value); setAmount(""); }}
-                className="pr-9"
-              />
-              <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-base font-medium text-sand-500" aria-hidden>
-                %
-              </span>
+      <div className="mt-4 flex">
+        <DialogForm
+          trigger={t("stage.create", locale)}
+          triggerVariant="secondary"
+          title={t("stage.title", locale)}
+          description={`${t("stage.remaining", locale)}: ${rands(billing.remaining_cents)}`}
+          closeLabel={t("ui.close", locale)}
+          size="md"
+        >
+          <form action={billQuoteStage}>
+            <div className="flex flex-col gap-4">
+              <RequestIdInput action="documents:bill-stage" />
+              <input type="hidden" name="document_id" value={documentId} />
+      
+              <div className="flex flex-wrap gap-2">
+                {[25, 50, 75].map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setPct(p)}
+                    className={buttonVariants({ variant: "secondary", size: "sm" })}
+                  >
+                    {p}%
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={billTheRest}
+                  className={buttonVariants({ variant: "secondary", size: "sm" })}
+                >
+                  {t("stage.theRest", locale)}
+                </button>
+              </div>
+      
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label={t("stage.percent", locale)} htmlFor="stage_percent">
+                  <div className="relative">
+                    <Input
+                      id="stage_percent"
+                      name="percent"
+                      inputMode="decimal"
+                      value={percent}
+                      onChange={(e) => { setPercent(e.target.value); setAmount(""); }}
+                      className="pr-9"
+                    />
+                    <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-base font-medium text-sand-500" aria-hidden>
+                      %
+                    </span>
+                  </div>
+                </Field>
+                <Field label={t("stage.amount", locale)} htmlFor="stage_amount" hint={t("stage.amountHint", locale)}>
+                  <Input
+                    id="stage_amount"
+                    name="amount"
+                    inputMode="decimal"
+                    value={amount}
+                    onChange={(e) => { setAmount(e.target.value); setPercent(""); }}
+                  />
+                </Field>
+              </div>
+      
+              <div className="grid gap-3 sm:grid-cols-2">
+                <SelectField name="billing_stage" label={t("stage.which", locale)} defaultValue={billing.invoice_count === 0 ? "deposit" : "progress"}>
+                  <option value="deposit">{t("stage.kindDeposit", locale)}</option>
+                  <option value="progress">{t("stage.kindProgress", locale)}</option>
+                  <option value="final">{t("stage.kindFinal", locale)}</option>
+                </SelectField>
+                <TextField name="stage_label" label={t("stage.label", locale)} hint={t("stage.labelHint", locale)} />
+              </div>
+      
+              {previewCents > 0 ? (
+                <p className="rounded-lg bg-sand-50 px-3 py-2 text-sm text-sand-700">
+                  {t("stage.preview", locale)}{" "}
+                  <span className="font-semibold tabular-nums text-sand-900">{rands(previewCents)}</span>
+                  {previewCents > billing.remaining_cents ? (
+                    <span className="block text-status-warn">{t("stage.previewOver", locale)}</span>
+                  ) : null}
+                </p>
+              ) : null}
             </div>
-          </Field>
-          <Field label={t("stage.amount", locale)} htmlFor="stage_amount" hint={t("stage.amountHint", locale)}>
-            <Input
-              id="stage_amount"
-              name="amount"
-              inputMode="decimal"
-              value={amount}
-              onChange={(e) => { setAmount(e.target.value); setPercent(""); }}
-            />
-          </Field>
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-2">
-          <SelectField name="billing_stage" label={t("stage.which", locale)} defaultValue={billing.invoice_count === 0 ? "deposit" : "progress"}>
-            <option value="deposit">{t("stage.kindDeposit", locale)}</option>
-            <option value="progress">{t("stage.kindProgress", locale)}</option>
-            <option value="final">{t("stage.kindFinal", locale)}</option>
-          </SelectField>
-          <TextField name="stage_label" label={t("stage.label", locale)} hint={t("stage.labelHint", locale)} />
-        </div>
-
-        {previewCents > 0 ? (
-          <p className="rounded-lg bg-sand-50 px-3 py-2 text-sm text-sand-700">
-            {t("stage.preview", locale)}{" "}
-            <span className="font-semibold tabular-nums text-sand-900">{rands(previewCents)}</span>
-            {previewCents > billing.remaining_cents ? (
-              <span className="block text-status-warn">{t("stage.previewOver", locale)}</span>
-            ) : null}
-          </p>
-        ) : null}
-
-        <SubmitButton className="self-start">{t("stage.create", locale)}</SubmitButton>
-      </form>
+            <DialogActions cancelLabel={t("common.cancel", locale)}>
+              <SubmitButton>{t("stage.create", locale)}</SubmitButton>
+            </DialogActions>
+          </form>
+        </DialogForm>
+      </div>
     </Card>
   );
 }

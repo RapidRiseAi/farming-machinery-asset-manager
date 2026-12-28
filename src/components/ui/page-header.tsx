@@ -175,6 +175,14 @@ export function BackButton({ href, label, className }: BackTarget & { className?
  * PageHeader
  * ========================================================================== */
 
+/** A short word with a hyphen in it stays in one piece: "Engine oil 15W-40" broke after "15W-" (28 Dec 2026). */
+function keepHyphens(title: string): ReactNode {
+  if (!title.includes("-")) return title;
+  return title.split(/(\s+)/).map((word, i) =>
+    word.includes("-") && word.length <= 14 ? <span key={i} className="whitespace-nowrap">{word}</span> : word,
+  );
+}
+
 type InfoProps =
   | {
       /** Stem of the page's `pageInfo.<key>Title/What/Does/Note` strings. */
@@ -300,7 +308,7 @@ export function PageHeader({
                   menu beside it no longer pushes the bar down. The word joiner keeps the ⓘ from
                   landing on a line of its own. */}
               <div className="text-balance text-2xl font-bold tracking-tight sm:text-3xl">
-                <h1 id={titleId} className="inline break-words text-heading">{title}</h1>
+                <h1 id={titleId} className="inline break-words text-heading">{typeof title === "string" ? keepHyphens(title) : title}</h1>
                 {info ? <span className="ml-1.5 whitespace-nowrap">{"\u2060"}{info}</span> : null}
               </div>
               <span aria-hidden className="mt-2 block h-1 w-10 rounded-full bg-gold-500" />

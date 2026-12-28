@@ -117,7 +117,7 @@ export default async function PartnerClientsPage({
             <Badge tone="warning">{t("clients.declined", locale)}</Badge>
           ) : null}
           <span className="ml-auto text-sm text-sand-500">
-            {n > 0 ? t("clients.nVehicles", locale).replace("{n}", String(n)) : t("clients.noVehicles", locale)}
+            {n === 1 ? t("clients.oneVehicle", locale) : n > 0 ? t("clients.nVehicles", locale).replace("{n}", String(n)) : t("clients.noVehicles", locale)}
           </span>
         </div>
         {/* The registered name the invoices carry, when it is not the name the partner uses

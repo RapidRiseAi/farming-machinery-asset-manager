@@ -179,7 +179,7 @@ export default async function TripsPage({ searchParams }: { searchParams: Promis
           ) : newTrip
         }
         menu={
-          <ActionMenu title={t("trips.title", locale)} label={t("nav.more", locale)} closeLabel={t("ui.close", locale)} trigger={t("nav.more", locale)}>
+          <ActionMenu title={t("trips.title", locale)} label={t("nav.more", locale)} closeLabel={t("ui.close", locale)}>
             <Link href="/trips/hours" className={menuItemClass()}>{t("trips.hoursLink", locale)}</Link>
             {canPlan ? <Link href="/trips/report" className={menuItemClass()}>{t("trips.reportLink", locale)}</Link> : null}
           </ActionMenu>

@@ -242,7 +242,7 @@ export default async function WorkRequestDetailPage({
         meta={<>{kind}{wr.title && machine ? ` · ${wr.title}` : ""}{counterpart ? ` · ${counterpart}` : ""} · {t("workview.requestedOn", locale).replace("{date}", shortDate(wr.created_at, locale))}</>}
         badge={<><WorkStatus value={wr.status} locale={locale} />{wr.priority !== "normal" ? <Badge tone={workPriorityTone(wr.priority)}>{workPriorityLabel(wr.priority, locale)}</Badge> : null}</>}
         menu={
-          <ActionMenu title={title} label={t("nav.more", locale)} closeLabel={closeLabel} trigger={t("nav.more", locale)}>
+          <ActionMenu title={title} label={t("nav.more", locale)} closeLabel={closeLabel}>
             {canAssign ? (
               <DialogForm trigger={t("work.assignProvider", locale)} triggerLook="menuItem" title={t("work.assignProvider", locale)} description={title} closeLabel={closeLabel} size="md">
                 <form action={assignWorkRequestProvider} className="flex flex-col gap-3">

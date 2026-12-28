@@ -22,6 +22,7 @@ import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { FleetMap, type MapLine, type MapMarker } from "@/components/map/fleet-map";
 import { ManualDriveForm } from "@/components/manual-drive-form";
 import { saveManualActivity } from "../actions";
+import { cn } from "@/components/ui/cn";
 
 /**
  * One drive, afterwards (3 Dec 2026): the route the phone recorded, how far and how long, and what
@@ -152,7 +153,7 @@ export default async function DrivePage({ params }: { params: Promise<{ id: stri
   // answer "how far and how long" large, the rest small under a hairline. Each sat in its own
   // filled box inside the card, six boxes in a box.
   const stat = (label: string, value: string, tip?: string, hero = false) => (
-    <div className="min-w-0">
+    <div key={label} className="min-w-0">
       <dt className="flex items-center gap-1 text-xs font-medium text-ink-muted">
         {label}
         {tip ? <InfoTip>{tip}</InfoTip> : null}
@@ -160,6 +161,20 @@ export default async function DrivePage({ params }: { params: Promise<{ id: stri
       <dd className={hero ? "mt-0.5 text-3xl font-semibold tabular-nums tracking-tight text-ink" : "mt-0.5 text-base font-semibold tabular-nums text-ink"}>{value}</dd>
     </div>
   );
+
+  // Only what was recorded: a drive without a tracked route showed six dashes (28 Dec 2026).
+  const heroStats = [
+    summary.km != null ? stat(t("drive.distance", locale), `${num(Math.round(summary.km * 10) / 10)} km`, t("drive.distanceTip", locale), true) : null,
+    elapsedMin != null ? stat(t("drive.time", locale), minutesText(elapsedMin, locale), undefined, true) : null,
+  ].filter((x) => x !== null);
+  const smallStats = [
+    summary.points > 1 ? stat(t("drive.moving", locale), minutesText(summary.movingMinutes, locale)) : null,
+    summary.avgKmh != null ? stat(t("drive.avgSpeed", locale), `${Math.round(summary.avgKmh)} km/h`) : null,
+    summary.maxKmh != null ? stat(t("drive.topSpeed", locale), `${Math.round(summary.maxKmh)} km/h`) : null,
+    session.start_km != null && session.end_km != null
+      ? stat(t("drive.odometer", locale), `${num(session.end_km - session.start_km)} km`, t("drive.odometerTip", locale))
+      : null,
+  ].filter((x) => x !== null);
 
   return (
     <PageContainer>
@@ -193,16 +208,10 @@ export default async function DrivePage({ params }: { params: Promise<{ id: stri
             <p className="text-sm text-ink-muted">{t("drive.noRouteHint", locale)}</p>
           </div>
         ) : null}
-        <dl className="mt-4 grid grid-cols-2 gap-4">
-          {stat(t("drive.distance", locale), summary.km != null ? `${num(Math.round(summary.km * 10) / 10)} km` : "-", t("drive.distanceTip", locale), true)}
-          {stat(t("drive.time", locale), elapsedMin != null ? minutesText(elapsedMin, locale) : "-", undefined, true)}
-        </dl>
-        <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-sand-200 pt-4 sm:grid-cols-4">
-          {stat(t("drive.moving", locale), summary.points > 1 ? minutesText(summary.movingMinutes, locale) : "-")}
-          {stat(t("drive.avgSpeed", locale), summary.avgKmh != null ? `${Math.round(summary.avgKmh)} km/h` : "-")}
-          {stat(t("drive.topSpeed", locale), summary.maxKmh != null ? `${Math.round(summary.maxKmh)} km/h` : "-")}
-          {stat(t("drive.odometer", locale), session.start_km != null && session.end_km != null ? `${num(session.end_km - session.start_km)} km` : "-", t("drive.odometerTip", locale))}
-        </dl>
+        {heroStats.length > 0 ? <dl className="mt-4 grid grid-cols-2 gap-4">{heroStats}</dl> : null}
+        {smallStats.length > 0 ? (
+          <dl className={cn("mt-4 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4", heroStats.length > 0 && "border-t border-edge-soft pt-4")}>{smallStats}</dl>
+        ) : null}
         {summary.gaps > 0 ? <p className="mt-2 text-sm text-ink-muted">{t("drive.gaps", locale).replace("{n}", String(summary.gaps))}</p> : null}
       </Card>
 
@@ -239,42 +248,38 @@ export default async function DrivePage({ params }: { params: Promise<{ id: stri
         </Card>
       ) : null}
 
-      {visits.length > 0 || timeline.length > 0 ? (
+      {visits.length > 0 ? (
         <Card>
           <CardHeader><CardTitle as="h2">{t("drive.stops", locale)}</CardTitle></CardHeader>
-          {visits.length > 0 ? (
-            <ol className="flex flex-col divide-y divide-edge-soft">
-              {visits.map((v, i) => (
-                <li key={i} className="py-2">
-                  <p className="font-medium text-ink">{v.location}</p>
-                  <p className="text-sm text-ink-muted">
-                    {dateTime(v.arrived, locale)} → {v.departed ? dateTime(v.departed, locale) : t("driving.stillHere", locale)} · {v.minutes} {t("driving.minutes", locale)}
-                  </p>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p className="text-sm text-ink-muted">{t("drive.noStops", locale)}</p>
-          )}
-          {timeline.length > 0 ? (
-            <Disclosure summary={t("driving.history", locale)}>
-              <ol className="flex flex-col gap-3">
-                {timeline.map((e) => (
-                  <li key={e.id} className="border-l-2 border-sand-200 pl-3">
-                    <p className="font-medium">
-                      {t(`driving.${e.kind}`, locale)} · {dateTime(e.occurred_at, locale)}{e.location ? ` · ${e.location}` : ""}
-                    </p>
-                    <p className="text-sm text-ink-muted">
-                      {t(`driving.source.${e.source}`, locale)}{e.recorded_by ? ` · ${name(drivers, e.recorded_by)}` : ""} · {t("driving.recorded", locale)} {dateTime(e.recorded_at, locale)}
-                    </p>
-                    {e.notes ? <p>{e.notes}</p> : null}
-                    {e.odometer_km != null ? <p>{t("manualDrive.km", locale)}: {e.odometer_km}</p> : null}
-                  </li>
-                ))}
-              </ol>
-            </Disclosure>
-          ) : null}
+          <ol className="flex flex-col divide-y divide-edge-soft">
+            {visits.map((v, i) => (
+              <li key={i} className="py-2">
+                <p className="font-medium text-ink">{v.location}</p>
+                <p className="text-sm text-ink-muted">
+                  {dateTime(v.arrived, locale)} → {v.departed ? dateTime(v.departed, locale) : t("driving.stillHere", locale)} · {v.minutes} {t("driving.minutes", locale)}
+                </p>
+              </li>
+            ))}
+          </ol>
         </Card>
+      ) : null}
+      {timeline.length > 0 ? (
+        <Disclosure summary={t("driving.history", locale)}>
+          <ol className="flex flex-col gap-3">
+            {timeline.map((e) => (
+              <li key={e.id} className="border-l-2 border-sand-200 pl-3">
+                <p className="font-medium">
+                  {t(`driving.${e.kind}`, locale)} · {dateTime(e.occurred_at, locale)}{e.location ? ` · ${e.location}` : ""}
+                </p>
+                <p className="text-sm text-ink-muted">
+                  {t(`driving.source.${e.source}`, locale)}{e.recorded_by ? ` · ${name(drivers, e.recorded_by)}` : ""} · {t("driving.recorded", locale)} {dateTime(e.recorded_at, locale)}
+                </p>
+                {e.notes ? <p>{e.notes}</p> : null}
+                {e.odometer_km != null ? <p>{t("manualDrive.km", locale)}: {e.odometer_km}</p> : null}
+              </li>
+            ))}
+          </ol>
+        </Disclosure>
       ) : null}
 
       <div className="flex flex-wrap gap-2">

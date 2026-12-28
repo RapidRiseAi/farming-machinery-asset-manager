@@ -23,6 +23,7 @@ import { ReportFaultDialog } from "@/components/report-fault-dialog";
 import { must, mustAll, soft } from "@/lib/supabase/must";
 import {
   MachinesIcon, FaultsIcon, FuelIcon, JobCardsIcon, SignOutIcon, ChevronRightIcon, CheckIcon, WorkIcon, ChecklistIcon, HistoryIcon, PinIcon, SquareIcon } from "@/components/ui/icons";
+import { LinkRow, RowList } from "@/components/ui/link-row";
 
 type MachineRow = {
   id: string;
@@ -248,6 +249,45 @@ export default async function DriverHomePage({
           )}
         </>
       ) : null}
+      {/* What there is to do comes before everything else you could do (28 Dec 2026, open request 48). */}
+      {myTasks.length > 0 ? (
+        <section aria-labelledby="driver-tasks">
+          <div className="flex items-center justify-between gap-2">
+            <h2 id="driver-tasks" className="section-mark text-lg font-bold tracking-tight text-ink">{t("driver.tasksTitle", locale)}</h2>
+            <Link href="/calendar" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+              {t("nav.calendar", locale)}
+              <ChevronRightIcon />
+            </Link>
+          </div>
+          <ul className="mt-3 divide-y divide-edge-soft overflow-hidden rounded-2xl border border-sand-200 bg-surface shadow-card">
+            {myTasks.map((task) => {
+              const late = task.due_date < today;
+              return (
+                <li key={task.id} className="flex min-h-[60px] items-center gap-1 py-1.5 pl-1.5 pr-4">
+                  <form action={toggleTaskDone}>
+                    <input type="hidden" name="id" value={task.id} />
+                    <input type="hidden" name="done" value="1" />
+                    <input type="hidden" name="return_to" value="/driver" />
+                    <SubmitButton look="plain" aria-label={t("calendar.taskTick", locale).replace("{task}", task.title)}
+                      className="focus-ring grid size-12 shrink-0 place-items-center rounded-full hover:bg-surface-hover">
+                      <SquareIcon className="text-2xl text-ink-subtle" />
+                    </SubmitButton>
+                  </form>
+                  <Link href={`/calendar?d=${task.due_date}#task-${task.id}`} className="focus-ring min-w-0 flex-1 rounded py-1.5">
+                    <span className="line-clamp-2 break-words font-medium leading-snug text-ink">{task.title}</span>
+                    <span className={late ? "block text-sm font-medium text-status-overdue" : "block text-sm text-ink-muted"}>
+                      {task.due_date === today ? t("calendar.today", locale) : shortDate(task.due_date, locale)}
+                      {task.due_time ? ` · ${shortTime(task.due_time)}` : ""}
+                      {late ? ` · ${t("calendar.stateOverdue", locale)}` : ""}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
+
       {machines.length > 0 ? (
         <section id="assigned-machines" aria-labelledby="driver-machines" className="scroll-mt-24">
           <h2 id="driver-machines" className="section-mark text-lg font-bold tracking-tight text-ink">{t("driver.whichMachine", locale)}</h2>
@@ -284,7 +324,7 @@ export default async function DriverHomePage({
                       />
                     ) : null}
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-lg font-semibold leading-snug text-sand-900">{m.name}</p>
+                      <p className="line-clamp-2 break-words text-lg font-semibold leading-snug text-ink">{m.name}</p>
                       {m.location ? <p className="truncate text-sm text-sand-500">{m.location}</p> : null}
                       {metered && m.current_reading != null ? (
                         <p className="tnum text-sm text-sand-500">
@@ -345,65 +385,24 @@ export default async function DriverHomePage({
       {tiles.length > 0 ? (
         <section aria-labelledby="driver-other">
           <h2 id="driver-other" className="section-mark text-lg font-bold tracking-tight text-ink">{t("driver.otherThings", locale)}</h2>
-          <ul className="mt-3 flex flex-col gap-2.5">
+          <RowList className="mt-3">
             {tiles.map((tile) => (
-              <li key={tile.href}>
-                <Link
-                  href={tile.href}
-                  className="focus-ring flex w-full items-center gap-4 rounded-2xl border border-sand-200 bg-surface px-4 py-4 transition-colors hover:bg-sand-50"
-                >
-                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-tint text-2xl text-brand-ink" aria-hidden>
+              <LinkRow
+                key={tile.href}
+                href={tile.href}
+                lead={
+                  <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-tint text-xl text-brand-ink" aria-hidden>
                     {tile.icon}
                   </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-lg font-semibold leading-snug text-sand-900">{tile.title}</span>
-                    <span className="mt-0.5 block text-sm leading-snug text-sand-500">{tile.hint}</span>
-                  </span>
-                  <ChevronRightIcon className="shrink-0 text-xl text-sand-400" />
-                </Link>
-              </li>
+                }
+                title={tile.title}
+                sub={tile.hint}
+              />
             ))}
-          </ul>
+          </RowList>
         </section>
       ) : null}
 
-      {myTasks.length > 0 ? (
-        <section aria-labelledby="driver-tasks" className="rounded-2xl border border-sand-200 bg-surface p-4">
-          <div className="flex items-center justify-between gap-2">
-            <h2 id="driver-tasks" className="font-semibold text-sand-900">{t("driver.tasksTitle", locale)}</h2>
-            <Link href="/calendar" className={buttonVariants({ variant: "secondary", size: "sm" })}>
-              {t("nav.calendar", locale)}
-              <ChevronRightIcon />
-            </Link>
-          </div>
-          <ul className="mt-2 flex flex-col divide-y divide-sand-100">
-            {myTasks.map((task) => {
-              const late = task.due_date < today;
-              return (
-                <li key={task.id} className="flex min-h-[56px] items-center gap-2 py-1.5">
-                  <form action={toggleTaskDone}>
-                    <input type="hidden" name="id" value={task.id} />
-                    <input type="hidden" name="done" value="1" />
-                    <input type="hidden" name="return_to" value="/driver" />
-                    <SubmitButton look="plain" aria-label={t("calendar.taskTick", locale).replace("{task}", task.title)}
-                      className="focus-ring grid size-11 shrink-0 place-items-center rounded-full hover:bg-sand-100">
-                      <SquareIcon className="text-2xl text-sand-400" />
-                    </SubmitButton>
-                  </form>
-                  <Link href={`/calendar?m=${task.due_date.slice(0, 7)}#task-${task.id}`} className="focus-ring min-w-0 flex-1 rounded py-1">
-                    <span className="block truncate font-medium text-sand-900">{task.title}</span>
-                    <span className={late ? "block text-sm font-medium text-status-overdue" : "block text-sm text-sand-500"}>
-                      {task.due_date === today ? t("calendar.today", locale) : shortDate(task.due_date, locale)}
-                      {task.due_time ? ` · ${shortTime(task.due_time)}` : ""}
-                      {late ? ` · ${t("calendar.stateOverdue", locale)}` : ""}
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ) : null}
 
       {/* Closing the loop. */}
       {openMine.length > 0 ? (

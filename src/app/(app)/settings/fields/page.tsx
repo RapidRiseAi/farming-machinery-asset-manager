@@ -18,6 +18,9 @@ import { PlusIcon } from "@/components/ui/icons";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { UpgradeNotice } from "@/components/entitlement/upgrade-notice";
 import { defineField, retireField, updateField } from "./actions";
+import { ActionMenu } from "@/components/ui/action-menu";
+import { RowHead } from "@/components/ui/row-head";
+import { EmptyState } from "@/components/ui/empty-state";
 
 export const dynamic = "force-dynamic";
 
@@ -108,41 +111,44 @@ export default async function CustomFieldsPage({ searchParams }: { searchParams:
       <Flash tone="success" message={sp.saved ? t("customFields.saved", locale) : undefined} />
 
       {active.length === 0 ? (
-        <Card><p className="text-sm text-sand-600">{t("customFields.empty", locale)}</p></Card>
+        <Card><EmptyState title={t("customFields.empty", locale)} /></Card>
       ) : active.map(({ group, fields }) => (
         <Card key={group ?? "_"}>
           <CardHeader><CardTitle>{group ?? t("customFields.ungrouped", locale)}</CardTitle></CardHeader>
-          <ul className="divide-y divide-sand-200">
+          <ul className="divide-y divide-edge-soft">
             {fields.map((d) => (
-              <li key={d.id} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0">
-                  <p className="break-words font-semibold text-sand-900">{d.label}</p>
-                  <p className="text-sm text-sand-600">
+              <li key={d.id} className="py-3 first:pt-0 last:pb-0">
+                <RowHead
+                  menu={
+                    <ActionMenu title={d.label} label={t("common.actions", locale)} closeLabel={t("ui.close", locale)}>
+                      <DialogForm triggerLook="menuItem" trigger={t("customFields.edit", locale)} title={t("customFields.editTitle", locale).replace("{label}", d.label)}
+                        closeLabel={t("ui.close", locale)} size="md">
+                        <form action={updateField}>
+                          <input type="hidden" name="id" value={d.id} />
+                          <DefinitionFields locale={locale} d={d} />
+                          <DialogActions cancelLabel={t("common.cancel", locale)}>
+                            <SubmitButton>{t("common.save", locale)}</SubmitButton>
+                          </DialogActions>
+                        </form>
+                      </DialogForm>
+                      <ConfirmDialog action={retireField} triggerLook="menuItem" triggerLabel={t("customFields.retire", locale)}
+                        title={t("customFields.retireTitle", locale).replace("{label}", d.label)} intro={t("customFields.retireIntro", locale)}
+                        confirmLabel={t("customFields.retire", locale)} cancelLabel={t("common.cancel", locale)} closeLabel={t("ui.close", locale)}>
+                        <input type="hidden" name="id" value={d.id} />
+                        <input type="hidden" name="retire" value="1" />
+                      </ConfirmDialog>
+                    </ActionMenu>
+                  }
+                >
+                  <p className="break-words font-semibold text-ink">{d.label}</p>
+                  <p className="mt-0.5 text-sm text-ink-muted">
                     {t(`customFields.types.${d.field_type}`, locale)}
                     {d.unit ? ` (${d.unit})` : ""}
                     {d.field_type === "choice" ? `: ${d.choices.join(", ")}` : ""}
                     {d.required ? ` · ${t("customFields.requiredShort", locale)}` : ""}
                     {d.visibility === "managers" ? ` · ${t("customFields.visibilityManagers", locale)}` : ""}
                   </p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <DialogForm trigger={t("customFields.edit", locale)} triggerVariant="secondary" title={t("customFields.editTitle", locale).replace("{label}", d.label)}
-                    closeLabel={t("ui.close", locale)} size="md">
-                    <form action={updateField}>
-                      <input type="hidden" name="id" value={d.id} />
-                      <DefinitionFields locale={locale} d={d} />
-                      <DialogActions cancelLabel={t("common.cancel", locale)}>
-                        <SubmitButton>{t("common.save", locale)}</SubmitButton>
-                      </DialogActions>
-                    </form>
-                  </DialogForm>
-                  <ConfirmDialog action={retireField} triggerLabel={t("customFields.retire", locale)} triggerVariant="secondary" triggerSize="sm"
-                    title={t("customFields.retireTitle", locale).replace("{label}", d.label)} intro={t("customFields.retireIntro", locale)}
-                    confirmLabel={t("customFields.retire", locale)} cancelLabel={t("common.cancel", locale)} closeLabel={t("ui.close", locale)}>
-                    <input type="hidden" name="id" value={d.id} />
-                    <input type="hidden" name="retire" value="1" />
-                  </ConfirmDialog>
-                </div>
+                </RowHead>
               </li>
             ))}
           </ul>

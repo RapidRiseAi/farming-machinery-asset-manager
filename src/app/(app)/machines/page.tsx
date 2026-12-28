@@ -659,7 +659,6 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
         title={t("machines.title", locale)}
         label={t("nav.more", locale)}
         closeLabel={closeLabel}
-        trigger={t("nav.more", locale)}
       >
         <Link href={qrHref} className={menuItemClass()}>
           {t("machines.printQrStickers", locale)}

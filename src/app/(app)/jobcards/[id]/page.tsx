@@ -211,6 +211,8 @@ export default async function JobCardDetail({ params, searchParams }: {
   const canMedia = canWork || canInvoice;
   const canEditWork = canWork && working;
   const meterNeeded = needsJobMeter(jc.type, machine?.meter_type ?? "none");
+  /** While the job is worked on, every task that can be ticked; afterwards, the ones that were done. */
+  const taskLines = planLines.filter((line) => canEditWork || covered.has(line.id));
   const needsServiceSelection = jc.type === "scheduled_service" && planLines.length > 0 && !planLines.some((line) => covered.has(line.id));
 
   // One sentence, for this person, about what happens next.
@@ -247,7 +249,7 @@ export default async function JobCardDetail({ params, searchParams }: {
             <DownloadIcon className="text-base" />
             {t("jobcards.pdf", locale)}
           </DownloadLink>
-          <ActionMenu title={machine?.name ?? t("jobcards.title", locale)} label={t("nav.more", locale)} closeLabel={closeLabel} trigger={t("nav.more", locale)}>
+          <ActionMenu title={machine?.name ?? t("jobcards.title", locale)} label={t("nav.more", locale)} closeLabel={closeLabel}>
             {canWork ? sectionDialog("intake", t("jobcards.workflow.edit_intake", locale), "menuItem") : null}
             {!external && canWork && canApprove ? (
               <DialogForm trigger={t("jobcards.workflow.assignWorker", locale)} triggerLook="menuItem" title={t("jobcards.workflow.assignWorker", locale)} description={machine?.name} closeLabel={closeLabel} size="md">
@@ -436,11 +438,11 @@ export default async function JobCardDetail({ params, searchParams }: {
       ) : null}
 
       {/* Which service tasks this job covered. */}
-      {jc.type === "scheduled_service" && planLines.length > 0 && (working || finished) ? (
+      {jc.type === "scheduled_service" && taskLines.length > 0 && (working || finished) ? (
         <Card id="tasks" className="scroll-mt-24">
           <CardHeader><CardTitle>{t("jobview.section.tasks", locale)}</CardTitle></CardHeader>
           <ul className="flex flex-col">
-            {planLines.filter((line) => canEditWork || covered.has(line.id)).map((line) => (
+            {taskLines.map((line) => (
               <li key={line.id}>
                 {canEditWork ? (
                   <form action={toggleServiceLine}>
