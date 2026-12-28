@@ -6,6 +6,8 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/auth";
 import { formOwnsBilling, mergeSettings } from "@/lib/settings";
+import { ownsAny } from "@/lib/partial-form";
+import { captureError } from "@/lib/observability";
 import { errorCode } from "@/lib/action-errors";
 import { withTab } from "@/components/ui/tabs-url";
 import { settingsTab } from "@/lib/settings-tabs";
@@ -86,6 +88,14 @@ export async function updateSettings(formData: FormData) {
 
   const { error } = await supabase.rpc("update_farm_settings", { p_farm: profile.farm_id, p_settings: settings });
   if (error) redirect(there(`/settings?error=${errorCode(error, "app/settings/actions:updateSettings")}`));
+  // A "due soon" window changed: every service reads it now, not at the nightly pass (20261228100000).
+  // The save stood either way; a failed refresh is reported and the night corrects it.
+  if (ownsAny(formData, ["due_soon_hours", "due_soon_km", "due_soon_days"])) {
+    const { error: refreshError } = await supabase.rpc("service_plan_refresh_farm", { p_farm: profile.farm_id });
+    if (refreshError) captureError(refreshError, { where: "settings:service-refresh" });
+    revalidatePath("/machines");
+    revalidatePath("/calendar");
+  }
   revalidatePath("/settings");
   // A setting saved from the screen it governs goes back there (driver hours, the trip
   // report's route check). Only those screens: anything else lands on Settings.

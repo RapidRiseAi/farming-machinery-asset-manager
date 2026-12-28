@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { cookies, headers } from "next/headers";
 import Link from "next/link";
@@ -767,47 +768,54 @@ export default async function AppLayout({
   // start on one line.
   // The colours are the nav rows' above them (text-ink, muted icon), so the footer reads as
   // the same list.
-  const sheetRow = "flex min-h-[52px] w-full items-center gap-3 rounded-lg px-3";
+  // The menu's own rows (28 Dec 2026, open request 47): one card like the screens' groups above it, a row per line,
+  // each icon in a soft grey square (the screens' are green: these are settings, not places).
+  const sheetRow = "flex min-h-[56px] w-full items-center gap-3 px-3";
   const sheetLabel = "flex-1 text-left text-base font-medium text-ink";
-  const sheetIcon = "shrink-0 text-xl text-ink-muted";
+  const sheetIcon = "shrink-0";
+  const sheetIconBox = (icon: ReactNode) => (
+    <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface-sunken text-lg text-ink-muted">{icon}</span>
+  );
   const signOutSlot = (
-    <div className="flex flex-col gap-1">
-      <Link href="/account" className={`focus-ring ${sheetRow} hover:bg-surface-sunken`}>
-        <SettingsIcon className={sheetIcon} aria-hidden />
+    <div className="flex flex-col">
+      <div className="divide-y divide-edge-soft overflow-hidden rounded-2xl border border-edge-soft bg-surface shadow-xs">
+      <Link href="/account" className={`focus-ring ${sheetRow} hover:bg-surface-sunken focus-visible:ring-inset`}>
+        {sheetIconBox(<SettingsIcon className={sheetIcon} />)}
         <span className={sheetLabel}>{accountPrefsLabel}</span>
       </Link>
       <div className={sheetRow}>
-        <GlobeIcon className={sheetIcon} aria-hidden />
+        {sheetIconBox(<GlobeIcon className={sheetIcon} />)}
         <span className={sheetLabel}>{languageLabel}</span>
         <LanguageSwitcher current={languageChoice} label={languageLabel} />
       </div>
       <div className={sheetRow}>
-        <ContrastIcon className={sheetIcon} aria-hidden />
+        {sheetIconBox(<ContrastIcon className={sheetIcon} />)}
         <span className={sheetLabel}>{themeLabel}</span>
         <ThemeToggle label={themeLabel} labels={themeLabels} />
       </div>
       {/* Text size one tap from anywhere (3 Dec 2026), not only on /account. */}
       {/* Two lines on purpose: the four sizes need ~190px, and beside the label on a 360px
           phone "Text size" broke over two lines (measured live, 8 Dec 2026). The label keeps
-          the shared icon column; the control sits under it (ml-8 = icon 20 + gap 12). */}
-      <div className="flex flex-col gap-2 px-3 py-2">
+          the shared icon column; the control sits under it (ml-12 = icon box 36 + gap 12). */}
+      <div className="flex flex-col gap-2 px-3 py-2.5">
         <div className="flex items-center gap-3">
-          <TextSizeIcon className={sheetIcon} aria-hidden />
+          {sheetIconBox(<TextSizeIcon className={sheetIcon} />)}
           <span className={sheetLabel}>{t("account.textSize", locale)}</span>
         </div>
         <TextSizeControl
           compact
           label={t("account.textSize", locale)}
           labels={textSizeLabels}
-          className="ml-8 w-[calc(100%-2rem)] [&>button]:flex-1"
+          className="ml-12 w-[calc(100%-3rem)] [&>button]:flex-1"
         />
       </div>
       <AssistantSafeSignOutForm action={signOut} locale={locale}>
-        <SubmitButton look="plain" className={`focus-ring ${sheetRow} hover:bg-surface-sunken`}>
-          <SignOutIcon className={sheetIcon} />
+        <SubmitButton look="plain" className={`focus-ring ${sheetRow} hover:bg-surface-sunken focus-visible:ring-inset`}>
+          {sheetIconBox(<SignOutIcon className={sheetIcon} />)}
           <span className={sheetLabel}>{signOutLabel}</span>
         </SubmitButton>
       </AssistantSafeSignOutForm>
+      </div>
       {/* The very bottom, in small print: which release this is (8 Dec 2026). */}
       <AppVersion label={versionLabels} className="px-3 pb-1 pt-3 text-ink-muted" />
     </div>

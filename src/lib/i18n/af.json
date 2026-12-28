@@ -1244,7 +1244,17 @@
     "kitReady": "Gereed: elke onderdeel is op die rak",
     "kitShort": "Nie gereed nie: {n} kort",
     "kitShortLine": "{part}: benodig {need}, op die rak {have}",
-    "kitNotStocked": "{part}: nie op die voorraadlys nie"
+    "kitNotStocked": "{part}: nie op die voorraadlys nie",
+    "savedServiceDone": "Diens aangeteken. Dit is in die geskiedenis en op 'n werkkaart, waar die rekening en onderdele nog bygevoeg kan word.",
+    "serviceDoneTasks": "Wat is gedoen",
+    "serviceDoneNote": "Notas",
+    "serviceDoneHint": "Dit word as 'n werkkaart gehou, sodat die rekening en die onderdele later bygevoeg kan word.",
+    "serviceDoneSave": "Teken die diens aan",
+    "serviceDoneMore": "Meer besonderhede",
+    "recordService": "Teken 'n diens aan",
+    "openServiceCard": "Maak die werkkaart oop",
+    "serviceDoneOn": "Gedoen op",
+    "dueAroundUse": "Omtrent {date} teen jou gewone gebruik"
   },
   "admin": {
     "farms": "{{Orgs}}",
@@ -1481,7 +1491,9 @@
     "tplFlagJump": "Die meter op {machine} het na {reading} gespring. Kyk gerus.",
     "tplFlagOverTank": "{litres} vir {machine} getrek, meer as wat sy tenk hou. Kyk gerus.",
     "tplFlagDip": "Die peiling op {tank} is {off} van die boek af. Kyk gerus.",
-    "tplFlagOther": "Sommige rekords klop nie. Kyk gerus."
+    "tplFlagOther": "Sommige rekords klop nie. Kyk gerus.",
+    "tplCalendarTask": "Herinnering: {task}, {when}",
+    "tplCalendarTaskGiven": "'n Taak vir jou: {task}, {when}"
   },
   "settings": {
     "notSet": "Nie gestel nie",
@@ -1589,7 +1601,9 @@
     "tabAlerts": "Waarskuwings",
     "tabMenus": "Kieslyste",
     "tabWorkflow": "Werkvloei",
-    "tabRecords": "Rekords"
+    "tabRecords": "Rekords",
+    "dueKm": "Diens binnekort verskuldig, volgens kilometers",
+    "inKm": "In kilometers."
   },
   "apiTokens": {
     "title": "API-toegang",
@@ -2572,7 +2586,8 @@
     "work_request": "Kontrakteur",
     "finance_instalment": "Paaiement",
     "contract_notice": "Kontrakkennisgewing",
-    "contract_end": "Kontrak eindig"
+    "contract_end": "Kontrak eindig",
+    "task": "Taak"
   },
   "calendar": {
     "title": "Kalender",
@@ -2608,7 +2623,47 @@
     "emptyNext": "Niks hierdie maand nie. Volgende: {title} op {date}",
     "carriedOver": "Agterstallig, oorgedra",
     "dueByHours": "Verskuldig volgens ure",
-    "dueAtReading": "verskuldig by {reading}"
+    "dueAtReading": "verskuldig by {reading}",
+    "addTask": "Voeg 'n taak by",
+    "addTaskHint": "'n Werk om te doen of 'n herinnering, vir jou of iemand in die span.",
+    "addTaskSave": "Voeg die taak by",
+    "editTask": "Verander die taak",
+    "removeTask": "Verwyder",
+    "removeTaskTitle": "Verwyder \"{task}\"?",
+    "removeTaskYes": "Verwyder die taak",
+    "taskTitle": "Wat om te doen",
+    "taskTitleHint": "Haal die nuwe bande",
+    "taskDate": "Dag",
+    "taskTime": "Tyd",
+    "taskTimeHint": "Los leeg vir enige tyd daardie dag.",
+    "taskFor": "Vir",
+    "taskForMe": "Ek",
+    "taskForName": "vir {name}",
+    "someoneElse": "Iemand anders",
+    "taskRemind": "Herinner",
+    "remindNone": "Geen herinnering",
+    "remindAtTime": "Op die tyd",
+    "remindHour": "'n Uur voor",
+    "remindDay": "'n Dag voor",
+    "remindWeek": "'n Week voor",
+    "taskRepeat": "Herhaal",
+    "repeat": {
+      "none": "Een keer",
+      "daily": "Elke dag",
+      "weekly": "Elke week",
+      "monthly": "Elke maand",
+      "yearly": "Elke jaar"
+    },
+    "taskVehicle": "{{Asset}}",
+    "taskNoVehicle": "Geen",
+    "taskMore": "Meer besonderhede",
+    "taskNotes": "Notas",
+    "taskTick": "Merk af: {task}",
+    "taskUndo": "Tog nie gedoen nie: {task}",
+    "taskDoneBadge": "Klaar",
+    "savedTask": "Taak gestoor.",
+    "savedTaskDone": "Afgemerk.",
+    "savedTaskRemoved": "Taak verwyder."
   },
   "help": {
     "title": "Kry hulp",
@@ -2817,7 +2872,8 @@
     "partners": "Vennote",
     "test": "Toetskennisgewing",
     "conflicts": "Moet besluit word",
-    "flags": "Moet na gekyk word"
+    "flags": "Moet na gekyk word",
+    "calendar": "Kalender"
   },
   "prefs": {
     "title": "Jou waarskuwingvoorkeure",
@@ -3598,7 +3654,8 @@
     "fixedTitle": "Onlangs reggemaak",
     "fixedWhen": "Reggemaak {when}",
     "tileTrips": "My {{trips}}",
-    "tileTripsHint": "Sien wat beplan is en teken jou {{loads}} af"
+    "tileTripsHint": "Sien wat beplan is en teken jou {{loads}} af",
+    "tasksTitle": "Jou take"
   },
   "pageInfo": {
     "button": "Wat is dit?",
@@ -6141,7 +6198,15 @@
     "partsBulkEmpty": "Plak ten minste een reël met 'n onderdeelnommer.",
     "tooManyLines": "'n Nuwe kwotasie of faktuur neem hier hoogstens 50 lyne. Stoor dit en voeg die res op die konsep by.",
     "linesNotSaved": "Die konsep is gestoor, maar sy lyne nie. Maak die konsep oop en voeg hulle daar by.",
-    "manualScannedOff": "Hierdie handleiding is geskandeer (prente van bladsye), en die lees van skanderings is afgeskakel. 'n PDF wat as teks gestoor is, word daarsonder gelees."
+    "manualScannedOff": "Hierdie handleiding is geskandeer (prente van bladsye), en die lees van skanderings is afgeskakel. 'n PDF wat as teks gestoor is, word daarsonder gelees.",
+    "serviceDoneFuture": "Die diensdatum kan nie later as vandag wees nie.",
+    "serviceDoneNoTask": "Merk ten minste een taak wat gedoen is.",
+    "serviceIntervalPositive": "'n Interval moet meer as 0 wees.",
+    "serviceLastAboveMeter": "Die laaste diens se lesing kan nie hoër wees as wat die meter nou lees nie. Teken eers die nuwe lesing aan.",
+    "taskAssigneeNotMember": "Daardie persoon is nie in hierdie span nie.",
+    "taskTitleRequired": "Sê wat die taak is.",
+    "taskDateRequired": "Kies die dag waarvoor dit is.",
+    "stockNotKept": "Hierdie onderdeelnommer word nie in jou stoor gehou nie."
   },
   "billing": {
     "title": "Rekening",
@@ -7219,7 +7284,11 @@
       "outside": "'n Ander maatskappy",
       "outsideHint": "Hou rekord van hul werk en liasseer die faktuur wat hulle stuur.",
       "contractorHint": "Die werk is vir jou werkswinkel. Jy teken die werk aan en stuur die faktuur."
-    }
+    },
+    "fromStore": "Uit die stoor",
+    "storeLeft": "{n} oor",
+    "boughtForJob": "Vir hierdie werk gekoop, nie uit die stoor nie",
+    "takeFromStore": "Neem dit uit die stoor"
   },
   "workview": {
     "progress": "Vordering van die versoek",
@@ -11116,7 +11185,8 @@
       "purchase_orders": "Bestelling",
       "purchase_order_lines": "Bestellingsreël",
       "recurring_expenses": "Herhalende uitgawe",
-      "other": "Rekord"
+      "other": "Rekord",
+      "calendar_tasks": "Taak"
     },
     "title": "Veranderinge om na te gaan",
     "lead": "Wanneer twee mense dieselfde ding op dieselfde tyd verander, word niks oorskryf nie: die verandering wat eerste aangekom het, bly, en 'n eienaar of bestuurder besluit watter een reg is.",
@@ -11289,5 +11359,26 @@
     "startDrive": "Begin 'n rit",
     "tripsAppearHere": "Geen {{trip}} is nou vir jou beplan nie.",
     "history": "Jou ritte tot dusver"
+  },
+  "part": {
+    "back": "Onderdele",
+    "onShelf": "Op die rak",
+    "used90": "Uitgeneem, laaste 90 dae",
+    "perMonth": "Omtrent {n} per maand",
+    "supplier": "Verskaffer",
+    "typicalCost": "Gewone prys",
+    "lastIn": "Laas ingekom",
+    "kits": "In hierdie dienspakke",
+    "kitForType": "Vir elkeen van sy soort",
+    "history": "Wat daarmee gebeur het",
+    "noHistory": "Niks het nog ingekom of uitgegaan nie.",
+    "historyCapped": "Die laaste {n} bewegings. Die uitvoer het hulle almal.",
+    "openJobCard": "Maak die werkkaart oop",
+    "move": {
+      "receipt": "Ingekom",
+      "issue": "Uitgeneem",
+      "adjustment": "Getel, meer as die boek",
+      "return": "Teruggebring"
+    }
   }
 }

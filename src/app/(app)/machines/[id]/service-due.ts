@@ -88,3 +88,40 @@ export function serviceDueText(
   if (dueAt) return t("machine.dueAt", locale).replace("{at}", dueAt);
   return null;
 }
+
+/**
+ * How far the meter moves on an ordinary day (28 Dec 2026, open request 47), read as the parts
+ * shortfall reads it (app.stock_commitment): the readings of the last 90 days, at least two of them
+ * a week or more apart. Null when there is not enough to say.
+ */
+export function usualPerDay(readings: { reading: number; reading_date: string }[], today: string): number | null {
+  const from = new Date(Date.parse(`${today}T00:00:00Z`) - 90 * 86_400_000).toISOString().slice(0, 10);
+  const recent = readings.filter((r) => r.reading_date >= from && r.reading_date <= today && Number.isFinite(Number(r.reading)));
+  if (recent.length < 2) return null;
+  const dates = recent.map((r) => r.reading_date).sort();
+  const values = recent.map((r) => Number(r.reading));
+  const days = (Date.parse(`${dates[dates.length - 1]}T00:00:00Z`) - Date.parse(`${dates[0]}T00:00:00Z`)) / 86_400_000;
+  if (days < 7) return null;
+  const perDay = (Math.max(...values) - Math.min(...values)) / days;
+  return perDay > 0 ? perDay : null;
+}
+
+/**
+ * When a line due by the meter will likely fall due at that pace, as `YYYY-MM-DD`; null when it is
+ * already due, has no meter due point, there is no pace to go by, or its own date comes first.
+ */
+export function meterDueAround(
+  line: Pick<DueLine, "next_due_reading" | "next_due_date">,
+  currentReading: number | null,
+  perDay: number | null,
+  today: string,
+): string | null {
+  if (line.next_due_reading == null || currentReading == null || !perDay) return null;
+  const left = line.next_due_reading - currentReading;
+  if (left <= 0) return null;
+  const days = Math.ceil(left / perDay);
+  if (days > 3 * 365) return null;
+  const around = new Date(Date.parse(`${today}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+  if (line.next_due_date && line.next_due_date <= around) return null;
+  return around;
+}

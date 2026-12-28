@@ -334,10 +334,11 @@ export default async function SettingsPage({
 
         {group({ tab: "alerts",
           title: t("settings.thresholds", locale),
-          owns: ["due_soon_hours", "due_soon_days", "stale_reading_days"],
+          owns: ["due_soon_hours", "due_soon_km", "due_soon_days", "stale_reading_days"],
           facts: (
             <>
               <Fact label={t("settings.dueHours", locale)} value={hoursOf(n("due_soon_hours", 25))} />
+              <Fact label={t("settings.dueKm", locale)} value={t("settings.nKm", locale).replace("{n}", num(n("due_soon_km", 1000), 0))} />
               <Fact label={t("settings.dueDays", locale)} value={daysOf(n("due_soon_days", 14))} />
               <Fact label={t("settings.staleDays", locale)} value={daysOf(n("stale_reading_days", 30))} />
             </>
@@ -346,6 +347,10 @@ export default async function SettingsPage({
             <>
               <Field label={t("settings.dueHours", locale)} hint={inHours} htmlFor="due_soon_hours">
                 <Input id="due_soon_hours" name="due_soon_hours" type="number" inputMode="numeric" min={0} defaultValue={n("due_soon_hours", 25)} />
+              </Field>
+              {/* A km vehicle has its own window (open request 47): 25 km is twenty minutes for a lorry. */}
+              <Field label={t("settings.dueKm", locale)} hint={t("settings.inKm", locale)} htmlFor="due_soon_km">
+                <Input id="due_soon_km" name="due_soon_km" type="number" inputMode="numeric" min={0} defaultValue={n("due_soon_km", 1000)} />
               </Field>
               <Field label={t("settings.dueDays", locale)} hint={inDays} htmlFor="due_soon_days">
                 <Input id="due_soon_days" name="due_soon_days" type="number" inputMode="numeric" min={0} defaultValue={n("due_soon_days", 14)} />

@@ -135,8 +135,21 @@ export function submitOrKeep(event: { currentTarget: HTMLFormElement; nativeEven
       await keep(form);
       return;
     }
-    cleared.add(form);
     const button = pressed instanceof HTMLButtonElement || pressed instanceof HTMLInputElement ? pressed : null;
+    // In a task of its own, never inside the submit that started this (28 Dec 2026, open request 47).
+    // A reachability answer under 8 s old (reach.ts, FRESH_MS) resolves at once, so this callback ran
+    // while the first submit event was still being dispatched, and the HTML standard ignores
+    // requestSubmit on a form that is still firing its submit: no event, no error, no save. Every
+    // reading, fuel draw and job card line saved within 8 s of a page opening (it pings on load) or
+    // of the last save did nothing at all; the second tap, later, worked.
+    resubmit(form, button);
+  });
+}
+
+/** The real submit, after the event that was held has finished. */
+export function resubmit(form: HTMLFormElement, button: HTMLButtonElement | HTMLInputElement | null, later: (run: () => void) => void = (run) => setTimeout(run, 0)): void {
+  later(() => {
+    cleared.add(form);
     try {
       form.requestSubmit(button && button.form === form ? button : undefined);
     } catch {

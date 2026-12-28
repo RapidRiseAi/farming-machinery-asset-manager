@@ -104,6 +104,12 @@ export async function updateStockItem(formData: FormData) {
  * rather than a negative adjustment; a surplus is an `adjustment`. That keeps every row
  * readable one way only.
  */
+/** Where to go after a save: a part's own page when the dialog was opened there (open request 47). */
+function partReturn(formData: FormData, fallback: string): string {
+  const to = String(formData.get("return_to") ?? "");
+  return /^\/parts\/[0-9a-f-]{36}$/i.test(to) ? `${to}?saved=1` : fallback;
+}
+
 export async function recordMovement(formData: FormData) {
   return runOnce(
     formData,
@@ -152,7 +158,7 @@ export async function recordMovement(formData: FormData) {
       if (error) failed("recordMovement", error);
       revalidatePath("/parts");
       revalidatePath("/machines");
-      return "/parts?saved=1#store";
+      return partReturn(formData, "/parts?saved=1#store");
     },
     { whileRunning: "/parts?error=still-saving#store" },
   );
@@ -215,7 +221,7 @@ export async function receiveDelivery(formData: FormData) {
 
       if (error) failed("receiveDelivery", error);
       revalidatePath("/parts");
-      return "/parts?saved=1#store";
+      return partReturn(formData, "/parts?saved=1#store");
     },
     { whileRunning: "/parts?error=still-saving#store" },
   );

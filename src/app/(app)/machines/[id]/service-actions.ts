@@ -8,6 +8,9 @@ import { withTab } from "@/components/ui/tabs-url";
 import { errorCode } from "@/lib/action-errors";
 import { todayLocal } from "@/lib/format";
 import { captureError } from "@/lib/observability";
+import { isIsoDate } from "@/lib/ids";
+import { runOnce } from "@/lib/request-claim";
+import { readRequestId, REQUEST_FIELD } from "@/lib/request-id";
 
 /**
  * Run the service engine for this machine now, so a plan just added, edited, marked done or
@@ -38,6 +41,36 @@ function addMonths(dateStr: string, months: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+/**
+ * What a plan line may be (28 Dec 2026, open request 47): an interval of more than nothing (0 was
+ * due the moment it was done, and overdue for ever), a last service that is a real date and not
+ * in the future, and a last reading that is not above what the meter reads now (log the reading
+ * first). The error code, or null when it holds.
+ */
+function lineProblem(opts: {
+  interval_hours: number | null;
+  interval_months: number | null;
+  last_done_reading: number | null;
+  last_done_date: string | null;
+  currentReading: number | null;
+  today: string;
+}): string | null {
+  if (opts.interval_hours == null && opts.interval_months == null) return "Set+an+hour+or+month+interval";
+  if ((opts.interval_hours != null && opts.interval_hours <= 0) || (opts.interval_months != null && opts.interval_months <= 0))
+    return "service-interval-positive";
+  if (opts.last_done_date != null && (!isIsoDate(opts.last_done_date) || opts.last_done_date > opts.today)) return "service-done-future";
+  if (opts.last_done_reading != null && (opts.last_done_reading < 0
+    || (opts.currentReading != null && opts.last_done_reading > opts.currentReading))) return "service-last-above-meter";
+  return null;
+}
+
+/** The meter now, for lineProblem. A failed read is reported and the check skipped: the save stands. */
+async function meterNow(supabase: Awaited<ReturnType<typeof createClient>>, machineId: string): Promise<number | null> {
+  const { data, error } = await supabase.from("machines").select("current_reading").eq("id", machineId).maybeSingle();
+  if (error) captureError(error, { where: "service:meter-now" });
+  return (data as { current_reading: number | null } | null)?.current_reading ?? null;
+}
+
 /** Derive next-due reading/date from last-done + interval. The "ok" saved with it is a
  *  placeholder: refreshServiceStatus asks the engine for the real status straight after. */
 function nextDue(opts: {
@@ -65,15 +98,15 @@ export async function addServiceLine(formData: FormData) {
   const interval_hours = numOrNull(formData, "interval_hours");
   const interval_months = numOrNull(formData, "interval_months");
   if (!machineId || !farmId || !task) redirect(withTab(`/machines/${machineId}?error=Task+is+required`, "servicing"));
-  if (interval_hours == null && interval_months == null)
-    redirect(withTab(`/machines/${machineId}?error=Set+an+hour+or+month+interval`, "servicing"));
-
   const last_done_reading = numOrNull(formData, "last_done_reading");
   const last_done_date = strOrNull(formData, "last_done_date");
-  const due = nextDue({ interval_hours, interval_months, last_done_reading, last_done_date });
-
   const supabase = await createClient();
   void profile;
+  const addProblem = lineProblem({ interval_hours, interval_months, last_done_reading, last_done_date,
+    currentReading: last_done_reading != null ? await meterNow(supabase, machineId) : null, today: todayLocal() });
+  if (addProblem) redirect(withTab(`/machines/${machineId}?error=${addProblem}`, "servicing"));
+  const due = nextDue({ interval_hours, interval_months, last_done_reading, last_done_date });
+
   const { error } = await supabase.from("service_plan_lines").insert({
     farm_id: farmId,
     machine_id: machineId,
@@ -102,9 +135,12 @@ export async function updateServiceLine(formData: FormData) {
 
   const last_done_reading = numOrNull(formData, "last_done_reading");
   const last_done_date = strOrNull(formData, "last_done_date");
+  const supabase = await createClient();
+  const editProblem = lineProblem({ interval_hours, interval_months, last_done_reading, last_done_date,
+    currentReading: last_done_reading != null ? await meterNow(supabase, machineId) : null, today: todayLocal() });
+  if (editProblem) redirect(withTab(`/machines/${machineId}?error=${editProblem}`, "servicing"));
   const due = nextDue({ interval_hours, interval_months, last_done_reading, last_done_date });
 
-  const supabase = await createClient();
   const { error } = await supabase
     .from("service_plan_lines")
     .update({ task, interval_hours, interval_months, last_done_reading, last_done_date, ...due })
@@ -171,7 +207,7 @@ export async function applyTemplate(formData: FormData) {
   const givenReading = numOrNull(formData, "last_done_reading");
   // A last service cannot be in the future, or above what the meter reads now.
   if (
-    (givenDate != null && (!/^d{4}-d{2}-d{2}$/.test(givenDate) || givenDate > today)) ||
+    (givenDate != null && (!isIsoDate(givenDate) || givenDate > today)) ||
     (givenReading != null && (givenReading < 0 || (currentReading != null && givenReading > currentReading)))
   ) {
     redirect(withTab(`/machines/${machineId}?error=bad-request`, "servicing"));
@@ -225,4 +261,44 @@ export async function applyTemplate(formData: FormData) {
   await refreshServiceStatus(supabase, machineId, "service:template:refresh");
   revalidatePath(`/machines/${machineId}`);
   redirect(withTab(`/machines/${machineId}?saved=template`, "servicing"));
+}
+
+/**
+ * A service done, on record (28 Dec 2026, open request 47). "Mark done" only rewrote the plan line,
+ * so the service was in no history and on no job card, and its bill and parts had nowhere to go.
+ * public.record_service_done (20261228100000) makes it one completed scheduled-service job card
+ * covering the tasks ticked; completing it resets each task, logs the reading and moves the meter,
+ * as for any card. The request id is the card's id, so a lost answer retried finds the card it made
+ * instead of making a second.
+ */
+export async function recordServiceDone(formData: FormData) {
+  const machineId = String(formData.get("machine_id") ?? "");
+  const back = (q: string) => withTab(`/machines/${machineId}?${q}`, "servicing");
+  return runOnce(
+    formData,
+    "service:done",
+    async () => {
+      await requireRole(["owner", "manager"]);
+      const lines = formData.getAll("line_id").map(String).filter(Boolean);
+      if (!machineId) redirect("/machines?error=not-found");
+      if (lines.length === 0) redirect(back("error=service-done-no-task"));
+      const date = strOrNull(formData, "done_date") ?? todayLocal();
+      if (!isIsoDate(date) || date > todayLocal()) redirect(back("error=service-done-future"));
+      const supabase = await createClient();
+      const { data, error } = await supabase.rpc("record_service_done", {
+        p_machine: machineId,
+        p_lines: lines,
+        p_reading: numOrNull(formData, "done_reading"),
+        p_date: date,
+        p_note: strOrNull(formData, "note"),
+        p_capture: readRequestId(formData.get(REQUEST_FIELD)),
+      });
+      if (error) redirect(back(`error=${errorCode(error, "service:done")}`));
+      revalidatePath(`/machines/${machineId}`);
+      revalidatePath("/jobcards");
+      revalidatePath("/calendar");
+      return back(`saved=service-done&job=${encodeURIComponent(String(data ?? ""))}`);
+    },
+    { whileRunning: back("error=still-saving") },
+  );
 }

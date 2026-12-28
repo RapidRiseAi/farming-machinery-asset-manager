@@ -37,7 +37,7 @@ import { MeterGraph } from "./meter-graph";
 import { moveMachineToSite, updateMachine, returnMachineToService } from "../actions";
 import { addReading, correctReading, replaceMeter } from "./reading-actions";
 import { setWatchStatus } from "./watch-actions";
-import { addServiceLine, updateServiceLine, deleteServiceLine, applyTemplate } from "./service-actions";
+import { addServiceLine, updateServiceLine, deleteServiceLine, applyTemplate, recordServiceDone } from "./service-actions";
 import { createServiceKit, deleteServiceKit, addKitItem, updateKitItem, deleteKitItem } from "./kit-actions";
 import { addLicence, updateLicence, deleteLicence } from "./licence-actions";
 import { addBudget, updateBudget, deleteBudget } from "./budget-actions";
@@ -71,12 +71,14 @@ import { Flash } from "@/components/ui/flash";
 import { GetStarted } from "@/components/ui/empty-state";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { menuItemClass } from "@/components/ui/menu-item";
-import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
+import { DialogActions, DialogFields, DialogForm, DialogSection } from "@/components/ui/dialog-form";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   MachinesIcon,
   PlusIcon,
   TrashIcon,
   CheckIcon,
+  ChevronRightIcon,
   CloseIcon,
 } from "@/components/ui/icons";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -84,7 +86,7 @@ import { kitReadiness, type KitReadiness, type ShelfRow } from "@/lib/kit-readin
 import { GoToLinks } from "@/components/ui/action-bar";
 import { dateTime, daysAgo, meterReading, meterUnit, num, relativeDate, shortDate, todayLocal } from "@/lib/format";
 import { SETTING_NUMBERS } from "@/lib/settings";
-import { serviceDueText, worstServiceLine } from "./service-due";
+import { meterDueAround, serviceDueText, usualPerDay, worstServiceLine } from "./service-due";
 import { setMachineStatus } from "./status-actions";
 import { Tabs } from "@/components/ui/tabs";
 import { MachineTimeline } from "@/components/machine-timeline";
@@ -155,6 +157,8 @@ const savedMsg: Record<string, string> = {
   created: "machines.created",
   profile: "assets.converted",
   review: "assets.reviewSent",
+  // A service recorded: where it went, so nobody wonders why a job card appeared (open request 47).
+  "service-done": "machine.savedServiceDone",
   reading: "ui.saved", status: "ui.saved", watch: "ui.saved", service: "ui.saved", template: "ui.saved", licence: "ui.saved", kit: "ui.saved", checklist: "ui.saved", budget: "ui.saved", "1": "ui.saved",
 };
 
@@ -163,7 +167,7 @@ export default async function MachineDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; saved?: string; moved?: string; usageDate?: string; tab?: string; from?: string; tl?: string; manual?: string }>;
+  searchParams: Promise<{ error?: string; saved?: string; moved?: string; usageDate?: string; tab?: string; from?: string; tl?: string; manual?: string; job?: string }>;
 }) {
   // Governing plan for entitlement gates (null = rr_admin/workshop bypass).
   const { profile, plan } = await currentPlan();
@@ -285,6 +289,8 @@ export default async function MachineDetailPage({
     [...new Set(values.map((v) => v?.trim() ?? "").filter((v) => v !== ""))].sort((a, b) => a.localeCompare(b));
 
   const readings = (readingsRes.data as Reading[] | null) ?? [];
+  // How far the meter moves on an ordinary day, for "around 7 Jan at your usual use" (open request 47).
+  const perDay = usualPerDay(readings.map((r) => ({ reading: Number(r.reading), reading_date: r.reading_date })), todayLocal());
   const jobCards = (jcRes.data as JobCard[] | null) ?? [];
   const faults = (faultsRes.data as Fault[] | null) ?? [];
   const watchAll = (watchRes.data as Watch[] | null) ?? [];
@@ -868,6 +874,65 @@ export default async function MachineDetailPage({
       </form>
     </DialogForm>
   ) : null;
+  /*
+   * A service done, on record (28 Dec 2026, open request 47): every task on the plan with the one
+   * asked about ticked (or, from "Record a service", the ones that are due), the reading and the
+   * day, a note under More details. It becomes a completed job card (recordServiceDone), so the
+   * service is in the history and its bill and parts can still be added.
+   */
+  const serviceDoneForm = (ticked: (l: (typeof planLines)[number]) => boolean, key: string) => (
+    <form action={recordServiceDone}>
+      <input type="hidden" name="machine_id" value={machine.id} />
+      <RequestIdInput action="service:done" />
+      <DialogFields>
+        <fieldset className="sm:col-span-2">
+          <legend className="mb-1 text-sm font-medium text-ink">{t("machine.serviceDoneTasks", locale)}</legend>
+          <div className="flex flex-col divide-y divide-edge-soft rounded-xl border border-edge-soft px-3">
+            {planLines.map((l) => (
+              <Checkbox key={l.id} name="line_id" value={l.id} defaultChecked={ticked(l)} label={l.task}
+                hint={statusPillLabel(l.status)} />
+            ))}
+          </div>
+        </fieldset>
+        <div className={cn("grid gap-3 sm:col-span-2", machine.meter_type !== "none" && "grid-cols-2")}>
+        {machine.meter_type !== "none" ? (
+          <Field label={`${t("machine.doneAtReading", locale)} (${meterUnit(machine.meter_type, locale)})`} htmlFor={`sd-r-${key}`} required>
+            <Input id={`sd-r-${key}`} name="done_reading" type="number" inputMode="decimal" step="0.1" min={0} required
+              defaultValue={machine.current_reading ?? ""} />
+          </Field>
+        ) : null}
+        <Field label={t("machine.serviceDoneOn", locale)} htmlFor={`sd-d-${key}`} required>
+          <Input id={`sd-d-${key}`} name="done_date" type="date" defaultValue={todayYmd} max={todayYmd} required />
+        </Field>
+        </div>
+        <DialogSection title={t("machine.serviceDoneMore", locale)}>
+          <div className="sm:col-span-2">
+            <Field label={t("machine.serviceDoneNote", locale)} htmlFor={`sd-n-${key}`}>
+              <Textarea id={`sd-n-${key}`} name="note" rows={3} maxLength={2000} />
+            </Field>
+          </div>
+        </DialogSection>
+        <p className="text-xs text-ink-muted sm:col-span-2">{t("machine.serviceDoneHint", locale)}</p>
+      </DialogFields>
+      <DialogActions cancelLabel={cancelLabel}>
+        <SubmitButton variant="primary">{t("machine.serviceDoneSave", locale)}</SubmitButton>
+      </DialogActions>
+    </form>
+  );
+  const recordServiceDialog = planLines.length > 0 ? (
+    <DialogForm
+      trigger={t("machine.recordService", locale)}
+      triggerIcon={<CheckIcon />}
+      triggerVariant="primary"
+      triggerSize="sm"
+      title={t("machine.recordService", locale)}
+      description={machine.name}
+      closeLabel={closeLabel}
+      size="md"
+    >
+      {serviceDoneForm((l) => l.status !== "ok", "all")}
+    </DialogForm>
+  ) : null;
   const addLineDialog = (
     <DialogForm
       trigger={t("machine.addServiceLine", locale)}
@@ -887,13 +952,13 @@ export default async function MachineDetailPage({
             </Field>
           </div>
           <Field label={intervalLabel} htmlFor="sl-new-ih">
-            <Input id="sl-new-ih" name="interval_hours" type="number" step="0.1" min={0} />
+            <Input id="sl-new-ih" name="interval_hours" type="number" step="0.1" min={0.1} />
           </Field>
           <Field label={t("machine.intervalMonths", locale)} htmlFor="sl-new-im">
-            <Input id="sl-new-im" name="interval_months" type="number" min={0} />
+            <Input id="sl-new-im" name="interval_months" type="number" min={1} />
           </Field>
           <Field label={t("machine.lastDone", locale)} htmlFor="sl-new-lr">
-            <Input id="sl-new-lr" name="last_done_reading" type="number" step="0.1" min={0} />
+            <Input id="sl-new-lr" name="last_done_reading" type="number" step="0.1" min={0} max={machine.current_reading ?? undefined} />
           </Field>
           <Field label={t("machine.lastDoneDate", locale)} htmlFor="sl-new-ld">
             <Input id="sl-new-ld" name="last_done_date" type="date" max={todayYmd} />
@@ -1121,6 +1186,12 @@ export default async function MachineDetailPage({
         </p>
       ) : null}
       <Flash tone="success" message={sp.saved ? t(savedMsg[sp.saved] ?? financeSavedKey(sp.saved) ?? "ui.saved", locale) : undefined} />
+      {sp.saved === "service-done" && isUuid(sp.job) ? (
+        <Link href={`/jobcards/${sp.job}`} className={buttonVariants({ variant: "secondary", size: "sm", className: "self-start" })}>
+          {t("machine.openServiceCard", locale)}
+          <ChevronRightIcon />
+        </Link>
+      ) : null}
 
       {/*
         Twenty cards on one scroll, all the same size, all always open, in schema order.
@@ -1243,6 +1314,12 @@ export default async function MachineDetailPage({
                           {due ? (
                             <p className={cn("mt-2 text-sm font-medium", dueTone[l.status] ?? "text-sand-800")}>{due}</p>
                           ) : null}
+                          {(() => {
+                            const around = l.status === "overdue" ? null : meterDueAround(l, machine.current_reading, perDay, todayYmd);
+                            return around ? (
+                              <p className="text-xs text-sand-600">{t("machine.dueAroundUse", locale).replace("{date}", shortDate(around, locale))}</p>
+                            ) : null;
+                          })()}
                           <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-sand-100">
                             <div className={`h-full rounded-full ${statusBar[l.status] ?? "bg-status-ok"}`} style={{ width: `${Math.round(lineProgress(l) * 100)}%` }} />
                           </div>
@@ -1271,26 +1348,7 @@ export default async function MachineDetailPage({
                                   closeLabel={closeLabel}
                                   size="md"
                                 >
-                                  <form action={updateServiceLine}>
-                                    <input type="hidden" name="id" value={l.id} />
-                                    <input type="hidden" name="machine_id" value={machine.id} />
-                                    <input type="hidden" name="task" value={l.task} />
-                                    <input type="hidden" name="interval_hours" value={l.interval_hours ?? ""} />
-                                    <input type="hidden" name="interval_months" value={l.interval_months ?? ""} />
-                                    <DialogFields>
-                                      {machine.meter_type !== "none" ? (
-                                        <Field label={`${t("machine.doneAtReading", locale)} (${meterUnit(machine.meter_type, locale)})`} htmlFor={`sl-dr-${l.id}`}>
-                                          <Input id={`sl-dr-${l.id}`} name="last_done_reading" type="number" inputMode="decimal" step="0.1" min={0} defaultValue={machine.current_reading ?? ""} />
-                                        </Field>
-                                      ) : null}
-                                      <Field label={t("machine.lastDoneDate", locale)} htmlFor={`sl-dd-${l.id}`}>
-                                        <Input id={`sl-dd-${l.id}`} name="last_done_date" type="date" defaultValue={todayYmd} max={todayYmd} />
-                                      </Field>
-                                    </DialogFields>
-                                    <DialogActions cancelLabel={cancelLabel}>
-                                      <SubmitButton variant="primary">{t("machine.markDone", locale)}</SubmitButton>
-                                    </DialogActions>
-                                  </form>
+                                  {serviceDoneForm((x) => x.id === l.id, l.id)}
                                 </DialogForm>
 
                                 <DialogForm
@@ -1310,16 +1368,16 @@ export default async function MachineDetailPage({
                                         </Field>
                                       </div>
                                       <Field label={intervalLabel} htmlFor={`sl-ih-${l.id}`}>
-                                        <Input id={`sl-ih-${l.id}`} name="interval_hours" type="number" step="0.1" min={0} defaultValue={l.interval_hours ?? ""} />
+                                        <Input id={`sl-ih-${l.id}`} name="interval_hours" type="number" step="0.1" min={0.1} defaultValue={l.interval_hours ?? ""} />
                                       </Field>
                                       <Field label={t("machine.intervalMonths", locale)} htmlFor={`sl-im-${l.id}`}>
-                                        <Input id={`sl-im-${l.id}`} name="interval_months" type="number" min={0} defaultValue={l.interval_months ?? ""} />
+                                        <Input id={`sl-im-${l.id}`} name="interval_months" type="number" min={1} defaultValue={l.interval_months ?? ""} />
                                       </Field>
                                       <Field label={t("machine.lastDone", locale)} htmlFor={`sl-lr-${l.id}`}>
-                                        <Input id={`sl-lr-${l.id}`} name="last_done_reading" type="number" step="0.1" min={0} defaultValue={l.last_done_reading ?? ""} />
+                                        <Input id={`sl-lr-${l.id}`} name="last_done_reading" type="number" step="0.1" min={0} max={machine.current_reading ?? undefined} defaultValue={l.last_done_reading ?? ""} />
                                       </Field>
                                       <Field label={t("machine.lastDoneDate", locale)} htmlFor={`sl-ld-${l.id}`}>
-                                        <Input id={`sl-ld-${l.id}`} name="last_done_date" type="date" defaultValue={l.last_done_date ?? ""} />
+                                        <Input id={`sl-ld-${l.id}`} name="last_done_date" type="date" max={todayYmd} defaultValue={l.last_done_date ?? ""} />
                                       </Field>
                                     </DialogFields>
                                     <DialogActions cancelLabel={cancelLabel}>
@@ -1359,6 +1417,7 @@ export default async function MachineDetailPage({
                 {canEdit ? (
                   // An empty plan leads with the plan for this machine type.
                   <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-sand-100 pt-3">
+                    {recordServiceDialog}
                     {planLines.length === 0 ? applyTemplateDialog : addLineDialog}
                     {planLines.length === 0 ? addLineDialog : applyTemplateDialog}
                   </div>

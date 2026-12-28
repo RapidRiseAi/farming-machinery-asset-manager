@@ -413,3 +413,21 @@ export async function toggleServiceLine(formData: FormData) {
   refreshJob(jobCardId, machineId);
   redirect(`/jobcards/${jobCardId}?saved=service`);
 }
+
+/**
+ * A part on this job taken from the store, or put back as bought for this job only (28 Dec 2026,
+ * open request 47; public.job_line_from_store, 20261228110000). A part line whose number the farm
+ * keeps in its store is taken from the shelf as it is added; this is the way to say otherwise.
+ */
+export async function lineFromStore(formData: FormData) {
+  const jobCardId = String(formData.get("job_card_id") ?? "");
+  const lineId = String(formData.get("line_id") ?? "");
+  if (!jobCardId || !lineId) redirect(`/jobcards/${jobCardId}?error=missing-ids`);
+  const { machineId, supabase } = await jobCardContext(jobCardId);
+  const on = String(formData.get("on") ?? "") === "1";
+  const { error } = await supabase.rpc("job_line_from_store", { p_line: lineId, p_on: on });
+  if (error) redirect(`/jobcards/${jobCardId}?error=${errorCode(error, "jobcards:lineFromStore")}`);
+  refreshJob(jobCardId, machineId);
+  revalidatePath("/parts");
+  redirect(`/jobcards/${jobCardId}?saved=${on ? "from-store" : "not-from-store"}`);
+}

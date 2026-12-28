@@ -13,7 +13,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { DialogActions, DialogFields, DialogForm, DialogSection } from "@/components/ui/dialog-form";
-import { TrashIcon } from "@/components/ui/icons";
+import { ChevronRightIcon, TrashIcon } from "@/components/ui/icons";
+import Link from "next/link";
 import { RequestIdInput } from "@/components/ui/request-id-input";
 import {
   receiveDelivery,
@@ -105,7 +106,10 @@ export function StoreCard({
               return (
                 <li key={r.id} className="flex items-start gap-3 py-3">
                   <div className="min-w-0 flex-1">
-                    <p className="break-words text-sm font-semibold text-ink">{r.description || r.part_no}</p>
+                    <Link href={`/parts/${r.id}`} className="focus-ring -mx-1 inline-flex min-h-[44px] items-center gap-1 rounded-lg px-1 text-left text-sm font-semibold text-ink hover:bg-sand-50">
+                      <span className="break-words">{r.description || r.part_no}</span>
+                      <ChevronRightIcon aria-hidden className="shrink-0 text-base text-ink-subtle" />
+                    </Link>
                     <p className="mt-0.5 break-words text-xs text-ink-muted">
                       {r.description ? <span className="font-mono">{r.part_no}</span> : null}
                       {r.description && where.length ? " · " : null}
@@ -272,9 +276,12 @@ export function ReceiveDeliveryDialog({
   triggerSize = "sm",
   triggerIcon,
   tile = false,
+  returnTo,
 }: {
   locale: Lang;
   rows: StoreRow[];
+  /** A part's own page, to come back to after the save. */
+  returnTo?: string;
   triggerVariant?: "primary" | "secondary" | "ghost";
   triggerSize?: "sm" | "md" | "lg";
   triggerIcon?: ReactNode;
@@ -300,6 +307,7 @@ export function ReceiveDeliveryDialog({
       closeLabel={closeLabel}
     >
       <form action={receiveDelivery} className="flex flex-col gap-3">
+        {returnTo ? <input type="hidden" name="return_to" value={returnTo} /> : null}
         <RequestIdInput action="stock:delivery" />
         <ul className="flex flex-col divide-y divide-sand-100">
           {rows.map((r) => (
@@ -346,12 +354,15 @@ export function TakeOutDialog({
   machines,
   triggerIcon,
   tile = false,
+  returnTo,
 }: {
   locale: Lang;
   rows: StoreRow[];
   machines: { id: string; name: string }[];
   triggerIcon?: ReactNode;
   tile?: boolean;
+  /** A part's own page, to come back to after the save. */
+  returnTo?: string;
 }) {
   const closeLabel = t("ui.close", locale);
   const cancelLabel = t("common.cancel", locale);
@@ -369,6 +380,7 @@ export function TakeOutDialog({
       size="md"
     >
       <form action={recordMovement}>
+        {returnTo ? <input type="hidden" name="return_to" value={returnTo} /> : null}
         <RequestIdInput action="stock:movement" />
         <input type="hidden" name="kind" value="issue" />
         <DialogFields>

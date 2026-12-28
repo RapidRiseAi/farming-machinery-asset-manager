@@ -8,7 +8,7 @@ import { soft } from "@/lib/supabase/must";
 import { signedUrlsByPath } from "@/lib/signed-urls";
 import { canEditJobWork, canReviewJob, canReturnJob, needsJobMeter } from "@/lib/jobcard-workflow";
 import { rands } from "@/lib/money";
-import { meterReading, shortDate } from "@/lib/format";
+import { meterReading, num, shortDate } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { errorMessage } from "@/lib/errors";
 import { Photo } from "@/components/ui/photo";
@@ -27,11 +27,12 @@ import { Field } from "@/components/ui/field";
 import { Disclosure } from "@/components/ui/disclosure";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { menuItemClass } from "@/components/ui/menu-item";
+import { captureError } from "@/lib/observability";
 import { Fact, FactList } from "@/components/ui/facts";
 import { Stepper } from "@/components/ui/stepper";
 import { WarrantyPanel } from "@/components/jobcards/warranty-panel";
 import { JobCardMedia } from "@/components/jobcard-media";
-import { removeLine, toggleServiceLine, assignJobWorker } from "../actions";
+import { removeLine, toggleServiceLine, assignJobWorker, lineFromStore } from "../actions";
 import { LineDraftAcknowledger, LineEntry, type CataloguePart } from "../line-entry";
 import { JobCardEditor, type JobDraft } from "../job-card-editor";
 import { LifecycleActions } from "../lifecycle-actions";
@@ -55,7 +56,12 @@ type JobCard = {
 type Line = {
   id: string; updated_at: string; kind: string; description: string | null; part_no: string | null;
   qty: number | null; unit_cost_cents: number | null; hours: number | null; rate_cents: number | null; total_cents: number;
+  /** The store item it came off the shelf from (20261228110000), or null. */
+  stock_item_id: string | null;
 };
+
+/** A part number as the store matches it: case and spaces make no different part (app.part_key). */
+const partKey = (p: string | null | undefined) => (p ?? "").replace(/\s+/g, "").toLowerCase();
 
 /** The four stages a person thinks in. Waiting for parts is still "working". */
 const STEP_OF: Record<string, number> = { reported: 0, open: 0, in_progress: 1, waiting_parts: 1, completed: 2, approved: 3 };
@@ -110,7 +116,7 @@ export default async function JobCardDetail({ params, searchParams }: {
 
   const [machineRes, lineRes, planRes, coverRes, attachRes, invoiceRes, catalogueRes, kitRes, workRes, providerRes, teamRes, membershipRes] = await Promise.all([
     supabase.from("machines").select("name, type, meter_type").eq("id", jc.machine_id).maybeSingle(),
-    supabase.from("job_card_lines_visible").select("id, updated_at, kind, description, part_no, qty, unit_cost_cents, hours, rate_cents, total_cents").eq("job_card_id", id).is("deleted_at", null).order("created_at"),
+    supabase.from("job_card_lines_visible").select("id, updated_at, kind, description, part_no, qty, unit_cost_cents, hours, rate_cents, total_cents, stock_item_id").eq("job_card_id", id).is("deleted_at", null).order("created_at"),
     supabase.from("service_plan_lines").select("id, task, status").eq("machine_id", jc.machine_id).is("deleted_at", null),
     supabase.from("job_card_service_lines").select("service_plan_line_id").eq("job_card_id", id),
     supabase.from("attachments").select("id, kind, storage_path").eq("parent_type", "job_card").eq("parent_id", id).is("deleted_at", null).order("created_at", { ascending: false }),
@@ -124,6 +130,29 @@ export default async function JobCardDetail({ params, searchParams }: {
   ]);
   const machine = machineRes.data as { name: string; type: string; meter_type: string } | null;
   const lines = (lineRes.data as Line[] | null) ?? [];
+  // The store, for "from the store, 3 left" and "take it from the store" (open request 47). Only a
+  // farm's own job takes from its shelf; a contractor's parts are their own. A store the person may
+  // not read is simply not mentioned.
+  // The part numbers come from the catalogue's view (a part may be a shared one, and the table's
+  // cost column is not everyone's to read), joined here as the parts page does.
+  const storeRes = !external && lines.some((l) => l.kind === "part")
+    ? await supabase.from("stock_items").select("id, on_hand, unit, part_catalogue_id").eq("farm_id", jc.farm_id).is("deleted_at", null)
+    : { data: [], error: null };
+  type StoreRow = { id: string; on_hand: number | null; unit: string | null; part_catalogue_id: string };
+  const storeRows = (storeRes.data as StoreRow[] | null) ?? [];
+  const storePartRes = storeRows.length > 0
+    ? await supabase.from("parts_catalogue_visible").select("id, part_no").in("id", [...new Set(storeRows.map((r) => r.part_catalogue_id))])
+    : { data: [], error: null };
+  // A failed read only loses the store line under each part; it is reported, never hidden.
+  for (const r of [storeRes, storePartRes]) if (r.error) captureError(r.error, { where: "jobcard:store" });
+  const storePartNo = new Map(((storePartRes.data as { id: string; part_no: string | null }[] | null) ?? []).map((p) => [p.id, p.part_no]));
+  const storeById = new Map(storeRows.map((r) => [r.id, r]));
+  const storeByPart = new Map<string, StoreRow>();
+  for (const r of storeRows) {
+    const key = partKey(storePartNo.get(r.part_catalogue_id));
+    if (key && !storeByPart.has(key)) storeByPart.set(key, r);
+  }
+  const shelfText = (r: StoreRow) => t("jobview.storeLeft", locale).replace("{n}", num(Number(r.on_hand ?? 0), 2));
   const planLines = (planRes.data as { id: string; task: string; status: string }[] | null) ?? [];
   const covered = new Set(((coverRes.data as { service_plan_line_id: string }[] | null) ?? []).map((c) => c.service_plan_line_id));
   const catalogue = (catalogueRes.data as CataloguePart[] | null) ?? [];
@@ -353,6 +382,12 @@ export default async function JobCardDetail({ params, searchParams }: {
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium text-sand-900">{name}</p>
                       <p className="text-xs text-sand-500">{lineDetail(line)}</p>
+                      {line.kind === "part" && line.stock_item_id ? (
+                        <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-brand-tint px-2 py-0.5 text-xs font-medium text-brand-ink">
+                          {t("jobview.fromStore", locale)}
+                          {storeById.get(line.stock_item_id) ? <span className="font-normal">· {shelfText(storeById.get(line.stock_item_id)!)}</span> : null}
+                        </p>
+                      ) : null}
                     </div>
                     <div className="flex shrink-0 items-center gap-1">
                       {costsVisible ? <span className="text-sm font-medium tabular-nums text-sand-900">{rands(line.total_cents)}</span> : null}
@@ -361,6 +396,18 @@ export default async function JobCardDetail({ params, searchParams }: {
                           <DialogForm trigger={t("common.edit", locale)} triggerLook="menuItem" title={t("jobcards.workflow.editLine", locale)} description={name} closeLabel={closeLabel} size="md">
                             <LineEntry actorId={profile.id} jobCardId={id} farmId={jc.farm_id} vatRateBps={jc.vat_rate_bps} locale={locale} catalogue={catalogue} costsVisible={costsVisible} line={line} />
                           </DialogForm>
+                          {line.kind === "part" && !external && (line.stock_item_id || storeByPart.has(partKey(line.part_no))) ? (
+                            <form action={lineFromStore}>
+                              <input type="hidden" name="job_card_id" value={id} />
+                              <input type="hidden" name="line_id" value={line.id} />
+                              <input type="hidden" name="on" value={line.stock_item_id ? "0" : "1"} />
+                              <SubmitButton look="plain" className={menuItemClass()}>
+                                {line.stock_item_id
+                                  ? t("jobview.boughtForJob", locale)
+                                  : `${t("jobview.takeFromStore", locale)} (${shelfText(storeByPart.get(partKey(line.part_no))!)})`}
+                              </SubmitButton>
+                            </form>
+                          ) : null}
                           <ConfirmDialog action={removeLine} triggerLook="menuItem" triggerLabel={t("jobcards.remove", locale)} title={t("confirm.removeLineTitle", locale).replace("{line}", name)} confirmLabel={t("confirm.removeLineYes", locale)} cancelLabel={t("confirm.keepIt", locale)} closeLabel={closeLabel}>
                             <input type="hidden" name="line_id" value={line.id} />
                             <input type="hidden" name="line_updated_at" value={line.updated_at} />
