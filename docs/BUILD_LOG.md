@@ -8113,3 +8113,34 @@ Job cards stuck on grey placeholders, and "it almost seems like the offline func
   `/map?trip=` link replaced by the trip's panel; the production error log empty.
 - **Left as it is.** Plan a route keeps its own map (it places pins and draws options); the trip's own planner keeps
   its slim way back to the trip.
+
+## 28 December 2026: buttons, not text buttons; parts in one go; Plan a route uncluttered; the map's feel everywhere (open request 46)
+
+- **Asked.** "I love what you did with the map page": simplify Parts and let Add part offer another and another, no
+  "Add many parts" text button; no text buttons anywhere, actual buttons; Plan a route too cluttered to see the map;
+  on the map, when each machine's location was last updated; and the map page's logic across the rest of the system.
+- **Built `77b34871` and `98d98ddc`, released as `99ce2a69` (CI `52299462289` green; Vercel `1c6ol7rgi` Ready), no migration.**
+  - Parts: Add part is one card per part (number and what it is across, category and price side by side), "Add another
+    part" under the last with the cursor in its number, a round remove on each extra card, one Save; the supplier and
+    VAT asked once (`createPartsMany`, once per request; `lib/parts-many.ts` drops blanks and skips a number already in
+    the catalogue or listed twice, counted). "Add many parts", its paste-in action and the one-part quick add are gone.
+  - Plan a route: Back, the name, Add a stop and Done in the box card's header row; the sheet one line until there is a
+    route and let down low (`planner-idle`); the credits line only with routes.
+  - The map: each vehicle's chip says how old its position is ("5 min", "2 d"; `shortAge`).
+  - Everywhere: the quiet button (`ghost`) is a soft grey key, not words; standalone underlined links and text buttons
+    became buttons (a script over 76 places, names in tables and links inside sentences left as links); tabs are a pill
+    switch; a dialog's More details is a button row; the pager has buttons; a detail page's Back is a round button
+    beside its title (`BackButton`); every screen comes up as an app's next page (`PageTransition`, the map's page one
+    key); the More menu is a page of tile buttons, three across.
+  - Problems: compact cards (small photo, two lines, who has it, a voice-note chip), a tap opens the problem; Fuel:
+    Tanks, Activity, Use per machine a tap apart; Settings: five parts a tap apart, a save back to its part
+    (`lib/settings-tabs.ts`); a vehicle's Overview is what it is and what to do (Log km in the banner), its meter, fuel
+    and use under History, its fields, manuals and photos under Papers (reading saves return to History); Team's
+    driving as a card, a person's drives in their menu.
+- **Checked locally** (owner 390 and 360, Thabo in Afrikaans 360, 22 screens): nothing wider than the screen; Add part
+  adds a card and moves the cursor, Save waits on a number already in the catalogue. Pages: Problems 3231 to 2689 px,
+  Fuel 3990 to 1846, Settings 4521 to 1667, a vehicle's Overview 5775 to 3123.
+- **Gates:** typecheck, lint, 1601 TS tests (new: parts-many, map-freshness, settings-tabs), i18n parity and keys,
+  error coverage, dashes, design lint (a raw img on Problems became `Photo`), security inventory.
+- **Left as it is.** Your account stays one page (other screens jump to its sections by anchor); the driver's home keeps
+  its two-row machine buttons; Reports keep their stacked tables on a phone; the dashboard stays the person's own grid.

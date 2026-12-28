@@ -217,6 +217,8 @@ export function MapStage({ pins, lines, labels, children }: { pins: HubPin[]; li
       // MapLibre positions the outer element; the chip inside is ours to redraw.
       const outer = document.createElement("div");
       outer.style.cursor = "pointer";
+      // A vehicle's name and age over a problem's dot at the same place (28 Dec 2026: the dot hid the name).
+      outer.style.zIndex = isVehicle(pin) ? "2" : "1";
       outer.append(pinElement(pin, pin.id === selected));
       outer.addEventListener("click", (e) => {
         e.stopPropagation();

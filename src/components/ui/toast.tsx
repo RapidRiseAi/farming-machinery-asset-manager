@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "./cn";
 import { CheckIcon, WarningIcon, InfoIcon, CloseIcon } from "./icons";
 import type { FlashTone } from "./flash";
+import { buttonVariants } from "./button";
 
 const TONES: Record<FlashTone, { wrap: string; icon: ReactNode }> = {
   success: { wrap: "border-callout-ok-edge bg-callout-ok-bg text-callout-ok-ink", icon: <CheckIcon /> },
@@ -72,7 +73,7 @@ export function Toast({
       <button
         type="button"
         onClick={() => setOpen(false)}
-        className="focus-ring -my-1 -mr-1 inline-flex min-h-[48px] shrink-0 items-center gap-1 rounded-md px-2 text-xs font-medium opacity-70 hover:opacity-100 sm:min-h-[36px]"
+        className={buttonVariants({ variant: "ghost", size: "sm", className: "-my-1 -mr-1 shrink-0" })}
       >
         <CloseIcon />
         {closeLabel}

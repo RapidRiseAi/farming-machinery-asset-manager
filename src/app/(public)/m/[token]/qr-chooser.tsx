@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { t, type Lang } from "@/lib/i18n";
 import { cn } from "@/components/ui/cn";
 import { FaultsIcon, MachinesIcon, FuelIcon, JobCardsIcon, ChevronLeftIcon, ChevronRightIcon } from "@/components/ui/icons";
+import { buttonVariants } from "@/components/ui/button";
 
 export type QrTask = "fault" | "reading" | "fuel" | "service";
 
@@ -45,7 +46,7 @@ export function QrChooser({
         <button
           type="button"
           onClick={() => setTask(null)}
-          className="focus-ring -ml-1 inline-flex min-h-[48px] w-fit items-center gap-1 rounded-lg px-1 text-base font-medium text-sand-600"
+          className={buttonVariants({ variant: "ghost", size: "sm", className: "w-fit" })}
         >
           <ChevronLeftIcon className="text-lg" />
           {t("qr.back", locale)}

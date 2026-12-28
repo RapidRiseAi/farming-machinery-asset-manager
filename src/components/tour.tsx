@@ -111,7 +111,7 @@ export function Tour({
           <button
             type="button"
             onClick={() => close(true)}
-            className="focus-ring inline-flex min-h-[48px] items-center rounded-lg px-2 text-sm font-medium text-sand-500 hover:text-sand-800 sm:min-h-[36px]"
+            className={buttonVariants({ variant: "ghost", size: "sm" })}
           >
             {t("tour.skip", locale)}
           </button>
