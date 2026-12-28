@@ -82,10 +82,7 @@ export default async function NewMachinePage({
           {/* The photo leads, because the first-run hint says so ("Take a photo, give it
               the name everyone actually calls it") and because that is how a driver
               recognises the machine on the list. */}
-          <div className="flex flex-col gap-2">
-            <h2 className="text-sm font-semibold text-sand-900">{t("machines.primaryPhoto", locale)}</h2>
-            <MachinePhotoNew locale={locale} farmId={farmId} machineId={newMachineId} />
-          </div>
+          <MachinePhotoNew locale={locale} farmId={farmId} machineId={newMachineId} />
           <MachineFields
             locale={locale}
             operators={operators}

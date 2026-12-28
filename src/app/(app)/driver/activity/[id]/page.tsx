@@ -196,7 +196,7 @@ export default async function DrivePage({ params }: { params: Promise<{ id: stri
       <Card>
         {summary.km != null && mapOn ? (
           <>
-            <FleetMap markers={ends} lines={lines} size="card" />
+            <FleetMap markers={ends} lines={lines} size="card" twoFingers={t("map.twoFingers", locale)} ctrlScroll={t("map.ctrlScroll", locale)} />
             {/* The whole screen for this drive, laid out as the map is (27 Dec 2026). */}
             <Link href={`/map/drives/${session.id}`} className={buttonVariants({ variant: "secondary", fullWidth: true, className: "mt-3" })}>
               {t("drive.fullMap", locale)}

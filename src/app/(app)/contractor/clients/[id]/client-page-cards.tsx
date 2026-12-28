@@ -91,7 +91,7 @@ export function ClientPageLinkCard({
       {freshUrl ? (
         <div className="mb-3 flex flex-col gap-3 rounded-xl border border-brand-200 bg-brand-tint/50 p-3" data-client-link-fresh="">
           <p className="text-sm font-medium text-sand-900">{t("clientPage.freshTitle", locale)}</p>
-          <CopyField value={freshUrl} copyLabel={t("clientPage.copy", locale)} copiedLabel={t("clientPage.copied", locale)} />
+          <CopyField label={t("partners.linkLabel", locale)} value={freshUrl} copyLabel={t("clientPage.copy", locale)} copiedLabel={t("clientPage.copied", locale)} />
           <div className="flex flex-wrap gap-2">
             {whatsapp ? (
               <a href={waHref(whatsapp, message) ?? "#"} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "secondary", size: "sm" })}>

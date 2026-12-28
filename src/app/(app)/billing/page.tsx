@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { errorMessage } from "@/lib/errors";
 import { t, type Lang } from "@/lib/i18n";
 import { rands } from "@/lib/money";
-import { enumLabel, shortDate, vatPercent } from "@/lib/format";
+import { enumLabel, shortDate, vatPercent, todayLocal } from "@/lib/format";
 
 import {
   ATTEMPT_COLUMNS,
@@ -390,7 +390,7 @@ export default async function BillingPage({
   // end-of-the-printed-month reading, same silences, so the screen and the email cannot
   // become two opinions. `view.test.ts` pins the arithmetic and it was compared against
   // the SQL itself over 182 (month, year) pairs.
-  const expiry = cardExpiryState(card, sub, new Date().toISOString().slice(0, 10));
+  const expiry = cardExpiryState(card, sub, todayLocal());
   const payable = payableInvoice(invoices);
   const offer = retryOffer(payable, attempts);
   // Only with a bill to pay, so the invoice number can be the reference, and never while a

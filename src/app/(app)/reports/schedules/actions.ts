@@ -17,6 +17,7 @@ import { isReportFormat, isReportKey } from "@/lib/report-export";
 import { CADENCES, type Cadence } from "@/lib/recurring";
 import { runOnce } from "@/lib/request-claim";
 import { errorCode } from "@/lib/action-errors";
+import { todayLocal } from "@/lib/format";
 
 /**
  * Emailed reports (FR-11.5), the write side.
@@ -95,7 +96,7 @@ export async function createReportSchedule(formData: FormData) {
           // Today by default: the first report then goes out on tonight's run (covering the
           // period that has just closed) instead of a month of silence while somebody wonders
           // whether they set it up correctly.
-          next_run_date: isoDate(s(formData, "next_run_date")) ?? new Date().toISOString().slice(0, 10),
+          next_run_date: isoDate(s(formData, "next_run_date")) ?? todayLocal(),
           ends_on: isoDate(s(formData, "ends_on")),
           include_inactive: formData.get("include_inactive") === "on",
           site: s(formData, "site"),

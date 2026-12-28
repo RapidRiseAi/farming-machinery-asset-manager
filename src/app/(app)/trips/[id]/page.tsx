@@ -30,7 +30,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { SignaturePad } from "@/components/trips/signature-pad";
 import { RouteLine } from "@/components/trips/route-line";
 import { buttonVariants } from "@/components/ui/button";
-import { ArrowUpRightIcon, CloseIcon, PinIcon } from "@/components/ui/icons";
+import { CloseIcon, PinIcon, NavigateIcon } from "@/components/ui/icons";
 import { RowFacts, RowHead } from "@/components/ui/row-head";
 import {
   addTripExpense,
@@ -206,9 +206,9 @@ export default async function TripPage({
         {/* Start and finish are dialogs (6 Dec 2026). They sat on the card as a box and a
             button, so one tap, even one that landed there while the page was still arriving,
             ended a trip with no closing reading and its loads still waiting. */}
-        <div className="mt-4 grid grid-cols-1 gap-2 empty:hidden sm:grid-cols-2">
+        <div className="mt-4 flex flex-wrap gap-2 empty:hidden max-sm:[&>a]:flex-1">
         {canWork && tripsOn && trip.status === "planned" ? (
-          <div>
+          <div className="max-sm:basis-full">
             <DialogForm trigger={t("trips.start", locale)} triggerVariant="primary" triggerFullWidth title={t("trips.start", locale)} description={label} closeLabel={close} size="md">
               <form action={startTrip}>
                 <input type="hidden" name="id" value={trip.id} />
@@ -225,7 +225,7 @@ export default async function TripPage({
           </div>
         ) : null}
         {canWork && trip.status === "underway" ? (
-          <div>
+          <div className="max-sm:basis-full">
             <DialogForm trigger={t("trips.finish", locale)} triggerVariant="primary" triggerFullWidth title={t("trips.finish", locale)} description={label} closeLabel={close} size="md">
               <form action={finishTrip}>
                 <input type="hidden" name="id" value={trip.id} />
@@ -247,13 +247,13 @@ export default async function TripPage({
           </div>
         ) : null}
         {directions && canWork ? (
-          <a href={directions} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "secondary", fullWidth: true })}>
-            <PinIcon aria-hidden /> {t("driveHub.directions", locale)} <ArrowUpRightIcon aria-hidden />
+          <a href={directions} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "secondary" })}>
+            <NavigateIcon aria-hidden className="text-base" /> {t("driveHub.directions", locale)}
           </a>
         ) : null}
         {mapOn && open ? (
-          <Link href={`/map/trips/${trip.id}`} className={buttonVariants({ variant: "secondary", fullWidth: true })}>
-            {t("driveHub.seeRoute", locale)}
+          <Link href={`/map/trips/${trip.id}`} className={buttonVariants({ variant: "secondary" })}>
+            <PinIcon aria-hidden className="text-base" /> {t("driveHub.seeRouteShort", locale)}
           </Link>
         ) : null}
         </div>

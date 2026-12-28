@@ -124,7 +124,7 @@ export default async function IdeasPage({
                 <RowHead badges={<Badge tone={ideaStatusTone(i.status)}>{t(`ideas.status.${i.status}`, locale)}</Badge>}>
                   <p className="break-words font-semibold text-ink">{i.title}</p>
                   <p className="mt-0.5 text-xs text-ink-muted">
-                    {t(`ideas.kindShort.${i.kind}`, locale)} · {t("ideas.sentOn", locale).replace("{date}", shortDate(i.created_at.slice(0, 10), locale))}
+                    {t(`ideas.kindShort.${i.kind}`, locale)} · {t("ideas.sentOn", locale).replace("{date}", shortDate(i.created_at, locale))}
                   </p>
                 </RowHead>
                 {i.body ? <p className="mt-2 whitespace-pre-line text-sm text-ink">{i.body}</p> : null}

@@ -15,7 +15,6 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
-import { Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui/table";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   acceptWhatsappCharges,
@@ -27,6 +26,9 @@ import {
   setMemberAiLimit,
 } from "./actions";
 import { EditIcon } from "@/components/ui/icons";
+import { RowList } from "@/components/ui/link-row";
+import { Fact, FactList } from "@/components/ui/facts";
+import { Disclosure } from "@/components/ui/disclosure";
 
 export const dynamic = "force-dynamic";
 
@@ -146,23 +148,10 @@ export default async function AiSettingsPage({ searchParams }: { searchParams: P
         >
           <div className={paused ? "h-full bg-dangerSolid" : share >= 0.8 ? "h-full bg-gold-500" : "h-full bg-brand-600"} style={{ width: `${Math.round(share * 100)}%` }} />
         </div>
-        <p className="mt-3 text-xs leading-5 text-ink-muted">
-          {Number(usage.held_cents) > 0
-            ? t("aiUsage.heldNote", locale).replace("{held}", cents(usage.held_cents))
-            : t("aiUsage.exVatNote", locale)}
+        <p className="mt-3 text-sm text-ink-muted">
+          {t("aiUsage.resetNote", locale).replace("{date}", shortDate(usage.resets_at, locale))}
+          {!usage.has_paid ? ` ${t("aiUsage.trialNote", locale)}` : ""}
         </p>
-        {!usage.has_paid ? <p className="mt-1 text-xs leading-5 text-ink-muted">{t("aiUsage.trialNote", locale)}</p> : null}
-        <p className="mt-1 text-xs leading-5 text-ink-muted">
-          {t("aiUsage.resetNote", locale).replace("{date}", shortDate(usage.resets_at.slice(0, 10), locale))}
-        </p>
-        {usage.sites > 1 ? (
-          <p className="mt-1 text-xs leading-5 text-ink-muted">{t("aiUsage.sitesNote", locale).replace("{n}", String(usage.sites))}</p>
-        ) : null}
-        {usage.budget?.source === "migrated" ? (
-          <p className="mt-1 text-xs leading-5 text-ink-muted">
-            {t("aiUsage.migratedNote", locale).replace("{date}", shortDate(usage.budget.chosen_at.slice(0, 10), locale))}
-          </p>
-        ) : null}
         <div className="mt-4">
           <DialogForm
             trigger={t(usage.budget ? "aiUsage.changeLimit" : "aiUsage.chooseLimit", locale)}
@@ -184,6 +173,20 @@ export default async function AiSettingsPage({ searchParams }: { searchParams: P
             </form>
           </DialogForm>
         </div>
+        <Disclosure variant="inline" summary={t("aiUsage.aboutFigures", locale)} className="mt-4">
+          <ul className="flex flex-col gap-2 text-sm text-ink-muted">
+            <li>
+              {Number(usage.held_cents) > 0
+                ? t("aiUsage.heldNote", locale).replace("{held}", cents(usage.held_cents))
+                : t("aiUsage.exVatNote", locale)}
+            </li>
+            <li>{t("aiUsage.monthNote", locale)}</li>
+            {usage.sites > 1 ? <li>{t("aiUsage.sitesNote", locale).replace("{n}", String(usage.sites))}</li> : null}
+            {usage.budget?.source === "migrated" ? (
+              <li>{t("aiUsage.migratedNote", locale).replace("{date}", shortDate(usage.budget.chosen_at, locale))}</li>
+            ) : null}
+          </ul>
+        </Disclosure>
       </Card>
 
       <Card>
@@ -192,7 +195,7 @@ export default async function AiSettingsPage({ searchParams }: { searchParams: P
           {!usage.whatsapp.billing_on
             ? t("aiUsage.whatsappNotBilled", locale)
             : usage.whatsapp.accepted_at
-              ? t("aiUsage.whatsappAccepted", locale).replace("{date}", shortDate(usage.whatsapp.accepted_at.slice(0, 10), locale))
+              ? t("aiUsage.whatsappAccepted", locale).replace("{date}", shortDate(usage.whatsapp.accepted_at, locale))
               : t("aiUsage.whatsappNeedsAcceptance", locale)}
         </p>
         {usage.whatsapp.messages > 0 ? (
@@ -236,75 +239,64 @@ export default async function AiSettingsPage({ searchParams }: { searchParams: P
         {usage.people.length === 0 ? (
           <p className="mt-2 text-sm text-sand-600">{t("aiUsage.nobodyYet", locale)}</p>
         ) : (
-          <Table stacked className="mt-3">
-            <Thead>
-              <Tr>
-                <Th>{t("aiUsage.person", locale)}</Th>
-                <Th>{t("aiUsage.voiceMinutes", locale)}</Th>
-                <Th>{t("aiUsage.aiRequests", locale)}</Th>
-                <Th>{t("aiUsage.cost", locale)}</Th>
-                <Th>{t("aiUsage.personalLimit", locale)}</Th>
-                <Th><span className="sr-only">{t("common.actions", locale)}</span></Th>
-              </Tr>
-            </Thead>
-            <Tbody>
-              {usage.people.map((person) => (
-                <Tr key={person.user_id}>
-                  <Td label={t("aiUsage.person", locale)}>{person.name}</Td>
-                  <Td label={t("aiUsage.voiceMinutes", locale)}>{minutes(person.voice_seconds)}</Td>
-                  <Td label={t("aiUsage.aiRequests", locale)}>{num(Number(person.ai_requests), 0)}</Td>
-                  <Td label={t("aiUsage.cost", locale)}>{cents(person.billed_cents)}</Td>
-                  <Td label={t("aiUsage.personalLimit", locale)}>
-                    {person.limit_cents === null ? t("aiUsage.noPersonalLimit", locale) : cents(person.limit_cents)}
-                  </Td>
-                  <Td corner className="text-right">
-                    <DialogForm
-                      trigger={<EditIcon aria-hidden />}
-                      triggerLabel={t("aiUsage.setPersonalLimitFor", locale).replace("{name}", person.name)}
-                      title={t("aiUsage.personalLimitTitle", locale).replace("{name}", person.name)}
-                      description={t("aiUsage.personalLimitHelp", locale)}
-                      closeLabel={t("ui.close", locale)}
-                      triggerVariant="icon"
-                    >
-                      <form action={setMemberAiLimit}>
-                        <input type="hidden" name="farm_id" value={farmId} />
-                        <input type="hidden" name="user_id" value={person.user_id} />
-                        <DialogFields>
-                          <Field label={t("aiUsage.limitField", locale)} htmlFor={`limit-${person.user_id}`}>
-                            <Input
-                              id={`limit-${person.user_id}`}
-                              name="limit"
-                              inputMode="decimal"
-                              defaultValue={person.limit_cents === null ? "" : String(Math.round(person.limit_cents / 100))}
-                            />
-                          </Field>
-                        </DialogFields>
-                        <DialogActions cancelLabel={t("common.cancel", locale)}>
-                          <SubmitButton>{t("common.save", locale)}</SubmitButton>
-                        </DialogActions>
-                      </form>
-                    </DialogForm>
-                  </Td>
-                </Tr>
-              ))}
-            </Tbody>
-          </Table>
+          <RowList bleed className="mt-3">
+            {usage.people.map((person) => (
+              <li key={person.user_id} className="flex items-center gap-3 px-4 py-2.5 sm:px-5">
+                <div className="min-w-0 flex-1">
+                  <p className="break-words font-semibold text-ink">{person.name}</p>
+                  <p className="mt-0.5 text-sm text-ink-muted">
+                    {t("aiUsage.personUse", locale)
+                      .replace("{requests}", num(Number(person.ai_requests), 0))
+                      .replace("{minutes}", minutes(person.voice_seconds))}
+                  </p>
+                </div>
+                <div className="shrink-0 text-right tabular-nums">
+                  <p className="font-semibold text-ink">{cents(person.billed_cents)}</p>
+                  {person.limit_cents !== null ? (
+                    <p className="mt-0.5 text-xs leading-5 text-ink-muted">{t("aiUsage.personLimitOf", locale).replace("{limit}", cents(person.limit_cents))}</p>
+                  ) : null}
+                </div>
+                <div className="-mr-2.5 shrink-0">
+                <DialogForm
+                  trigger={<EditIcon aria-hidden />}
+                  triggerLabel={t("aiUsage.setPersonalLimitFor", locale).replace("{name}", person.name)}
+                  title={t("aiUsage.personalLimitTitle", locale).replace("{name}", person.name)}
+                  description={t("aiUsage.personalLimitHelp", locale)}
+                  closeLabel={t("ui.close", locale)}
+                  triggerVariant="icon"
+                >
+                  <form action={setMemberAiLimit}>
+                    <input type="hidden" name="farm_id" value={farmId} />
+                    <input type="hidden" name="user_id" value={person.user_id} />
+                    <DialogFields>
+                      <Field label={t("aiUsage.limitField", locale)} htmlFor={`limit-${person.user_id}`}>
+                        <Input
+                          id={`limit-${person.user_id}`}
+                          name="limit"
+                          inputMode="decimal"
+                          defaultValue={person.limit_cents === null ? "" : String(Math.round(person.limit_cents / 100))}
+                        />
+                      </Field>
+                    </DialogFields>
+                    <DialogActions cancelLabel={t("common.cancel", locale)}>
+                      <SubmitButton>{t("common.save", locale)}</SubmitButton>
+                    </DialogActions>
+                  </form>
+                </DialogForm>
+                </div>
+              </li>
+            ))}
+          </RowList>
         )}
       </Card>
 
       <Card>
         <CardTitle>{t("aiUsage.switchesTitle", locale)}</CardTitle>
         <p className="mt-1 text-sm leading-6 text-sand-600">{t("aiUsage.switchesHelp", locale)}</p>
-        <dl className="mt-3 divide-y divide-edge-soft">
-          <div className="flex flex-wrap items-center justify-between gap-2 py-2">
-            <dt className="text-sm text-sand-800">{t("aiUsage.aiHelp", locale)}</dt>
-            <dd><Badge tone={settings.ai_enabled ? "ok" : "neutral"}>{t(settings.ai_enabled ? "aiUsage.on" : "aiUsage.off", locale)}</Badge></dd>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 py-2">
-            <dt className="text-sm text-sand-800">{t("aiUsage.voice", locale)}</dt>
-            <dd><Badge tone={settings.voice_enabled ? "ok" : "neutral"}>{t(settings.voice_enabled ? "aiUsage.on" : "aiUsage.off", locale)}</Badge></dd>
-          </div>
-        </dl>
+        <FactList className="mt-3">
+          <Fact label={t("aiUsage.aiHelp", locale)} value={<Badge tone={settings.ai_enabled ? "ok" : "neutral"}>{t(settings.ai_enabled ? "aiUsage.on" : "aiUsage.off", locale)}</Badge>} />
+          <Fact label={t("aiUsage.voice", locale)} value={<Badge tone={settings.voice_enabled ? "ok" : "neutral"}>{t(settings.voice_enabled ? "aiUsage.on" : "aiUsage.off", locale)}</Badge>} />
+        </FactList>
         <div className="mt-3">
           <DialogForm
             trigger={t("aiUsage.changeSwitches", locale)}

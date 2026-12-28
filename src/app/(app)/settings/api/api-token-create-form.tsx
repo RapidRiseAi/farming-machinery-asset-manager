@@ -46,6 +46,7 @@ export function ApiTokenCreateForm({ locale, minExpiry }: { locale: Lang; minExp
           <p className="mt-1 text-sm text-gold-800">{t("apiTokens.copyNowHint", locale)}</p>
           <div className="mt-3 min-w-0">
             <CopyField
+              label={t("partners.codeLabel", locale)}
               value={state.token}
               copyLabel={t("apiTokens.copy", locale)}
               copiedLabel={t("apiTokens.copied", locale)}

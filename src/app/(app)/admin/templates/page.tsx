@@ -20,6 +20,7 @@ import { PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { num } from "@/lib/format";
+import { RowHead } from "@/components/ui/row-head";
 
 type Line = { task: string; interval_hours: number | null; interval_months: number | null };
 type Template = { id: string; name: string; machine_type: string | null; lines: Line[] };
@@ -109,28 +110,12 @@ export default async function TemplatesPage({
           {templates.map((tpl) => (
             <li key={tpl.id}>
               <Card>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="min-w-0 break-words font-semibold text-sand-900">{tpl.name}</h2>
-                      <Badge tone="neutral">{tpl.machine_type ? TYPE_LABELS[tpl.machine_type] ?? tpl.machine_type : "Any type"}</Badge>
-                    </div>
-                    {(tpl.lines ?? []).length === 0 ? (
-                      <p className="mt-1 text-sm text-sand-500">No tasks yet.</p>
-                    ) : (
-                      <ul className="mt-2 flex flex-col gap-1 text-sm">
-                        {(tpl.lines ?? []).map((l, i) => (
-                          <li key={i} className="flex flex-wrap justify-between gap-x-3">
-                            <span className="min-w-0 break-words text-sand-900">{l.task}</span>
-                            <span className="tnum text-sand-500">{intervalText(l)}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
                 {/* Edit and delete, behind one button, like every other row in the
                     product. It was a `<details>` holding a three-field form plus the
                     delete, so each template shipped its editor to keep it hidden. */}
+                <RowHead
+                  badges={<Badge tone="neutral">{tpl.machine_type ? TYPE_LABELS[tpl.machine_type] ?? tpl.machine_type : "Any type"}</Badge>}
+                  menu={
                   <ActionMenu
                     title={tpl.name}
                     label={`Actions for ${tpl.name}`}
@@ -180,7 +165,22 @@ export default async function TemplatesPage({
                       <input type="hidden" name="id" value={tpl.id} />
                     </ConfirmDialog>
                   </ActionMenu>
-                </div>
+                  }
+                >
+                  <h2 className="break-words font-semibold text-ink">{tpl.name}</h2>
+                </RowHead>
+                    {(tpl.lines ?? []).length === 0 ? (
+                      <p className="mt-1 text-sm text-sand-500">No tasks yet.</p>
+                    ) : (
+                      <ul className="mt-2 flex flex-col gap-1 text-sm">
+                        {(tpl.lines ?? []).map((l, i) => (
+                          <li key={i} className="flex flex-wrap justify-between gap-x-3">
+                            <span className="min-w-0 break-words text-sand-900">{l.task}</span>
+                            <span className="tnum text-sand-500">{intervalText(l)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
               </Card>
             </li>
           ))}

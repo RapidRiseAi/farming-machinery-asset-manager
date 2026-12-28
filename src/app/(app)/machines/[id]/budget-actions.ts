@@ -9,6 +9,7 @@ import { parseRandsToCents } from "@/lib/money";
 import { COST_TYPES } from "@/lib/cost";
 import { BUDGET_PERIODS, computePeriodBounds, type BudgetPeriodType } from "@/lib/budgets";
 import { errorCode } from "@/lib/action-errors";
+import { todayLocal } from "@/lib/format";
 
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -27,7 +28,7 @@ function category(fd: FormData): string | null {
 /** The anchor date that selects the period; defaults to today when blank/invalid. */
 function anchor(fd: FormData): string {
   const v = String(fd.get("anchor") ?? "").trim();
-  return YMD.test(v) ? v : new Date().toISOString().slice(0, 10);
+  return YMD.test(v) ? v : todayLocal();
 }
 
 /**

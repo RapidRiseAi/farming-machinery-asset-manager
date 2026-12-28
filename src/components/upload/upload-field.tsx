@@ -9,6 +9,7 @@ import { cn } from "@/components/ui/cn";
 import { InfoTip } from "@/components/ui/info-tip";
 import type { UploadTarget, UploadOutcome } from "@/lib/upload/client";
 import { useDirectUpload, type DirectUploadState } from "./use-direct-upload";
+import { Checkbox } from "@/components/ui/checkbox";
 
 export type UploadAccept = "photo" | "document" | "voice";
 
@@ -139,18 +140,14 @@ export function UploadField({
       {accept !== "voice" ? (
         // The why behind an info icon (5 Dec 2026): two lines of small print under every
         // upload. Outside the label, so opening the tip never ticks the box.
-        <div className="flex items-center gap-2">
-          <input
+        <div className="flex items-center gap-1">
+          <Checkbox
             id={keepId}
-            type="checkbox"
             checked={keepOriginal}
             disabled={upload.busy}
             onChange={(event) => setKeepOriginal(event.target.checked)}
-            className="h-4 w-4 rounded border-sand-300"
+            label={t("upload.keepOriginal", locale)}
           />
-          <label htmlFor={keepId} className="text-sm text-ink-muted">
-            {t("upload.keepOriginal", locale)}
-          </label>
           <InfoTip>{t("upload.keepOriginalHint", locale)}</InfoTip>
         </div>
       ) : null}

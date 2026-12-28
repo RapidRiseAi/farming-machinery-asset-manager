@@ -4,14 +4,14 @@ import { createClient } from "@/lib/supabase/server";
 import { must } from "@/lib/supabase/must";
 import { t } from "@/lib/i18n";
 import { meterReading } from "@/lib/format";
-import { isChecklistFieldType, type ChecklistFieldType, ownCopiesReplaceStarters, usableBy } from "@/lib/checklists";
+import { isChecklistFieldType, type ChecklistFieldType, type FailRule, ownCopiesReplaceStarters, usableBy } from "@/lib/checklists";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { withTab } from "@/components/ui/tabs-url";
 import { ChecklistForm, type FormTemplate } from "@/components/checklists/checklist-form";
 import { isUuid } from "@/lib/ids";
 
 type Machine = { id: string; farm_id: string; name: string; type: string; meter_type: string; current_reading: number | null };
-type FieldRow = { id: string; sort_order: number; field_type: string; label: string; required: boolean; help_text: string | null; config: Record<string, unknown> | null };
+type FieldRow = { id: string; sort_order: number; field_type: string; label: string; required: boolean; help_text: string | null; config: Record<string, unknown> | null } & FailRule;
 type TplRow = { id: string; farm_id: string | null; workshop_id: string | null; accepted_at: string | null; name: string; description: string | null; machine_type: string | null; checklist_template_fields: FieldRow[] | null };
 
 export default async function NewMachineChecklistPage({
@@ -42,7 +42,7 @@ export default async function NewMachineChecklistPage({
   // A failed read would offer no checklists to fill, as if the farm had none.
   const data = must(await supabase
     .from("checklist_templates")
-    .select("id, farm_id, workshop_id, accepted_at, name, description, machine_type, checklist_template_fields!checklist_template_fields_template_fk(id, sort_order, field_type, label, required, help_text, config)")
+    .select("id, farm_id, workshop_id, accepted_at, name, description, machine_type, checklist_template_fields!checklist_template_fields_template_fk(id, sort_order, field_type, label, required, help_text, config, fail_when, fail_threshold)")
     .is("deleted_at", null)
     .is("checklist_template_fields.deleted_at", null)
     .or(`machine_type.eq.${machine.type},machine_type.is.null`)
@@ -70,6 +70,8 @@ export default async function NewMachineChecklistPage({
         required: f.required,
         help_text: f.help_text,
         config: f.config,
+        fail_when: f.fail_when,
+        fail_threshold: f.fail_threshold,
       })),
   }));
 

@@ -663,7 +663,6 @@ export default async function AppLayout({
   );
 
   const accountLabel = t("nav.account", locale);
-  const accountPrefsLabel = t("nav.accountAndPrefs", locale);
   const alertsWord = t("nav.notifications", locale);
   const bellLabel =
     alertsUnread > 0 ? t("nav.alertsUnread", locale).replace("{count}", String(alertsUnread)) : alertsWord;
@@ -716,7 +715,7 @@ export default async function AppLayout({
       {settingsHref === "/account" ? null : (
         <Link href="/account" className={menuItemClass()}>
           <UserIcon className="text-xl text-sand-500" aria-hidden />
-          {accountPrefsLabel}
+          {accountLabel}
         </Link>
       )}
       <Link href={settingsHref} className={menuItemClass()}>
@@ -783,7 +782,7 @@ export default async function AppLayout({
       <div className="divide-y divide-edge-soft overflow-hidden rounded-2xl border border-edge-soft bg-surface shadow-xs">
       <Link href="/account" className={`focus-ring ${sheetRow} hover:bg-surface-sunken focus-visible:ring-inset`}>
         {sheetIconBox(<SettingsIcon className={sheetIcon} />)}
-        <span className={sheetLabel}>{accountPrefsLabel}</span>
+        <span className={sheetLabel}>{accountLabel}</span>
       </Link>
       <div className={sheetRow}>
         {sheetIconBox(<GlobeIcon className={sheetIcon} />)}

@@ -11,6 +11,7 @@ import { commitUpload, verifiedIntentFor } from "@/lib/upload/server";
 import { sameSupplierUpload, supplierFileHash, validSupplierTotal, type SupplierDocumentReceipt } from "@/lib/supplier-document-upload";
 import { captureError } from "@/lib/observability";
 import { classifyFailure, type DbFailure } from "@/lib/action-errors";
+import { todayLocal } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -103,7 +104,7 @@ export async function POST(request: Request) {
     id: capture, farm_id: farmId, workshop_id: workshopId, machine_id: machineId,
     work_request_id: requestId, kind, source: "uploaded", created_by: profile.id,
     total_cents: totalIncl, subject: String(form.get("subject") ?? "").trim() || null,
-    issue_date: String(form.get("issue_date") ?? "") || new Date().toISOString().slice(0, 10),
+    issue_date: String(form.get("issue_date") ?? "") || todayLocal(),
     due_date: String(form.get("due_date") ?? "") || null, upload_path: path, number: supplierNumber,
   };
   const receiptColumns = "id,farm_id,workshop_id,machine_id,work_request_id,kind,source,created_by,total_cents,subject,issue_date,due_date,upload_path,status,number";

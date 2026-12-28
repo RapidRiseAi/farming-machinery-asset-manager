@@ -15,6 +15,7 @@ import { Flash } from "@/components/ui/flash";
 import { EmptyState } from "@/components/ui/empty-state";
 import { RequestIdInput } from "@/components/ui/request-id-input";
 import { saveStockCount } from "../stock-actions";
+import { keepWords } from "@/components/ui/keep-words";
 
 type Row = { id: string; part_catalogue_id: string; unit: string; on_hand: number; bin: string | null };
 type Part = { id: string; part_no: string; description: string | null };
@@ -41,7 +42,14 @@ export default async function StockCountPage({ searchParams }: { searchParams: P
   const partById = new Map(((must(parts, "parts:count:parts") ?? []) as Part[]).map((p) => [p.id, p]));
   const sorted = rows
     .map((r) => ({ ...r, part: partById.get(r.part_catalogue_id) }))
-    .sort((a, b) => (a.bin ?? "~").localeCompare(b.bin ?? "~") || (a.part?.part_no ?? "").localeCompare(b.part?.part_no ?? ""));
+    .sort((a, b) => (a.bin ?? "~").localeCompare(b.bin ?? "~") || (a.part?.description ?? a.part?.part_no ?? "").localeCompare(b.part?.description ?? b.part?.part_no ?? ""));
+  const shelves: [string | null, typeof sorted][] = [];
+  for (const r of sorted) {
+    const bin = r.bin?.trim() || null;
+    const last = shelves.at(-1);
+    if (last && last[0] === bin) last[1].push(r);
+    else shelves.push([bin, [r]]);
+  }
 
   return (
     <PageContainer size="narrow">
@@ -56,29 +64,37 @@ export default async function StockCountPage({ searchParams }: { searchParams: P
       ) : (
         <form action={saveStockCount} className="flex flex-col gap-4" data-stock-count="">
           <RequestIdInput action="stock:count" />
-          <Card>
-            <ul className="flex flex-col divide-y divide-sand-100">
-              {sorted.map((r) => (
-                <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_7rem] items-center gap-3 py-3 first:pt-0 last:pb-0">
-                  <input type="hidden" name="stock_item_id" value={r.id} />
-                  <div className="min-w-0">
-                    <p className="break-words font-semibold text-ink">
-                      <span className="font-mono">{r.part?.part_no ?? "-"}</span>
-                      {r.part?.description ? <span className="font-normal text-ink-muted"> · {r.part.description}</span> : null}
-                    </p>
-                    <p className="text-xs text-ink-muted">
-                      {r.bin ? `${t("stock.bin", locale)}: ${r.bin} · ` : ""}
-                      {t("stock.countBooks", locale).replace("{qty}", qtyLabel(Number(r.on_hand), r.unit))}
-                    </p>
-                  </div>
-                  <Field label={t("stock.countCounted", locale)} htmlFor={`count-${r.id}`} className="[&_label]:text-xs">
-                    <Input id={`count-${r.id}`} name={`count__${r.id}`} inputMode="decimal" className="text-right tabular-nums" />
-                  </Field>
-                </li>
-              ))}
-            </ul>
+          <Card className="flex flex-col gap-6">
+            {shelves.map(([bin, items], i) => (
+              <section key={bin ?? ""}>
+                <div className="flex items-end justify-between gap-3 border-b border-edge-soft pb-2">
+                  {/* The shelf you are standing at. With no places written down there is one list and no such line. */}
+                  <h2 className="min-w-0 break-words text-sm font-bold text-ink">
+                    {bin ?? t(shelves.length > 1 ? "stock.countNoBin" : "stock.countPart", locale)}
+                  </h2>
+                  {i === 0 ? <span aria-hidden className="w-28 shrink-0 text-right text-xs text-ink-muted">{t("stock.countCounted", locale)}</span> : null}
+                </div>
+                <ul className="flex flex-col divide-y divide-edge-soft">
+                  {items.map((r) => {
+                    const name = r.part?.description || r.part?.part_no || "-";
+                    return (
+                      <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_7rem] items-center gap-3 py-3 last:pb-0">
+                        <input type="hidden" name="stock_item_id" value={r.id} />
+                        <label htmlFor={`count-${r.id}`} className="min-w-0">
+                          <span className="block break-words font-semibold leading-snug text-ink">{keepWords(name)}</span>
+                          <span className="mt-0.5 block break-words text-xs text-ink-muted">
+                            {[r.part?.description ? r.part.part_no : null, t("stock.countBooks", locale).replace("{qty}", qtyLabel(Number(r.on_hand), r.unit))].filter(Boolean).join(" · ")}
+                          </span>
+                        </label>
+                        <Input id={`count-${r.id}`} name={`count__${r.id}`} inputMode="decimal" autoComplete="off" className="text-right tabular-nums" />
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))}
           </Card>
-          <Field label={t("stock.deliveryNote", locale)} htmlFor="count-note">
+          <Field label={t("stock.countNote", locale)} htmlFor="count-note">
             <Input id="count-note" name="note" placeholder={t("stock.countNotePlaceholder", locale)} />
           </Field>
           <div className="sticky bottom-20 z-10 lg:bottom-4">

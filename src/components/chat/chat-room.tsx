@@ -37,12 +37,12 @@ function VoiceNote({url,mine,locale}:{url:string;mine:boolean;locale:Lang}) {
   return <div className="flex w-[240px] max-w-full items-center gap-2.5 py-1.5">
     <button type="button" aria-label={playing?t("chat.voicePause",locale):t("chat.voicePlay",locale)}
       onClick={()=>{const a=audio.current;if(!a)return;if(a.paused)void a.play().catch(()=>undefined);else a.pause();}}
-      className={cn("focus-ring grid size-10 shrink-0 place-items-center rounded-full text-lg",mine?"bg-white text-brand-700":"bg-brand-600 text-white")}>
+      className={cn("focus-ring grid size-11 shrink-0 place-items-center rounded-full text-lg",mine?"bg-white text-brand-700":"bg-brand-600 text-white")}>
       {playing?<PauseIcon/>:<PlayIcon className="translate-x-px"/>}
     </button>
     <input type="range" min={0} max={dur||1} step={0.1} value={Math.min(pos,dur||1)} aria-label={t("chat.voice",locale)}
       onChange={e=>{const a=audio.current;if(!a)return;a.currentTime=Number(e.target.value);setPos(a.currentTime);}}
-      className={cn("m-0 h-5 min-w-0 flex-1 cursor-pointer self-center",mine?"accent-white":"accent-brand-600")}/>
+      className={cn("m-0 h-11 min-w-0 flex-1 cursor-pointer self-center",mine?"accent-white":"accent-brand-600")}/>
     <span className={cn("w-9 shrink-0 text-right text-xs tabular-nums",mine?"text-white/85":"text-ink-muted")}>{clock(playing||pos>0?pos:dur)}</span>
     <audio ref={audio} src={url} preload="metadata" className="hidden"
       onLoadedMetadata={e=>{const a=e.currentTarget;if(Number.isFinite(a.duration))known(a);else{probing.current=true;a.currentTime=1e7;}}}

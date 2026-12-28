@@ -35,6 +35,7 @@ import { DialogActions, DialogFields, DialogForm, DialogSection } from "@/compon
 
 import { addDriverCredential, removeDriverCredential, renewDriverCredential } from "./actions";
 import { OTHER_PERSON } from "./credential-person";
+import { RowHead } from "@/components/ui/row-head";
 
 export const dynamic = "force-dynamic";
 
@@ -284,19 +285,14 @@ export default async function DriverLicencesPage({
                 : t("credentials.noExpiry", locale);
               return (
                 <li key={row.id} className="p-4 sm:p-5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="break-words font-semibold text-ink">{person}</p>
-                      <p className="mt-0.5 text-sm text-sand-600">
-                        {docLabel}
-                        {row.code ? ` · ${row.code}` : ""}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1">
+                  <RowHead
+                    badges={
                       <Badge tone={look.tone}>{t(look.labelKey, locale)}</Badge>
-                      {/* Titled with the person AND the document, so the renewal can never
+                    }
+                    menu={
+                      /* Titled with the person AND the document, so the renewal can never
                           be for the wrong licence: that is what the old in-place form,
-                          reached through a ?renew= page reload, was guarding against. */}
+                          reached through a ?renew= page reload, was guarding against. */
                       <ActionMenu
                         title={`${person} · ${docLabel}`}
                         label={t("common.actions", locale)}
@@ -350,13 +346,17 @@ export default async function DriverLicencesPage({
                           <input type="hidden" name="id" value={row.id} />
                         </ConfirmDialog>
                       </ActionMenu>
-                    </div>
-                  </div>
+                    }
+                  >
+                    <p className="break-words font-semibold text-ink">{person}</p>
+                    <p className="mt-0.5 text-sm text-sand-600">
+                      {docLabel}
+                      {row.code ? ` · ${row.code}` : ""}
+                    </p>
+                    <p className="text-sm text-ink">{expiryText}</p>
+                    {row.notes ? <p className="mt-0.5 break-words text-sm text-ink-muted">{row.notes}</p> : null}
+                  </RowHead>
 
-                  <p className="mt-2 text-sm text-sand-700">{expiryText}</p>
-                  {row.notes ? (
-                    <p className="mt-1 break-words text-sm text-sand-600">{row.notes}</p>
-                  ) : null}
                 </li>
               );
             })}

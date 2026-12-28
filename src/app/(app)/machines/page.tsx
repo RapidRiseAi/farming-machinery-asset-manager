@@ -649,12 +649,13 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
   );
 
   const headerActions = canEdit ? (
-    <div className="flex items-center gap-2">
-      <Link href={view === "equipment" ? "/machines/new?profile=equipment" : "/machines/new"} className={buttonVariants({ variant: "primary" })}>
-        <PlusIcon className="text-lg" />
-        {t("machines.add", locale)}
-      </Link>
-      {/* Bulk tools are occasional, so they share one menu instead of a row of buttons. */}
+    <Link href={view === "equipment" ? "/machines/new?profile=equipment" : "/machines/new"} className={buttonVariants({ variant: "primary" })}>
+      <PlusIcon className="text-lg" />
+      {t("machines.add", locale)}
+    </Link>
+  ) : undefined;
+  // Bulk tools are occasional, so they share one menu instead of a row of buttons.
+  const headerMenu = canEdit ? (
       <ActionMenu
         title={t("machines.title", locale)}
         label={t("nav.more", locale)}
@@ -670,7 +671,6 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
           {t("imports.title", locale)}
         </Link>
       </ActionMenu>
-    </div>
   ) : undefined;
 
   const extra =
@@ -705,6 +705,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
         infoKey="machines"
         locale={locale}
         actions={headerActions}
+        menu={headerMenu}
       />
 
       <AssetViews

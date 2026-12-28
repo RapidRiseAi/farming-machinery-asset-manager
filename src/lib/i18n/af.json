@@ -87,7 +87,6 @@
     "billing": "Rekening",
     "adminBilling": "Intekeninge",
     "account": "Jou rekening",
-    "accountAndPrefs": "Jou rekening en voorkeure",
     "versionWeb": "FLEETWISE-weergawe {date} ({commit})",
     "versionAndroid": "Android-toep {version}",
     "alertsUnread": "Kennisgewings, {count} ongelees",
@@ -320,12 +319,6 @@
     "limitField": "Limiet in rand",
     "byPerson": "Per persoon",
     "nobodyYet": "Niemand het hierdie maand stem of AI gebruik nie.",
-    "person": "Persoon",
-    "voiceMinutes": "Stemminute",
-    "aiRequests": "AI-versoeke",
-    "cost": "Koste",
-    "personalLimit": "Eie limiet",
-    "noPersonalLimit": "Geen",
     "setPersonalLimitFor": "Stel 'n eie limiet vir {name}",
     "personalLimitTitle": "Eie limiet vir {name}",
     "personalLimitHelp": "Stop net hierdie persoon se stem en AI by die bedrag, binne die {{org}} se limiet. Laat dit leeg vir geen eie limiet nie.",
@@ -470,7 +463,7 @@
     "notChosen": "Nie gekies nie",
     "statusNotChosen": "Betaalde hulp af: geen limiet gekies nie",
     "migratedNote": "Dit is die limiet wat jy gehad het voordat dit een limiet vir die hele besigheid geword het; ons het dit op {date} as jou keuse behou. Verander dit enige tyd.",
-    "resetNote": "Die maand loop in Suid-Afrikaanse tyd en begin weer om middernag op die 1ste (volgende: {date}), dieselfde vir maandelikse en jaarlikse planne.",
+    "resetNote": "Begin weer om middernag op {date}.",
     "sitesNote": "Een limiet vir al {n} persele van hierdie besigheid.",
     "whatsappTitle": "Betaalde WhatsApp",
     "whatsappNotBilled": "WhatsApp-boodskappe word tans nie gehef nie.",
@@ -481,7 +474,11 @@
     "whatsappAcceptBody": "Boodskappe waarvoor Meta hef, word teen Meta se heffing plus 30% gefaktureer, in rand teen die dag se koers. Gratis boodskappe bly R0. AI-werk op 'n boodskap word een keer gefaktureer, as AI. Alles tel by jou maandelikse limiet van {limit}; by die limiet stop betaalde boodskappe en kennisgewings bly in die toep.",
     "whatsappAcceptField": "Ek aanvaar hierdie heffings en my maandelikse limiet.",
     "whatsappWithdraw": "Trek aanvaarding terug",
-    "whatsappMessages": "WhatsApp hierdie maand: {n} boodskappe, {amount}"
+    "whatsappMessages": "WhatsApp hierdie maand: {n} boodskappe, {amount}",
+    "aboutFigures": "Oor hierdie syfers",
+    "monthNote": "Die maand loop in Suid-Afrikaanse tyd, dieselfde vir maandelikse en jaarlikse planne.",
+    "personUse": "{requests} AI-versoeke · {minutes} stemminute",
+    "personLimitOf": "Limiet {limit}"
   },
   "auth": {
     "signIn": "Teken in",
@@ -602,9 +599,8 @@
     "emptyHint": "Verstel die filters, of voeg jou eerste {{asset}} by.",
     "import": "Voer CSV in",
     "importTitle": "Voer {{assets}} vanaf CSV in",
-    "importIntro": "Laai 'n CSV op om baie {{assets}} op een slag by te voeg. Laai die sjabloon af, vul dit in, en laai dit hier op om voor te skou en in te voer.",
-    "downloadTemplate": "Laai sjabloon-CSV af",
-    "chooseFile": "Kies CSV-lêer",
+    "downloadTemplate": "Laai die sjabloon af",
+    "chooseFile": "Kies jou lêer",
     "previewTitle": "Voorskou",
     "rowsValid": "{n} geldig",
     "rowsInvalid": "{n} met foute",
@@ -681,7 +677,6 @@
     "allCostCentres": "Alle kostesentrums",
     "allDepartments": "Alle afdelings",
     "primaryPhoto": "Hooffoto",
-    "choosePhoto": "Kies foto",
     "removePhoto": "Verwyder foto",
     "headerCount": "{n} in jou vloot",
     "headerNeedService": "{n} het diens nodig",
@@ -756,7 +751,11 @@
     "inUse": "In gebruik",
     "inUseBy": "In gebruik: {name}",
     "available": "Beskikbaar",
-    "inUseSince": "Uit sedert {when}"
+    "inUseSince": "Uit sedert {when}",
+    "importStep1": "Vul die sjabloon in",
+    "importStep1Hint": "Een reël vir elke {{asset}}. Dit maak in Excel oop. Het jy klaar jou eie lys? Slaan dit oor.",
+    "importStep2": "Laai jou lys op",
+    "importStep2Hint": "'n CSV-lêer. Jy sien elke reël voordat enigiets gestoor word."
   },
   "machineType": {
     "tractor": "Trekker",
@@ -1953,7 +1952,8 @@
     "details": "Besonderhede",
     "seeFault": "Sien die probleem",
     "addPhoto": "Voeg 'n foto by",
-    "addPhotoHint": "Neem 'n foto of kies een van die foon. Dit word by hierdie probleem gevoeg vir almal wat dit kan sien."
+    "addPhotoHint": "Neem 'n foto of kies een van die foon. Dit word by hierdie probleem gevoeg vir almal wat dit kan sien.",
+    "openChecklist": "Die kontrolelys"
   },
   "jobcards": {
     "title": "Werkkaarte",
@@ -3209,7 +3209,10 @@
     "lastReading": "Laaste lesing: {reading}",
     "doneBack": "Klaar",
     "fillSearch": "Soek in jou {{assets}}",
-    "fillNoMatch": "Niks met daardie naam nie."
+    "fillNoMatch": "Niks met daardie naam nie.",
+    "whatIsWrong": "Wat is verkeerd?",
+    "whatIsWrongHint": "Dit word as ’n probleem aangemeld wanneer jy stoor.",
+    "problemsTitle": "Probleme wat dit aangemeld het"
   },
   "attachmentKind": {
     "photo": "Foto",
@@ -4875,7 +4878,10 @@
     "countSaved": "Telling gestoor: {n} onderdele verander.",
     "tileReceiveHint": "Voorraad wat ingekom het",
     "tileTakeOutHint": "Na 'n masjien of werk",
-    "tileCountHint": "Wat op die rak is"
+    "tileCountHint": "Wat op die rak is",
+    "countNote": "Nota",
+    "countNoBin": "Geen plek neergeskryf nie",
+    "countPart": "Onderdeel"
   },
   "money": {
     "title": "Geld",
@@ -5222,13 +5228,11 @@
     "fromOrder": "Van bestelling",
     "fromOrderNoRef": "(geen verwysing)",
     "inactive": "Nie in gebruik nie",
-    "invoicesSuffix": "fakture",
     "lead": "Die besighede waar jy koop, en wat jy elkeen nog skuld.",
     "listTitle": "Jou verskaffers",
     "name": "Besigheidsnaam",
     "navLabel": "Verskaffers",
     "newName": "Nuwe verskaffer se naam",
-    "noTerms": "Geen termyn of rekeningnommer op rekord nie.",
     "notes": "Notas",
     "nothingOwed": "Niks verskuldig nie",
     "phone": "Telefoon",
@@ -5242,13 +5246,15 @@
     "statUnfiledHint": "Slegs onder 'n getikte naam geliasseer",
     "terms": "Betaaltermyn (dae)",
     "termsHint": "Los leeg as jy by afhaal betaal.",
-    "termsShort": "Termyn",
     "title": "Verskaffers",
     "unfiledNote": "Sommige fakture is nog net onder 'n getikte naam geliasseer. Voeg daardie besigheid hierbo by, dan koppel hulle daaraan. Niks word vir jou geskep nie, want dan sou 'n tikfout 'n verskaffer word.",
     "vatNumber": "Hul BTW-nommer",
     "vatNumberHint": "Nodig vir 'n eis van meer as R5 000.",
     "vatShort": "BTW",
-    "openAccount": "Open hul rekening"
+    "payWithin": "Betaal binne {n} dae",
+    "payOnCollection": "Betaal by afhaal",
+    "invoicesOne": "1 faktuur",
+    "invoicesMany": "{n} fakture"
   },
   "recexp": {
     "aYear": "Oor 'n jaar",
@@ -5756,7 +5762,6 @@
     "addEmailAction": "Voeg adres by",
     "addEmailHint": "Vir 'n rekenmeester of 'n bank. Enigiemand sonder 'n FLEETWISE-aanmelding.",
     "choosePerson": "Kies 'n persoon",
-    "farmPerson": "In die span",
     "outsideAddress": "Buite-adres",
     "noAddress": "Geen e-posadres op hul profiel nie",
     "noRecipients": "Nog niemand nie. Dit sal nie stuur voordat iemand bygevoeg is nie.",
@@ -5831,7 +5836,8 @@
     },
     "newAction": "Nuwe skedule",
     "editAction": "Verander instellings",
-    "noEnd": "Gaan aan tot dit onderbreek word"
+    "noEnd": "Gaan aan tot dit onderbreek word",
+    "removeWho": "Hou op stuur aan {name}"
   },
   "reportEmail": {
     "greeting": "Hier is die verslag wat jy gevra het ons moet stuur.",
@@ -6936,7 +6942,7 @@
     "payToReopen": "Betaal wat verskuldig is en maak dit weer oop"
   },
   "account": {
-    "title": "Jou rekening en voorkeure",
+    "title": "Jou rekening",
     "lead": "Wie jy is, hoe die app lyk en met jou praat, en hoe waarskuwings jou bereik.",
     "nameTitle": "Jou naam",
     "nameLabel": "Naam",
@@ -8373,7 +8379,7 @@
   "sites": {
     "title": "Jou {{orgs}}",
     "lead": "Elke {{org}} waarop jy werk, langs mekaar: {{assets}}, probleme en hierdie maand se lopende koste.",
-    "oneFarm": "Jy behoort aan een {{org}}, so daar is nog niks om saam te voeg nie. Hierdie oorsig wys elke {{org}} waarop jy werk sodra jy aan meer as een behoort.",
+    "oneFarm": "Jy behoort aan een {{org}}. Sodra jy aan meer as een werk, word almal hier gelys met hul totale.",
     "machines": "{{Assets}}",
     "outOfService": "Buite diens",
     "openFaults": "Oop probleme",
@@ -8386,7 +8392,8 @@
     "farm": "{{Org}}",
     "open": "Maak oop",
     "notIncluded": "Nie in die gesamentlike oorsig nie: hierdie {{org}} se plan sluit dit nie in nie (Volledig en hoër).",
-    "note": "Elke {{org}} se syfers is wat jy {{on}} daardie {{org}} kan sien. Lopende koste is brandstof, onderdele, arbeid, werkswinkelfakture en ander koste sedert die eerste van die maand, sonder BTW."
+    "note": "Elke {{org}} se syfers is wat jy {{on}} daardie {{org}} kan sien. Lopende koste is brandstof, onderdele, arbeid, werkswinkelfakture en ander koste sedert die eerste van die maand, sonder BTW.",
+    "oneTitle": "Nog niks om saam te voeg nie"
   },
   "dash": {
     "w": {
@@ -9004,7 +9011,9 @@
     "hubVehicles": "{{Assets}}",
     "openVehicle": "Maak oop",
     "openProblem": "Maak die probleem oop",
-    "allTrips": "Alle {{trips}}"
+    "allTrips": "Alle {{trips}}",
+    "twoFingers": "Gebruik twee vingers om die kaart te skuif",
+    "ctrlScroll": "Hou Ctrl in en rol om die kaart te zoem"
   },
   "road": {
     "myLocation": "Waar is ek",
@@ -9214,13 +9223,6 @@
     "statFills": "Vullings",
     "statSpent": "Bestee",
     "statCheck": "Om na te gaan",
-    "date": "Datum",
-    "vehicle": "{{Asset}}",
-    "litres": "Liter",
-    "amount": "Bedrag",
-    "where": "Waar",
-    "check": "Kontrole",
-    "fine": "Lyk reg",
     "markChecked": "Merk as nagegaan",
     "flag": {
       "unknown_vehicle": "Onbekende {{asset}}",
@@ -9232,7 +9234,10 @@
       "file": "Daardie lêer kon nie gelees word nie. Gebruik 'n CSV-lêer kleiner as 2 MB.",
       "columns": "Daardie lêer het kolomme vir die datum, liter en bedrag nodig.",
       "empty": "Geen vullings kon uit daardie lêer gelees word nie."
-    }
+    },
+    "others": "Niks verkeerd met hierdie nie",
+    "showAll": "Wys al {n}",
+    "checked": "Nagegaan"
   },
   "adminArrangements": {
     "failed": "Dit kon nie gestoor word nie. Probeer asseblief weer.",
@@ -11402,7 +11407,8 @@
     "whatFor": "Begin 'n rit wanneer jy vertrek: FLEETWISE hou by waar jy was en hoe ver vir die logboek, en die kantoor sien jou op die kaart. {{Trips}} wat die kantoor vir jou beplan, verskyn hier, gereed om te begin.",
     "startDrive": "Begin 'n rit",
     "tripsAppearHere": "Geen {{trip}} is nou vir jou beplan nie.",
-    "history": "Jou ritte tot dusver"
+    "history": "Jou ritte tot dusver",
+    "seeRouteShort": "Op die kaart"
   },
   "part": {
     "back": "Onderdele",

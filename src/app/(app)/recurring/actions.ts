@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { captureError } from "@/lib/observability";
 import { requireRole, currentWorkshop, checkWorkshopEntitlement } from "@/lib/auth";
 import { parseRandsToCents, exVatCents } from "@/lib/money";
-import { percentToBps } from "@/lib/format";
+import { percentToBps, todayLocal } from "@/lib/format";
 import { CADENCES, type Cadence } from "@/lib/recurring";
 import { runOnce } from "@/lib/request-claim";
 import { errorCode } from "@/lib/action-errors";
@@ -100,7 +100,7 @@ export async function createSchedule(formData: FormData) {
           subject: s(formData, "subject"),
           notes: s(formData, "notes"),
           cadence: cadence(formData),
-          next_issue_date: s(formData, "next_issue_date") ?? new Date().toISOString().slice(0, 10),
+          next_issue_date: s(formData, "next_issue_date") ?? todayLocal(),
           ends_on: s(formData, "ends_on"),
           vat_rate_bps: rateBps,
           auto_send: formData.get("auto_send") != null,
@@ -227,7 +227,7 @@ export async function updateSchedule(formData: FormData) {
       subject: s(formData, "subject"),
       notes: s(formData, "notes"),
       cadence: cadence(formData),
-      next_issue_date: s(formData, "next_issue_date") ?? new Date().toISOString().slice(0, 10),
+      next_issue_date: s(formData, "next_issue_date") ?? todayLocal(),
       ends_on: s(formData, "ends_on"),
       auto_send: formData.get("auto_send") != null,
       // The client vehicle each invoice names, when the dialog offers it (a schedule for a

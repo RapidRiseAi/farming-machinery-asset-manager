@@ -7,7 +7,7 @@ import { t, type Lang } from "@/lib/i18n";
 import { preparePhoto } from "@/lib/upload/compress";
 import { stableRequestId, uploadFile } from "@/lib/upload/client";
 import { errorMessage } from "@/lib/errors";
-import { ratingMax, isChecklistValueEmpty, type ChecklistFieldType } from "@/lib/checklists";
+import { answerFails, ratingMax, isChecklistValueEmpty, type ChecklistFieldType, type FailRule } from "@/lib/checklists";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -15,7 +15,7 @@ import { cn } from "@/components/ui/cn";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field } from "@/components/ui/field";
 import { Flash } from "@/components/ui/flash";
-import { CameraIcon, CheckIcon, PlusIcon } from "@/components/ui/icons";
+import { CameraIcon, CheckIcon, ComposeIcon, WarningIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { Photo } from "@/components/ui/photo";
 import { Select } from "@/components/ui/select";
@@ -38,7 +38,7 @@ export type FormTemplateField = {
   required: boolean;
   help_text: string | null;
   config: Record<string, unknown> | null;
-};
+} & FailRule;
 
 export type FormTemplate = {
   id: string;
@@ -47,11 +47,18 @@ export type FormTemplate = {
   fields: FormTemplateField[];
 };
 
-/** Yes or No, and a score: one row of equal keys, the chosen one tinted with a tick, 48px under a thumb. */
-const keyClass = (on: boolean) =>
+/**
+ * Yes or No, and a score: one row of equal keys, 48px under a thumb. The chosen one is green with a tick, or red with a
+ * warning when that answer means something is wrong.
+ */
+const keyClass = (on: boolean, wrong: boolean) =>
   cn(
     "focus-ring inline-flex min-h-[48px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl border px-2 text-base font-semibold transition-colors",
-    on ? "border-brand-600 bg-brand-tint text-brand-ink" : "border-sand-300 bg-surface text-ink hover:bg-surface-hover",
+    !on
+      ? "border-sand-300 bg-surface text-ink hover:bg-surface-hover"
+      : wrong
+        ? "border-callout-danger-ink bg-callout-danger-bg text-callout-danger-ink"
+        : "border-brand-600 bg-brand-tint text-brand-ink",
   );
 
 /**
@@ -62,6 +69,10 @@ const keyClass = (on: boolean) =>
  * ticked, so a question nobody looked at was saved as a No and could report a problem that was never there. Both answers
  * are now keys of their own, every yes or no question wants one before a checklist is finished, and a question that was
  * missed is marked and brought into view.
+ *
+ * An answer that means something is wrong asks for the words at once: they become the problem's own ("Oil level: down to
+ * the last mark"). The note was behind a button under every question, so problems arrived with only the question in them.
+ * For every other question a note is a small pen beside the answer.
  *
  * Photos go straight to Storage as they are taken; see onPhoto.
  */
@@ -99,6 +110,8 @@ export function ChecklistForm({
   const instanceId = useRef(crypto.randomUUID());
   const [fieldNotes, setFieldNotes] = useState<Record<string, string>>({});
   const [openNotes, setOpenNotes] = useState<Record<string, boolean>>({});
+  /** The figure being typed: judged when it is finished, or "1" of "120" would already be too low. */
+  const [typing, setTyping] = useState<string | null>(null);
   const [meterReading, setMeterReading] = useState<string>("");
   const [overallNotes, setOverallNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -360,12 +373,14 @@ export function ChecklistForm({
             if (field.field_type === "section_break") {
               return (
                 <h2 key={field.id} className="pb-3 pt-6 text-base font-bold tracking-tight text-ink first:pt-0">
-                  <span className="section-mark">{field.label}</span>
+                  <span className="section-mark block">{field.label}</span>
                 </h2>
               );
             }
-            const noteOpen = openNotes[field.id] || (fieldNotes[field.id] ?? "").trim() !== "";
+            const wrong = typing !== field.id && answerFails(field, valueText(field));
+            const noteOpen = wrong || openNotes[field.id] || (fieldNotes[field.id] ?? "").trim() !== "";
             const labelId = `q-${field.id}-label`;
+            const noteId = `q-${field.id}-note`;
             const isMissing = missing.has(field.id);
             const photo = photos[field.id];
             return (
@@ -384,117 +399,141 @@ export function ChecklistForm({
                   {field.help_text ? <p className="mt-0.5 text-sm text-ink-muted">{field.help_text}</p> : null}
                 </div>
 
-                {field.field_type === "checkbox" ? (
-                  <div className="flex gap-2">
-                    {(["true", "false"] as const).map((value) => {
-                      const on = answers[field.id] === value;
-                      return (
-                        <button key={value} type="button" aria-pressed={on} className={keyClass(on)} onClick={() => answer(field.id, value)}>
-                          {on ? <CheckIcon /> : null}
-                          {t(value === "true" ? "common.yes" : "common.no", locale)}
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : null}
-
-                {field.field_type === "text" ? (
-                  <Textarea
-                    aria-labelledby={labelId}
-                    rows={2}
-                    value={answers[field.id] ?? ""}
-                    onChange={(e) => answer(field.id, e.target.value)}
-                    invalid={isMissing}
-                    spellCheck
-                    autoCapitalize="sentences"
-                  />
-                ) : null}
-
-                {field.field_type === "number" ? (
-                  <Input
-                    aria-labelledby={labelId}
-                    type="number"
-                    inputMode="decimal"
-                    value={answers[field.id] ?? ""}
-                    onChange={(e) => answer(field.id, e.target.value)}
-                    invalid={isMissing}
-                  />
-                ) : null}
-
-                {field.field_type === "rating" ? (
-                  <div className={ratingMax(field.config) > 6 ? "grid grid-cols-5 gap-2" : "flex gap-2"}>
-                    {Array.from({ length: ratingMax(field.config) }, (_, n) => n + 1).map((n) => {
-                      const on = Number(answers[field.id]) === n;
-                      return (
-                        <button key={n} type="button" aria-pressed={on} className={keyClass(on)} onClick={() => answer(field.id, String(n))}>
-                          {n}
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : null}
-
-                {field.field_type === "photo" ? (
-                  <>
-                    {photo ? (
-                      <div className="flex items-center gap-3">
-                        {/* A local object URL, but it still needs a reserved box: without one the form jumps as the
-                            preview appears. */}
-                        <Photo src={photo.preview} alt={field.label} size="thumb" priority className="h-20 w-20 rounded-xl ring-1 ring-sand-200" />
-                        <div className="flex min-w-0 flex-col items-start gap-1.5">
-                          <p role="status" className="text-sm text-ink-muted">
-                            {photo.code
-                              ? errorMessage(photo.code, locale)
-                              : photo.intentId
-                                ? t("upload.done", locale)
-                                : t("upload.sending", locale).replace("{percent}", String(photo.percent))}
-                          </p>
-                          <Button variant="ghost" size="sm" onClick={() => setPhotos((cur) => { const n = { ...cur }; delete n[field.id]; return n; })}>
-                            {t("checklists.removePhoto", locale)}
-                          </Button>
-                        </div>
+                <div className="flex items-end gap-1.5">
+                  <div className="flex min-w-0 flex-1 flex-col gap-2.5">
+                    {field.field_type === "checkbox" ? (
+                      <div className="flex gap-2">
+                        {(["true", "false"] as const).map((value) => {
+                          const on = answers[field.id] === value;
+                          return (
+                            <button key={value} type="button" aria-pressed={on} className={keyClass(on, wrong)} onClick={() => answer(field.id, value)}>
+                              {on ? (wrong ? <WarningIcon aria-hidden /> : <CheckIcon aria-hidden />) : null}
+                              {t(value === "true" ? "common.yes" : "common.no", locale)}
+                            </button>
+                          );
+                        })}
                       </div>
                     ) : null}
-                    {/* The camera, or a photo already on the phone (7 Dec 2026): with `capture` alone the only way in
-                        was the camera. */}
-                    <div className="grid grid-cols-2 gap-2 sm:flex">
-                      {([
-                        ["camera", photo ? "checklists.retakePhoto" : "checklists.takePhoto"],
-                        ["file", "upload.choosePhoto"],
-                      ] as const).map(([from, label]) => (
-                        <label key={from} className={buttonVariants({ variant: "secondary", className: "cursor-pointer focus-within:ring-2 focus-within:ring-brand-600" })}>
-                          {from === "camera" ? <CameraIcon className="text-lg" /> : null}
-                          {t(label, locale)}
-                          <input
-                            type="file"
-                            accept="image/*"
-                            capture={from === "camera" ? "environment" : undefined}
-                            className="sr-only"
-                            onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void onPhoto(field.id, f); }}
-                          />
-                        </label>
-                      ))}
-                    </div>
-                  </>
-                ) : null}
+
+                    {field.field_type === "text" ? (
+                      <Textarea
+                        aria-labelledby={labelId}
+                        rows={2}
+                        value={answers[field.id] ?? ""}
+                        onChange={(e) => answer(field.id, e.target.value)}
+                        invalid={isMissing}
+                        spellCheck
+                        autoCapitalize="sentences"
+                      />
+                    ) : null}
+
+                    {field.field_type === "number" ? (
+                      <Input
+                        aria-labelledby={labelId}
+                        type="number"
+                        inputMode="decimal"
+                        value={answers[field.id] ?? ""}
+                        onChange={(e) => answer(field.id, e.target.value)}
+                        onFocus={() => setTyping(field.id)}
+                        onBlur={() => setTyping(null)}
+                        invalid={isMissing}
+                      />
+                    ) : null}
+
+                    {field.field_type === "rating" ? (
+                      <div className={ratingMax(field.config) > 6 ? "grid grid-cols-5 gap-2" : "flex gap-2"}>
+                        {Array.from({ length: ratingMax(field.config) }, (_, n) => n + 1).map((n) => {
+                          const on = Number(answers[field.id]) === n;
+                          return (
+                            <button key={n} type="button" aria-pressed={on} className={keyClass(on, wrong)} onClick={() => answer(field.id, String(n))}>
+                              {n}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : null}
+
+                    {field.field_type === "photo" ? (
+                      <>
+                        {photo ? (
+                          <div className="flex items-center gap-3">
+                            {/* A local object URL, but it still needs a reserved box: without one the form jumps as the
+                                preview appears. */}
+                            <Photo src={photo.preview} alt={field.label} size="thumb" priority className="h-20 w-20 rounded-xl ring-1 ring-sand-200" />
+                            <div className="flex min-w-0 flex-col items-start gap-1.5">
+                              <p role="status" className="text-sm text-ink-muted">
+                                {photo.code
+                                  ? errorMessage(photo.code, locale)
+                                  : photo.intentId
+                                    ? t("upload.done", locale)
+                                    : t("upload.sending", locale).replace("{percent}", String(photo.percent))}
+                              </p>
+                              <Button variant="ghost" size="sm" onClick={() => setPhotos((cur) => { const n = { ...cur }; delete n[field.id]; return n; })}>
+                                {t("checklists.removePhoto", locale)}
+                              </Button>
+                            </div>
+                          </div>
+                        ) : null}
+                        {/* The camera, or a photo already on the phone (7 Dec 2026): with `capture` alone the only way in
+                            was the camera. */}
+                        <div className="grid grid-cols-2 gap-2 sm:flex">
+                          {([
+                            ["camera", photo ? "checklists.retakePhoto" : "checklists.takePhoto"],
+                            ["file", "upload.choosePhoto"],
+                          ] as const).map(([from, label]) => (
+                            <label key={from} className={buttonVariants({ variant: "secondary", className: "cursor-pointer focus-within:ring-2 focus-within:ring-brand-600" })}>
+                              {from === "camera" ? <CameraIcon className="text-lg" /> : null}
+                              {t(label, locale)}
+                              <input
+                                type="file"
+                                accept="image/*"
+                                capture={from === "camera" ? "environment" : undefined}
+                                className="sr-only"
+                                onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void onPhoto(field.id, f); }}
+                              />
+                            </label>
+                          ))}
+                        </div>
+                      </>
+                    ) : null}
+                  </div>
+                  {field.field_type === "text" ? null : (
+                    <Button
+                      variant="icon"
+                      className={cn("mb-0.5", noteOpen && "text-brand-ink")}
+                      aria-label={`${t("checklists.addNote", locale)}: ${field.label}`}
+                      title={t("checklists.addNote", locale)}
+                      aria-expanded={noteOpen}
+                      onClick={() => {
+                        setOpenNotes((cur) => ({ ...cur, [field.id]: true }));
+                        document.getElementById(noteId)?.focus();
+                      }}
+                    >
+                      <ComposeIcon />
+                    </Button>
+                  )}
+                </div>
 
                 {isMissing ? <p className="text-sm font-medium text-callout-danger-ink">{t("checklists.answerThis", locale)}</p> : null}
 
                 {noteOpen ? (
-                  <Textarea
-                    aria-label={`${t("checklists.notePlaceholder", locale)}: ${field.label}`}
-                    rows={2}
-                    placeholder={t("checklists.notePlaceholder", locale)}
-                    value={fieldNotes[field.id] ?? ""}
-                    onChange={(e) => setFieldNotes((cur) => ({ ...cur, [field.id]: e.target.value }))}
-                    spellCheck
-                    autoCapitalize="sentences"
-                  />
-                ) : (
-                  <Button variant="ghost" size="sm" className="self-start" leftIcon={<PlusIcon />} onClick={() => setOpenNotes((cur) => ({ ...cur, [field.id]: true }))}>
-                    {t("checklists.addNote", locale)}
-                  </Button>
-                )}
+                  <Field
+                    label={t(wrong ? "checklists.whatIsWrong" : "checklists.notePlaceholder", locale)}
+                    hint={wrong ? t("checklists.whatIsWrongHint", locale) : undefined}
+                    htmlFor={noteId}
+                  >
+                    {/* Opened by a tap on the pen, the keyboard comes with it; opened by the answer, it waits for a tap. */}
+                    <Textarea
+                      id={noteId}
+                      rows={2}
+                      autoFocus={openNotes[field.id]}
+                      value={fieldNotes[field.id] ?? ""}
+                      onChange={(e) => setFieldNotes((cur) => ({ ...cur, [field.id]: e.target.value }))}
+                      spellCheck
+                      autoCapitalize="sentences"
+                    />
+                  </Field>
+                ) : null}
               </div>
             );
           })}

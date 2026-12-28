@@ -158,7 +158,7 @@ export default async function SettingsPage({
           </DialogForm>
         }
       >
-        <CardTitle as="h3">{title}</CardTitle>
+        <CardTitle>{title}</CardTitle>
       </CardHeader>
       <FactList>{facts}</FactList>
     </Card>
@@ -182,7 +182,7 @@ export default async function SettingsPage({
           { key: "business", label: t("settings.tabBusiness", locale), content: (<div className="flex flex-col gap-6">
       <Card>
         <CardHeader>
-          <CardTitle as="h3">{t("settings.companyType", locale)}</CardTitle>
+          <CardTitle>{t("settings.companyType", locale)}</CardTitle>
         </CardHeader>
         <p className="mb-3 text-sm text-sand-600">{t("settings.companyTypeHint", locale)}</p>
         <form action={setCompanyType} className="flex flex-wrap items-end gap-3">
@@ -202,12 +202,12 @@ export default async function SettingsPage({
           company type they read as an afterthought, and were missed. */}
       <Card>
         <CardHeader>
-          <CardTitle as="h3">{t("settings.moreTitle", locale)}</CardTitle>
+          <CardTitle>{t("settings.moreTitle", locale)}</CardTitle>
         </CardHeader>
         <RowList bleed>
           {/* Personal settings (language, wording, alerts) belong to the person, not the
               company. They live in Your account and preferences, which every role can open. */}
-          <LinkRow href="/account" title={t("nav.accountAndPrefs", locale)} sub={t("settings.rowAccount", locale)} />
+          <LinkRow href="/account" title={t("nav.account", locale)} sub={t("settings.rowAccount", locale)} />
           {/* /settings/api names Settings in its back link; this is the way there from here,
               not only from the nav. */}
           {apiAllowed ? <LinkRow href="/settings/api" title={t("nav.apiTokens", locale)} sub={t("settings.apiLink", locale)} /> : null}
@@ -543,7 +543,7 @@ export default async function SettingsPage({
       {/* The complete export with files (20261120110000), for the owner and managers. */}
       {profile.farm_id ? (
         <Card id="export">
-          <CardHeader><CardTitle as="h3">{t("exportJob.title", locale)}</CardTitle></CardHeader>
+          <CardHeader><CardTitle>{t("exportJob.title", locale)}</CardTitle></CardHeader>
           <CompleteExport farmId={profile.farm_id} locale={locale} labels={downloadLabels(locale)} />
         </Card>
       ) : null}

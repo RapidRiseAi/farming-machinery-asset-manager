@@ -86,7 +86,7 @@ export default async function ReferPage() {
         <CardHeader>
           <CardTitle>{t("refer.yourLink", locale)}</CardTitle>
         </CardHeader>
-        <CopyField value={link} copyLabel={t("refer.copy", locale)} copiedLabel={t("refer.copied", locale)} />
+        <CopyField label={t("refer.yourLink", locale)} value={link} copyLabel={t("refer.copy", locale)} copiedLabel={t("refer.copied", locale)} />
         <div className="mt-3 flex flex-wrap gap-2">
           <a
             href={`https://wa.me/?text=${encodeURIComponent(shareText)}`}

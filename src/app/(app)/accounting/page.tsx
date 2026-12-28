@@ -26,6 +26,7 @@ import { PeriodChips } from "@/components/books/period-chips";
 import { DownloadIcon } from "@/components/ui/icons";
 import { DownloadLink } from "@/components/ui/download-link";
 import { downloadLabels } from "@/lib/interaction-labels";
+import { LinkRow, RowList } from "@/components/ui/link-row";
 
 export const dynamic = "force-dynamic";
 
@@ -194,7 +195,15 @@ export default async function AccountingPage({
 
           <Card>
             <CardHeader><CardTitle>{t("accounting.byAccountTitle", locale)}</CardTitle></CardHeader>
-              <Table stacked>
+            <RowList bleed className="lg:hidden">
+              {accounts.flatMap((a) => ([["accounting.colDebit", a.debit], ["accounting.colCredit", a.credit]] as const)
+                .filter(([, cents]) => cents)
+                .map(([side, cents]) => (
+                  <LinkRow key={`${a.key}:${side}`} title={accountName(a.key, locale)} sub={a.code} figure={rands(cents)} figureNote={t(side, locale)} />
+                )))}
+            </RowList>
+            <div className="max-lg:hidden">
+              <Table>
                 <Thead>
                   <Tr>
                     <Th>{t("accounting.colAccountCode", locale)}</Th>
@@ -206,14 +215,15 @@ export default async function AccountingPage({
                 <Tbody>
                   {accounts.map((a) => (
                     <Tr key={a.key}>
-                      <Td label={t("accounting.colAccountCode", locale)} className="tabular-nums text-sand-500">{a.code}</Td>
-                      <Td lead label={t("accounting.colAccount", locale)}>{accountName(a.key, locale)}</Td>
-                      <Td label={t("accounting.colDebit", locale)} className="text-right tabular-nums">{a.debit ? rands(a.debit) : "-"}</Td>
-                      <Td label={t("accounting.colCredit", locale)} className="text-right tabular-nums">{a.credit ? rands(a.credit) : "-"}</Td>
+                      <Td label={t("accounting.colAccountCode", locale)} className="tabular-nums text-ink-muted">{a.code}</Td>
+                      <Td label={t("accounting.colAccount", locale)}>{accountName(a.key, locale)}</Td>
+                      <Td label={t("accounting.colDebit", locale)} className="text-right tabular-nums">{a.debit ? rands(a.debit) : ""}</Td>
+                      <Td label={t("accounting.colCredit", locale)} className="text-right tabular-nums">{a.credit ? rands(a.credit) : ""}</Td>
                     </Tr>
                   ))}
                 </Tbody>
               </Table>
+            </div>
           </Card>
         </>
       )}

@@ -10,6 +10,7 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { PAGE_ROWS } from "@/lib/supabase/read-all";
 import { isUuid } from "@/lib/ids";
 import { EXPORT_TABLES } from "@/lib/farm-export/tables";
+import { localDay } from "@/lib/format";
 
 /**
  * Everything this farm has put into FLEETWISE, as one JSON file.
@@ -190,7 +191,7 @@ export async function GET(request: Request) {
     },
   });
 
-  const stamp = exportedAt.slice(0, 10);
+  const stamp = localDay(exportedAt);
   return new NextResponse(stream, {
     status: 200,
     headers: {

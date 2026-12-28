@@ -24,6 +24,7 @@ import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
 import type { BookValueRow } from "@/lib/depreciation";
 import { isIsoDate } from "@/lib/ids";
+import { EditIcon } from "@/components/ui/icons";
 
 export const dynamic = "force-dynamic";
 
@@ -122,9 +123,9 @@ export default async function AssetRegisterPage({
   */
   const policyDialog = (r: BookValueRow) => (
     <DialogForm
-      trigger={t("depreciation.change", locale)}
-      triggerVariant="ghost"
-      triggerSize="sm"
+      trigger={<EditIcon aria-hidden />}
+      triggerLabel={t("depreciation.policyFor", locale).replace("{machine}", machineName(r))}
+      triggerVariant="icon"
       title={t("depreciation.policyFor", locale).replace("{machine}", machineName(r))}
       closeLabel={t("ui.close", locale)}
       size="lg"
@@ -266,6 +267,7 @@ export default async function AssetRegisterPage({
                 <Th className="text-right">{t("depreciation.colCost", locale)}</Th>
                 <Th className="text-right">{t("depreciation.colWrittenOff", locale)}</Th>
                 <Th className="text-right">{t("depreciation.colBook", locale)}</Th>
+                {canSetPolicy ? <Th><span className="sr-only">{t("common.actions", locale)}</span></Th> : null}
               </Tr>
             </Thead>
             <Tbody>
@@ -289,12 +291,7 @@ export default async function AssetRegisterPage({
                         {r.purchase_date ? ` · ${shortDate(r.purchase_date, locale)}` : ""}
                       </span>
                     </Td>
-                    <Td label={t("depreciation.colPolicy", locale)} className="text-sm text-sand-700">
-                      <span className="flex flex-wrap items-center justify-end gap-x-2 lg:justify-start">
-                        <span>{policyText}</span>
-                        {canSetPolicy ? policyDialog(r) : null}
-                      </span>
-                    </Td>
+                    <Td label={t("depreciation.colPolicy", locale)} className="text-sm">{policyText}</Td>
                     <Td label={t("depreciation.colCost", locale)} className="text-right tabular-nums">
                       {r.purchase_price_cents != null ? rands(r.purchase_price_cents) : "-"}
                     </Td>
@@ -304,6 +301,7 @@ export default async function AssetRegisterPage({
                     <Td label={t("depreciation.colBook", locale)} className="text-right font-semibold tabular-nums">
                       {r.book_value_cents != null ? rands(r.book_value_cents) : "-"}
                     </Td>
+                    {canSetPolicy ? <Td corner className="text-right">{policyDialog(r)}</Td> : null}
                   </Tr>
                 );
               })}

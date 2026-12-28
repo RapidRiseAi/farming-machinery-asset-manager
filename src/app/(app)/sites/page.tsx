@@ -13,6 +13,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { DownloadLink } from "@/components/ui/download-link";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { downloadLabels } from "@/lib/interaction-labels";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PinIcon } from "@/components/ui/icons";
 
 /**
  * Your farms, side by side (Complete, `multi_site`). See src/lib/sites-overview.ts for
@@ -40,9 +42,7 @@ export default async function SitesPage() {
     return (
       <PageContainer>
         {header}
-        <Card>
-          <p className="text-sm text-sand-700">{t("sites.oneFarm", locale)}</p>
-        </Card>
+        <EmptyState icon={<PinIcon />} title={t("sites.oneTitle", locale)} hint={t("sites.oneFarm", locale)} />
       </PageContainer>
     );
   }

@@ -3,6 +3,7 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { payfastConfig, verifyItn } from "@/lib/payments/payfast";
 import { activeProvider } from "@/lib/payments";
 import { captureError } from "@/lib/observability";
+import { todayLocal } from "@/lib/format";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -86,7 +87,7 @@ export async function POST(request: Request) {
     farm_id: doc.farm_id,
     document_id: doc.id,
     amount_cents: result.amountCents,
-    paid_on: new Date().toISOString().slice(0, 10),
+    paid_on: todayLocal(),
     method: "card",
     reference: doc.number,
     provider: "payfast",

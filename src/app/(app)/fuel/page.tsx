@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { buttonVariants } from "@/components/ui/button";
 import { errorMessage } from "@/lib/errors";
 import { checkEntitlement, currentFarmId, effectiveFarmRole } from "@/lib/auth";
 import { profileRefuses } from "@/lib/entitlements";
@@ -48,6 +47,7 @@ import { FuelCost } from "@/components/fuel/fuel-cost";
 import { MoveDieselFields } from "@/components/fuel/move-diesel-fields";
 import { Tabs } from "@/components/ui/tabs";
 import { readTab } from "@/components/ui/tabs-url";
+import { LinkRow, ListHeading, RowList } from "@/components/ui/link-row";
 
 export const dynamic = "force-dynamic";
 
@@ -647,7 +647,7 @@ export default async function FuelPage({
                       {bal < -0.5 && delivered > 0 ? (
                         // Below zero by the book: something was not recorded, or recorded twice. The
                         // flag that says which waits on the review screen (20261218130000).
-                        <Link href="/conflicts#flags" className="focus-ring shrink-0 rounded-md">
+                        <Link href="/conflicts#flags" className="focus-ring -my-2.5 inline-flex min-h-11 shrink-0 items-center rounded-md">
                           <StatusBadge tone="danger" shape="triangle" label={t("fuel.belowZero", locale)} />
                         </Link>
                       ) : low ? (
@@ -683,12 +683,14 @@ export default async function FuelPage({
                       {dippedOn && dipFact ? (
                         <div className="col-span-2 sm:col-span-1">
                           <dt className="text-xs text-ink-muted">{t("fuel.dipOn", locale).replace("{date}", shortDate(dippedOn, locale))}</dt>
-                          <dd className="text-sm font-semibold tabular-nums text-ink">{dipFact.value}</dd>
-                          {dipFact.short ? (
-                            <StatusBadge tone="danger" shape="square" label={dipFact.variance} wrap className="mt-1" />
-                          ) : (
-                            <p className="text-xs text-ink-muted">{dipFact.variance}</p>
-                          )}
+                          <dd className="text-sm font-semibold tabular-nums text-ink">
+                            {dipFact.value}
+                            {dipFact.short ? (
+                              <StatusBadge tone="danger" shape="square" label={dipFact.variance} wrap className="mt-1 flex w-fit" />
+                            ) : (
+                              <span className="block text-xs font-normal text-ink-muted">{dipFact.variance}</span>
+                            )}
+                          </dd>
                         </div>
                       ) : null}
                     </dl>
@@ -717,30 +719,25 @@ export default async function FuelPage({
 
           {/* Flagged draws: only when there are any (a card saying "none" on every visit was clutter). */}
           {anomalies.length > 0 ? (
-            <Card className="border-l-4 border-l-status-overdue">
-              <CardHeader><CardTitle>{t("fuel.anomalies", locale)}</CardTitle></CardHeader>
-              <p className="-mt-2 mb-2 text-sm text-ink-muted">{t("fuel.anomalyHint", locale)}</p>
-              <ul className="flex flex-col divide-y divide-edge-soft text-sm">
+            <section className="flex flex-col gap-3">
+              <ListHeading count={anomalies.length}>{t("fuel.anomalies", locale)}</ListHeading>
+              <p className="-mt-1 text-sm text-ink-muted">{t("fuel.anomalyHint", locale)}</p>
+              <RowList>
                 {anomalies.map((i) => (
-                  <li key={i.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
-                    <span className="min-w-0">
-                      <Link href={`/machines/${i.machine_id}`} className="focus-ring rounded font-medium text-brand-ink hover:underline">{machineName.get(i.machine_id ?? "") ?? t("fines.unknownVehicle", locale)}</Link>
-                      <span className="ml-2 tabular-nums text-ink-muted">
-                        {i.meter_reading != null
-                          ? t("fuel.litresAt", locale)
-                              .replace("{litres}", litres(i.litres))
-                              .replace("{reading}", meterReading(i.meter_reading, machineMeter.get(i.machine_id ?? ""), locale))
-                          : litres(i.litres)}
-                      </span>
-                    </span>
-                    <span className="flex shrink-0 items-center gap-2">
-                      <span className="text-xs tabular-nums text-ink-muted">{shortDate(i.date, locale)}</span>
-                      <StatusBadge tone="danger" shape="triangle" label={t("fuel.flagged", locale)} />
-                    </span>
-                  </li>
+                  <LinkRow
+                    key={i.id}
+                    href={`/machines/${i.machine_id}`}
+                    title={machineName.get(i.machine_id ?? "") ?? t("fines.unknownVehicle", locale)}
+                    figure={litres(i.litres)}
+                    badges={<StatusBadge tone="danger" shape="triangle" label={t("fuel.flagged", locale)} />}
+                    meta={[
+                      shortDate(i.date, locale),
+                      i.meter_reading != null ? meterReading(i.meter_reading, machineMeter.get(i.machine_id ?? ""), locale) : null,
+                    ].filter(Boolean).join(" · ")}
+                  />
                 ))}
-              </ul>
-            </Card>
+              </RowList>
+            </section>
           ) : null}
 
                 </div>

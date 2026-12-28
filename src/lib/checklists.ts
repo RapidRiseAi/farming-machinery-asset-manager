@@ -55,6 +55,26 @@ export function formatChecklistValue(
   return valueText;
 }
 
+/** What a question's answer is checked against: the rule its checklist gave it ("report a problem when ..."). */
+export type FailRule = { fail_when: string | null; fail_threshold: number | null };
+
+/**
+ * Does this answer mean something is wrong? The same test `record_checklist_defects` makes in the database when the
+ * checklist is saved (20261211130000), so the form can ask what is wrong while the person is still standing there: their
+ * words become the problem's own. A question nobody has answered yet is not wrong yet; the form asks for an answer first.
+ */
+export function answerFails(rule: FailRule, value: string | null): boolean {
+  const said = value?.trim() ?? "";
+  if (!rule.fail_when || said === "") return false;
+  const yes = ["true", "t", "yes", "1", "on"].includes(said.toLowerCase());
+  if (rule.fail_when === "checked") return yes;
+  if (rule.fail_when === "unchecked") return !yes;
+  if (rule.fail_threshold == null || !/^-?[0-9]+(\.[0-9]+)?$/.test(said)) return false;
+  if (rule.fail_when === "below") return Number(said) < Number(rule.fail_threshold);
+  if (rule.fail_when === "above") return Number(said) > Number(rule.fail_threshold);
+  return false;
+}
+
 /** True when a required, non-layout field has no answer (used to gate submit). */
 export function isChecklistValueEmpty(
   fieldType: ChecklistFieldType,

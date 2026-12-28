@@ -39,6 +39,7 @@ import { StaffStatusBadge } from "@/components/support/support-parts";
 import { updateFarm, impersonateFarm } from "./actions";
 import { adminInviteUser, adminResendInvite, adminSetUserActive } from "./admin-actions";
 import { openTicketForClient } from "@/app/(app)/admin/support/actions";
+import { EmailText } from "@/components/ui/email-text";
 
 type Person = {
   id: string;
@@ -391,7 +392,7 @@ export default async function ClientPage({
                 <Tr key={p.id}>
                   <Td label={t("adminHome.personName", locale)}>
                     <span className="block font-medium text-ink">{p.name}</span>
-                    {p.email ? <span className="block break-all text-xs text-sand-600">{p.email}</span> : null}
+                    {p.email ? <span className="block text-xs text-ink-muted"><EmailText value={p.email} /></span> : null}
                   </Td>
                   <Td label={t("adminHome.role", locale)}>
                     {roleLabel(p.role, locale)}

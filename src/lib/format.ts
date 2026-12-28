@@ -121,6 +121,16 @@ export function todayLocal(now: Date = new Date()): string {
   return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
+/**
+ * The South African day an instant falls on, as "YYYY-MM-DD"; a plain date is given back as it is.
+ *
+ * NOT `at.slice(0, 10)`: that is the UTC day, which between midnight and 02:00 here is the day before. The AI page
+ * said the month starts again on "31 Dec", because midnight on 1 January is 22:00 UTC on the 31st (28 Dec 2026).
+ */
+export function localDay(at: string): string {
+  return at.length <= 10 ? at : todayLocal(new Date(at));
+}
+
 /** Same as `todayLocal`, under the name `lib/assistant/date.ts` already uses. */
 export const todayInSouthAfrica = todayLocal;
 

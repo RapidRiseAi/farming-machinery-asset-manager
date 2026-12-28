@@ -182,7 +182,7 @@ export async function TripRouteCard({
       </CardHeader>
 
       {lines.length > 0 ? (
-        <FleetMap markers={markers} lines={lines} size="card" />
+        <FleetMap markers={markers} lines={lines} size="card" twoFingers={t("map.twoFingers", locale)} ctrlScroll={t("map.ctrlScroll", locale)} />
       ) : (
         <p className="text-sm text-sand-500">{manager && open ? t("routes.nonePlanHint", locale) : t("routes.none", locale)}</p>
       )}

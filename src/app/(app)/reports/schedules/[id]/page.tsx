@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { errorMessage } from "@/lib/errors";
 import { notFound, redirect } from "next/navigation";
 import {
@@ -37,6 +38,7 @@ import {
   addReportRecipient, deleteReportSchedule, removeReportRecipient,
   sendReportScheduleNow, toggleReportSchedule, updateReportSchedule,
 } from "../actions";
+import { EmailText } from "@/components/ui/email-text";
 
 export const dynamic = "force-dynamic";
 
@@ -136,11 +138,12 @@ export default async function ReportSchedulePage({
   const p = nextPeriod(schedule);
   const live = isLive(schedule);
 
-  const recipientLabel = (r: RecipientRow): string => {
-    if (r.email) return r.email;
+  // Somebody on the team by name with their address under it; an address of its own as itself.
+  const recipient = (r: RecipientRow): { name: ReactNode; sub?: ReactNode; said: string } => {
+    if (r.email) return { name: <EmailText value={r.email} />, sub: t("reportSchedules.outsideAddress", locale), said: r.email };
     const u = one(r.users);
-    if (!u) return t("reportSchedules.unknownPerson", locale);
-    return u.email ? `${u.name} (${u.email})` : t("reportSchedules.noAddress", locale) + `, ${u.name}`;
+    if (!u) return { name: t("reportSchedules.unknownPerson", locale), said: t("reportSchedules.unknownPerson", locale) };
+    return { name: u.name, sub: u.email ? <EmailText value={u.email} /> : t("reportSchedules.noAddress", locale), said: u.name };
   };
 
   const runTone = (s: ReportScheduleRun["status"]) =>
@@ -379,24 +382,24 @@ export default async function ReportSchedulePage({
             {t("reportSchedules.noRecipients", locale)}
           </p>
         ) : (
-          <ul className="mb-4 flex flex-col gap-2">
-            {recipients.map((r) => (
-              <li key={r.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-sand-200 px-3 py-2">
-                <span className="min-w-0 break-words text-sm text-sand-900">{recipientLabel(r)}</span>
-                <Badge tone={r.email ? "info" : "neutral"}>
-                  {r.email ? t("reportSchedules.outsideAddress", locale) : t("reportSchedules.farmPerson", locale)}
-                </Badge>
-                <span className="ml-auto">
+          <ul className="mb-4 divide-y divide-edge-soft border-y border-edge-soft">
+            {recipients.map((r) => {
+              const who = recipient(r);
+              return (
+                <li key={r.id} className="flex items-center gap-3 py-2.5">
+                  <div className="min-w-0 flex-1">
+                    <p className="break-words font-semibold text-ink">{who.name}</p>
+                    {who.sub ? <p className="mt-0.5 text-sm text-ink-muted">{who.sub}</p> : null}
+                  </div>
                   <ConfirmDialog
                     action={removeReportRecipient}
-                    triggerLabel={t("common.remove", locale)}
-                    triggerIcon={<TrashIcon />}
-                    triggerVariant="ghost"
-                    triggerSize="sm"
+                    triggerLabel={<><TrashIcon aria-hidden /><span className="sr-only">{t("reportSchedules.removeWho", locale).replace("{name}", () => who.said)}</span></>}
+                    triggerVariant="icon"
+                    triggerClassName="-mr-2.5"
                     tone="danger"
                     title={t("reportSchedules.removeWhoTitle", locale)}
                     intro={t("reportSchedules.removeWhoBody", locale)}
-                    facts={[{ label: t("reportSchedules.toLabel", locale), value: recipientLabel(r) }]}
+                    facts={[{ label: t("reportSchedules.toLabel", locale), value: who.said }]}
                     confirmLabel={t("common.remove", locale)}
                     cancelLabel={t("common.cancel", locale)}
                     closeLabel={t("ui.close", locale)}
@@ -404,9 +407,9 @@ export default async function ReportSchedulePage({
                     <input type="hidden" name="id" value={schedule.id} />
                     <input type="hidden" name="recipient_id" value={r.id} />
                   </ConfirmDialog>
-                </span>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
         )}
 

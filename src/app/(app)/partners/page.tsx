@@ -50,6 +50,7 @@ import {
   approveLinkRequest,
   declineLinkRequest,
 } from "./actions";
+import { RowHead } from "@/components/ui/row-head";
 
 type WorkshopBrief = {
   id: string;
@@ -447,17 +448,11 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
         const alreadyYours = yourKeys.has(partnerMatchKey(p.name, p.phone));
         return (
           <li key={p.id} className={PARTNER_ROW}>
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="break-words font-semibold text-ink">{p.name}</p>
-                <p className="mt-0.5 text-sm text-ink-muted">
-                  {[t(`partnerKind.${p.kind}`, locale), p.area].filter(Boolean).join(" · ")}
-                </p>
-                {p.workshop_id ? <Badge tone="brand" className="mt-1.5">{t("partners.fleetwisePartner", locale)}</Badge> : null}
-              </div>
-              {/* The RR-curated global catalogue, editable by rr_admin only. Same
-                  treatment as a farm's own row, so both look like one product. */}
-              {isAdmin && canEditRow(p) ? (
+            {/* The RR-curated global catalogue, editable by rr_admin only. Same
+                treatment as a farm's own row, so both look like one product. */}
+            <RowHead
+              badges={p.workshop_id ? <Badge tone="brand">{t("partners.fleetwisePartner", locale)}</Badge> : undefined}
+              menu={isAdmin && canEditRow(p) ? (
                 <ActionMenu title={p.name} label={actionsLabel} closeLabel={closeLabel}>
                   <DialogForm
                     triggerLook="menuItem"
@@ -514,8 +509,13 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
                     <input type="hidden" name="id" value={p.id} />
                   </ConfirmDialog>
                 </ActionMenu>
-              ) : null}
-            </div>
+              ) : undefined}
+            >
+              <p className="break-words font-semibold text-ink">{p.name}</p>
+              <p className="mt-0.5 text-sm text-ink-muted">
+                {[t(`partnerKind.${p.kind}`, locale), p.area].filter(Boolean).join(" · ")}
+              </p>
+            </RowHead>
             <ContactButtons p={p} locale={locale} />
             {canManageDirectory && !isAdmin ? (
               alreadyYours ? (
@@ -572,11 +572,11 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
           <div className="flex flex-col gap-3">
             <div>
               <p className="mb-1 text-sm font-medium text-sand-800">{t("partners.linkLabel", locale)}</p>
-              <CopyField value={pendingLink.url} copyLabel={t("partners.copy", locale)} copiedLabel={t("partners.copied", locale)} />
+              <CopyField label={t("partners.linkLabel", locale)} value={pendingLink.url} copyLabel={t("partners.copy", locale)} copiedLabel={t("partners.copied", locale)} />
             </div>
             <div>
               <p className="mb-1 text-sm font-medium text-sand-800">{t("partners.codeLabel", locale)}</p>
-              <CopyField value={pendingLink.code} copyLabel={t("partners.copy", locale)} copiedLabel={t("partners.copied", locale)} />
+              <CopyField label={t("partners.codeLabel", locale)} value={pendingLink.code} copyLabel={t("partners.copy", locale)} copiedLabel={t("partners.copied", locale)} />
             </div>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -871,23 +871,28 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
         <Card>
           <CardHeader><CardTitle>{t("partners.connectedOthers", locale)}</CardTitle></CardHeader>
           <p className="mb-3 text-sm text-sand-600">{t("partners.connectedOthersHint", locale)}</p>
-          <ul className="flex flex-col divide-y divide-sand-100">
+          <ul className="flex flex-col divide-y divide-edge-soft">
             {unlistedAccess.map((a) => (
-              <li key={a.workshop_id} className="flex items-start justify-between gap-2 py-2.5 first:pt-0 last:pb-0">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="min-w-0 break-words font-semibold text-sand-900">{a.name}</span>
-                    <Badge tone="ok">{t("partners.connected", locale)}</Badge>
-                    {a.approved ? <Badge tone="brand">{t("partners.fleetwisePartner", locale)}</Badge> : null}
-                  </div>
-                  <PartnerAccessSummary access={a} locale={locale} className="mt-1 text-sm text-sand-600" />
-                  <PartnerAccessEnd access={a} locale={locale} className="text-sm text-sand-600" />
-                </div>
-                <ActionMenu title={a.name} label={actionsLabel} closeLabel={closeLabel}>
-                  <PartnerAccessDialog access={a} locale={locale} closeLabel={closeLabel} cancelLabel={cancelLabel} />
-                  <PartnerAccessDurationDialog access={a} locale={locale} closeLabel={closeLabel} cancelLabel={cancelLabel} />
-                  <PartnerDisconnect access={a} locale={locale} closeLabel={closeLabel} />
-                </ActionMenu>
+              <li key={a.workshop_id} className="py-3.5 first:pt-0 last:pb-0">
+                <RowHead
+                  badges={
+                    <>
+                      <Badge tone="ok">{t("partners.connected", locale)}</Badge>
+                      {a.approved ? <Badge tone="brand">{t("partners.fleetwisePartner", locale)}</Badge> : null}
+                    </>
+                  }
+                  menu={
+                    <ActionMenu title={a.name} label={actionsLabel} closeLabel={closeLabel}>
+                      <PartnerAccessDialog access={a} locale={locale} closeLabel={closeLabel} cancelLabel={cancelLabel} />
+                      <PartnerAccessDurationDialog access={a} locale={locale} closeLabel={closeLabel} cancelLabel={cancelLabel} />
+                      <PartnerDisconnect access={a} locale={locale} closeLabel={closeLabel} />
+                    </ActionMenu>
+                  }
+                >
+                  <p className="break-words font-semibold text-ink">{a.name}</p>
+                  <PartnerAccessSummary access={a} locale={locale} className="mt-0.5 text-sm text-ink-muted" />
+                  <PartnerAccessEnd access={a} locale={locale} className="text-sm text-ink-muted" />
+                </RowHead>
               </li>
             ))}
           </ul>

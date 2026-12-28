@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireRole, currentWorkshop, requireWorkshopEntitlement } from "@/lib/auth";
 import { isDuplicateName } from "@/lib/suppliers";
 import { errorCode } from "@/lib/action-errors";
+import { isUuid } from "@/lib/ids";
 
 /**
  * The supplier book (G18).
@@ -72,7 +73,7 @@ export async function createSupplier(formData: FormData) {
   // The duplicate is the failure people actually hit, and the database refusing it is the
   // feature working: one business, one record. It gets a sentence rather than a constraint
   // name, and the existing record is already on the screen they land back on.
-  if (error) redirect(`/suppliers?error=${isDuplicateName(error) ? "duplicate" : encodeURIComponent(error.message)}`);
+  if (error) redirect(`/suppliers?error=${isDuplicateName(error) ? "duplicate" : errorCode(error, "app/suppliers/actions:createSupplier")}`);
   revalidatePath("/suppliers");
   revalidatePath("/expenses");
   redirect("/suppliers?saved=1");
@@ -83,8 +84,8 @@ export async function updateSupplier(formData: FormData) {
   await requireWorkshopEntitlement("financials", "/suppliers");
   const id = String(formData.get("supplier_id") ?? "");
   const name = s(formData, "name");
-  if (!id) redirect("/suppliers?error=not-found");
-  if (!name) redirect("/suppliers?error=need-name");
+  if (!isUuid(id)) redirect("/suppliers?error=not-found");
+  if (!name) redirect(`/suppliers/${id}?error=need-name`);
 
   const supabase = await createClient();
   const { error } = await supabase
@@ -92,10 +93,10 @@ export async function updateSupplier(formData: FormData) {
     .update({ name, ...fields(formData), updated_at: new Date().toISOString() })
     .eq("id", id);
 
-  if (error) redirect(`/suppliers?error=${isDuplicateName(error) ? "duplicate" : encodeURIComponent(error.message)}`);
+  if (error) redirect(`/suppliers/${id}?error=${isDuplicateName(error) ? "duplicate" : errorCode(error, "app/suppliers/actions:updateSupplier")}`);
   revalidatePath("/suppliers");
   revalidatePath("/expenses");
-  redirect("/suppliers?saved=1");
+  redirect(`/suppliers/${id}?saved=1`);
 }
 
 /**
@@ -111,7 +112,7 @@ export async function setSupplierActive(formData: FormData) {
   await requireRole(["workshop"]);
   await requireWorkshopEntitlement("financials", "/suppliers");
   const id = String(formData.get("supplier_id") ?? "");
-  if (!id) redirect("/suppliers?error=not-found");
+  if (!isUuid(id)) redirect("/suppliers?error=not-found");
   const active = String(formData.get("active") ?? "") === "1";
 
   const supabase = await createClient();
@@ -120,10 +121,10 @@ export async function setSupplierActive(formData: FormData) {
     .update({ active, updated_at: new Date().toISOString() })
     .eq("id", id);
 
-  if (error) redirect(`/suppliers?error=${errorCode(error, "app/suppliers/actions:setSupplierActive")}`);
+  if (error) redirect(`/suppliers/${id}?error=${errorCode(error, "app/suppliers/actions:setSupplierActive")}`);
   revalidatePath("/suppliers");
   revalidatePath("/expenses");
-  redirect("/suppliers?saved=1");
+  redirect(`/suppliers/${id}?saved=1`);
 }
 
 /**

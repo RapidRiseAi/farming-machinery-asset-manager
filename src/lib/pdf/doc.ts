@@ -1,4 +1,5 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage, type RGB } from "pdf-lib";
+import { todayLocal } from "@/lib/format";
 
 // A4 in points.
 const PAGE_W = 595.28;
@@ -356,7 +357,7 @@ export class Pdf {
     const credit = this.brand.poweredBy ? " · powered by FLEETWISE" : "";
     const stamp = this.brand.footer
       ? `${this.brand.footer}${credit}`
-      : `${this.brand.name} · generated ${new Date().toISOString().slice(0, 10)}${credit}`;
+      : `${this.brand.name} · generated ${todayLocal()}${credit}`;
     pages.forEach((pg, i) => {
       pg.drawText(sanitize(stamp), { x: MARGIN, y: MARGIN - 16, size: 8, font: this.font, color: MUTED });
       const label = `${i + 1} / ${total}`;

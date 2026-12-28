@@ -8,7 +8,7 @@ import { RequestIdInput } from "@/components/ui/request-id-input";
 import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Textarea } from "@/components/ui/textarea";
-import { shortDate } from "@/lib/format";
+import { shortDate, todayLocal } from "@/lib/format";
 import { rands } from "@/lib/money";
 import { quantityLabel, WORK_ACTIVITIES } from "@/lib/service-orders";
 import { must } from "@/lib/supabase/must";
@@ -16,6 +16,9 @@ import { createClient } from "@/lib/supabase/server";
 import {
   cancelAgreement, closeOrder, endAgreement, invoiceOrder, logServiceWork, offerAgreement, offerOrder,
 } from "./service-actions";
+import { shiftDay } from "@/lib/days";
+import { RowHead } from "@/components/ui/row-head";
+import { Badge } from "@/components/ui/badge";
 
 type Agreement = {
   id: string; reference: string; status: string; billing_period: string; recurring_incl_cents: number | null;
@@ -63,8 +66,8 @@ export async function AdminServices({ farmId }: { farmId: string }) {
   const catalogue = (must(catalogueRead, "admin-services:catalogue") ?? []) as CatalogueRow[];
   const machines = (must(machinesRead, "admin-services:machines") ?? []) as { id: string; name: string }[];
   const names = new Map(catalogue.map((c) => [c.code, c]));
-  const today = new Date().toISOString().slice(0, 10);
-  const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+  const today = todayLocal();
+  const inDays = (n: number) => shiftDay(today, n);
   const loggable = [
     ...agreements.filter((a) => ["active", "ended", "superseded"].includes(a.status)).map((a) => ({ value: `agreement:${a.id}`, label: `Agreement ${a.reference}` })),
     ...orders.filter((o) => ["accepted", "invoiced", "completed"].includes(o.status)).map((o) => ({ value: `order:${o.id}`, label: `${names.get(o.code)?.name_en ?? o.code} (${quantityLabel(Number(o.quantity))})` })),
@@ -81,21 +84,14 @@ export async function AdminServices({ farmId }: { farmId: string }) {
         any price above R0 for a space and for equipment, from one space billed (the founder, 17 Dec 2026).
       </p>
 
-      <h4 className="text-sm font-semibold text-sand-900">Agreements</h4>
+      <h4 className="text-sm font-semibold text-ink">Agreements</h4>
       {agreements.length === 0 ? <p className="text-sm text-sand-600">None yet.</p> : (
-        <ul className="mb-3 flex flex-col gap-2 text-sm text-sand-700">
+        <ul className="mb-3 divide-y divide-edge-soft">
           {agreements.map((a) => (
-            <li key={a.id} className="flex flex-wrap items-center justify-between gap-2">
-              <span>
-                {a.reference}: {a.status}
-                {a.recurring_incl_cents != null
-                  ? `, ${rands(a.recurring_incl_cents)} a ${a.billing_period === "annual" ? "year" : "month"}`
-                  : `, ${rands(a.per_vehicle_incl_cents)} a vehicle, minimum ${a.min_vehicles} (old path)`}
-                {a.effective_from ? `, from ${shortDate(a.effective_from, "en")}` : ""}
-                {a.accepted_on ? `, accepted ${shortDate(a.accepted_on, "en")}` : ""}
-                {a.ends_on ? `, ends ${shortDate(a.ends_on, "en")}` : ""}
-              </span>
-              {["offered", "accepted", "active"].includes(a.status) ? (
+            <li key={a.id} className="py-3.5">
+              <RowHead
+                badges={<Badge tone={a.status === "active" ? "ok" : a.status === "offered" || a.status === "accepted" ? "info" : "neutral"} className="capitalize">{a.status}</Badge>}
+                menu={["offered", "accepted", "active"].includes(a.status) ? (
                 <ActionMenu title={a.reference} label="Actions" closeLabel="Close">
                   {a.status !== "active" ? (
                     <ConfirmDialog action={cancelAgreement} triggerLook="menuItem" triggerLabel="Withdraw the offer"
@@ -120,19 +116,33 @@ export async function AdminServices({ farmId }: { farmId: string }) {
                     </ConfirmDialog>
                   )}
                 </ActionMenu>
-              ) : null}
+              ) : undefined}
+              >
+                <p className="font-semibold text-ink">{a.reference}</p>
+                <p className="mt-0.5 text-sm text-ink-muted">
+                  {[
+                    a.recurring_incl_cents != null
+                      ? `${rands(a.recurring_incl_cents)} a ${a.billing_period === "annual" ? "year" : "month"}`
+                      : `${rands(a.per_vehicle_incl_cents)} a vehicle, minimum ${a.min_vehicles} (old path)`,
+                    a.effective_from ? `from ${shortDate(a.effective_from, "en")}` : null,
+                    a.accepted_on ? `accepted ${shortDate(a.accepted_on, "en")}` : null,
+                    a.ends_on ? `ends ${shortDate(a.ends_on, "en")}` : null,
+                  ].filter(Boolean).join(" · ")}
+                </p>
+              </RowHead>
             </li>
           ))}
         </ul>
       )}
 
-      <h4 className="mt-3 text-sm font-semibold text-sand-900">Orders</h4>
+      <h4 className="mt-4 text-sm font-semibold text-ink">Orders</h4>
       {orders.length === 0 ? <p className="text-sm text-sand-600">None yet.</p> : (
-        <ul className="mb-3 flex flex-col gap-2 text-sm text-sand-700">
+        <ul className="mb-3 divide-y divide-edge-soft">
           {orders.map((o) => (
-            <li key={o.id} className="flex flex-wrap items-center justify-between gap-2">
-              <span>{names.get(o.code)?.name_en ?? o.code}, {quantityLabel(Number(o.quantity))} {names.get(o.code)?.unit_en ?? ""}: {rands(o.amount_incl_cents)}, {o.status}</span>
-              {["offered", "accepted", "invoiced"].includes(o.status) ? (
+            <li key={o.id} className="py-3.5">
+              <RowHead
+                badges={<Badge tone={o.status === "completed" ? "ok" : o.status === "cancelled" ? "neutral" : "info"} className="capitalize">{o.status}</Badge>}
+                menu={["offered", "accepted", "invoiced"].includes(o.status) ? (
                 <ActionMenu title={names.get(o.code)?.name_en ?? o.code} label="Actions" closeLabel="Close">
                   {o.status === "accepted" ? (
                     <ConfirmDialog action={invoiceOrder} triggerLook="menuItem" triggerLabel="Raise the invoice"
@@ -162,13 +172,17 @@ export async function AdminServices({ farmId }: { farmId: string }) {
                     </ConfirmDialog>
                   ) : null}
                 </ActionMenu>
-              ) : null}
+              ) : undefined}
+              >
+                <p className="font-semibold text-ink">{names.get(o.code)?.name_en ?? o.code}</p>
+                <p className="mt-0.5 text-sm text-ink-muted">{quantityLabel(Number(o.quantity))} {names.get(o.code)?.unit_en ?? ""} · {rands(o.amount_incl_cents)}</p>
+              </RowHead>
             </li>
           ))}
         </ul>
       )}
 
-      <h4 className="mt-3 text-sm font-semibold text-sand-900">Work and reviews</h4>
+      <h4 className="mt-4 text-sm font-semibold text-ink">Work and reviews</h4>
       <p className="text-sm text-sand-600">{Math.round(minutesThisMonth / 6) / 10} hours logged this month. The time record is Rapid Rise&apos;s; reviews are shown to the owner.</p>
       {entries.length > 0 ? (
         <ul className="mb-3 mt-1 flex flex-col gap-1 text-sm text-sand-700">

@@ -22,6 +22,7 @@ import { JoinPromo } from "@/components/join-promo";
 import { sendFromClientPage } from "./actions";
 import { PhotoFileInput } from "@/components/ui/photo-file-input";
 import { MB } from "@/lib/limits";
+import { shiftDay } from "@/lib/days";
 
 const UPLOAD_SIZE = `${CLIENT_UPLOAD_MAX_BYTES / MB} MB`;
 
@@ -114,7 +115,7 @@ export default async function ClientPage({
     if (error) captureError(error, { where: "client-page:viewed" });
   }
 
-  const yearAgo = new Date(Date.now() - 365 * 86_400_000).toISOString().slice(0, 10);
+  const yearAgo = shiftDay(todayLocal(), -365);
   let docsQuery = svc
     .from("partner_documents")
     .select("id, kind, status, number, total_cents, amount_paid_cents, due_date, issue_date, public_token, payment_claimed_at")

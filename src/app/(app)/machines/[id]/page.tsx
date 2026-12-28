@@ -86,7 +86,7 @@ import {
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { kitReadiness, type KitReadiness, type ShelfRow } from "@/lib/kit-readiness";
 import { GoToLinks } from "@/components/ui/action-bar";
-import { dateTime, daysAgo, meterReading, meterUnit, num, relativeDate, shortDate, todayLocal } from "@/lib/format";
+import { dateTime, daysAgo, meterReading, meterUnit, num, relativeDate, shortDate, todayLocal, localDay } from "@/lib/format";
 import { SETTING_NUMBERS } from "@/lib/settings";
 import { meterDueAround, serviceDueText, usualPerDay, worstServiceLine } from "./service-due";
 import { setMachineStatus } from "./status-actions";
@@ -109,6 +109,7 @@ import { CustomFieldsCard } from "@/components/machines/custom-fields-card";
 import { ManualsCard } from "@/components/machines/manuals-card";
 import { isIsoDate, isUuid } from "@/lib/ids";
 import { FuelCost } from "@/components/fuel/fuel-cost";
+import { keepWords } from "@/components/ui/keep-words";
 
 type Machine = {
   id: string; farm_id: string; name: string; type: string; make: string | null; model: string | null;
@@ -485,7 +486,7 @@ export default async function MachineDetailPage({
   }
   for (const j of jobCards)
     events.push({
-      date: j.date_out ?? j.created_at.slice(0, 10),
+      date: j.date_out ?? localDay(j.created_at),
       kind: "jobcard",
       title: `${t(`jobType.${j.type}`, locale)} · ${t(`jobStatus.${j.status}`, locale)}`,
       sub: costsVisible ? rands(j.total_cents) : "",
@@ -494,7 +495,7 @@ export default async function MachineDetailPage({
     });
   for (const f of faults)
     events.push({
-      date: f.created_at.slice(0, 10),
+      date: localDay(f.created_at),
       kind: "fault",
       title: f.description ?? t("machine.evFault", locale),
       sub: `${f.urgency ? t(`urgency.${f.urgency}`, locale) : ""}${f.urgency ? " · " : ""}${t(`faultStatus.${f.status}`, locale)}`,
@@ -503,7 +504,7 @@ export default async function MachineDetailPage({
     });
   for (const w of watchAll)
     events.push({
-      date: w.created_at.slice(0, 10),
+      date: localDay(w.created_at),
       kind: "watch",
       title: w.text,
       sub: t(`watchStatus.${w.status}`, locale),
@@ -512,7 +513,7 @@ export default async function MachineDetailPage({
     });
   for (const c of checklists)
     events.push({
-      date: (c.completed_at ?? c.created_at).slice(0, 10),
+      date: localDay(c.completed_at ?? c.created_at),
       kind: "checklist",
       title: c.template_name,
       sub: checklistStatusLabel(c.status),
@@ -529,7 +530,7 @@ export default async function MachineDetailPage({
             ? (workshopNameById.get(w.workshop_id) ?? t("work.unassigned", locale))
             : t("work.unassigned", locale);
     events.push({
-      date: w.updated_at.slice(0, 10),
+      date: localDay(w.updated_at),
       kind: "work",
       title: `${workKindLabel(w.kind, locale)} · ${workStatusLabel(w.status, locale)}`,
       sub: amountLabel,
@@ -547,7 +548,7 @@ export default async function MachineDetailPage({
   for (const p of (partData as PartLine[] | null) ?? []) {
     const card = jobById.get(p.job_card_id);
     events.push({
-      date: card?.date_out ?? p.created_at.slice(0, 10),
+      date: card?.date_out ?? localDay(p.created_at),
       kind: "part",
       title: p.description?.trim() || p.part_no || t("machine.evPart", locale),
       sub: [p.part_no && p.description ? p.part_no : null, p.qty != null ? `${num(Number(p.qty), 2)} ×` : null, costsVisible && p.total_cents != null ? rands(p.total_cents) : null]
@@ -925,7 +926,7 @@ export default async function MachineDetailPage({
     <DialogForm
       trigger={t("machine.recordService", locale)}
       triggerIcon={<CheckIcon />}
-      triggerVariant="primary"
+      triggerVariant="secondary"
       triggerSize="sm"
       title={t("machine.recordService", locale)}
       description={machine.name}
@@ -1503,13 +1504,13 @@ export default async function MachineDetailPage({
                         {kit.items.length === 0 ? (
                           <p className="mt-2 text-sm text-ink-muted">{t("machine.noKitItems", locale)}</p>
                         ) : (
-                          <ul className="mt-3 flex flex-col divide-y divide-edge-soft rounded-xl bg-surface-sunken px-3">
+                          <ul className="mt-3 flex flex-col divide-y divide-edge-soft border-y border-edge-soft">
                             {kit.items.map((item) => {
                               const partName = item.description ?? item.part_no ?? "-";
                               return (
                                 <li key={item.id} className="flex min-h-[52px] items-center gap-2 py-2">
                                   <span className="min-w-0 flex-1">
-                                    <span className="block break-words text-sm font-medium text-ink">{partName}</span>
+                                    <span className="block break-words text-sm font-medium text-ink">{keepWords(partName)}</span>
                                     <span className="block text-xs text-ink-muted">
                                       {[
                                         item.description ? item.part_no : null,
@@ -1655,16 +1656,13 @@ export default async function MachineDetailPage({
               {analyticsVisible ? (<>
               <Card>
                 <CardHeader><CardTitle>{t("machine.lifetimeStats", locale)}</CardTitle></CardHeader>
-                {/* Three money tiles, one per row on a phone: `rands` is one unbreakable
-                    token, so "R1 500 000,00" in a two-column tile at 360px forced the page
-                    wider. The two counts that sat here (job cards, open faults) are not
-                    costs: job cards are on History, open faults are in the header. From xl
-                    the card is half the width, so three side by side broke the total
-                    mid-number at 1440; they stack until there is room for three. */}
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 xl:grid-cols-1 min-[1700px]:grid-cols-3">
-                  <Stat size="md" label={t("machine.tco", locale)} value={rands(tco)} valueClassName="text-xl" />
-                  <Stat size="md" label={perMeterLabel} value={perMeter != null ? rands(perMeter) : "-"} valueClassName="text-xl" />
-                  <Stat size="md" label={t("machine.maintenanceSpend", locale)} value={rands(totalSpend)} valueClassName="text-xl" />
+                {/* The total across, the two it is made of beside each other under it. A long amount steps down a size by
+                    itself (Stat), so "R1 500 000,00" fits half a phone. The two counts that sat here (job cards, open
+                    problems) are not costs. */}
+                <div className="grid grid-cols-2 gap-3">
+                  <Stat size="md" className="col-span-2" label={t("machine.tco", locale)} value={rands(tco)} />
+                  <Stat size="md" label={perMeterLabel} value={perMeter != null ? rands(perMeter) : "-"} />
+                  <Stat size="md" label={t("machine.maintenanceSpend", locale)} value={rands(totalSpend)} />
                 </div>
                 {tco > 0 ? (
                   <ul className="mt-3 flex flex-col divide-y divide-sand-100 border-t border-sand-100 pt-3 text-sm">
@@ -1710,44 +1708,16 @@ export default async function MachineDetailPage({
                 {budgetRows.length === 0 ? (
                   <p className="text-sm text-sand-500">{t("budget.none", locale)}</p>
                 ) : (
-                  <ul className="flex flex-col gap-3">
+                  <ul className="divide-y divide-edge-soft">
                     {budgetRows.map((bp) => (
-                      <li key={bp.budget.id} className="rounded-lg border border-sand-200 p-3">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="font-medium text-sand-900">
-                              {budgetCategoryLabel(bp.budget.category, locale)}
-                              <span className="text-sand-500"> · {budgetPeriodLabel(bp.budget.period_type, locale)}</span>
-                            </p>
-                            <p className="text-xs tabular-nums text-sand-500">
-                              {t("machine.periodRange", locale)
-                                .replace("{start}", shortDate(bp.budget.period_start, locale))
-                                .replace("{end}", shortDate(bp.budget.period_end, locale))}
-                            </p>
-                            {bp.budget.note ? <p className="mt-0.5 text-xs text-sand-500">{bp.budget.note}</p> : null}
-                          </div>
-                          <Badge tone={budgetTone(bp.status)}>{bp.status === "over" ? t("budget.over", locale) : t("budget.under", locale)}</Badge>
-                        </div>
-                        <div className="mt-2 flex items-center justify-between text-sm">
-                          <span className="text-sand-600">{t("budget.actual", locale)}: <span className="font-medium tabular-nums text-sand-900">{rands(bp.actual)}</span></span>
-                          <span className="text-sand-600">{t("budget.budget", locale)}: <span className="font-medium tabular-nums text-sand-900">{rands(bp.budget.amount_cents)}</span></span>
-                        </div>
-                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-sand-100">
-                          <div className={`h-full rounded-full ${bp.status === "over" ? "bg-status-overdue" : bp.status === "warning" ? "bg-status-due" : "bg-status-ok"}`} style={{ width: `${bp.pct != null ? Math.min(100, Math.round(bp.pct)) : 0}%` }} />
-                        </div>
-                        <p className="mt-1 text-xs tabular-nums text-sand-500">
-                          {bp.variance > 0
-                            ? t("budget.overBy", locale).replace("{amt}", rands(bp.variance))
-                            : t("budget.remaining", locale).replace("{amt}", rands(bp.remaining))}
-                          {bp.pct != null ? ` · ${bp.pct.toFixed(0)}%` : ""}
-                        </p>
-                        {canBudget ? (
-                          <div className="mt-2 flex">
+                      <li key={bp.budget.id} className="py-3.5 first:pt-1 last:pb-0">
+                        <RowHead
+                          badges={<Badge tone={budgetTone(bp.status)}>{bp.status === "over" ? t("budget.over", locale) : t("budget.under", locale)}</Badge>}
+                          menu={canBudget ? (
                             <ActionMenu
                               title={bp.budget.category ? t(`costType.${bp.budget.category}`, locale) : t("budget.allCategories", locale)}
                               label={t("common.actions", locale)}
                               closeLabel={closeLabel}
-                              trigger={t("common.edit", locale)}
                             >
                               <DialogForm
                                 triggerLook="menuItem"
@@ -1816,8 +1786,32 @@ export default async function MachineDetailPage({
                                 <input type="hidden" name="machine_id" value={machine.id} />
                               </ConfirmDialog>
                             </ActionMenu>
-                          </div>
-                        ) : null}
+                          ) : undefined}
+                        >
+                            <p className="font-semibold text-ink">
+                              {budgetCategoryLabel(bp.budget.category, locale)}
+                              <span className="text-ink-muted"> · {budgetPeriodLabel(bp.budget.period_type, locale)}</span>
+                            </p>
+                            <p className="text-xs tabular-nums text-ink-muted">
+                              {t("machine.periodRange", locale)
+                                .replace("{start}", shortDate(bp.budget.period_start, locale))
+                                .replace("{end}", shortDate(bp.budget.period_end, locale))}
+                            </p>
+                            {bp.budget.note ? <p className="mt-0.5 text-xs text-ink-muted">{bp.budget.note}</p> : null}
+                        </RowHead>
+                        <div className="mt-2 flex items-center justify-between text-sm">
+                          <span className="text-ink-muted">{t("budget.actual", locale)}: <span className="font-medium tabular-nums text-ink">{rands(bp.actual)}</span></span>
+                          <span className="text-ink-muted">{t("budget.budget", locale)}: <span className="font-medium tabular-nums text-ink">{rands(bp.budget.amount_cents)}</span></span>
+                        </div>
+                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-sand-100">
+                          <div className={`h-full rounded-full ${bp.status === "over" ? "bg-status-overdue" : bp.status === "warning" ? "bg-status-due" : "bg-status-ok"}`} style={{ width: `${bp.pct != null ? Math.min(100, Math.round(bp.pct)) : 0}%` }} />
+                        </div>
+                        <p className="mt-1 text-xs tabular-nums text-ink-muted">
+                          {bp.variance > 0
+                            ? t("budget.overBy", locale).replace("{amt}", rands(bp.variance))
+                            : t("budget.remaining", locale).replace("{amt}", rands(bp.remaining))}
+                          {bp.pct != null ? ` · ${bp.pct.toFixed(0)}%` : ""}
+                        </p>
                       </li>
                     ))}
                   </ul>

@@ -50,6 +50,7 @@ import {
   turnOffTwoStep,
 } from "./actions";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { EmailText } from "@/components/ui/email-text";
 
 /**
  * Your account and preferences: the one place a person, in any role, changes what is
@@ -253,7 +254,7 @@ export default async function AccountPage({
             label={t("account.emailTitle", locale)}
             value={
               <>
-                <span className="break-all">{profile.email ?? "-"}</span>
+                {profile.email ? <EmailText value={profile.email} /> : "-"}
                 {verifiedAt ? (
                   <span className="mt-0.5 block text-xs font-normal text-status-ok">
                     {t("account.verified", locale).replace("{date}", shortDate(verifiedAt, locale))}

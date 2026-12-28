@@ -24,6 +24,8 @@ import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { BatchStatus, type BatchStatusValue } from "../batch-status";
 import { bulkDecideImport, cancelImport, confirmImport, decideImportRow } from "../actions";
 import { buttonVariants } from "@/components/ui/button";
+import { ActionMenu } from "@/components/ui/action-menu";
+import { TrashIcon } from "@/components/ui/icons";
 
 export const dynamic = "force-dynamic";
 
@@ -144,6 +146,15 @@ export default async function ImportReviewPage({ params, searchParams }: {
         lead={open ? t("imports.reviewLead", locale) : undefined}
         locale={locale}
         back={{ href: "/imports", label: t("imports.title", locale) }}
+        menu={open ? (
+          <ActionMenu title={batch.file_name ?? t(`imports.source.${batch.source}`, locale)} label={t("common.actions", locale)} closeLabel={t("ui.close", locale)}>
+            <ConfirmDialog action={cancelImport} triggerLook="menuItem" triggerLabel={t("imports.cancel", locale)} triggerIcon={<TrashIcon />}
+              title={t("imports.cancelTitle", locale)} intro={t("imports.cancelIntro", locale)}
+              confirmLabel={t("imports.cancel", locale)} cancelLabel={t("common.back", locale)} closeLabel={t("ui.close", locale)}>
+              <input type="hidden" name="batch_id" value={id} />
+            </ConfirmDialog>
+          </ActionMenu>
+        ) : undefined}
       />
       <Flash tone="error" message={loadFailed ? errorMessage("load_failed", locale) : errorMessage(sp.error, locale)} />
       <Flash inline tone="success" message={success} />
@@ -161,7 +172,7 @@ export default async function ImportReviewPage({ params, searchParams }: {
           <Fact label={t("imports.skipped", locale)} value={fmt(open ? skipped : batch.skipped ?? 0)} />
         </FactList>
         {open ? (
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center max-sm:[&_button]:w-full">
             {waitingClean > 0 ? (
               <form action={bulkDecideImport}>
                 <input type="hidden" name="batch_id" value={id} />
@@ -185,13 +196,8 @@ export default async function ImportReviewPage({ params, searchParams }: {
                 <RequestIdInput action="imports:confirm" />
               </ConfirmDialog>
             ) : (
-              <p className="basis-full text-sm text-sand-600">{t("imports.decideFirst", locale).replace("{n}", fmt(waiting))}</p>
+              <p className="basis-full text-sm text-ink-muted">{t("imports.decideFirst", locale).replace("{n}", fmt(waiting))}</p>
             )}
-            <ConfirmDialog action={cancelImport} triggerLabel={t("imports.cancel", locale)} triggerVariant="ghost" triggerSize="sm"
-              title={t("imports.cancelTitle", locale)} intro={t("imports.cancelIntro", locale)}
-              confirmLabel={t("imports.cancel", locale)} cancelLabel={t("common.back", locale)} closeLabel={t("ui.close", locale)}>
-              <input type="hidden" name="batch_id" value={id} />
-            </ConfirmDialog>
           </div>
         ) : null}
       </Card>

@@ -250,7 +250,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const costsTab = (
     <div className="flex flex-col gap-5">
       <Card flush>
-        <CardHeader className="px-4 pt-4 sm:px-5 sm:pt-5" action={csvLink("/reports/cost.csv")}>
+        <CardHeader className="px-4 pt-4 max-lg:mb-0 sm:px-5 sm:pt-5" action={csvLink("/reports/cost.csv")}>
           <CardTitle>{t("reports.costPerMachine", locale)}</CardTitle>
         </CardHeader>
         {data.costPerMachine.length === 0 ? (
@@ -322,7 +322,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
       {/* Budget vs actual (G1 · FR-10.4) */}
       <Card flush>
-        <CardHeader className="px-4 pt-4 sm:px-5 sm:pt-5" action={csvLink("/reports/budgets.csv")}>
+        <CardHeader className="px-4 pt-4 max-lg:mb-0 sm:px-5 sm:pt-5" action={csvLink("/reports/budgets.csv")}>
           <CardTitle>{t("budget.reportTitle", locale)}</CardTitle>
         </CardHeader>
         {data.budgets.length === 0 ? (
@@ -436,7 +436,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const fuelTab = (
     <div className="flex flex-col gap-5">
       <Card flush>
-        <CardHeader className="px-4 pt-4 sm:px-5 sm:pt-5" action={costsVisible ? csvLink("/reports/fuel.csv") : null}>
+        <CardHeader className="px-4 pt-4 max-lg:mb-0 sm:px-5 sm:pt-5" action={costsVisible ? csvLink("/reports/fuel.csv") : null}>
           <CardTitle>{t("reports.fuel", locale)}</CardTitle>
         </CardHeader>
         <StatGrid columns={4} className="px-4">
@@ -501,7 +501,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   // == Use and downtime (G1 · §23) ======================================================
   const usageTab = (
     <Card flush>
-      <CardHeader className="px-4 pt-4 sm:px-5 sm:pt-5" action={csvLink("/reports/utilisation.csv")}>
+      <CardHeader className="px-4 pt-4 max-lg:mb-0 sm:px-5 sm:pt-5" action={csvLink("/reports/utilisation.csv")}>
         <CardTitle>{t("util.reportTitle", locale)}</CardTitle>
       </CardHeader>
       <p className="px-4 text-xs text-sand-500">
@@ -547,7 +547,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   // == Contractors (F13): outstanding value, throughput, responsiveness, spend ==========
   const contractorsTab = (
     <Card flush>
-      <CardHeader className="px-4 pt-4 sm:px-5 sm:pt-5" action={costsVisible ? csvLink("/reports/contractors.csv") : null}>
+      <CardHeader className="px-4 pt-4 max-lg:mb-0 sm:px-5 sm:pt-5" action={costsVisible ? csvLink("/reports/contractors.csv") : null}>
         <CardTitle>{t("reports.contractors", locale)}</CardTitle>
       </CardHeader>
       <StatGrid columns={4} className="px-4">

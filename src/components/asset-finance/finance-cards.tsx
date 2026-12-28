@@ -56,6 +56,7 @@ import {
   frequencyLabel,
   instalmentStatusLabel,
 } from "./labels";
+import { RowHead } from "@/components/ui/row-head";
 
 type Common = {
   locale: Lang;
@@ -202,25 +203,13 @@ export function AgreementCard({
 
   return (
     <li className="p-4 sm:p-5">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="break-words font-semibold text-ink">{title}</p>
-          <p className="mt-0.5 text-sm text-sand-600">
-            {agreementKindLabel(a.kind, locale)}
-            {machineName && machineId ? (
-              <>
-                {" · "}
-                <Link href={`/machines/${machineId}?tab=costs`} className="font-medium text-brand-ink hover:underline">
-                  {machineName}
-                </Link>
-              </>
-            ) : null}
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-1">
+      <RowHead
+        badges={
           <Badge tone={agreementTone(a.status, overdue)}>
             {overdue > 0 && active ? L("statusOverdue") : agreementStatusLabel(a.status, locale)}
           </Badge>
+        }
+        menu={
           <ActionMenu title={title} label={t("common.actions", locale)} closeLabel={closeLabel}>
             {active && open.length > 0 ? (
               <DialogForm
@@ -447,8 +436,21 @@ export function AgreementCard({
               <input type="hidden" name="back" value={back} />
             </ConfirmDialog>
           </ActionMenu>
-        </div>
-      </div>
+        }
+      >
+        <p className="break-words font-semibold text-ink">{title}</p>
+        <p className="mt-0.5 text-sm text-sand-600">
+          {agreementKindLabel(a.kind, locale)}
+          {machineName && machineId ? (
+            <>
+              {" · "}
+              <Link href={`/machines/${machineId}?tab=costs`} className="font-medium text-brand-ink hover:underline">
+                {machineName}
+              </Link>
+            </>
+          ) : null}
+        </p>
+      </RowHead>
 
       <FactList className="mt-3">
         {active && summary ? (
@@ -552,23 +554,11 @@ export function ContractCard({
 
   return (
     <li className="p-4 sm:p-5">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="break-words font-semibold text-ink">{title}</p>
-          <p className="mt-0.5 text-sm text-sand-600">
-            {contractKindLabel(c.kind, locale)}
-            {" · "}
-            {machineName && machineId ? (
-              <Link href={`/machines/${machineId}?tab=costs`} className="font-medium text-brand-ink hover:underline">
-                {machineName}
-              </Link>
-            ) : c.machine_id ? null : (
-              L("wholeFarm")
-            )}
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-1">
+      <RowHead
+        badges={
           <Badge tone={contractTone(c, today)}>{contractStatusLabel(c.status, locale)}</Badge>
+        }
+        menu={
           <ActionMenu title={title} label={t("common.actions", locale)} closeLabel={closeLabel}>
             {c.status !== "cancelled" ? (
               <DialogForm
@@ -663,8 +653,21 @@ export function ContractCard({
               <input type="hidden" name="back" value={back} />
             </ConfirmDialog>
           </ActionMenu>
-        </div>
-      </div>
+        }
+      >
+        <p className="break-words font-semibold text-ink">{title}</p>
+        <p className="mt-0.5 text-sm text-sand-600">
+          {contractKindLabel(c.kind, locale)}
+          {machineName && machineId ? (
+            <>
+              {" · "}
+              <Link href={`/machines/${machineId}?tab=costs`} className="font-medium text-brand-ink hover:underline">
+                {machineName}
+              </Link>
+            </>
+          ) : c.machine_id ? null : ` · ${L("wholeFarm")}`}
+        </p>
+      </RowHead>
 
       <FactList className="mt-3">
         {c.amount_cents > 0 ? (

@@ -226,7 +226,7 @@ export default async function InboxPage({
                         {unreadWrIds.has(r.id) ? (
                           <span className="h-2 w-2 shrink-0 rounded-full bg-brand-500" role="img" aria-label={t("notifications.unread", locale)} />
                         ) : null}
-                        <Link href={`/work/${r.id}`} className="focus-ring -my-1 min-w-0 break-words rounded py-1 text-base font-semibold text-ink hover:underline">
+                        <Link href={`/work/${r.id}`} className="focus-ring -my-2 inline-flex min-h-11 min-w-0 items-center break-words rounded text-base font-semibold text-ink hover:underline">
                           {nameById.get(r.machine_id) ?? "-"}
                         </Link>
                         <Badge tone={isQuote ? "brand" : "warning"}>

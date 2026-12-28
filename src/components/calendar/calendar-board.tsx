@@ -149,6 +149,7 @@ export function CalendarBoard(p: CalendarBoardProps) {
   const monthName = `${w.months[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`;
   const longDay = (d: string) =>
     `${w.days[weekdayIndex(d)]} ${Number(d.slice(8))} ${w.months[Number(d.slice(5, 7)) - 1]}${d.slice(0, 4) === today.slice(0, 4) ? "" : ` ${d.slice(0, 4)}`}`;
+  const monthDay = (d: string) => `${w.days[weekdayIndex(d)]} ${Number(d.slice(8))} ${w.months[Number(d.slice(5, 7)) - 1]}`;
   const near = (d: string) => (d === today ? w.today : d === shiftDay(today, 1) ? w.tomorrow : d === shiftDay(today, -1) ? w.yesterday : null);
   const count = (n: number) => (n === 1 ? w.itemsOne : w.itemsMany.replace("{n}", String(n)));
   const holidayText = (d: string) => {
@@ -284,7 +285,7 @@ export function CalendarBoard(p: CalendarBoardProps) {
             {older.length > 0 ? <Late entries={older} w={w} row={row} /> : null}
             {dueNow}
             {listed.map((d) => (
-              <Group key={d} title={`${longDay(d)}${near(d) ? ` · ${near(d)}` : ""}`} onTitle={() => pick(d)}>
+              <Group key={d} title={`${monthDay(d)}${near(d) ? ` · ${near(d)}` : ""}`} onTitle={() => pick(d)}>
                 {(byDay.get(d) ?? []).map((e) => row(e))}
               </Group>
             ))}

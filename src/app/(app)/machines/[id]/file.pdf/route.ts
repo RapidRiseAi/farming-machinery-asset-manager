@@ -6,6 +6,7 @@ import { canViewFarmCosts } from "@/lib/cost-visibility";
 import { rands } from "@/lib/money";
 import { Pdf, pdfResponse } from "@/lib/pdf/doc";
 import { isUuid } from "@/lib/ids";
+import { localDay } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -91,13 +92,13 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (jobCards.length === 0) pdf.text("No job cards.");
   else if (costsVisible) pdf.table(
     ["Date", "Type", "Status", "Total"],
-    jobCards.map((j) => [j.date_out ?? j.created_at.slice(0, 10), j.type.replace(/_/g, " "), j.status.replace(/_/g, " "), rands(j.total_cents)]),
+    jobCards.map((j) => [j.date_out ?? localDay(j.created_at), j.type.replace(/_/g, " "), j.status.replace(/_/g, " "), rands(j.total_cents)]),
     [110, 160, 130, 99],
     [false, false, false, true],
   );
   else pdf.table(
     ["Date", "Type", "Status"],
-    jobCards.map((j) => [j.date_out ?? j.created_at.slice(0, 10), j.type.replace(/_/g, " "), j.status.replace(/_/g, " ")]),
+    jobCards.map((j) => [j.date_out ?? localDay(j.created_at), j.type.replace(/_/g, " "), j.status.replace(/_/g, " ")]),
     [130, 210, 159],
   );
 
@@ -105,7 +106,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (faults.length === 0) pdf.text("No faults.");
   else pdf.table(
     ["Date", "Problem", "Urgency", "Status"],
-    faults.map((f) => [f.created_at.slice(0, 10), f.description ?? "-", f.urgency ?? "-", f.status]),
+    faults.map((f) => [localDay(f.created_at), f.description ?? "-", f.urgency ?? "-", f.status]),
     [80, 250, 90, 79],
   );
 

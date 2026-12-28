@@ -117,7 +117,7 @@ export default async function PartPage({ params, searchParams }: { params: Promi
     <PageContainer>
       <PageHeader
         title={row.description || row.part_no}
-        eyebrow={row.description ? row.part_no : undefined}
+        meta={row.description ? row.part_no : undefined}
         back={{ href: "/parts?view=shelf#store", label: t("part.back", locale) }}
         actions={canManageStock ? (
           <>
@@ -157,9 +157,10 @@ export default async function PartPage({ params, searchParams }: { params: Promi
                 key={k.service_kit_id}
                 href={k.service_kits!.machine_id ? `/machines/${k.service_kits!.machine_id}?tab=servicing` : undefined}
                 title={k.service_kits!.name}
-                sub={k.service_kits!.machine_id ? machineName.get(k.service_kits!.machine_id) : t("part.kitForType", locale)}
-                figure={`${num(Number(k.qty ?? 1), 2)}`}
-                figureNote={t("machine.qtyShort", locale)}
+                sub={[
+                  k.service_kits!.machine_id ? machineName.get(k.service_kits!.machine_id) : t("part.kitForType", locale),
+                  `${t("machine.qtyShort", locale)} ${num(Number(k.qty ?? 1), 2)}`,
+                ].filter(Boolean).join(" · ")}
               />
             ))}
           </RowList>

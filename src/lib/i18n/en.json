@@ -87,7 +87,6 @@
     "billing": "Billing",
     "adminBilling": "Subscriptions",
     "account": "Your account",
-    "accountAndPrefs": "Your account and preferences",
     "versionWeb": "FLEETWISE version {date} ({commit})",
     "versionAndroid": "Android app {version}",
     "alertsUnread": "Alerts, {count} unread",
@@ -320,12 +319,6 @@
     "limitField": "Limit in rand",
     "byPerson": "By person",
     "nobodyYet": "Nobody has used voice or AI this month.",
-    "person": "Person",
-    "voiceMinutes": "Voice minutes",
-    "aiRequests": "AI requests",
-    "cost": "Cost",
-    "personalLimit": "Own limit",
-    "noPersonalLimit": "None",
     "setPersonalLimitFor": "Set an own limit for {name}",
     "personalLimitTitle": "Own limit for {name}",
     "personalLimitHelp": "Stops only this person's voice and AI at the amount, inside the {{org}}'s limit. Leave it empty for no own limit.",
@@ -470,7 +463,7 @@
     "notChosen": "Not chosen",
     "statusNotChosen": "Paid help off: no limit chosen",
     "migratedNote": "This is the limit you had before it became one limit for the whole business; we kept it as your choice on {date}. Change it any time.",
-    "resetNote": "The month runs in South African time and starts again at midnight on the 1st (next: {date}), the same for monthly and yearly plans.",
+    "resetNote": "Starts again at midnight on {date}.",
     "sitesNote": "One limit for all {n} sites of this business.",
     "whatsappTitle": "Paid WhatsApp",
     "whatsappNotBilled": "WhatsApp messages are not charged at the moment.",
@@ -481,7 +474,11 @@
     "whatsappAcceptBody": "Messages Meta charges for are billed at Meta's charge plus 30%, in rand at the day's rate. Free messages stay R0. AI work on a message is billed once, as AI. All of it counts towards your monthly limit of {limit}; at the limit paid messages stop and alerts stay in the app.",
     "whatsappAcceptField": "I accept these charges and my monthly limit.",
     "whatsappWithdraw": "Withdraw acceptance",
-    "whatsappMessages": "WhatsApp this month: {n} messages, {amount}"
+    "whatsappMessages": "WhatsApp this month: {n} messages, {amount}",
+    "aboutFigures": "About these figures",
+    "monthNote": "The month runs in South African time, the same for monthly and yearly plans.",
+    "personUse": "{requests} AI requests · {minutes} voice minutes",
+    "personLimitOf": "Limit {limit}"
   },
   "auth": {
     "signIn": "Sign in",
@@ -602,9 +599,8 @@
     "emptyHint": "Adjust the filters, or add your first {{asset}}.",
     "import": "Import CSV",
     "importTitle": "Import {{assets}} from CSV",
-    "importIntro": "Upload a CSV to add many {{assets}} at once. Download the template, fill it in, then upload it here to preview and import.",
-    "downloadTemplate": "Download template CSV",
-    "chooseFile": "Choose CSV file",
+    "downloadTemplate": "Download the template",
+    "chooseFile": "Choose your file",
     "previewTitle": "Preview",
     "rowsValid": "{n} valid",
     "rowsInvalid": "{n} with errors",
@@ -681,7 +677,6 @@
     "allCostCentres": "All cost centres",
     "allDepartments": "All departments",
     "primaryPhoto": "Primary photo",
-    "choosePhoto": "Choose photo",
     "removePhoto": "Remove photo",
     "headerCount": "{n} in your fleet",
     "headerNeedService": "{n} need service",
@@ -756,7 +751,11 @@
     "inUse": "In use",
     "inUseBy": "In use: {name}",
     "available": "Available",
-    "inUseSince": "Out since {when}"
+    "inUseSince": "Out since {when}",
+    "importStep1": "Fill in the template",
+    "importStep1Hint": "One line for each {{asset}}. It opens in Excel. Have your own list already? Skip this.",
+    "importStep2": "Upload your list",
+    "importStep2Hint": "A CSV file. You see every line before anything is saved."
   },
   "machineType": {
     "tractor": "Tractor",
@@ -1953,7 +1952,8 @@
     "details": "Details",
     "seeFault": "See the problem",
     "addPhoto": "Add a photo",
-    "addPhotoHint": "Take a photo or choose one from the phone. It is added to this problem for everyone who can see it."
+    "addPhotoHint": "Take a photo or choose one from the phone. It is added to this problem for everyone who can see it.",
+    "openChecklist": "The checklist"
   },
   "jobcards": {
     "title": "Job cards",
@@ -3209,7 +3209,10 @@
     "lastReading": "Last reading: {reading}",
     "doneBack": "Done",
     "fillSearch": "Search your {{assets}}",
-    "fillNoMatch": "Nothing by that name."
+    "fillNoMatch": "Nothing by that name.",
+    "whatIsWrong": "What is wrong?",
+    "whatIsWrongHint": "This is reported as a problem when you save.",
+    "problemsTitle": "Problems it reported"
   },
   "attachmentKind": {
     "photo": "Photo",
@@ -4875,7 +4878,10 @@
     "countSaved": "Count saved: {n} parts changed.",
     "tileReceiveHint": "Stock that came in",
     "tileTakeOutHint": "To a machine or job",
-    "tileCountHint": "What is on the shelf"
+    "tileCountHint": "What is on the shelf",
+    "countNote": "Note",
+    "countNoBin": "No place written down",
+    "countPart": "Part"
   },
   "money": {
     "title": "Money",
@@ -5222,13 +5228,11 @@
     "fromOrder": "From order",
     "fromOrderNoRef": "(no reference)",
     "inactive": "Not in use",
-    "invoicesSuffix": "invoices",
     "lead": "The businesses you buy from, and what you still owe each one.",
     "listTitle": "Your suppliers",
     "name": "Business name",
     "navLabel": "Suppliers",
     "newName": "New supplier's name",
-    "noTerms": "No terms or account number on file.",
     "notes": "Notes",
     "nothingOwed": "Nothing owed",
     "phone": "Phone",
@@ -5242,13 +5246,15 @@
     "statUnfiledHint": "Filed under a typed name only",
     "terms": "Payment terms (days)",
     "termsHint": "Leave empty if you pay on collection.",
-    "termsShort": "Terms",
     "title": "Suppliers",
     "unfiledNote": "Some invoices are still filed under a typed name only. Add that business above and they attach to it. Nothing is created for you, because then a typo would become a supplier.",
     "vatNumber": "Their VAT number",
     "vatNumberHint": "Needed on a claim over R5 000.",
     "vatShort": "VAT",
-    "openAccount": "Open their account"
+    "payWithin": "Pay within {n} days",
+    "payOnCollection": "Pay on collection",
+    "invoicesOne": "1 invoice",
+    "invoicesMany": "{n} invoices"
   },
   "recexp": {
     "aYear": "Over a year",
@@ -5756,7 +5762,6 @@
     "addEmailAction": "Add address",
     "addEmailHint": "For an accountant or a bank. Anyone without a FLEETWISE login.",
     "choosePerson": "Choose a person",
-    "farmPerson": "On the team",
     "outsideAddress": "Outside address",
     "noAddress": "No email address on their profile",
     "noRecipients": "Nobody yet. This will not send until somebody is added.",
@@ -5831,7 +5836,8 @@
     },
     "newAction": "New schedule",
     "editAction": "Change settings",
-    "noEnd": "Keeps going until paused"
+    "noEnd": "Keeps going until paused",
+    "removeWho": "Stop sending to {name}"
   },
   "reportEmail": {
     "greeting": "Here is the report you asked us to send.",
@@ -6936,7 +6942,7 @@
     "payToReopen": "Pay what is owed and open it again"
   },
   "account": {
-    "title": "Your account and preferences",
+    "title": "Your account",
     "lead": "Who you are, how the app looks and talks to you, and how alerts reach you.",
     "nameTitle": "Your name",
     "nameLabel": "Name",
@@ -8373,7 +8379,7 @@
   "sites": {
     "title": "Your {{orgs}}",
     "lead": "Every {{org}} you work on, side by side: {{assets}}, problems and this month's running cost.",
-    "oneFarm": "You belong to one {{org}}, so there is nothing to combine yet. This view lists every {{org}} you work on once you belong to more than one.",
+    "oneFarm": "You belong to one {{org}}. Once you work on more than one, they are all listed here with their totals.",
     "machines": "{{Assets}}",
     "outOfService": "Out of service",
     "openFaults": "Open problems",
@@ -8386,7 +8392,8 @@
     "farm": "{{Org}}",
     "open": "Open",
     "notIncluded": "Not in the combined view: this {{org}}'s plan does not include it (Complete and above).",
-    "note": "Each {{org}}'s figures are what you can see {{on}} that {{org}}. Running cost is fuel, parts, labour, workshop invoices and other costs since the first of the month, ex VAT."
+    "note": "Each {{org}}'s figures are what you can see {{on}} that {{org}}. Running cost is fuel, parts, labour, workshop invoices and other costs since the first of the month, ex VAT.",
+    "oneTitle": "Nothing to combine yet"
   },
   "dash": {
     "w": {
@@ -9004,7 +9011,9 @@
     "hubVehicles": "{{Assets}}",
     "openVehicle": "Open",
     "openProblem": "Open the problem",
-    "allTrips": "All {{trips}}"
+    "allTrips": "All {{trips}}",
+    "twoFingers": "Use two fingers to move the map",
+    "ctrlScroll": "Hold Ctrl and scroll to zoom the map"
   },
   "road": {
     "myLocation": "Where am I",
@@ -9214,13 +9223,6 @@
     "statFills": "Fills",
     "statSpent": "Spent",
     "statCheck": "To check",
-    "date": "Date",
-    "vehicle": "{{Asset}}",
-    "litres": "Litres",
-    "amount": "Amount",
-    "where": "Where",
-    "check": "Check",
-    "fine": "Looks fine",
     "markChecked": "Mark as checked",
     "flag": {
       "unknown_vehicle": "Unknown {{asset}}",
@@ -9232,7 +9234,10 @@
       "file": "That file could not be read. Use a CSV file smaller than 2 MB.",
       "columns": "That file needs columns for the date, litres and amount.",
       "empty": "No fills could be read from that file."
-    }
+    },
+    "others": "Nothing wrong with these",
+    "showAll": "Show all {n}",
+    "checked": "Checked"
   },
   "adminArrangements": {
     "failed": "That could not be saved. Please try again.",
@@ -11402,7 +11407,8 @@
     "whatFor": "Start a drive when you set off: FLEETWISE keeps where you went and how far for the logbook, and the office sees you on the map. {{Trips}} the office plans for you appear here, ready to start.",
     "startDrive": "Start a drive",
     "tripsAppearHere": "No {{trip}} is planned for you right now.",
-    "history": "Your drives so far"
+    "history": "Your drives so far",
+    "seeRouteShort": "On the map"
   },
   "part": {
     "back": "Parts",

@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "./cn";
 import { ChevronRightIcon } from "./icons";
+import { keepWords } from "./keep-words";
 
 /**
  * One entry of a list that opens something, and the list it sits in.
@@ -58,15 +59,17 @@ export function LinkRow({
     <>
         {lead}
         <span className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] gap-x-3 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:gap-x-4">
-          <span className="col-start-1 row-start-1 min-w-0 break-words font-semibold leading-snug text-ink">{title}</span>
+          <span className="col-start-1 row-start-1 min-w-0 break-words font-semibold leading-snug text-ink">{typeof title === "string" ? keepWords(title) : title}</span>
+          {/* On a phone the word under the figure is level with the line under the title: as one block with the figure
+              it pushed that line down and left a hole under the name. */}
           {figure ? (
-            <span className="col-start-2 row-start-1 text-right font-semibold leading-snug tabular-nums text-ink sm:col-start-3 sm:row-span-3 sm:min-w-24 sm:self-center">
-              {figure}
-              {figureNote ? <span className="block text-xs font-normal text-ink-muted">{figureNote}</span> : null}
+            <span className="contents text-right tabular-nums sm:col-start-3 sm:row-span-3 sm:row-start-1 sm:block sm:min-w-24 sm:self-center">
+              <span className="col-start-2 row-start-1 block font-semibold leading-snug text-ink">{figure}</span>
+              {figureNote ? <span className="col-start-2 row-start-2 mt-0.5 block text-xs leading-5 text-ink-muted">{figureNote}</span> : null}
             </span>
           ) : null}
           {sub ? (
-            <span className="col-span-2 row-start-2 mt-0.5 line-clamp-2 min-w-0 break-words text-sm text-ink-muted sm:col-span-1">{sub}</span>
+            <span className={cn("row-start-2 mt-0.5 line-clamp-2 min-w-0 break-words text-sm text-ink-muted sm:col-span-1", figure && figureNote ? "col-start-1" : "col-span-2")}>{sub}</span>
           ) : null}
           {badges || meta ? (
             <span className="col-span-2 row-start-3 mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 sm:contents">
@@ -93,6 +96,9 @@ export function LinkRow({
   );
 }
 
+/** The rows' own edge, for a list drawn by something else (`ShowMore`). */
+export const ROW_SURFACE = "divide-y divide-edge-soft overflow-hidden rounded-2xl border border-sand-200 bg-surface shadow-card";
+
 /**
  * One surface with hairlines between the rows. Inside something that already has an edge: `bare` in a flush Card, and
  * `bleed` in a padded Card or a Disclosure, where the rows reach out to its edges instead of sitting in it as a box.
@@ -101,8 +107,7 @@ export function RowList({ children, bare = false, bleed = false, className }: { 
   return (
     <ul
       className={cn(
-        "divide-y divide-edge-soft",
-        !bare && !bleed && "overflow-hidden rounded-2xl border border-sand-200 bg-surface shadow-card",
+        !bare && !bleed ? ROW_SURFACE : "divide-y divide-edge-soft",
         bleed && "-mx-4 overflow-hidden border-t border-edge-soft last:-mb-4 last:rounded-b-2xl sm:-mx-5 sm:last:-mb-5",
         className,
       )}

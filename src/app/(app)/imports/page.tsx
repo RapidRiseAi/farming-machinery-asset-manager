@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentFarmId, effectiveFarmRole, getFarmPlan, homePathFor, requireProfile } from "@/lib/auth";
 import { planAllows } from "@/lib/entitlements";
@@ -8,7 +7,6 @@ import { createClient } from "@/lib/supabase/server";
 import { errorMessage } from "@/lib/errors";
 import { t } from "@/lib/i18n";
 import { downloadLabels } from "@/lib/interaction-labels";
-import { Card } from "@/components/ui/card";
 import { Flash } from "@/components/ui/flash";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
 import { Field } from "@/components/ui/field";
@@ -16,12 +14,14 @@ import { Input } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { RequestIdInput } from "@/components/ui/request-id-input";
 import { DownloadLink } from "@/components/ui/download-link";
-import { DateText } from "@/components/ui/date-text";
 import { PlusIcon } from "@/components/ui/icons";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { startDocumentImport, startReadingsImport } from "./actions";
 import { BatchStatus, type BatchStatusValue } from "./batch-status";
 import { buttonVariants } from "@/components/ui/button";
+import { LinkRow, RowList } from "@/components/ui/link-row";
+import { EmptyState } from "@/components/ui/empty-state";
+import { shortDate } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -109,28 +109,24 @@ export default async function ImportsPage({ searchParams }: { searchParams: Prom
       <Flash tone="success" message={sp.cancelled ? t("imports.cancelled", locale) : undefined} />
 
       {batches.length === 0 ? (
-        <Card><p className="text-sm text-sand-600">{t("imports.empty", locale)}</p></Card>
+        <EmptyState title={t("imports.empty", locale)} />
       ) : (
-        <Card>
-          <ul className="divide-y divide-sand-200">
-            {batches.map((b) => (
-              <li key={b.id} className="py-3 first:pt-0 last:pb-0">
-                <Link href={`/imports/${b.id}`} className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-                  <span className="min-w-0">
-                    <span className="block break-words font-semibold text-sand-900">{b.file_name ?? t(`imports.source.${b.source}`, locale)}</span>
-                    <span className="block text-sm text-sand-600">
-                      <DateText value={b.created_at} locale={locale} />
-                      {b.status === "confirmed"
-                        ? ` · ${t("imports.writtenSkipped", locale).replace("{written}", String(b.written ?? 0)).replace("{skipped}", String(b.skipped ?? 0))}`
-                        : ""}
-                    </span>
-                  </span>
-                  <span className="self-start sm:self-auto"><BatchStatus status={b.status} locale={locale} /></span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </Card>
+        <RowList>
+          {batches.map((b) => (
+            <LinkRow
+              key={b.id}
+              href={`/imports/${b.id}`}
+              title={b.file_name ?? t(`imports.source.${b.source}`, locale)}
+              badges={<BatchStatus status={b.status} locale={locale} />}
+              meta={[
+                shortDate(b.created_at, locale),
+                b.status === "confirmed"
+                  ? t("imports.writtenSkipped", locale).replace("{written}", String(b.written ?? 0)).replace("{skipped}", String(b.skipped ?? 0))
+                  : null,
+              ].filter(Boolean).join(" · ")}
+            />
+          ))}
+        </RowList>
       )}
     </PageContainer>
   );

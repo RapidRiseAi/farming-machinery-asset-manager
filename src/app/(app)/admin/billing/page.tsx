@@ -302,7 +302,7 @@ export default async function AdminBillingPage({
                 </p>
                 <p className="text-sand-700">
                   {q.name} · <a className="font-medium text-brand-ink underline" href={`mailto:${q.email}`}>{q.email}</a> ·{" "}
-                  {shortDate(q.created_at.slice(0, 10), locale)}
+                  {shortDate(q.created_at, locale)}
                 </p>
                 {q.message ? <p className="mt-1 text-sand-600">{q.message}</p> : null}
               </li>
@@ -651,7 +651,7 @@ export default async function AdminBillingPage({
           </div>
         ) : null}
         {prices.length > 0 ? (
-          <div className="mt-3">
+          <>
             <Table stacked>
               <Thead>
                 <Tr>
@@ -701,7 +701,7 @@ export default async function AdminBillingPage({
               {t("adminBilling.priceInclusive", locale)}{" "}
               {settings?.vat_registered ? null : t("adminBilling.noVatNote", locale)}
             </p>
-          </div>
+          </>
         ) : null}
       </Card>
 

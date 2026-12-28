@@ -15,6 +15,7 @@ import {
   type FarmDataScope,
 } from "./farm-data";
 import { readByIds } from "@/lib/supabase/read-all";
+import { localDay } from "@/lib/format";
 
 /**
  * The rest of the business's records, for the questions farm-data.ts could not answer.
@@ -258,7 +259,7 @@ export async function serviceHistory(
     if (input.type && ["scheduled_service", "repair", "inspection", "other"].includes(input.type)) q = q.eq("type", input.type);
     return q.range(a, b);
   });
-  const done = (job: JobRow) => job.date_out ?? job.date_in ?? job.created_at.slice(0, 10);
+  const done = (job: JobRow) => job.date_out ?? job.date_in ?? localDay(job.created_at);
   const jobs = jobRows.filter((job) => done(job) >= period.from && done(job) <= period.to);
   const names = await machineNames(scope, jobs.map((job) => job.machine_id));
 
@@ -562,7 +563,7 @@ export async function finesIncidentsClaims(
                 excessInclVatRand: rand(incidentRows.reduce((t, i) => t + num(i.excess_incl_cents), 0)) ?? 0,
               }
             : {}),
-          list: incidentRows.slice(0, 15).map((i) => ({ date: String(i.occurred_at).slice(0, 10), machine: name(i), kind: i.kind, status: i.status })),
+          list: incidentRows.slice(0, 15).map((i) => ({ date: localDay(String(i.occurred_at)), machine: name(i), kind: i.kind, status: i.status })),
         },
     warrantyClaims: claimRows === null
       ? "not visible for this role"

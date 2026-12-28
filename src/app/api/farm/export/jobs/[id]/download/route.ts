@@ -5,6 +5,7 @@ import { EXPORT_BUCKET, LINK_SECONDS, exportObjectPath, partName, type PartMeta 
 import { isUuid } from "@/lib/ids";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
+import { localDay } from "@/lib/format";
 
 /**
  * A private link to one part of a finished export (`?part=N`, answered as JSON with a link
@@ -34,7 +35,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     return NextResponse.json({ error: "export-gone" }, { status: 410, headers: NO_STORE });
   }
   const url = new URL(request.url);
-  const stamp = job.created_at.slice(0, 10);
+  const stamp = localDay(job.created_at);
   const svc = createServiceClient();
 
   if (url.searchParams.get("manifest") === "1") {

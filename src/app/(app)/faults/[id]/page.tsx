@@ -269,6 +269,7 @@ export default async function FaultDetail({ params, searchParams }: {
       </div>
       {profile.role !== "workshop" ? (
         <GoToLinks label={t("goTo.label", locale)} links={[
+          ...(fault.checklist_instance_id ? [{ href: `/machines/${fault.machine_id}/checklists/${fault.checklist_instance_id}`, label: t("faultView.openChecklist", locale) }] : []),
           { href: `/machines/${fault.machine_id}`, label: t("faultView.vehicle", locale) },
           { href: "/faults", label: t("faultView.allFaults", locale) },
         ]} />

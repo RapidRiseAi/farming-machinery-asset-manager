@@ -51,7 +51,7 @@ export default async function WhatsNewPage() {
           {items.map((a) => (
             <li key={a.id}>
               <Card>
-                <p className="text-xs text-sand-500">{shortDate(a.created_at.slice(0, 10), locale)}</p>
+                <p className="text-xs text-sand-500">{shortDate(a.created_at, locale)}</p>
                 <h2 className="mt-1 text-base font-semibold text-sand-900">{a.title}</h2>
                 {a.body ? <p className="mt-1 whitespace-pre-line text-sm text-sand-700">{a.body}</p> : null}
                 {a.link_path ? (

@@ -5,6 +5,7 @@ import { canViewFarmCosts } from "@/lib/cost-visibility";
 import { rands } from "@/lib/money";
 import { Pdf, pdfResponse } from "@/lib/pdf/doc";
 import { isUuid } from "@/lib/ids";
+import { localDay } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -51,7 +52,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   pdf.kv("Type / status", `${jc.type.replace(/_/g, " ")} · ${jc.status.replace(/_/g, " ")}`);
   pdf.kv("Date in / out", `${dash(jc.date_in)}  →  ${dash(jc.date_out)}`);
   pdf.kv("Meter reading", jc.meter_reading != null ? `${jc.meter_reading} ${machine?.meter_type ?? ""}` : "-");
-  if (jc.approved_at) pdf.kv("Approved", jc.approved_at.slice(0, 10));
+  if (jc.approved_at) pdf.kv("Approved", localDay(jc.approved_at));
 
   pdf.heading("Problem & work");
   pdf.text(`Reported: ${dash(jc.reported_problem)}`, { gap: 2 });

@@ -9,7 +9,7 @@ import { captureError } from "@/lib/observability";
 import { requireRole, requireProfile, requireFarmRole, currentWorkshop, checkWorkshopEntitlement } from "@/lib/auth";
 import type { Role } from "@/lib/auth";
 import { parseRandsToCents, exVatCents } from "@/lib/money";
-import { percentToBps } from "@/lib/format";
+import { percentToBps, todayLocal } from "@/lib/format";
 import { brandingFrom, snapshotOf } from "@/lib/branding";
 import { defaultDueDate, dueAfterIssueChange, newDocumentLines, type DocKind, type DocLineKind } from "@/lib/partner-docs";
 import { runOnce } from "@/lib/request-claim";
@@ -327,7 +327,7 @@ export async function createDocument(formData: FormData) {
           status: "draft",
           source: "built",
           subject: s(formData, "subject"),
-          issue_date: new Date().toISOString().slice(0, 10),
+          issue_date: todayLocal(),
           due_date: defaultDueDate(kind, new Date(), termsDays, termsDays),
           vat_rate_bps: branding.defaultVatRateBps,
           terms: branding.terms,
@@ -650,7 +650,7 @@ export async function convertQuoteToInvoice(formData: FormData) {
           terms: src.terms ?? branding.terms,
           discount_cents: src.discount_cents ?? 0,
           vat_rate_bps: src.vat_rate_bps ?? branding.defaultVatRateBps,
-          issue_date: new Date().toISOString().slice(0, 10),
+          issue_date: todayLocal(),
           due_date: defaultDueDate("invoice", new Date(), branding.quoteValidityDays, termsDays),
           created_by: profile.id,
         })
@@ -772,7 +772,7 @@ export async function billQuoteStage(formData: FormData) {
           subject: quote.subject,
           terms: branding.terms,
           vat_rate_bps: rateBps,
-          issue_date: new Date().toISOString().slice(0, 10),
+          issue_date: todayLocal(),
           due_date: defaultDueDate("invoice", new Date(), branding.quoteValidityDays, stageTermsDays),
           created_by: profile.id,
         })
@@ -894,7 +894,7 @@ export async function recordPayment(formData: FormData) {
         farm_id: doc.farm_id,
         document_id: id,
         amount_cents: amount,
-        paid_on: s(formData, "paid_on") ?? new Date().toISOString().slice(0, 10),
+        paid_on: s(formData, "paid_on") ?? todayLocal(),
         method: s(formData, "method"),
         reference: s(formData, "reference"),
         note: s(formData, "note"),
@@ -1057,7 +1057,7 @@ async function createNote(formData: FormData, noteKind: "credit_note" | "debit_n
           status: "draft",
           source: "built",
           subject: String(formData.get("reason") ?? "").trim() || `Correction to ${invoice.number}`,
-          issue_date: new Date().toISOString().slice(0, 10),
+          issue_date: todayLocal(),
           due_date: null,
           created_by: profile.id,
         })
@@ -1252,7 +1252,7 @@ export async function recordRefund(formData: FormData) {
         // Negative: the balance climbs back, which is what actually happened.
         amount_cents: -amount,
         is_refund: true,
-        paid_on: s(formData, "paid_on") ?? new Date().toISOString().slice(0, 10),
+        paid_on: s(formData, "paid_on") ?? todayLocal(),
         method: s(formData, "method"),
         reference: s(formData, "reference"),
         note: s(formData, "note"),

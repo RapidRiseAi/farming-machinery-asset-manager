@@ -113,10 +113,10 @@ export default async function AdminPartnerViewPage({ params }: { params: Promise
           <Fact label={t("adminPartnerView.plan", locale)} value={shop.plan} />
           <Fact label={t("adminPartnerView.area", locale)} value={shop.area ?? "-"} muted={!shop.area} />
           <Fact label={t("adminPartnerView.vat", locale)} value={shop.vat_number ?? "-"} muted={!shop.vat_number} />
-          <Fact label={t("adminPartnerView.since", locale)} value={shortDate(shop.created_at.slice(0, 10), locale)} />
+          <Fact label={t("adminPartnerView.since", locale)} value={shortDate(shop.created_at, locale)} />
           <Fact
             label={t("adminPartnerView.approved", locale)}
-            value={shop.partner_approved_at ? shortDate(shop.partner_approved_at.slice(0, 10), locale) : t("adminPartnerView.notApproved", locale)}
+            value={shop.partner_approved_at ? shortDate(shop.partner_approved_at, locale) : t("adminPartnerView.notApproved", locale)}
             muted={!shop.partner_approved_at}
           />
           <Fact label={t("adminPartnerView.people", locale)} value={people.map((p) => p.name + (p.active ? "" : " (off)")).join(", ") || "-"} />

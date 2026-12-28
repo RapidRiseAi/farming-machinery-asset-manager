@@ -51,12 +51,21 @@ export function FleetMap({
   route = NO_ROUTE,
   lines = NO_LINES,
   size = "page",
+  twoFingers,
+  ctrlScroll,
 }: {
   markers: MapMarker[];
   route?: [number, number][];
   lines?: MapLine[];
   /** "card" for a map inside a card on another page. */
   size?: "page" | "card";
+  /**
+   * In a card, one finger (or the wheel) scrolls the page and two fingers (Ctrl and the wheel) move the map: a map
+   * across a phone's whole width caught the finger of everybody scrolling past it (28 Dec 2026, open request 48).
+   * These are the words that say so when somebody tries.
+   */
+  twoFingers?: string;
+  ctrlScroll?: string;
 }) {
   const holder = useRef<HTMLDivElement>(null);
 
@@ -67,7 +76,14 @@ export function FleetMap({
 
     void loadMapLibre().then((maplibre) => {
       if (cancelled || !holder.current) return;
-      const map = new maplibre.Map({ container: holder.current, style: MAP_STYLE, center: HOME, zoom: 4.5 });
+      const map = new maplibre.Map({
+        container: holder.current, style: MAP_STYLE, center: HOME, zoom: 4.5, attributionControl: { compact: true },
+        cooperativeGestures: size === "card",
+        locale: {
+          ...(twoFingers ? { "CooperativeGesturesHandler.MobileHelpText": twoFingers } : {}),
+          ...(ctrlScroll ? { "CooperativeGesturesHandler.WindowsHelpText": ctrlScroll } : {}),
+        },
+      });
       map.addControl(new maplibre.NavigationControl({ showCompass: false }));
       cleanup = () => map.remove();
 
@@ -104,7 +120,7 @@ export function FleetMap({
       cancelled = true;
       cleanup();
     };
-  }, [markers, route, lines]);
+  }, [markers, route, lines, size, twoFingers, ctrlScroll]);
 
   return (
     <div

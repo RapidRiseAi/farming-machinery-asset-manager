@@ -9,7 +9,7 @@ import type { TimelineEvent } from "@/lib/machine-timeline";
 import { SeriesChart, Sparkline } from "@/components/dashboard/charts";
 import { StatusPill, type BadgeTone } from "@/components/ui/badge";
 import { cn } from "@/components/ui/cn";
-import { CalendarIcon, CashIcon, ChevronRightIcon, FaultsIcon, FuelIcon, TrendingIcon } from "@/components/ui/icons";
+import { CalendarIcon, CashIcon, ChevronRightIcon, FuelIcon, HistoryIcon, TrendingIcon } from "@/components/ui/icons";
 import { MachineTimeline } from "@/components/machine-timeline";
 import { CostBreakdown, type CostPeriod } from "./cost-breakdown";
 import { buttonVariants } from "@/components/ui/button";
@@ -208,7 +208,7 @@ export function MachineDashboard(p: MachineDashboardProps) {
             <SeriesChart data={{ kind: "series", format: "count", points: p.usageMonthly }} chart="area" colour="blue" title={L("machine.dash.hoursByMonth")} locale={locale} />
           </ChartCard>
         ) : null}
-        <ChartCard icon={<FaultsIcon />} tone="neutral" title={L("machine.dash.recent")} href={p.historyHref} more={L("machine.dash.fullHistory")} tall>
+        <ChartCard icon={<HistoryIcon />} tone="neutral" title={L("machine.dash.recent")} href={p.historyHref} more={L("machine.dash.fullHistory")} tall>
           <MachineTimeline events={p.recent} filter="all" machineId={p.machineId} locale={locale} compact={6} />
         </ChartCard>
       </div>

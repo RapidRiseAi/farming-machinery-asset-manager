@@ -611,8 +611,8 @@ export default async function DocumentPage({
         )}
       </article>
 
-      <div className="flex flex-wrap items-center gap-2 print:hidden">
-        <DownloadLink href={`/api/documents/${doc.id}/pdf`} className={buttonVariants({ variant: "secondary", size: "sm" })} labels={downloadLabels(locale)}>
+      <div className="flex flex-wrap gap-2 print:hidden max-sm:[&>a]:flex-1">
+        <DownloadLink href={`/api/documents/${doc.id}/pdf`} className={buttonVariants({ variant: "secondary", size: "sm", className: "max-sm:basis-full" })} labels={downloadLabels(locale)}>
           <DownloadIcon /> {t("doc.downloadPdf", locale)}
         </DownloadLink>
         {doc.work_request_id ? (

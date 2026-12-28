@@ -9,6 +9,7 @@ import { budgetProgress, type Budget, type BudgetCostRow, type BudgetStatus } fr
 import { readAll } from "@/lib/supabase/read-all";
 import { must, mustAll } from "@/lib/supabase/must";
 import { isIsoDate } from "@/lib/ids";
+import { localDay } from "@/lib/format";
 
 export type ReportFilters = { from: string | null; to: string | null; includeInactive: boolean; group: string | null };
 
@@ -204,7 +205,7 @@ export async function getReportData(
   for (const j of jcs) if (j.type === "repair") breakMap.set(j.machine_id, (breakMap.get(j.machine_id) ?? 0) + 1);
   const faultMap = new Map<string, number>();
   for (const ft of (faultData as { category: string | null; machine_id: string; created_at: string }[] | null) ?? []) {
-    if (!allowed.has(ft.machine_id) || !inRange(ft.created_at.slice(0, 10), f)) continue;
+    if (!allowed.has(ft.machine_id) || !inRange(localDay(ft.created_at), f)) continue;
     const key = (ft.category ?? "uncategorised").trim() || "uncategorised";
     faultMap.set(key, (faultMap.get(key) ?? 0) + 1);
     breakMap.set(ft.machine_id, (breakMap.get(ft.machine_id) ?? 0) + 1);

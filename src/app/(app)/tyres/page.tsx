@@ -153,6 +153,7 @@ export default async function TyresPage({
     for (const [k, v] of Object.entries(where.vars)) whereText = whereText.replace(`{${k}}`, v);
     // "In the store" is the badge's own word for a tyre that has never been fitted, so it is not said twice.
     const place = [
+      r.size,
       onItsMachine ? r.position_label : r.status === "in_stock" ? null : whereText,
       r.axle ? enumLabel("tyreAxle", r.axle, locale) : null,
       r.serial_no,
@@ -324,10 +325,7 @@ export default async function TyresPage({
             ) : undefined
           }
         >
-          <p className="font-semibold text-ink">
-            {[r.brand, r.pattern].filter(Boolean).join(" ") || t("tyres.title", locale)}
-            {r.size ? <>{" "}<span className="whitespace-nowrap font-normal text-ink-muted">· {r.size}</span></> : null}
-          </p>
+          <p className="font-semibold text-ink">{[r.brand, r.pattern].filter(Boolean).join(" ") || t("tyres.title", locale)}</p>
           {place ? <p className="mt-0.5 text-sm text-ink-muted">{place}</p> : null}
         </RowHead>
 

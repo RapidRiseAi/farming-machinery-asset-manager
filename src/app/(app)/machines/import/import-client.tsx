@@ -2,8 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { t, type Lang } from "@/lib/i18n";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +14,7 @@ import {
 } from "./csv";
 import { importMachines } from "../actions";
 import { RequestIdInput } from "@/components/ui/request-id-input";
+import { DocumentsIcon, DownloadIcon } from "@/components/ui/icons";
 
 export function ImportClient({ locale, existing }: { locale: Lang; existing: ExistingMachines }) {
   const [raw, setRaw] = useState("");
@@ -76,49 +77,58 @@ export function ImportClient({ locale, existing }: { locale: Lang; existing: Exi
       return next;
     });
 
-  const reset = () => {
-    setRaw("");
-    setHeaders([]);
-    setSample([]);
-    setMapping([]);
-    setFileName(null);
-  };
-
   const tooMany = result && result.rows.length > MAX_IMPORT_ROWS;
 
   return (
     <div className="flex flex-col gap-4">
       <Card>
-        <p className="text-sm text-sand-600">{t("machines.importIntro", locale)}</p>
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <Button type="button" variant="secondary" onClick={download}>
-            {t("machines.downloadTemplate", locale)}
-          </Button>
-          <label className="focus-ring inline-flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-sand-300 px-4 py-2.5 text-sm font-medium text-sand-700 hover:bg-sand-50">
-            {t("machines.chooseFile", locale)}
-            <input type="file" accept=".csv,text/csv" className="sr-only" onChange={onFile} />
-          </label>
-          {fileName ? <span className="text-sm text-sand-500">{fileName}</span> : null}
-        </div>
+        <ol className="flex flex-col divide-y divide-edge-soft">
+          {[
+            {
+              title: t("machines.importStep1", locale),
+              hint: t("machines.importStep1Hint", locale),
+              action: (
+                <Button type="button" variant="secondary" leftIcon={<DownloadIcon />} onClick={download} className="max-sm:w-full">
+                  {t("machines.downloadTemplate", locale)}
+                </Button>
+              ),
+            },
+            {
+              title: t("machines.importStep2", locale),
+              hint: fileName ?? t("machines.importStep2Hint", locale),
+              action: (
+                <label className={buttonVariants({ variant: headers.length > 0 ? "secondary" : "primary", className: "cursor-pointer focus-within:ring-2 focus-within:ring-brand-600 max-sm:w-full" })}>
+                  <DocumentsIcon className="text-lg" aria-hidden />
+                  {headers.length > 0 ? t("machines.useDifferentFile", locale) : t("machines.chooseFile", locale)}
+                  <input type="file" accept=".csv,text/csv" className="sr-only" onChange={onFile} />
+                </label>
+              ),
+            },
+          ].map((step, i) => (
+            <li key={i} className="flex flex-wrap items-center gap-3 py-4 first:pt-0 last:pb-0">
+              <span aria-hidden className="grid size-8 shrink-0 place-items-center self-start rounded-full bg-brand-tint text-sm font-bold text-brand-ink">{i + 1}</span>
+              <div className="min-w-0 flex-1 basis-56">
+                <h2 className="font-semibold text-ink">{step.title}</h2>
+                <p className="mt-0.5 break-words text-sm text-ink-muted">{step.hint}</p>
+              </div>
+              {step.action}
+            </li>
+          ))}
+        </ol>
       </Card>
 
       {/* Step: your columns, matched to ours. */}
       {headers.length > 0 ? (
         <Card>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 className="font-semibold text-sand-900">{t("machines.mapTitle", locale)}</h2>
-              <p className="mt-0.5 text-sm text-sand-500">{t("machines.mapHint", locale)}</p>
-              <p className="mt-1 text-sm text-sand-500">
-                {t("machines.mapFileSummary", locale)
-                  .replace("{file}", fileName ?? "")
-                  .replace("{n}", String(dataRows))}
-              </p>
-            </div>
-            <Button type="button" variant="ghost" onClick={reset}>
-              {t("machines.useDifferentFile", locale)}
-            </Button>
-          </div>
+          <CardHeader className="mb-1">
+            <CardTitle>{t("machines.mapTitle", locale)}</CardTitle>
+          </CardHeader>
+          <p className="text-sm text-ink-muted">{t("machines.mapHint", locale)}</p>
+          <p className="mt-1 text-sm text-ink-muted">
+            {t("machines.mapFileSummary", locale)
+              .replace("{file}", () => fileName ?? "")
+              .replace("{n}", String(dataRows))}
+          </p>
 
           {!mappedName ? (
             <p className="mt-3 rounded-lg bg-callout-warn-bg px-3 py-2.5 text-sm font-medium text-status-due" role="alert">
@@ -126,7 +136,7 @@ export function ImportClient({ locale, existing }: { locale: Lang; existing: Exi
             </p>
           ) : null}
 
-          <ul className="mt-4 flex flex-col divide-y divide-sand-100">
+          <ul className="mt-4 flex flex-col divide-y divide-edge-soft">
             {headers.map((h, i) => (
               <li key={`${h}-${i}`} className="flex flex-wrap items-end gap-3 py-3">
                 <div className="min-w-0 flex-1">

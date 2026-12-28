@@ -1,5 +1,5 @@
+import type { SupplierDetails } from "../supplier-menu";
 import Link from "next/link";
-import { errorMessage } from "@/lib/errors";
 import { Table, Thead, Tbody, Tr, Th, Td } from "@/components/ui/table";
 import { redirect } from "next/navigation";
 import { requireProfile, currentWorkshop, checkWorkshopEntitlement } from "@/lib/auth";
@@ -30,6 +30,7 @@ import { DownloadLink } from "@/components/ui/download-link";
 import { downloadLabels } from "@/lib/interaction-labels";
 import { must, mustAll } from "@/lib/supabase/must";
 import { isUuid } from "@/lib/ids";
+import { SupplierMenu, supplierError, supplierTerms } from "../supplier-menu";
 
 export const dynamic = "force-dynamic";
 
@@ -46,18 +47,6 @@ const choiceChip = (on: boolean) =>
       : "border-sand-300 bg-surface text-sand-700 hover:bg-sand-50",
   );
 
-type SupplierRow = {
-  id: string;
-  name: string;
-  contact_person: string | null;
-  phone: string | null;
-  email: string | null;
-  address: string | null;
-  vat_number: string | null;
-  account_number: string | null;
-  payment_terms_days: number | null;
-  active: boolean;
-};
 
 /**
  * One supplier's account: what they invoiced, what has been paid, what is still owed, and
@@ -119,7 +108,7 @@ export default async function SupplierAccountPage({
   const supplierData = must(
     await supabase
       .from("suppliers")
-      .select("id, name, contact_person, phone, email, address, vat_number, account_number, payment_terms_days, active")
+      .select("id, name, contact_person, phone, email, address, vat_number, account_number, payment_terms_days, notes, active")
       .eq("id", id)
       .is("deleted_at", null)
       .maybeSingle(),
@@ -128,7 +117,7 @@ export default async function SupplierAccountPage({
 
   // A guessed id, another workshop's supplier and a retracted one all land here, RLS
   // returns no row, so there is nothing to distinguish and nothing that should be.
-  const supplier = supplierData as SupplierRow | null;
+  const supplier = supplierData as SupplierDetails | null;
   if (!supplier) redirect("/suppliers?error=not-found");
 
   const periods = supplierStatementPeriods();
@@ -177,15 +166,8 @@ export default async function SupplierAccountPage({
   const remitCsv = chosenPaid ? `/api/suppliers/${supplier.id}/remittance/csv?paid=${chosenPaid}` : "#";
 
   const contact = [supplier.contact_person, supplier.phone, supplier.email].filter(Boolean).join(" · ");
-  const terms = [
-    supplier.payment_terms_days != null
-      ? `${t("supplier.termsShort", locale)} ${supplier.payment_terms_days}`
-      : t("supplierStatement.termsAssumed", locale),
-    supplier.account_number ? `${t("supplier.accountShort", locale)} ${supplier.account_number}` : null,
-    supplier.vat_number ? `${t("supplier.vatShort", locale)} ${supplier.vat_number}` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const agreed = supplierTerms(supplier, locale);
+  const terms = [supplier.payment_terms_days == null ? t("supplierStatement.termsAssumed", locale) : null, ...agreed].filter(Boolean).join(" · ");
 
   return (
     <PageContainer>
@@ -208,9 +190,11 @@ export default async function SupplierAccountPage({
             </DownloadLink>
           </>
         }
+        menu={<SupplierMenu row={supplier} locale={locale} />}
       />
 
-      <Flash tone="error" message={errorMessage(sp.error, locale)} />
+      <Flash tone="error" message={supplierError(sp.error, locale)} />
+      <Flash tone="success" message={sp.saved ? t("ui.saved", locale) : undefined} />
 
       {/* What is owed, first. That is the question a supplier account is opened for; the
           ledger below is how it got there. */}

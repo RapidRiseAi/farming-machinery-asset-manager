@@ -41,6 +41,7 @@ import { IntakeAcknowledgement } from "@/components/jobcards/intake-acknowledgem
 import { DownloadLink } from "@/components/ui/download-link";
 import { downloadLabels } from "@/lib/interaction-labels";
 import { isUuid } from "@/lib/ids";
+import { keepWords } from "@/components/ui/keep-words";
 
 type JobCard = {
   id: string; farm_id: string; machine_id: string; type: string; status: string;
@@ -324,7 +325,7 @@ export default async function JobCardDetail({ params, searchParams }: {
           </div>
         ) : null}
         {jc.created_from_fault_id ? (
-          <Link href={`/faults/${jc.created_from_fault_id}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+          <Link href={`/faults/${jc.created_from_fault_id}`} className={buttonVariants({ variant: "secondary", size: "sm", className: "mb-3 mt-1" })}>
             {t("faultView.seeFault", locale)}
           </Link>
         ) : null}
@@ -372,10 +373,10 @@ export default async function JobCardDetail({ params, searchParams }: {
               {lines.map((line) => {
                 const name = line.description || line.part_no || t(`jobcards.${line.kind}Kind`, locale);
                 return (
-                  <li key={line.id} className="flex items-center justify-between gap-3 py-2.5">
+                  <li key={line.id} className="flex items-center justify-between gap-3 py-3">
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-sand-900">{name}</p>
-                      <p className="text-xs text-sand-500">{lineDetail(line)}</p>
+                      <p className="break-words font-semibold leading-snug text-ink">{keepWords(name)}</p>
+                      <p className="mt-0.5 text-sm text-ink-muted">{lineDetail(line)}</p>
                       {line.kind === "part" && line.stock_item_id ? (
                         <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-brand-tint px-2 py-0.5 text-xs font-medium text-brand-ink">
                           {t("jobview.fromStore", locale)}
@@ -384,7 +385,7 @@ export default async function JobCardDetail({ params, searchParams }: {
                       ) : null}
                     </div>
                     <div className="flex shrink-0 items-center gap-1">
-                      {costsVisible ? <span className="text-sm font-medium tabular-nums text-sand-900">{rands(line.total_cents)}</span> : null}
+                      {costsVisible ? <span className="font-semibold tabular-nums text-ink">{rands(line.total_cents)}</span> : null}
                       {canEditWork ? (
                         <ActionMenu title={name} label={`${t("jobview.lineActions", locale)}: ${name}`} closeLabel={closeLabel}>
                           <DialogForm trigger={t("common.edit", locale)} triggerLook="menuItem" title={t("jobcards.workflow.editLine", locale)} description={name} closeLabel={closeLabel} size="md">

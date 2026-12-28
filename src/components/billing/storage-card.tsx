@@ -74,7 +74,7 @@ export function StorageCard({
         {levelKey ? <p className="text-sm font-semibold text-status-overdue">{t(levelKey, locale)}</p> : null}
       </div>
 
-      <FactList>
+      <FactList className="mt-4">
         <Fact
           label={t("billing.storageIncluded", locale)}
           value={t("billing.storageIncludedValue", locale)
@@ -105,7 +105,7 @@ export function StorageCard({
         ) : null}
       </FactList>
 
-      <Disclosure variant="inline" summary={t("billing.storageHow", locale)}>
+      <Disclosure variant="inline" summary={t("billing.storageHow", locale)} className="mt-4">
         <div className="flex flex-col gap-2 text-sm leading-relaxed text-ink-muted">
           <p>{t("billing.storagePoolNote", locale)}</p>
           {money ? (
@@ -118,7 +118,7 @@ export function StorageCard({
         </div>
       </Disclosure>
       {money ? (
-        <p className="mt-2 text-sm leading-relaxed text-sand-700">
+        <p className="mt-3 text-sm text-ink-muted">
           {money.auto_blocks && money.auto_ceiling_cents != null
             ? t("billing.storageAutoOnLine", locale).replace("{ceiling}", rands(money.auto_ceiling_cents))
             : t("billing.storageAutoOffLine", locale)}

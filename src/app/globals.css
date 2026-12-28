@@ -542,19 +542,24 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
    * same charcoal as the text under it, so a section's title read as one more line of
    * content (founder: "the headings get lost with the rest of the UI"). A section or card
    * title now carries a short bar in the heading green in front of it: the eye finds the
-   * start of each section without reading. Inline, so a title that wraps keeps its own
-   * layout, and a flex title simply gets one more item.
+   * start of each section without reading. It hangs in the title's own left padding (28 Dec
+   * 2026): inline, the second line of a long title started under the bar instead of under the
+   * first word.
    */
+  .section-mark {
+    position: relative;
+    padding-left: 0.8125rem;
+  }
   .section-mark::before {
     content: "";
-    display: inline-block;
-    flex-shrink: 0;
+    position: absolute;
+    left: 0;
+    top: 0.3em;
+    top: calc((1lh - 0.95em) / 2);
     width: 0.3125rem;
     height: 0.95em;
-    margin-right: 0.5rem;
     border-radius: 9999px;
     background: rgb(var(--heading));
-    vertical-align: -0.12em;
   }
 
   /*
@@ -703,6 +708,25 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
     .map-screen.map-hub {
       height: calc(100dvh - var(--safe-top) - 8rem);
     }
+  }
+  /* The map's own zoom buttons are 29px: a thumb needs 44. */
+  @media (max-width: 1023.98px) {
+    .maplibregl-map .maplibregl-ctrl-group button {
+      width: 44px;
+      height: 44px;
+    }
+  }
+  /* The little window over a marker is white in both themes, so its words are dark in both. */
+  .maplibregl-map .maplibregl-popup-content {
+    color: #1c2a20;
+    border-radius: 0.75rem;
+    padding: 0.75rem 2.25rem 0.75rem 0.875rem;
+  }
+  .maplibregl-map .maplibregl-popup-close-button {
+    width: 2rem;
+    height: 2rem;
+    font-size: 1.25rem;
+    color: #1c2a20;
   }
   /* Its "where am I" is the round button over the map (map-stage.tsx); MapLibre's own sits under the
      sheet. The map's credits rise above the sheet's rounded edge, where they can be read. */

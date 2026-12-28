@@ -4,7 +4,7 @@ import { must, mustAll, soft } from "@/lib/supabase/must";
 import { Pdf, pdfResponse } from "@/lib/pdf/doc";
 import { isUuid } from "@/lib/ids";
 import { t, type Lang } from "@/lib/i18n";
-import { dateTime, meterReading } from "@/lib/format";
+import { dateTime, meterReading, localDay } from "@/lib/format";
 import { formatChecklistValue, type ChecklistFieldType } from "@/lib/checklists";
 
 export const dynamic = "force-dynamic";
@@ -96,5 +96,5 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
 
   const bytes = await pdf.save();
   const safe = machine.name.replace(/[^A-Za-z0-9-]+/g, "-").slice(0, 40);
-  return pdfResponse(bytes, `checklist-${safe}-${(instance.completed_at ?? instance.created_at).slice(0, 10)}.pdf`);
+  return pdfResponse(bytes, `checklist-${safe}-${localDay(instance.completed_at ?? instance.created_at)}.pdf`);
 }

@@ -35,6 +35,7 @@ import { downloadLabels } from "@/lib/interaction-labels";
 import { RequestIdInput } from "@/components/ui/request-id-input";
 import { RowHead } from "@/components/ui/row-head";
 import { LinkRow, RowList } from "@/components/ui/link-row";
+import { EmailText } from "@/components/ui/email-text";
 
 type TeamUser = {
   id: string;
@@ -451,7 +452,7 @@ export default async function TeamPage({
                       {u.name}
                       {isMe ? <span className="ml-1 text-sm font-normal text-ink-muted">({t("team.you", locale)})</span> : null}
                     </p>
-                    {u.email ? <p className="mt-0.5 break-all text-sm text-ink-muted">{u.email}</p> : null}
+                    {u.email ? <p className="mt-0.5 text-sm text-ink-muted"><EmailText value={u.email} /></p> : null}
                     {!u.isPrimaryMember ? <p className="mt-0.5 text-xs text-ink-muted">{t("team.secondaryMember", locale)}</p> : null}
                     {extras.length > 0 ? (
                       <p className="mt-0.5 text-xs text-ink-muted">

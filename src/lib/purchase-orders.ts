@@ -12,6 +12,7 @@
  * Money is ex-VAT integer cents, as everywhere else. Quantities are not money and are
  * not cents: oil is ordered in litres and cable in metres, so they carry decimals.
  */
+import { todayLocal } from "@/lib/format";
 
 const PO_STATUSES = [
   "draft",
@@ -120,7 +121,7 @@ export function isOpen(status: PurchaseOrderStatus): boolean {
 /** Overdue = they said it would be here, and it is not. */
 export function isLate(order: Pick<PurchaseOrder, "status" | "expected_date">, today = new Date()): boolean {
   if (!isOpen(order.status) || !order.expected_date) return false;
-  return order.expected_date < today.toISOString().slice(0, 10);
+  return order.expected_date < todayLocal(today);
 }
 
 /**

@@ -29,6 +29,7 @@ import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-
 import { Disclosure } from "@/components/ui/disclosure";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Stat, StatGrid } from "@/components/ui/stat";
+import { EmailText } from "@/components/ui/email-text";
 
 /**
  * Which product each partner is on (F14e). Internal, English-only like the rest of the
@@ -103,7 +104,7 @@ function ApplicationRow({ a, locale }: { a: Application; locale: "en" }) {
       </Td>
       <Td label="Contact" wide>
         <span className="block">{a.contact_name}</span>
-        <span className="block break-all text-xs text-sand-500">{a.email}</span>
+        <span className="block text-xs text-ink-muted"><EmailText value={a.email} /></span>
       </Td>
       <Td label="Asked" className="tnum">{shortDate(a.created_at, locale)}</Td>
       <Td label="Status">

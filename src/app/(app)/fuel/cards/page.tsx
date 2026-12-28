@@ -7,7 +7,6 @@ import { rands } from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
 import { mustAll } from "@/lib/supabase/must";
 import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
 import { EmptyState } from "@/components/ui/empty-state";
 import { UpgradeNotice } from "@/components/entitlement/upgrade-notice";
@@ -17,8 +16,9 @@ import { Input } from "@/components/ui/input";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Stat, StatGrid } from "@/components/ui/stat";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui/table";
 import { importStatement, markFillChecked } from "./actions";
+import { LinkRow, ListHeading, ROW_SURFACE, RowList } from "@/components/ui/link-row";
+import { ShowMore } from "@/components/ui/show-more";
 
 /** A fuel card statement, checked against the fleet. Owners and managers only. */
 export const dynamic = "force-dynamic";
@@ -72,7 +72,11 @@ export default async function FuelCardsPage({
   const fills = (fillData ?? []) as Fill[];
   const names = new Map(((machineData ?? []) as { id: string; name: string }[]).map((m) => [m.id, m.name]));
 
-  const toCheck = fills.filter((f) => f.flags.length > 0 && !f.checked_at);
+  const waiting = (f: Fill) => f.flags.length > 0 && !f.checked_at;
+  const toCheck = fills.filter(waiting);
+  const others = fills.filter((f) => !waiting(f));
+  const vehicle = (f: Fill) => (f.machine_id ? names.get(f.machine_id) : f.vehicle_ref) ?? t("fuelCards.flag.unknown_vehicle", locale);
+  const facts = (f: Fill) => [shortDate(f.occurred_at, locale), `${num(Number(f.litres))} ${t("fuel.litresShort", locale)}`, f.merchant].filter(Boolean).join(" · ");
   const spent = fills.reduce((sum, f) => sum + Number(f.amount_cents), 0);
   const added = sp.added != null ? Number.parseInt(sp.added, 10) : null;
   const skipped = sp.skipped != null ? Number.parseInt(sp.skipped, 10) : 0;
@@ -119,50 +123,53 @@ export default async function FuelCardsPage({
             <Stat label={t("fuelCards.statSpent", locale)} value={rands(spent)} size="md" />
             <Stat label={t("fuelCards.statCheck", locale)} value={num(toCheck.length)} tone={toCheck.length > 0 ? "overdue" : "default"} size="md" />
           </StatGrid>
-          <Card flush>
-            <Table stacked>
-              <Thead>
-                <Tr>
-                  <Th>{t("fuelCards.date", locale)}</Th>
-                  <Th>{t("fuelCards.vehicle", locale)}</Th>
-                  <Th>{t("fuelCards.litres", locale)}</Th>
-                  <Th>{t("fuelCards.amount", locale)}</Th>
-                  <Th>{t("fuelCards.where", locale)}</Th>
-                  <Th>{t("fuelCards.check", locale)}</Th>
-                </Tr>
-              </Thead>
-              <Tbody>
-                {fills.map((f) => (
-                  <Tr key={f.id}>
-                    <Td label={t("fuelCards.date", locale)}>{shortDate(f.occurred_at, locale)}</Td>
-                    <Td lead label={t("fuelCards.vehicle", locale)}>{f.machine_id ? (names.get(f.machine_id) ?? "-") : (f.vehicle_ref ?? "-")}</Td>
-                    <Td label={t("fuelCards.litres", locale)} className="tnum">{num(Number(f.litres))}</Td>
-                    <Td label={t("fuelCards.amount", locale)} className="tnum">{rands(Number(f.amount_cents))}</Td>
-                    <Td label={t("fuelCards.where", locale)}>{f.merchant ?? "-"}</Td>
-                    <Td label={t("fuelCards.check", locale)} wide={f.flags.length > 0}>
-                      {f.flags.length === 0 ? (
-                        <Badge tone="ok">{t("fuelCards.fine", locale)}</Badge>
-                      ) : (
-                        <span className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center">
-                          <span className="flex flex-wrap items-center gap-1">
-                            {f.flags.map((flag) => (
-                              <Badge key={flag} tone={f.checked_at ? "neutral" : "warning"}>{t(`fuelCards.flag.${flag}`, locale)}</Badge>
-                            ))}
-                          </span>
-                          {f.checked_at ? null : (
-                            <form action={markFillChecked}>
-                              <input type="hidden" name="id" value={f.id} />
-                              <SubmitButton variant="secondary" size="sm" fullWidth>{t("fuelCards.markChecked", locale)}</SubmitButton>
-                            </form>
-                          )}
-                        </span>
-                      )}
-                    </Td>
-                  </Tr>
+          {toCheck.length > 0 ? (
+            <section className="flex flex-col gap-3">
+              <ListHeading>{t("fuelCards.statCheck", locale)}</ListHeading>
+              <RowList>
+                {toCheck.map((f) => (
+                  <li key={f.id} className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-5">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-3">
+                        <p className="min-w-0 break-words font-semibold text-ink">{vehicle(f)}</p>
+                        <p className="shrink-0 font-semibold tabular-nums text-ink">{rands(Number(f.amount_cents))}</p>
+                      </div>
+                      <p className="mt-0.5 break-words text-sm text-ink-muted">{facts(f)}</p>
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {f.flags.map((flag) => <Badge key={flag} tone="warning" wrap>{t(`fuelCards.flag.${flag}`, locale)}</Badge>)}
+                      </div>
+                    </div>
+                    <form action={markFillChecked}>
+                      <input type="hidden" name="id" value={f.id} />
+                      <SubmitButton variant="secondary" size="sm" fullWidth>{t("fuelCards.markChecked", locale)}</SubmitButton>
+                    </form>
+                  </li>
                 ))}
-              </Tbody>
-            </Table>
-          </Card>
+              </RowList>
+            </section>
+          ) : null}
+          {others.length > 0 ? (
+            <section className="flex flex-col gap-3">
+              <ListHeading>{t(toCheck.length > 0 ? "fuelCards.others" : "fuelCards.statFills", locale)}</ListHeading>
+              <ShowMore
+                more={others.length > 5}
+                label={t("fuelCards.showAll", locale).replace("{n}", num(others.length))}
+                region={t("fuelCards.statFills", locale)}
+                className={ROW_SURFACE}
+              >
+                {others.map((f) => (
+                  <LinkRow
+                    key={f.id}
+                    title={vehicle(f)}
+                    figure={rands(Number(f.amount_cents))}
+                    sub={facts(f)}
+                    // Something looked wrong and somebody has been over it: said once, not flag by flag.
+                    badges={f.flags.length > 0 ? <Badge tone="neutral">{t("fuelCards.checked", locale)}</Badge> : undefined}
+                  />
+                ))}
+              </ShowMore>
+            </section>
+          ) : null}
         </>
       )}
     </PageContainer>

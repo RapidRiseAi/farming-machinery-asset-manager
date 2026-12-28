@@ -4,7 +4,7 @@ import { requireProfile } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { must, mustAll, soft } from "@/lib/supabase/must";
 import { t } from "@/lib/i18n";
-import { formatChecklistValue, type ChecklistFieldType } from "@/lib/checklists";
+import { answerFails, formatChecklistValue, type ChecklistFieldType, type FailRule } from "@/lib/checklists";
 import { signChecklistPhotos } from "@/lib/checklist-media";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -18,6 +18,9 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { deleteChecklistInstance } from "../actions";
 import { meterReading, shortDate } from "@/lib/format";
 import { isUuid } from "@/lib/ids";
+import { ActionMenu } from "@/components/ui/action-menu";
+import { FaultStatus } from "@/components/ui/status";
+import { LinkRow, RowList } from "@/components/ui/link-row";
 
 type Instance = {
   id: string; farm_id: string; machine_id: string; template_name: string; status: string;
@@ -26,8 +29,9 @@ type Instance = {
 };
 type ValueRow = {
   id: string; sort_order: number; field_type: string; label: string;
-  value_text: string | null; notes: string | null; attachment_id: string | null;
+  value_text: string | null; notes: string | null; attachment_id: string | null; template_field_id: string | null;
 };
+type Problem = { id: string; description: string | null; status: string; urgency: string | null };
 
 export default async function ChecklistInstancePage({ params }: { params: Promise<{ id: string; instanceId: string }> }) {
   const profile = await requireProfile();
@@ -55,11 +59,27 @@ export default async function ChecklistInstancePage({ params }: { params: Promis
 
   const vData = must(await supabase
     .from("checklist_instance_values")
-    .select("id, sort_order, field_type, label, value_text, notes, attachment_id")
+    .select("id, sort_order, field_type, label, value_text, notes, attachment_id, template_field_id")
     .eq("instance_id", instanceId)
     .is("deleted_at", null)
     .order("sort_order"), "checklist-instance:values");
   const values = (vData as ValueRow[] | null) ?? [];
+
+  // Which answers mean something is wrong, and the problems this checklist reported. Both only point at what the
+  // answers already say, so a failed read leaves them out.
+  const fieldIds = values.map((v) => v.template_field_id).filter((x): x is string => Boolean(x));
+  const [ruleRows, problemRows] = await Promise.all([
+    fieldIds.length > 0
+      ? supabase.from("checklist_template_fields").select("id, fail_when, fail_threshold").in("id", fieldIds)
+      : Promise.resolve({ data: [], error: null }),
+    supabase.from("faults").select("id, description, status, urgency").eq("checklist_instance_id", instanceId).is("deleted_at", null).order("created_at").limit(50),
+  ]);
+  const rules = new Map(((soft(ruleRows, "checklist-instance:rules") ?? []) as ({ id: string } & FailRule)[]).map((r) => [r.id, r]));
+  const problems = (soft(problemRows, "checklist-instance:problems") ?? []) as Problem[];
+  const wrong = (v: ValueRow) => {
+    const rule = v.template_field_id ? rules.get(v.template_field_id) : undefined;
+    return rule ? answerFails(rule, v.value_text) : false;
+  };
 
   // Resolve performer name + photo signed URLs.
   let performerName: string | null = null;
@@ -98,73 +118,98 @@ export default async function ChecklistInstancePage({ params }: { params: Promis
           instance.meter_reading != null ? meterReading(instance.meter_reading, machine.meter_type, locale) : null,
         ].filter(Boolean).join(" · ")}
         actions={
-          <>
-          {/* The filled checklist as a PDF (12 Dec 2026), for the file or the auditor. */}
-          <DownloadLink href={`/machines/${machine.id}/checklists/${instance.id}/pdf`} className={buttonVariants({ variant: "secondary", className: "gap-1.5" })} labels={downloadLabels(locale)}>
+          // The filled checklist as a PDF (12 Dec 2026), for the file or the auditor.
+          <DownloadLink href={`/machines/${machine.id}/checklists/${instance.id}/pdf`} className={buttonVariants({ variant: "secondary" })} labels={downloadLabels(locale)}>
             <DownloadIcon className="text-base" />
             {t("checklistPdf.download", locale)}
           </DownloadLink>
-          {canEdit ? (
-          <ConfirmDialog
-            action={deleteChecklistInstance}
-            triggerVariant="secondary"
-            triggerIcon={<TrashIcon />}
-            triggerLabel={t("common.delete", locale)}
-            title={t("confirm.deleteChecklistInstanceTitle", locale)}
-            intro={t("confirm.deleteChecklistInstanceIntro", locale).replace("{date}", dateStr)}
-            footnote={t("confirm.softDeleteNote", locale)}
-            confirmLabel={t("confirm.deleteChecklistInstanceYes", locale)}
-            cancelLabel={t("confirm.keepIt", locale)}
-            closeLabel={t("ui.close", locale)}
-          >
-            <input type="hidden" name="id" value={instance.id} />
-            <input type="hidden" name="machine_id" value={machine.id} />
-          </ConfirmDialog>
-          ) : null}
-          </>
         }
+        menu={canEdit ? (
+          <ActionMenu title={instance.template_name} label={t("common.actions", locale)} closeLabel={t("ui.close", locale)}>
+            <ConfirmDialog
+              action={deleteChecklistInstance}
+              triggerLook="menuItem"
+              triggerIcon={<TrashIcon />}
+              triggerLabel={t("common.delete", locale)}
+              title={t("confirm.deleteChecklistInstanceTitle", locale)}
+              intro={t("confirm.deleteChecklistInstanceIntro", locale).replace("{date}", dateStr)}
+              footnote={t("confirm.softDeleteNote", locale)}
+              confirmLabel={t("confirm.deleteChecklistInstanceYes", locale)}
+              cancelLabel={t("confirm.keepIt", locale)}
+              closeLabel={t("ui.close", locale)}
+            >
+              <input type="hidden" name="id" value={instance.id} />
+              <input type="hidden" name="machine_id" value={machine.id} />
+            </ConfirmDialog>
+          </ActionMenu>
+        ) : undefined}
       />
+
+      {problems.length > 0 ? (
+        <Card>
+          <CardHeader><CardTitle>{t("checklists.problemsTitle", locale)}</CardTitle></CardHeader>
+          <RowList bleed>
+            {problems.map((p) => (
+              <LinkRow
+                key={p.id}
+                href={`/faults/${p.id}`}
+                // Its words start with the checklist's name, which is this page's title.
+                title={(p.description ?? "").replace(`${instance.template_name}, `, "") || t("faultView.noDescription", locale)}
+                badges={<FaultStatus value={p.status} locale={locale} />}
+                meta={p.urgency ? t(`urgency.${p.urgency}`, locale) : undefined}
+              />
+            ))}
+          </RowList>
+        </Card>
+      ) : null}
 
       <Card>
         <CardHeader><CardTitle>{t("checklists.results", locale)}</CardTitle></CardHeader>
         {values.length === 0 ? (
-          <p className="text-sm text-sand-500">{t("checklists.noValues", locale)}</p>
+          <p className="text-sm text-ink-muted">{t("checklists.noValues", locale)}</p>
         ) : (
-          <ul className="flex flex-col divide-y divide-sand-100">
+          <ul className="flex flex-col divide-y divide-edge-soft">
             {values.map((v, i) => {
               const ft = v.field_type as ChecklistFieldType;
               if (ft === "section_break") {
                 return (
-                  <li key={v.id} className="pt-3 first:pt-0">
+                  <li key={v.id} className="pb-2 pt-5 first:pt-0">
                     <h3 className="font-semibold text-ink">{v.label}</h3>
                   </li>
                 );
               }
               const url = photoUrlByValueIdx.get(i) ?? null;
+              const bad = wrong(v);
+              const said = formatChecklistValue(ft, v.value_text, locale);
+              // A sentence somebody typed goes under its question; a yes, a figure or a score beside it.
+              const words = ft === "text" && said.length > 16;
               return (
-                <li key={v.id} className="flex flex-col gap-1 py-2.5">
+                <li key={v.id} className="flex flex-col gap-1 py-3 last:pb-0">
                   <div className="flex items-start justify-between gap-3">
-                    <span className="text-sm font-medium text-sand-800">{v.label}</span>
-                    {ft === "checkbox" ? (
-                      <Badge tone={v.value_text === "true" ? "ok" : "neutral"}>{formatChecklistValue(ft, v.value_text, locale)}</Badge>
-                    ) : ft !== "photo" ? (
-                      <span className="text-right text-sm font-medium tabular-nums text-sand-900">{formatChecklistValue(ft, v.value_text, locale)}</span>
-                    ) : null}
+                    <span className="min-w-0 break-words text-sm text-ink">{v.label}</span>
+                    {ft === "photo" || words ? null : bad ? (
+                      <Badge tone="danger">{said}</Badge>
+                    ) : ft === "checkbox" ? (
+                      <Badge tone={v.value_text === "true" ? "ok" : "neutral"}>{said}</Badge>
+                    ) : (
+                      <span className="shrink-0 text-right text-sm font-semibold tabular-nums text-ink">{said}</span>
+                    )}
                   </div>
+                  {words ? <p className="break-words text-sm font-semibold text-ink">{said}</p> : null}
                   {ft === "photo" && url ? (
-                    <Photo src={url} alt={v.label} size="detail" className="mt-1 max-h-64 w-full max-w-xs rounded-lg ring-1 ring-sand-200" />
+                    <Photo src={url} alt={v.label} size="detail" className="mt-1 max-h-64 w-full max-w-xs rounded-xl ring-1 ring-sand-200" />
                   ) : null}
-                  {ft === "photo" && !url ? <span className="text-sm text-sand-400">{t("checklists.noPhoto", locale)}</span> : null}
-                  {v.notes ? <p className="text-sm text-sand-500">{v.notes}</p> : null}
+                  {ft === "photo" && !url ? <span className="text-sm text-ink-muted">{t("checklists.noPhoto", locale)}</span> : null}
+                  {v.notes ? <p className="break-words text-sm text-ink-muted">{v.notes}</p> : null}
                 </li>
               );
             })}
           </ul>
         )}
         {instance.notes ? (
-          <div className="mt-3 border-t border-sand-100 pt-3">
-            <p className="text-sm font-medium text-sand-700">{t("checklists.overallNotes", locale)}</p>
-            <p className="mt-1 text-sm text-sand-700">{instance.notes}</p>
+          <div className="mt-3 border-t border-edge-soft pt-3">
+            <p className="text-sm text-ink-muted">{t("checklists.overallNotes", locale)}</p>
+            <p className="mt-0.5 whitespace-pre-wrap break-words text-sm font-medium text-ink">{instance.notes}</p>
           </div>
         ) : null}
       </Card>

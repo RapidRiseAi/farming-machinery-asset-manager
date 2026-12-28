@@ -8,6 +8,7 @@ import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui/table";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
+import { EmailText } from "@/components/ui/email-text";
 
 export const dynamic = "force-dynamic";
 
@@ -73,7 +74,7 @@ export default async function AdminSecurityPage() {
                   {a.is_test ? <Badge className="ml-2">Test</Badge> : null}
                   {!a.active ? <Badge className="ml-2" tone="warning">Off</Badge> : null}
                 </Td>
-                <Td label={t("adminSecurity.email", locale)} className="text-sand-600">{a.email ?? "-"}</Td>
+                <Td label={t("adminSecurity.email", locale)} wide className="text-ink-muted">{a.email ? <EmailText value={a.email} /> : "-"}</Td>
                 <Td label={t("adminSecurity.twoStep", locale)}>
                   {a.two_step === null ? (
                     <Badge tone="neutral">{t("adminSecurity.unknown", locale)}</Badge>

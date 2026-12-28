@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { CopyIcon, CheckIcon } from "@/components/ui/icons";
+import { Input } from "@/components/ui/input";
 
 /** Copies text that is too long to show in a field, such as the message to send. */
 export function CopyButton({
@@ -41,10 +42,13 @@ export function CopyButton({
  */
 export function CopyField({
   value,
+  label,
   copyLabel,
   copiedLabel,
 }: {
   value: string;
+  /** What the value is ("Link", "Code"), for a screen reader: the box itself has no words of its own. */
+  label: string;
   copyLabel: string;
   copiedLabel: string;
 }) {
@@ -62,17 +66,8 @@ export function CopyField({
 
   return (
     <div className="flex items-stretch gap-2">
-      <input
-        readOnly
-        value={value}
-        onFocus={(e) => e.currentTarget.select()}
-        className="min-w-0 flex-1 rounded-lg border border-sand-300 bg-sand-50 px-3 py-2 font-mono text-xs text-sand-700"
-      />
-      <button
-        type="button"
-        onClick={copy}
-        className="focus-ring inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-lg border border-sand-300 bg-surface px-3 text-sm font-medium text-sand-800 hover:bg-sand-50"
-      >
+      <Input readOnly value={value} aria-label={label} onFocus={(e) => e.currentTarget.select()} className="min-w-0 flex-1 bg-surface-sunken font-mono" />
+      <button type="button" onClick={copy} className={buttonVariants({ variant: "secondary", className: "shrink-0" })}>
         {copied ? <CheckIcon className="text-lg text-status-ok" /> : <CopyIcon className="text-lg" />}
         {copied ? copiedLabel : copyLabel}
       </button>
