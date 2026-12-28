@@ -1677,7 +1677,9 @@
     "stolenEffect1": "Their WhatsApp is disconnected: the assistant and alerts stop on that number.",
     "stolenEffect2": "Phone notifications to their devices stop.",
     "stolenEffect3": "They are signed out everywhere, so the lost phone is out the next time it is used.",
-    "stolenDone": "Blocked. Their WhatsApp is disconnected, their phone notifications have stopped and they are signed out everywhere."
+    "stolenDone": "Blocked. Their WhatsApp is disconnected, their phone notifications have stopped and they are signed out everywhere.",
+    "drivingHint": "Who drove which vehicle, when and where",
+    "theirDrives": "Their drives"
   },
   "permissions": {
     "title": "Extra access",

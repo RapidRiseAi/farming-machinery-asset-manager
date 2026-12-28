@@ -1677,7 +1677,9 @@
     "stolenEffect1": "Hul WhatsApp word ontkoppel: die assistent en waarskuwings hou op op daardie nommer.",
     "stolenEffect2": "Foonkennisgewings na hul toestelle hou op.",
     "stolenEffect3": "Hulle word oral afgemeld, so die verlore foon is uit die volgende keer as dit gebruik word.",
-    "stolenDone": "Geblokkeer. Hul WhatsApp is ontkoppel, hul foonkennisgewings het opgehou en hulle is oral afgemeld."
+    "stolenDone": "Geblokkeer. Hul WhatsApp is ontkoppel, hul foonkennisgewings het opgehou en hulle is oral afgemeld.",
+    "drivingHint": "Wie het watter voertuig bestuur, wanneer en waar",
+    "theirDrives": "Hulle ritte"
   },
   "permissions": {
     "title": "Ekstra toegang",

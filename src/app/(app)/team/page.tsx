@@ -34,7 +34,6 @@ import { roleLabel } from "@/lib/format";
 import { DownloadLink } from "@/components/ui/download-link";
 import { downloadLabels } from "@/lib/interaction-labels";
 import { RequestIdInput } from "@/components/ui/request-id-input";
-import { buttonVariants } from "@/components/ui/button";
 
 type TeamUser = {
   id: string;
@@ -278,12 +277,11 @@ export default async function TeamPage({
           </form>
         </Card>
       ) : null}
-      <Link className={buttonVariants({ variant: "secondary", size: "sm" })} href="/driver/activity">{t("driving.title",locale)}</Link>
-
       {/* Two different questions about the same people: who may sign in (this page), and
           who may legally drive (that one). Linked rather than merged because a farm opens
           them on different days, one when somebody joins, the other when a truck is being
           loaded or an AARTO notice lands. */}
+      <div className="grid gap-3 sm:grid-cols-2">
       <Link
         href="/team/licences"
         className="focus-ring flex min-h-[48px] items-center justify-between gap-3 rounded-2xl border border-sand-200 bg-surface p-4 shadow-xs sm:p-5"
@@ -296,6 +294,18 @@ export default async function TeamPage({
         </span>
         <ChevronRightIcon className="shrink-0 text-sand-400" />
       </Link>
+      {/* Who drove what and where: a card like the one beside it, not a loose button (28 Dec 2026). */}
+      <Link
+        href="/driver/activity"
+        className="focus-ring flex min-h-[48px] items-center justify-between gap-3 rounded-2xl border border-sand-200 bg-surface p-4 shadow-xs sm:p-5"
+      >
+        <span className="min-w-0">
+          <span className="block font-semibold text-ink">{t("driving.title", locale)}</span>
+          <span className="mt-0.5 block text-sm text-sand-600">{t("team.drivingHint", locale)}</span>
+        </span>
+        <ChevronRightIcon className="shrink-0 text-sand-400" />
+      </Link>
+      </div>
 
       {/*
         One row per person: who they are and their role. Only the exceptions are said
@@ -328,7 +338,6 @@ export default async function TeamPage({
                   <Tr key={u.id}>
                     <Td lead className="font-medium text-sand-900">
                       <span className="break-words">{u.name}</span>
-                      <Link className={buttonVariants({ variant: "secondary", size: "sm", className: "ml-2" })} href={`/driver/activity?driver=${u.id}`}>{t("driving.title",locale)}</Link>
                       {isMe ? <span className="ml-1 text-xs font-normal text-sand-500">({t("team.you", locale)})</span> : null}
                       {!u.active ? (
                         <StatusBadge
@@ -357,6 +366,7 @@ export default async function TeamPage({
                     {canManage ? (
                       <Td corner className="text-right">
                         <ActionMenu title={label} label={t("common.actions", locale)} closeLabel={closeLabel}>
+                          <Link href={`/driver/activity?driver=${u.id}`} className={menuItemClass()}>{t("team.theirDrives", locale)}</Link>
                           {!isMe && u.active ? (
                             <DialogForm
                               triggerLook="menuItem"
