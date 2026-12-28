@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { cn } from "./cn";
 import { CheckIcon, WarningIcon, InfoIcon } from "./icons";
-import { ClearResultParams } from "./clear-result-params";
+import { ClearResultParams, ResultNotice } from "./clear-result-params";
 
 export type FlashTone = "success" | "error" | "info" | "warning";
 
@@ -50,22 +50,39 @@ export type FlashProps = {
    * that must ship no client component at all.
    */
   clearParams?: readonly string[] | false;
+  /**
+   * Keep a success on the page. Only for one the person acts on ("Check your email for the link"):
+   * a plain confirmation is said above the tab bar and goes by itself.
+   */
+  inline?: boolean;
 };
 
 /**
- * Server-rendered inline alert (no JS). Feed it a message derived from
- * searchParams, e.g. the existing `?saved=1` / `?error=` pattern:
+ * A confirmation this short is a notice above the tab bar; a longer one (an import's counts, what
+ * happens next) is a thing to read, so it stays on the page.
+ */
+const NOTICE_MAX = 120;
+
+/**
+ * What an action did, said once. Feed it a message derived from searchParams, e.g. the
+ * existing `?saved=1` / `?error=` pattern:
  *
  *   <Flash tone="success" message={searchParams.saved ? t("ui.saved", locale) : undefined} />
  *
- * The message stays for this view (Flash is the persistent alert; `Toast` is the one that
- * hides itself). What does NOT stay is the parameter: a tiny client child strips the
- * result keys from the URL with `history.replaceState` once the message is shown, so a
- * refresh, a Back or a shared link does not say "Saved" again. Without JavaScript the
- * banner still renders and only the tidy-up is skipped. See `clear-result-params.tsx`.
+ * A short success is a notice above the phone's tab bar and goes by itself (28 Dec 2026): the
+ * page stays where it was after a save, and a banner at its top moved everything down and was
+ * often out of sight. An error, a warning, or anything longer or with a link in it stays on the
+ * page as a banner, for this view, and comes into view when it is off the screen.
+ *
+ * What does NOT stay is the parameter: a tiny client child strips the result keys from the
+ * URL with `history.replaceState` once the message is shown, so a refresh, a Back or a shared
+ * link does not say "Saved" again. See `clear-result-params.tsx`.
  */
-export function Flash({ message, tone = "info", className, clearParams }: FlashProps) {
+export function Flash({ message, tone = "info", className, clearParams, inline = false }: FlashProps) {
   if (!message) return null;
+  if (tone === "success" && !inline && clearParams !== false && typeof message === "string" && message.length <= NOTICE_MAX) {
+    return <ResultNotice message={message} tone={tone} keys={clearParams} />;
+  }
   const s = TONES[tone];
   return (
     <div
@@ -80,7 +97,7 @@ export function Flash({ message, tone = "info", className, clearParams }: FlashP
         {s.icon}
       </span>
       <span className="min-w-0">{message}</span>
-      {clearParams === false ? null : <ClearResultParams keys={clearParams} />}
+      {clearParams === false ? null : <ClearResultParams keys={clearParams} reveal />}
     </div>
   );
 }

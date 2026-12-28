@@ -227,8 +227,8 @@ export default async function PartnerSettingsPage({
 
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
       <Flash tone="success" message={sp.saved ? t("ui.saved", locale) : undefined} />
-      <Flash tone="success" message={sp.layout ? t("layout.savedFlash", locale) : undefined} />
-      <Flash tone="success" message={sp.template ? t("docTemplate.savedFlash", locale) : undefined} />
+      <Flash clearParams={["layout"]} tone="success" message={sp.layout ? t("layout.savedFlash", locale) : undefined} />
+      <Flash clearParams={["template"]} tone="success" message={sp.template ? t("docTemplate.savedFlash", locale) : undefined} />
       {/* A standing condition, not the result of a save, so it leaves the URL alone. */}
       <Flash
         tone="warning"

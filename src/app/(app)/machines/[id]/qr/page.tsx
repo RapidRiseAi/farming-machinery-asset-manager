@@ -49,7 +49,7 @@ export default async function MachineQrPage({
       <BackLink href={`/machines/${id}`} label={machine.name} className="-mb-2 -mt-2 print:hidden" />
 
       {sp.reissued ? (
-        <Flash tone="success" message={t("qr.reissued", locale)} className="w-full print:hidden" />
+        <Flash inline tone="success" message={t("qr.reissued", locale)} className="w-full print:hidden" />
       ) : null}
       {sp.error ? <Flash tone="error" message={errorMessage(sp.error, locale)} className="w-full print:hidden" /> : null}
 

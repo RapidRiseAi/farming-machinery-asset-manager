@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Toast } from "./toast";
-import { NOTICE_EVENT, noticeDuration, type Notice } from "@/lib/notice";
+import { NOTICE_EVENT, noticeDuration, noticeHostGone, noticeHostReady, type Notice } from "@/lib/notice";
 
 /** More than this and the oldest goes: a stack of toasts hides the page they are about. */
 const MAX_SHOWN = 3;
@@ -11,17 +11,17 @@ const MAX_SHOWN = 3;
  * Shows what `showNotice()` says, from anywhere in the app. One instance, in the root
  * layout, so the signed-out pages (login, the public document page) have it too.
  *
- * Same place and look as the billing confirmation toast: fixed just above the phone's tab
- * bar, overlaying the page rather than pushing it down. The same message twice is shown
- * once; a button tapped five times during a failure should not stack five apologies.
+ * Fixed just above the phone's tab bar, overlaying the page rather than pushing it down. The
+ * same message twice is shown once; a button tapped five times during a failure should not
+ * stack five apologies. The box that holds them is always on the page, empty or not: a
+ * screen reader only says what is put into a live region it already knew (28 Dec 2026).
  */
 export function NoticeHost({ closeLabel }: { closeLabel: string }) {
   const [notices, setNotices] = useState<Array<Notice & { id: number }>>([]);
 
   useEffect(() => {
     let next = 0;
-    const onNotice = (event: Event) => {
-      const notice = (event as CustomEvent<Notice>).detail;
+    const show = (notice: Notice | null | undefined) => {
       if (!notice || typeof notice.message !== "string" || !notice.message) return;
       setNotices((current) => {
         if (current.some((shown) => shown.message === notice.message)) return current;
@@ -29,16 +29,24 @@ export function NoticeHost({ closeLabel }: { closeLabel: string }) {
         return [...current, { ...notice, id: next }].slice(-MAX_SHOWN);
       });
     };
+    const onNotice = (event: Event) => show((event as CustomEvent<Notice>).detail);
     window.addEventListener(NOTICE_EVENT, onNotice);
-    return () => window.removeEventListener(NOTICE_EVENT, onNotice);
+    // What a page said before this was listening (a save's confirmation on arrival).
+    for (const notice of noticeHostReady()) show(notice);
+    return () => {
+      window.removeEventListener(NOTICE_EVENT, onNotice);
+      noticeHostGone();
+    };
   }, []);
 
   const dismiss = useCallback((id: number) => setNotices((current) => current.filter((shown) => shown.id !== id)), []);
 
-  if (notices.length === 0) return null;
-
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-20 z-50 flex flex-col items-center gap-2 px-4 pb-safe lg:bottom-6">
+    <div
+      data-notices
+      aria-live="polite"
+      className="pointer-events-none fixed inset-x-0 bottom-20 z-50 flex flex-col items-center gap-2 px-4 pb-safe print:hidden lg:bottom-6"
+    >
       {notices.map((notice) => (
         <NoticeToast key={notice.id} notice={notice} closeLabel={closeLabel} onGone={dismiss} />
       ))}
@@ -66,7 +74,7 @@ function NoticeToast({
     <Toast
       tone={notice.tone}
       message={notice.message}
-      duration={noticeDuration(notice.tone)}
+      duration={noticeDuration(notice.tone, notice.message)}
       closeLabel={notice.closeLabel ?? closeLabel}
       onDismissed={gone}
       className="pointer-events-auto w-full max-w-md"

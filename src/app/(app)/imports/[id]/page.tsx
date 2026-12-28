@@ -136,7 +136,7 @@ export default async function ImportReviewPage({ params, searchParams }: {
         back={{ href: "/imports", label: t("imports.title", locale) }}
       />
       <Flash tone="error" message={loadFailed ? errorMessage("load_failed", locale) : errorMessage(sp.error, locale)} />
-      <Flash tone="success" message={success} />
+      <Flash inline tone="success" message={success} />
 
       <Card>
         <div className="mb-2 flex items-center justify-between gap-3">

@@ -13,8 +13,10 @@
  * SHOW: `status`, `q`, `from`, `to`, `type`, `kind`, `sort`, `page`, `open`, `edit`,
  * `retired` (the /machines filter, which looks like an outcome and is not), `checkout`
  * and `change` (the /billing return and step), `reset`, `resume` and `email` (the sign-in
- * flow), and `access` (too generic to own). Add a key here only after checking that no
- * page uses the same word as a filter or a step.
+ * flow), `access`, `link`, `layout` and `template` (too generic to own; a Flash on one of
+ * those names it in `clearParams`). Add a key here only after checking that no page uses the
+ * same word as a filter or a step. `result-params.test.ts` fails on a confirmation whose key
+ * is in neither place: it would never be said (`ResultNotice`).
  *
  * No `"use client"`: this is a plain module so a Server Component can import the list
  * and the helper is testable in node.
@@ -65,7 +67,23 @@ export const RESULT_PARAMS: readonly string[] = [
   "exited",
   "linkerror",
   "denied",
+  "stolen",
+  "approved",
+  "checked",
+  "decided",
+  "moved",
+  "written",
+  "bulk",
+  "reused",
+  "cancelled",
+  "handover",
+  "skipped",
+  "fields_skipped",
+  "manual",
 ];
+
+/** Sent on `window` once a page has shown what a save did: the loading bar stops there (route-progress.tsx). */
+export const RESULT_SHOWN_EVENT = "fw:result-shown";
 
 /**
  * The marker attribute `KeepResultParams` renders: a space-separated list of result keys

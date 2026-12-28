@@ -77,7 +77,7 @@ export default async function CloseAccountPage({
         lead={t("closure.lead", locale).replace("{business}", () => farm?.name ?? "")}
       />
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
-      <Flash tone="success" message={sp.sent ? t("closure.sentFlash", locale) : undefined} />
+      <Flash inline tone="success" message={sp.sent ? t("closure.sentFlash", locale) : undefined} />
 
       <Card>
         <CardHeader><CardTitle as="h3">{t("closure.whatGoes", locale)}</CardTitle></CardHeader>

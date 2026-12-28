@@ -82,6 +82,7 @@ export default async function FuelCardsPage({
       <PageHeader title={t("fuelCards.title", locale)} lead={t("fuelCards.lead", locale)} />
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
       <Flash
+        inline
         tone="success"
         message={added != null && Number.isFinite(added)
           ? t("fuelCards.imported", locale).replace("{added}", String(added)).replace("{skipped}", String(Number.isFinite(skipped) ? skipped : 0))

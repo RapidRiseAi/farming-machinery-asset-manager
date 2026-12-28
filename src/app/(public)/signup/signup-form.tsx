@@ -100,7 +100,7 @@ export default async function SignupForm({
       ) : null}      {/* More than 200 full spaces: the request is with Rapid Rise (decision 39). */}
       {sp.quote === "sent" ? (
         <div className="mt-5">
-          <Flash tone="success" message={t("signup.quoteSent", locale)} />
+          <Flash inline tone="success" message={t("signup.quoteSent", locale)} />
         </div>
       ) : null}
 

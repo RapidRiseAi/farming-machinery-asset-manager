@@ -34,7 +34,7 @@ export function LoginForm({
   return (
     <div className="flex flex-col gap-4">
       <Flash tone="error" message={error} />
-      <Flash tone="success" message={sent ? t("auth.checkEmail", locale) : undefined} />
+      <Flash inline tone="success" message={sent ? t("auth.checkEmail", locale) : undefined} />
 
       {/*
         ONE form, one email field, three ways forward.

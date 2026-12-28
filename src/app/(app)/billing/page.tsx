@@ -486,7 +486,7 @@ export default async function BillingPage({
           ordinary case where the webhook is a second behind the browser, and telling
           somebody their payment failed when it is merely in flight makes them pay twice. */}
       {sp.checkout === "paid" ? (
-        <Flash tone="success" message={t("billing.checkoutPaid", locale)} />
+        <Flash inline tone="success" message={t("billing.checkoutPaid", locale)} />
       ) : null}
       {/* The callback sends everybody here. That is a fair receipt and a poor welcome:
           a farm that has just paid has NO vehicles yet, and nothing else on this page

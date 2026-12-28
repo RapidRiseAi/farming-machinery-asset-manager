@@ -344,12 +344,17 @@ const config: Config = {
           from: { opacity: "0", transform: "translateY(6px)" },
           to: { opacity: "1", transform: "translateY(0)" },
         },
+        "toast-in": {
+          from: { opacity: "0", transform: "translateY(0.75rem) scale(0.98)" },
+          to: { opacity: "1", transform: "none" },
+        },
       },
       animation: {
         "fade-in": "fade-in 0.15s ease-out",
         "slide-up": "slide-up 0.24s cubic-bezier(0.32, 0.72, 0, 1)",
         "scale-in": "scale-in 0.16s ease-out",
         "rise-in": "rise-in 0.22s cubic-bezier(0.32, 0.72, 0, 1)",
+        "toast-in": "toast-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1)",
       },
     },
   },

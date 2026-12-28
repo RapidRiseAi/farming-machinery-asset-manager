@@ -714,6 +714,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
       <CapacityFacts summary={capacity} locale={locale} />
 
       <Flash
+        inline
         tone="success"
         message={sp.imported
           ? (sp.skipped && /^\d+$/.test(sp.skipped)

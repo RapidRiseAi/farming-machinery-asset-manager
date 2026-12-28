@@ -231,7 +231,7 @@ export default async function PartnerClientPage({
       <Flash tone="error" message={sp.error === "already-synced" ? t("clients.alreadySynced", locale) : errorMessage(sp.error, locale)} />
       <Flash tone="success" message={sp.saved || sp.added ? t("ui.saved", locale) : undefined} />
       <Flash tone="success" message={sp.asked ? t("clients.askedFlash", locale) : undefined} />
-      <Flash tone="success" message={sp.link === "made" ? t("clientPage.madeFlash", locale) : sp.link === "ended" ? t("clientPage.endedFlash", locale) : undefined} />
+      <Flash clearParams={["link"]} tone="success" message={sp.link === "made" ? t("clientPage.madeFlash", locale) : sp.link === "ended" ? t("clientPage.endedFlash", locale) : undefined} />
       <Flash tone="success" message={sp.connected ? t("clients.connectedFlash", locale) : undefined} />
       {/* A partial copy is a warning, not a success: the offer stays open and the rest
           are still waiting, so saying "done" would be a lie. */}

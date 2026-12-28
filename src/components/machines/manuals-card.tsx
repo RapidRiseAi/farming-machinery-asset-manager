@@ -43,6 +43,7 @@ export async function ManualsCard({ farmId, machineId, canEdit, locale, result }
       <p className="mb-3 text-sm text-sand-600">{t("manuals.lead", locale)}</p>
       {/* What the last read did: searchable, or only the first pages of a scan, or taken out. */}
       <Flash
+        inline
         tone="success"
         message={result === "indexed" ? t("manuals.indexed", locale)
           : result === "indexed-part" ? t("manuals.indexedPart", locale)

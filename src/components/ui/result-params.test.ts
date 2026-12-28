@@ -7,6 +7,8 @@
  */
 
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import test from "node:test";
 
 import { RESULT_PARAMS, minusKept, withoutResultParams } from "./result-params";
@@ -71,4 +73,43 @@ test("a KeepResultParams marker protects its keys from every Flash", () => {
 
 test("a malformed address is left alone", () => {
   assert.equal(withoutResultParams("not a url"), null);
+});
+
+/** Every `<Flash ...>` tag in the app, whole, with the file it is in. */
+function flashTags(): Array<{ file: string; tag: string }> {
+  const out: Array<{ file: string; tag: string }> = [];
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const at = join(dir, entry.name);
+      if (entry.isDirectory()) walk(at);
+      else if (at.endsWith(".tsx") && !at.endsWith("flash.tsx")) {
+        const source = readFileSync(at, "utf8");
+        for (let from = source.indexOf("<Flash"); from !== -1; from = source.indexOf("<Flash", from + 1)) {
+          let depth = 0;
+          let end = from;
+          for (; end < source.length; end += 1) {
+            if (source[end] === "{") depth += 1;
+            else if (source[end] === "}") depth -= 1;
+            else if (source[end] === ">" && depth === 0) break;
+          }
+          out.push({ file: at, tag: source.slice(from, end + 1) });
+        }
+      }
+    }
+  };
+  walk("src");
+  return out;
+}
+
+test("every confirmation names a result the address is cleared of, or stays on the page", () => {
+  // A short success is said once, when its result leaves the address (ResultNotice). One whose key is in
+  // neither RESULT_PARAMS nor its own clearParams would be said again on every visit to that address.
+  const tags = flashTags().filter(({ tag }) => /tone="success"/.test(tag));
+  assert.ok(tags.length > 80, `only ${tags.length} confirmations found: the scan broke`);
+  const lost = tags.filter(({ tag }) => {
+    if (/\binline\b/.test(tag) || /clearParams=/.test(tag)) return false;
+    const used = [...tag.matchAll(/\bsp\.(\w+)/g)].map((m) => m[1]);
+    return used.length > 0 && !used.some((key) => RESULT_PARAMS.includes(key));
+  });
+  assert.deepEqual(lost.map(({ file, tag }) => `${file}: ${tag.replace(/\s+/g, " ").slice(0, 120)}`), []);
 });

@@ -210,6 +210,7 @@ export default async function BankingPage({
         message={sp.error ? (knownErrors.has(sp.error) ? t(`bank.err.${sp.error}`, locale) : errorMessage(sp.error, locale)) : undefined}
       />
       <Flash
+        inline
         tone="success"
         message={
           sp.imported
