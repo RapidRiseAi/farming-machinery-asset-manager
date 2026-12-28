@@ -2135,7 +2135,8 @@
       "selectTasks": "Select any service tasks covered. Without a selection, this records a general service and leaves task due dates unchanged."
     },
     "supplierInvoiceHelp": "Upload the invoice issued by the external company. This records their bill; it does not issue an invoice from your {{org}}.",
-    "mediaRetryHint": "An upload may already be saved. Select the same file and retry to check it without adding it twice."
+    "mediaRetryHint": "An upload may already be saved. Select the same file and retry to check it without adding it twice.",
+    "bookedIn": "Booked in for"
   },
   "dashboard": {
     "kpiOverdue": "Overdue service",
@@ -2580,18 +2581,22 @@
   },
   "calendarKind": {
     "service_due": "Service",
-    "job_card": "In the workshop",
+    "job_card": "Job card",
     "licence": "Vehicle document",
     "driver_document": "Driver document",
     "work_request": "Contractor",
     "finance_instalment": "Instalment",
     "contract_notice": "Contract notice",
     "contract_end": "Contract ends",
-    "task": "Task"
+    "task": "Task",
+    "trip": "{{Trip}}",
+    "fine_deadline": "Name the driver by this day",
+    "warranty_end": "Warranty ends",
+    "invoice_due": "Invoice due"
   },
   "calendar": {
     "title": "Calendar",
-    "lead": "What is due and what is booked, so you can plan around your busiest days.",
+    "lead": "Everything with a date. Tap a day to see it and add to it.",
     "stateOverdue": "Overdue",
     "stateDueSoon": "Coming up",
     "stateOk": "On track",
@@ -2661,9 +2666,34 @@
     "taskTick": "Tick off: {task}",
     "taskUndo": "Not done after all: {task}",
     "taskDoneBadge": "Done",
-    "savedTask": "Task saved.",
+    "savedTask": "Saved on your calendar.",
     "savedTaskDone": "Ticked off.",
-    "savedTaskRemoved": "Task removed."
+    "savedTaskRemoved": "Task removed.",
+    "add": "Add",
+    "addOn": "Add on {day}",
+    "whatToAdd": "What to add",
+    "addTaskKind": "Task or reminder",
+    "addJobKind": "Job card",
+    "addTripKind": "{{Trip}}",
+    "allOf": "All of {month}",
+    "backTo": "Back to {day}",
+    "dayEmpty": "Nothing on this day yet.",
+    "monthEmpty": "Nothing in {month} yet.",
+    "nextUp": "Next: {title}, {date}",
+    "byMeterTitle": "Due by hours or km",
+    "showAll": "Show all {n}",
+    "tomorrow": "Tomorrow",
+    "yesterday": "Yesterday",
+    "inAWeek": "In a week",
+    "holidayOn": "Public holiday: {name}",
+    "itemsOne": "1 item",
+    "itemsMany": "{n} items",
+    "more": "{n} more",
+    "taskFrom": "from {name}",
+    "onTheRoad": "On the road",
+    "nextOn": "next on {date}",
+    "quickDay": "Quick choices for the day",
+    "expires": "Expires"
   },
   "help": {
     "title": "Get help",
@@ -3729,8 +3759,8 @@
     "incidentsDoes": "Keeps the SAPS case number and the other driver's details in one place\nReminds you about a claim the insurer has not paid\nLinks the accident to the job card that repaired it",
     "incidentsNote": "Amounts here are VAT-inclusive, as your insurer writes them. Recording a payout does not post it to your books. That is still a decision you make.",
     "calendarTitle": "Calendar",
-    "calendarWhat": "Everything with a date on it, in one month: services due, work booked in, and documents about to expire.",
-    "calendarDoes": "Shows the week a service, a roadworthy and a PrDP all land together\nSays which workshop a job is booked with\nLets you move work before your busy time, not during it",
+    "calendarWhat": "Everything with a date on it, in one month: services due, work booked in, {{trips}}, tasks, and documents about to expire.",
+    "calendarDoes": "Tap a day to see what is on it, and Add to put a task, a job card or a {{trip}} on that day\nA red dot is overdue, an amber dot is coming up, a green dot is on track\nPublic holidays are marked, so nothing is booked for a day the workshop is closed",
     "calendarNote": "You see what you are allowed to see everywhere else. Drivers see their own {{assets}}, and driver documents are only for you and your managers.",
     "helpTitle": "Get help",
     "helpWhat": "A question straight to us, with the context already attached.",
@@ -7283,12 +7313,15 @@
       "connectedHint": "Send them a request. They quote, do the work and invoice.",
       "outside": "Another company",
       "outsideHint": "Keep a record of their work and file the invoice they send.",
-      "contractorHint": "The job is for your workshop. You record the work and send the invoice."
+      "contractorHint": "The job is for your workshop. You record the work and send the invoice.",
+      "day": "Day",
+      "dayHint": "Today, or the day it is booked in for."
     },
     "fromStore": "From the store",
     "storeLeft": "{n} left",
     "boughtForJob": "Bought for this job, not from the store",
-    "takeFromStore": "Take it from the store"
+    "takeFromStore": "Take it from the store",
+    "bookedFor": "Booked in for {date}"
   },
   "workview": {
     "progress": "Request progress",
@@ -11380,5 +11413,19 @@
       "adjustment": "Counted, more than the book",
       "return": "Brought back"
     }
+  },
+  "holiday": {
+    "newYear": "New Year's Day",
+    "humanRights": "Human Rights Day",
+    "goodFriday": "Good Friday",
+    "familyDay": "Family Day",
+    "freedom": "Freedom Day",
+    "workers": "Workers' Day",
+    "youth": "Youth Day",
+    "women": "National Women's Day",
+    "heritage": "Heritage Day",
+    "reconciliation": "Day of Reconciliation",
+    "christmas": "Christmas Day",
+    "goodwill": "Day of Goodwill"
   }
 }

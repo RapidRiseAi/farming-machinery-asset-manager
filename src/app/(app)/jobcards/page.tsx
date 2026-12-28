@@ -4,6 +4,7 @@ import { requireProfile, effectiveFarmRole, currentFarmId } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { readAll } from "@/lib/supabase/read-all";
 import { rands } from "@/lib/money";
+import { newOn } from "@/lib/days";
 import { shortDate } from "@/lib/format";
 import { t, type Lang } from "@/lib/i18n";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
@@ -43,7 +44,7 @@ type JobCard = {
 export default async function JobCardsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; machine?: string; error?: string; page?: string }>;
+  searchParams: Promise<{ status?: string; machine?: string; error?: string; page?: string; new?: string; on?: string }>;
 }) {
   const profile = await requireProfile();
   const raw = await searchParams;
@@ -162,7 +163,7 @@ export default async function JobCardsPage({
     <PageContainer>
       <PageHeader title={t("jobcards.title", locale)} infoKey="jobcards" locale={locale}
         actions={creationMachines.length > 0 ? (
-          <NewJobCard actorId={profile.id} machines={creationMachines} contractors={contractors} isContractor={profile.role === "workshop"} locale={locale} />
+          <NewJobCard actorId={profile.id} machines={creationMachines} contractors={contractors} isContractor={profile.role === "workshop"} locale={locale} day={newOn(raw)} />
         ) : undefined}
       />
 

@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { currentFarmId, effectiveFarmRole, farmAllows, requireProfile } from "@/lib/auth";
 import { num, shortDate } from "@/lib/format";
+import { newOn } from "@/lib/days";
 import { t } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
 import { mustAll } from "@/lib/supabase/must";
@@ -40,7 +41,7 @@ type Row = {
   created_at: string;
 };
 
-export default async function MapTripsPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
+export default async function MapTripsPage({ searchParams }: { searchParams: Promise<{ show?: string; new?: string; on?: string }> }) {
   const sp = await searchParams;
   const profile = await requireProfile();
   const locale = profile.lang;
@@ -86,6 +87,7 @@ export default async function MapTripsPage({ searchParams }: { searchParams: Pro
       locale={locale}
       size="sm"
       back="map"
+      day={newOn(sp)}
       vehicles={machines.filter((m) => !TRAILER_TYPES.includes(m.type) && m.profile !== "equipment")}
       trailers={machines.filter((m) => TRAILER_TYPES.includes(m.type))}
       people={people}

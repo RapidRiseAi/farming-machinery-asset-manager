@@ -48,6 +48,11 @@ export type SubmitButtonProps = PassThrough & {
   children: ReactNode;
   /** Optional label shown while the form is submitting. */
   pendingText?: ReactNode;
+  /**
+   * `false` leaves the spinner out while this button's save is on its way: for a tick that shows its new
+   * state at once (`pendingText`), where a spinner beside it would only say "wait" (28 Dec 2026).
+   */
+  spinner?: boolean;
   variant?: ButtonVariant;
   size?: ButtonSize;
   fullWidth?: boolean;
@@ -111,6 +116,7 @@ export type SubmitButtonProps = PassThrough & {
 export function SubmitButton({
   children,
   pendingText,
+  spinner = true,
   variant = "primary",
   size = "md",
   fullWidth,
@@ -174,7 +180,7 @@ export function SubmitButton({
             : buttonVariants({ variant, size, fullWidth, className })
       }
     >
-      {busy ? <Spinner className="text-[1.1em]" /> : leftIcon}
+      {busy && spinner ? <Spinner className="text-[1.1em]" /> : leftIcon}
       {busy && pendingText ? pendingText : children}
     </button>
   );

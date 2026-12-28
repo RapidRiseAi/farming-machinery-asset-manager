@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes } from "react";
+import type { InputHTMLAttributes, Ref } from "react";
 import { cn } from "./cn";
 
 // text-base (16px) avoids the iOS zoom-on-focus. 48px is the floor on a phone, the
@@ -11,6 +11,8 @@ export const controlBase =
   "aria-[invalid=true]:border-status-overdue";
 
 export type InputProps = InputHTMLAttributes<HTMLInputElement> & {
+  /** React 19 passes a ref as a prop; it reaches the <input> through the spread below. */
+  ref?: Ref<HTMLInputElement>;
   invalid?: boolean;
 };
 

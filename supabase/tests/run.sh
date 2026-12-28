@@ -408,6 +408,8 @@ echo "==> running records made offline tests (a job card or work request keeps t
 pg "$DB" < "$ROOT/supabase/tests/records_made_offline.sql"
 echo "==> running service, parts and task tests (a km window, Mark done on record, a part fitted off the shelf, tasks and reminders on the calendar)"
 pg "$DB" < "$ROOT/supabase/tests/service_parts_tasks.sql"
+echo "==> running calendar date tests (trips, fine deadlines, warranties and invoices, each on its own day and to who may see them)"
+pg "$DB" < "$ROOT/supabase/tests/calendar_more_dates.sql"
 echo "==> running app version tests (the service key only, Rapid Rise sets it, versions and link checked)"
 pg "$DB" < "$ROOT/supabase/tests/native_app_releases.sql"
 echo "==> running definer guard sweep (every callable SECURITY DEFINER function checks its caller)"

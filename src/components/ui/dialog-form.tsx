@@ -140,8 +140,11 @@ export type DialogFormProps = {
    * Without this the two look like different kinds of thing stacked in one menu, and
    * `triggerClassName` cannot fix it: `cn` does not de-duplicate, so button padding
    * and menu-row padding would both land.
+   *
+   * `bare` is a plain button wearing only `triggerClassName`: a whole row that opens its
+   * own form (a task on the calendar, 28 Dec 2026).
    */
-  triggerLook?: "button" | "menuItem" | "tile";
+  triggerLook?: "button" | "menuItem" | "tile" | "bare";
   triggerTone?: "default" | "danger";
   /** For a `tile`: one short line under the label saying what it records. */
   triggerHint?: ReactNode;
@@ -250,7 +253,7 @@ export function DialogForm({
         >
           <ActionTileBody icon={triggerIcon} label={trigger} hint={triggerHint} primary={triggerVariant === "primary"} />
         </button>
-      ) : triggerLook === "menuItem" ? (
+      ) : triggerLook === "menuItem" || triggerLook === "bare" ? (
         <button
           ref={triggerRef}
           type="button"
@@ -258,7 +261,7 @@ export function DialogForm({
           aria-haspopup="dialog"
           data-retry-key={retryBase}
           onClick={openDialog}
-          className={menuItemClass(triggerTone, triggerClassName)}
+          className={triggerLook === "bare" ? triggerClassName : menuItemClass(triggerTone, triggerClassName)}
         >
           {triggerIcon}
           {trigger}

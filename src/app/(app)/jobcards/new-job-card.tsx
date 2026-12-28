@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
+import { todayLocal } from "@/lib/format";
 import { t, type Lang } from "@/lib/i18n";
 import { JOB_TYPES, type JobType } from "@/lib/job-options";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
@@ -21,6 +22,8 @@ type Props = {
   machines: JobMachine[]; contractors: JobContractor[]; isContractor: boolean; locale: Lang; actorId: string;
   defaultType?: JobType; sourceFault?: { id: string; description: string | null };
   triggerVariant?: ButtonVariant; triggerSize?: ButtonSize;
+  /** Opens on arrival, for a day chosen on the calendar. */
+  day?: string | null;
 };
 type IntakeDraft = {
   capture: string; mode: "internal" | "connected" | "external"; machineId: string; jobType: JobType;
@@ -30,7 +33,7 @@ const isCapture = (value: unknown): value is string => typeof value === "string"
 
 export function NewJobCard(props: Props) {
   return (
-    <DialogForm trigger={t("jobcards.startNew", props.locale)} triggerVariant={props.triggerVariant} triggerSize={props.triggerSize} triggerIcon={<PlusIcon />} title={t("jobcards.startNew", props.locale)} closeLabel={t("ui.close", props.locale)} size="md">
+    <DialogForm trigger={t("jobcards.startNew", props.locale)} triggerVariant={props.triggerVariant} triggerSize={props.triggerSize} triggerIcon={<PlusIcon />} title={t("jobcards.startNew", props.locale)} closeLabel={t("ui.close", props.locale)} size="md" defaultOpen={!!props.day}>
       <IntakeForm {...props} />
     </DialogForm>
   );
@@ -38,7 +41,7 @@ export function NewJobCard(props: Props) {
 
 // Mount only when a creation dialog opens. The same asset has several entry points,
 // and closed dialogs must not overwrite another entry point's unfinished draft.
-function IntakeForm({ machines, contractors, isContractor, locale, actorId, defaultType = "repair", sourceFault }: Props) {
+function IntakeForm({ machines, contractors, isContractor, locale, actorId, defaultType = "repair", sourceFault, day }: Props) {
   const key = `fleetwise:job-intake-draft:${actorId}:${sourceFault?.id ?? "general"}`;
   const uid = useId();
   const initial = JSON.stringify({ capture: "", mode: isContractor ? "external" : "internal", machineId: machines.length === 1 ? machines[0].id : "", jobType: defaultType, contractorId: "", providerName: "", description: sourceFault?.description ?? "" } satisfies IntakeDraft);
@@ -167,6 +170,13 @@ function IntakeForm({ machines, contractors, isContractor, locale, actorId, defa
               })}
             </div>
           </fieldset>
+
+          {/* A contractor on FLEETWISE answers with a day of their own; our own job cards say theirs here. */}
+          {connected ? null : (
+            <Field label={t("jobview.new.day", locale)} htmlFor={`${uid}-day`} hint={t("jobview.new.dayHint", locale)}>
+              <Input id={`${uid}-day`} name="date_in" type="date" defaultValue={day ?? todayLocal()} />
+            </Field>
+          )}
 
           <Field label={t("jobcards.qWrong", locale)} htmlFor={`${uid}-reason`} required>
             <Textarea id={`${uid}-reason`} name={connected ? "description" : "reported_problem"} value={draft.description} onChange={(event) => change({ description: event.target.value })} rows={3} required />

@@ -11,7 +11,8 @@ import { createTrip } from "@/app/(app)/trips/actions";
 
 /**
  * New trip, the same form wherever it is offered: Trips and the map's Trips panel (27 Dec 2026). From
- * the map (`back="map"`) the new trip opens in its panel there; otherwise on its own page.
+ * the map (`back="map"`) the new trip opens in its panel there; otherwise on its own page. `day` opens it on arrival
+ * for a day chosen on the calendar (28 Dec 2026).
  */
 export function NewTripDialog({
   locale,
@@ -20,6 +21,7 @@ export function NewTripDialog({
   people,
   back,
   size = "md",
+  day,
 }: {
   locale: Lang;
   vehicles: { id: string; name: string; type: string }[];
@@ -27,6 +29,7 @@ export function NewTripDialog({
   people: { id: string; name: string }[];
   back?: "map";
   size?: "sm" | "md";
+  day?: string | null;
 }) {
   return (
     <DialogForm
@@ -36,6 +39,7 @@ export function NewTripDialog({
       triggerSize={size}
       title={t("trips.new", locale)}
       closeLabel={t("ui.close", locale)}
+      defaultOpen={!!day}
     >
       <form action={createTrip}>
         {back ? <input type="hidden" name="back" value={back} /> : null}
@@ -82,7 +86,7 @@ export function NewTripDialog({
             <Input id="nt_to" name="destination" maxLength={200} />
           </Field>
           <Field label={t("trips.plannedStart", locale)} htmlFor="nt_when">
-            <Input id="nt_when" name="planned_start" type="datetime-local" />
+            <Input id="nt_when" name="planned_start" type="datetime-local" defaultValue={day ? `${day}T07:00` : undefined} />
           </Field>
           <div className="sm:col-span-2">
             <Field label={t("trips.notes", locale)} htmlFor="nt_notes">

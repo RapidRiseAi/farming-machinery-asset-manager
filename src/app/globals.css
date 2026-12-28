@@ -171,6 +171,9 @@
  * and GOLD promoted to the lead accent because it sings on black (7.68:1) where
  * the deep green cannot (#00572C on near-black is unreadable).
  *
+ * Light comes from above (28 Dec 2026): the page is the darkest ground, a card is a step lighter and a key or a
+ * well on it a step lighter again. The page was lighter than the cards on it, so every card read as a hole.
+ *
  * Two states, both handled: `prefers-color-scheme` for the default "system"
  * setting, and `[data-theme]` so an explicit choice wins in either direction.
  * Only the tokens are redefined, never a component rule.
@@ -199,8 +202,8 @@
     --brand-tint: 13 42 27;
 
     --surface: 29 33 29;
-    --surface-raised: 39 44 39;
-    --surface-sunken: 20 23 20;
+    --surface-raised: 18 21 18;
+    --surface-sunken: 41 46 41;
 
     --ink: 247 243 232; /* Warm Cream   , 14.71:1 */
     --ink-muted: 184 182 175; /*              ,  8.04:1 */
@@ -246,7 +249,7 @@
     --ring: 95 170 132; /* brand-300, the deep green is invisible here */
 
     /* The sidebar a step deeper than the page, so it sits back from the content. */
-    --nav: 17 20 17;
+    --nav: 13 15 13;
     --nav-ink: 247 243 232;
     --nav-muted: 184 182 175;
     --nav-heading: 150 147 136;
@@ -278,8 +281,8 @@
   --brand-tint: 13 42 27;
 
   --surface: 29 33 29;
-  --surface-raised: 39 44 39;
-  --surface-sunken: 20 23 20;
+  --surface-raised: 18 21 18;
+  --surface-sunken: 41 46 41;
 
   --ink: 247 243 232;
   --ink-muted: 184 182 175;
@@ -325,7 +328,7 @@
   --ring: 95 170 132;
 
   /* The sidebar a step deeper than the page, so it sits back from the content. */
-  --nav: 17 20 17;
+  --nav: 13 15 13;
   --nav-ink: 247 243 232;
   --nav-muted: 184 182 175;
   --nav-heading: 150 147 136;
@@ -733,6 +736,33 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
       transform: none;
     }
   }
+  /* The calendar turns to the next month from the right and to the one before from the left, the way it is swiped. */
+  @keyframes fw-month-next {
+    from {
+      opacity: 0;
+      transform: translateX(1.5rem);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes fw-month-prev {
+    from {
+      opacity: 0;
+      transform: translateX(-1.5rem);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  .fw-month-next {
+    animation: fw-month-next 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .fw-month-prev {
+    animation: fw-month-prev 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
   .fw-panel-in {
     animation: fw-panel-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
@@ -741,7 +771,9 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
   }
   @media (prefers-reduced-motion: reduce) {
     .fw-panel-in,
-    .fw-page-up {
+    .fw-page-up,
+    .fw-month-next,
+    .fw-month-prev {
       animation: none;
     }
   }

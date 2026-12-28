@@ -9,6 +9,7 @@ import { exVatCents } from "@/lib/money";
 import { JOB_TYPES } from "@/lib/job-options";
 import { canViewFarmCosts } from "@/lib/cost-visibility";
 import { todayInSouthAfrica } from "@/lib/assistant/date";
+import { isDay, shiftDayByMonths } from "@/lib/days";
 import { canEditJobWork, canChangeJobStatus, jobCardPatch, needsJobMeter, parseJobLine, type JobWork } from "@/lib/jobcard-workflow";
 import { editIsReviewed } from "@/lib/edit-review";
 import { errorCode, reportUnlessRefused, type DbFailure } from "@/lib/action-errors";
@@ -62,6 +63,12 @@ function s(fd: FormData, k: string): string | null {
   const v = String(fd.get(k) ?? "").trim();
   return v === "" ? null : v;
 }
+/** A day within a year either way; anything else is today. */
+function bookedDay(day: string | null): string {
+  const today = todayInSouthAfrica();
+  return isDay(day) && day >= shiftDayByMonths(today, -12) && day <= shiftDayByMonths(today, 12) ? day : today;
+}
+
 export async function createJobCard(formData: FormData) {
   const machineId = String(formData.get("machine_id") ?? "");
   const farmId = String(formData.get("farm_id") ?? "");
@@ -132,7 +139,8 @@ export async function createJobCard(formData: FormData) {
       mechanic_user_id: role === "mechanic" || role === "workshop" ? profile.id : null,
       workshop_id: role === "workshop" ? profile.workshop_id : null,
       vat_rate_bps: vatRateBps,
-      date_in: todayInSouthAfrica(),
+      // The day chosen on the form: today, or a day ahead for a vehicle booked in from the calendar.
+      date_in: bookedDay(s(formData, "date_in")),
     },
   });
   if (error || typeof data !== "string") redirect(`/jobcards?error=${errorCode(error, "app/jobcards/actions:createJobCard", "save-failed")}`);

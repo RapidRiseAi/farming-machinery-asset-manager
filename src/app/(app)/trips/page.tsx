@@ -5,6 +5,7 @@ import { checkEntitlement, currentFarmId, effectiveFarmRole, homePathFor, requir
 import { UpgradeNotice } from "@/components/entitlement/upgrade-notice";
 import { errorMessage } from "@/lib/errors";
 import { num, shortDate } from "@/lib/format";
+import { newOn } from "@/lib/days";
 import { t } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
 import { mapsAvailable } from "@/lib/features";
@@ -42,7 +43,7 @@ type Row = {
   created_at: string;
 };
 
-export default async function TripsPage({ searchParams }: { searchParams: Promise<{ error?: string; show?: string }> }) {
+export default async function TripsPage({ searchParams }: { searchParams: Promise<{ error?: string; show?: string; new?: string; on?: string }> }) {
   const profile = await requireProfile();
   if (profile.role === "workshop" || profile.role === "rr_admin") redirect(`${homePathFor(profile.role)}?denied=1`);
   const sp = await searchParams;
@@ -90,7 +91,7 @@ export default async function TripsPage({ searchParams }: { searchParams: Promis
   const routeLabels = { from: t("trips.from", locale), to: t("trips.to", locale) };
 
   const planRoute = canPlan && farmId !== "" && (await mapsAvailable(farmId, profile));
-  const newTrip = canPlan ? <NewTripDialog locale={locale} vehicles={vehicles} trailers={trailers} people={people} /> : null;
+  const newTrip = canPlan ? <NewTripDialog locale={locale} vehicles={vehicles} trailers={trailers} people={people} day={newOn(sp)} /> : null;
 
   const tripList = (rows: Row[], empty: string) =>
     rows.length === 0 ? (

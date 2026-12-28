@@ -8,7 +8,7 @@ import { soft } from "@/lib/supabase/must";
 import { signedUrlsByPath } from "@/lib/signed-urls";
 import { canEditJobWork, canReviewJob, canReturnJob, needsJobMeter } from "@/lib/jobcard-workflow";
 import { rands } from "@/lib/money";
-import { meterReading, num, shortDate } from "@/lib/format";
+import { meterReading, num, shortDate, todayLocal } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { errorMessage } from "@/lib/errors";
 import { Photo } from "@/components/ui/photo";
@@ -238,7 +238,7 @@ export default async function JobCardDetail({ params, searchParams }: {
       <PageHeader
         back={{ href: "/jobcards", label: t("jobcards.back", locale) }}
         title={machine?.name ?? t("jobcards.title", locale)}
-        meta={<>{t(`jobType.${jc.type}`, locale)} · {who}{jc.date_in ? <> · {t("jobview.cameInOn", locale).replace("{date}", shortDate(jc.date_in, locale))}</> : null}</>}
+        meta={<>{t(`jobType.${jc.type}`, locale)} · {who}{jc.date_in ? <> · {t(jc.date_in > todayLocal() ? "jobview.bookedFor" : "jobview.cameInOn", locale).replace("{date}", shortDate(jc.date_in, locale))}</> : null}</>}
         badge={<JobStatus value={jc.status} locale={locale} />}
         menu={
           // The PDF in sight beside More (7 Dec 2026): as "Print" inside the menu, nobody found it.
@@ -338,7 +338,7 @@ export default async function JobCardDetail({ params, searchParams }: {
           {external ? <Fact label={t("jobview.doneBy", locale)} value={who} /> : (
             <Fact label={t("jobcards.workflow.assignedWorker", locale)} value={assignee ?? t("jobcards.workflow.unassigned", locale)} muted={!assignee} />
           )}
-          {jc.date_in ? <Fact label={t("jobcards.cameIn", locale)} value={shortDate(jc.date_in, locale)} /> : null}
+          {jc.date_in ? <Fact label={t(jc.date_in > todayLocal() ? "jobcards.bookedIn" : "jobcards.cameIn", locale)} value={shortDate(jc.date_in, locale)} /> : null}
         </FactList>
       </Card>
 

@@ -2135,7 +2135,8 @@
       "historicalReview": "Hierdie ouer kaart het geen naspeurbare voltooiingsgeskiedenis om om te keer nie. Jy kan dit goedkeur; teken verdere werk op 'n nuwe kaart aan."
     },
     "supplierInvoiceHelp": "Laai die faktuur op wat die eksterne maatskappy uitgereik het. Dit teken hul rekening aan; dit reik nie ’n faktuur van jou {{org}} uit nie.",
-    "mediaRetryHint": "Die oplaai is dalk reeds gestoor. Kies dieselfde lêer en probeer weer om dit te kontroleer sonder om dit twee keer by te voeg."
+    "mediaRetryHint": "Die oplaai is dalk reeds gestoor. Kies dieselfde lêer en probeer weer om dit te kontroleer sonder om dit twee keer by te voeg.",
+    "bookedIn": "Bespreek vir"
   },
   "dashboard": {
     "kpiOverdue": "Agterstallige diens",
@@ -2580,18 +2581,22 @@
   },
   "calendarKind": {
     "service_due": "Diens",
-    "job_card": "In die werkswinkel",
+    "job_card": "Werkkaart",
     "licence": "Voertuigdokument",
     "driver_document": "Bestuurderdokument",
     "work_request": "Kontrakteur",
     "finance_instalment": "Paaiement",
     "contract_notice": "Kontrakkennisgewing",
     "contract_end": "Kontrak eindig",
-    "task": "Taak"
+    "task": "Taak",
+    "trip": "{{Trip}}",
+    "fine_deadline": "Noem die bestuurder teen hierdie dag",
+    "warranty_end": "Waarborg eindig",
+    "invoice_due": "Faktuur betaalbaar"
   },
   "calendar": {
     "title": "Kalender",
-    "lead": "Wat verskuldig is en wat bespreek is, sodat jy om jou besigste dae kan beplan.",
+    "lead": "Alles met 'n datum. Tik op 'n dag om dit te sien en daarby te voeg.",
     "stateOverdue": "Agterstallig",
     "stateDueSoon": "Kom op",
     "stateOk": "Op koers",
@@ -2661,9 +2666,34 @@
     "taskTick": "Merk af: {task}",
     "taskUndo": "Tog nie gedoen nie: {task}",
     "taskDoneBadge": "Klaar",
-    "savedTask": "Taak gestoor.",
+    "savedTask": "Op jou kalender gestoor.",
     "savedTaskDone": "Afgemerk.",
-    "savedTaskRemoved": "Taak verwyder."
+    "savedTaskRemoved": "Taak verwyder.",
+    "add": "Voeg by",
+    "addOn": "Voeg by op {day}",
+    "whatToAdd": "Wat om by te voeg",
+    "addTaskKind": "Taak of herinnering",
+    "addJobKind": "Werkkaart",
+    "addTripKind": "{{Trip}}",
+    "allOf": "Die hele {month}",
+    "backTo": "Terug na {day}",
+    "dayEmpty": "Nog niks op hierdie dag nie.",
+    "monthEmpty": "Nog niks in {month} nie.",
+    "nextUp": "Volgende: {title}, {date}",
+    "byMeterTitle": "Verskuldig volgens ure of km",
+    "showAll": "Wys al {n}",
+    "tomorrow": "Môre",
+    "yesterday": "Gister",
+    "inAWeek": "Oor 'n week",
+    "holidayOn": "Openbare vakansiedag: {name}",
+    "itemsOne": "1 inskrywing",
+    "itemsMany": "{n} inskrywings",
+    "more": "nog {n}",
+    "taskFrom": "van {name}",
+    "onTheRoad": "Op die pad",
+    "nextOn": "volgende op {date}",
+    "quickDay": "Vinnige keuses vir die dag",
+    "expires": "Verval"
   },
   "help": {
     "title": "Kry hulp",
@@ -3729,8 +3759,8 @@
     "incidentsDoes": "Hou die SAPD-saaknommer en die ander bestuurder se besonderhede op een plek\nHerinner jou aan ’n eis wat die versekeraar nie betaal het nie\nSkakel die ongeluk aan die werkkaart wat dit herstel het",
     "incidentsNote": "Bedrae hier sluit BTW in, soos jou versekeraar dit skryf. Om ’n uitbetaling aan te teken, boek dit nie in jou boeke nie. Dit bly ’n besluit wat jy maak.",
     "calendarTitle": "Kalender",
-    "calendarWhat": "Alles met ’n datum daarop, in een maand: dienste wat verskuldig is, werk wat bespreek is, en dokumente wat gaan verval.",
-    "calendarDoes": "Wys die week waarin ’n diens, ’n padwaardigheid en ’n PrDP almal saam val\nSê by watter werkswinkel ’n taak bespreek is\nLaat jou werk skuif voor jou besige tyd, nie tydens dit nie",
+    "calendarWhat": "Alles met ’n datum daarop, in een maand: dienste wat verskuldig is, werk wat bespreek is, {{trips}}, take, en dokumente wat gaan verval.",
+    "calendarDoes": "Tik op ’n dag om te sien wat daarop is, en op Voeg by om ’n taak, ’n werkkaart of ’n {{trip}} op daardie dag te sit\n’n Rooi kol is agterstallig, ’n oranje kol kom op, ’n groen kol is op koers\nOpenbare vakansiedae is gemerk, sodat niks bespreek word vir ’n dag waarop die werkswinkel toe is nie",
     "calendarNote": "Jy sien wat jy oral elders mag sien. Bestuurders sien hul eie {{assets}}, en bestuurderdokumente is net vir jou en jou bestuurders.",
     "helpTitle": "Kry hulp",
     "helpWhat": "’n Vraag reguit na ons toe, met die konteks reeds aangeheg.",
@@ -7283,12 +7313,15 @@
       "connectedHint": "Stuur vir hulle 'n versoek. Hulle gee 'n kwotasie, doen die werk en stuur 'n faktuur.",
       "outside": "'n Ander maatskappy",
       "outsideHint": "Hou rekord van hul werk en liasseer die faktuur wat hulle stuur.",
-      "contractorHint": "Die werk is vir jou werkswinkel. Jy teken die werk aan en stuur die faktuur."
+      "contractorHint": "Die werk is vir jou werkswinkel. Jy teken die werk aan en stuur die faktuur.",
+      "day": "Dag",
+      "dayHint": "Vandag, of die dag waarvoor dit bespreek is."
     },
     "fromStore": "Uit die stoor",
     "storeLeft": "{n} oor",
     "boughtForJob": "Vir hierdie werk gekoop, nie uit die stoor nie",
-    "takeFromStore": "Neem dit uit die stoor"
+    "takeFromStore": "Neem dit uit die stoor",
+    "bookedFor": "Bespreek vir {date}"
   },
   "workview": {
     "progress": "Vordering van die versoek",
@@ -11380,5 +11413,19 @@
       "adjustment": "Getel, meer as die boek",
       "return": "Teruggebring"
     }
+  },
+  "holiday": {
+    "newYear": "Nuwejaarsdag",
+    "humanRights": "Menseregtedag",
+    "goodFriday": "Goeie Vrydag",
+    "familyDay": "Gesinsdag",
+    "freedom": "Vryheidsdag",
+    "workers": "Werkersdag",
+    "youth": "Jeugdag",
+    "women": "Nasionale Vrouedag",
+    "heritage": "Erfenisdag",
+    "reconciliation": "Versoeningsdag",
+    "christmas": "Kersdag",
+    "goodwill": "Welwillendheidsdag"
   }
 }

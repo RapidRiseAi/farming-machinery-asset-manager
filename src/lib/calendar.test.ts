@@ -19,12 +19,18 @@ import {
   lookbackRange,
   byDay,
   daysInMonth,
+  gridDays,
+  isDay,
   isMonth,
   itemHref,
   leadingBlanks,
   monthDays,
   monthRange,
   monthTotals,
+  repeatDays,
+  shiftDay,
+  shiftDayByMonths,
+  windowRange,
   shiftMonth,
   stateLook,
   weekdayIndex,
@@ -196,4 +202,44 @@ test("a code from the calendar reads as words, in both languages (open request 4
   // Words already pass through: a task, a service, a lender.
   assert.equal(calendarItemTitle(item({ kind: "task", title: "Collect the tyres" }), "en"), "Collect the tyres");
   assert.equal(calendarItemTitle(item({ kind: "finance_instalment", title: "WesBank" }), "en"), "WesBank");
+});
+
+test("a day is a real day of its month", () => {
+  assert.ok(isDay("2028-02-29"));
+  for (const no of ["2026-02-29", "2026-13-01", "2026-04-31", "2026-4-1", "", "2026-12-00", null, undefined]) assert.equal(isDay(no), false, String(no));
+});
+
+test("days step over month and year ends, and months keep to a shorter month's last day", () => {
+  assert.equal(shiftDay("2026-12-31", 1), "2027-01-01");
+  assert.equal(shiftDay("2027-01-01", -1), "2026-12-31");
+  assert.equal(shiftDay("2028-02-28", 2), "2028-03-01");
+  assert.equal(shiftDay("2026-01-15", 400), "2027-02-19");
+  assert.equal(shiftDayByMonths("2026-01-31", 1), "2026-02-28");
+  // Counted from the 31st each time, so March is the 31st again.
+  assert.equal(shiftDayByMonths("2026-01-31", 2), "2026-03-31");
+  assert.equal(shiftDayByMonths("2028-02-29", 12), "2029-02-28");
+});
+
+test("a month's page is whole weeks from a Monday, the month inside it", () => {
+  for (const month of ["2026-12", "2027-02", "2026-02", "2026-08"]) {
+    const days = gridDays(month);
+    assert.equal(days.length % 7, 0, month);
+    assert.equal(weekdayIndex(days[0]), 0, month);
+    assert.ok(days.includes(`${month}-01`) && days.includes(monthRange(month).to), month);
+    assert.ok(days.length >= 28 && days.length <= 42, month);
+  }
+  // February 2027 starts on a Monday and has 28 days: four weeks and nothing else.
+  assert.equal(gridDays("2027-02").length, 28);
+  assert.deepEqual(windowRange("2026-12"), { from: gridDays("2026-11")[0], to: gridDays("2027-01").at(-1) });
+});
+
+test("a repeating task is seen ahead on the days the database will make it for", () => {
+  const weekly = { due_date: "2026-12-30", repeat: "weekly" };
+  assert.deepEqual(repeatDays(weekly, "2027-01-01", "2027-01-31", "2026-12-28"), ["2027-01-06", "2027-01-13", "2027-01-20", "2027-01-27"]);
+  // Late: the days gone by are not shown, as the next one is never made in the past.
+  assert.deepEqual(repeatDays({ due_date: "2026-12-01", repeat: "weekly" }, "2026-12-01", "2026-12-31", "2026-12-20"), ["2026-12-22", "2026-12-29"]);
+  assert.deepEqual(repeatDays({ due_date: "2026-10-31", repeat: "monthly" }, "2026-11-01", "2027-02-28", "2026-10-31"),
+    ["2026-11-30", "2026-12-31", "2027-01-31", "2027-02-28"]);
+  assert.deepEqual(repeatDays({ due_date: "2026-12-28", repeat: "none" }, "2026-12-01", "2027-12-31", "2026-12-28"), []);
+  assert.equal(repeatDays({ due_date: "2026-12-28", repeat: "daily" }, "2026-12-01", "2027-01-31", "2026-12-28").length, 34);
 });

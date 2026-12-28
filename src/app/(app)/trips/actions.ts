@@ -15,7 +15,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { mapsAvailable } from "@/lib/features";
 import { planRoutes, RouteError, validPoints } from "@/lib/routing";
-import { EXPENSE_KINDS, randsToCents } from "@/lib/trips";
+import { EXPENSE_KINDS, plannedStartIso, randsToCents } from "@/lib/trips";
 import { PHOTO_MAX_BYTES as MAX_PHOTO_BYTES } from "@/lib/limits";
 import { commitUpload, verifiedIntentFor } from "@/lib/upload/server";
 
@@ -55,7 +55,7 @@ export async function createTrip(formData: FormData) {
       driver_id: uuid(formData, "driver_id"),
       origin: text(formData, "origin"),
       destination: text(formData, "destination"),
-      planned_start: text(formData, "planned_start"),
+      planned_start: plannedStartIso(text(formData, "planned_start")),
       notes: text(formData, "notes", 2000),
       created_by: profile.id,
     })
@@ -431,7 +431,7 @@ export async function createTripWithRoute(formData: FormData) {
           driver_id: uuid(formData, "driver_id"),
           origin: stops[0].label.slice(0, 200) || null,
           destination: stops[stops.length - 1].label.slice(0, 200) || null,
-          planned_start: text(formData, "planned_start"),
+          planned_start: plannedStartIso(text(formData, "planned_start")),
           created_by: profile.id,
         })
         .select("id")
