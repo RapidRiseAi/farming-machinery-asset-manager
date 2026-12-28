@@ -11,6 +11,7 @@ import { VerifyForm } from "./verify-form";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { authUnanswered } from "@/lib/auth-unanswered";
 import { ReadFailed } from "@/lib/supabase/must";
+import { buttonVariants } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +44,7 @@ export default async function MfaVerifyPage({ searchParams }: { searchParams: Pr
         <VerifyForm next={next} locale={locale} />
       </div>
       <form action={signOut} className="mt-4 text-center">
-        <SubmitButton look="plain" className="focus-ring inline-flex min-h-[48px] items-center rounded px-3 text-sm text-sand-600 underline">
+        <SubmitButton variant="secondary" size="sm">
           {t("mfa.otherAccount", locale)}
         </SubmitButton>
       </form>

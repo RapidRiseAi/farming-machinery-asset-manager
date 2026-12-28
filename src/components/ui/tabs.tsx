@@ -183,8 +183,11 @@ export function Tabs({ tabs, defaultTab, param, printAll = false, className }: T
           broken chrome); the faded edge is the affordance instead. `relative` makes the
           strip the tabs' offsetParent, which the scroll-into-view maths relies on.
         */
+        // 28 Dec 2026 (open request 46, "actual buttons, not text buttons"): a switch of pill buttons on a grey bar,
+        // the map's segmented switch (components/ui/segmented.ts), instead of underlined words. The pills fill the bar
+        // when they fit and the bar scrolls sideways when they do not.
         className={cn(
-          "relative flex gap-1 overflow-x-auto border-b border-sand-200",
+          "relative flex gap-0.5 overflow-x-auto rounded-xl bg-sand-100 p-1",
           printAll && "print:hidden",
           "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
         )}
@@ -205,14 +208,12 @@ export function Tabs({ tabs, defaultTab, param, printAll = false, className }: T
               tabIndex={selected ? 0 : -1}
               onClick={() => select(t.key)}
               className={cn(
-                "focus-ring -mb-px min-h-[48px] shrink-0 whitespace-nowrap sm:min-h-[44px] border-b-[3px] px-3.5 text-sm font-semibold transition-colors",
-                // The selected tab (7 Dec 2026): green words over a green rule, with
-                // aria-selected. One colour for one state; the 5 Dec ink-over-hairline was too
-                // quiet to tell which tab was open. Every tab is semibold so the row does not
-                // shift when the selection moves.
+                "focus-ring min-h-[44px] shrink-0 grow whitespace-nowrap rounded-lg px-3.5 text-sm font-semibold transition-colors sm:min-h-[36px]",
+                // The selected tab is the raised white key, with aria-selected; every tab is semibold so
+                // the row does not shift when the selection moves.
                 selected
-                  ? "border-brand-600 text-brand-ink dark:border-brand-300"
-                  : "border-transparent text-ink-muted hover:border-sand-300 hover:text-ink",
+                  ? "bg-surface text-ink shadow-xs ring-1 ring-sand-200 dark:bg-sand-200"
+                  : "text-ink-muted hover:bg-surface/60 hover:text-ink",
               )}
             >
               {t.label}

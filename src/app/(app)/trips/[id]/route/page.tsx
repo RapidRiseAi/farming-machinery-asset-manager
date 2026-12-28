@@ -72,7 +72,7 @@ export default async function TripRoutePage({
       </div>
       {/* A phone: the way back and what this is, in one slim row over the map screen. */}
       <div className="-mb-6 flex h-11 min-w-0 items-center gap-2 lg:hidden">
-        <Link href={`/trips/${id}`} className="focus-ring inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg pr-2 text-sm font-medium text-brand-ink">
+        <Link href={`/trips/${id}`} className={buttonVariants({ variant: "secondary", size: "sm", className: "shrink-0" })}>
           <ChevronLeftIcon aria-hidden /> {t("routes.backToTrip", locale)}
         </Link>
         <MapScreenTitle variant="bar">{t("routes.planTitle", locale)}</MapScreenTitle>

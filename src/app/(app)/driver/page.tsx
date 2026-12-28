@@ -293,7 +293,7 @@ export default async function DriverHomePage({
                     />
                     {metered ? (
                       <Link
-                        href={`/machines/${m.id}#meter-reading`}
+                        href={`/machines/${m.id}?tab=history#meter-reading`}
                         className={buttonVariants({ variant: "secondary", fullWidth: true, className: "gap-2" })}
                       >
                         <JobCardsIcon aria-hidden />

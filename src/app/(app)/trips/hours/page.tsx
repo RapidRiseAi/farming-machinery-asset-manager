@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { currentFarmId, effectiveFarmRole, homePathFor, requireProfile } from "@/lib/auth";
@@ -13,7 +12,7 @@ import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { PageContainer, PageHeader } from "@/components/ui/page-header";
+import { PageContainer, PageHeader, BackLink } from "@/components/ui/page-header";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui/table";
 import { updateSettings } from "../../settings/actions";
@@ -62,7 +61,7 @@ export default async function DriverHoursPage() {
 
   return (
     <PageContainer>
-      <p><Link href="/trips" className="text-sm underline">{t("trips.back", locale)}</Link></p>
+      <BackLink href="/trips" label={t("trips.back", locale)} />
       <PageHeader title={t("hours.title", locale)} lead={t("hours.lead", locale)} />
 
       {hours.length === 0 ? (

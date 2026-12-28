@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type PointerEvent } from "react";
+import { buttonVariants } from "@/components/ui/button";
 
 /**
  * A signature, drawn with a finger. The drawing goes into a hidden field as a picture, so the
@@ -68,7 +69,7 @@ export function SignaturePad({ name, clearLabel, hint }: { name: string; clearLa
       />
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm text-sand-500">{hint}</span>
-        <button type="button" onClick={clear} className="text-sm font-medium underline">{clearLabel}</button>
+        <button type="button" onClick={clear} className={buttonVariants({ variant: "secondary", size: "sm" })}>{clearLabel}</button>
       </div>
     </div>
   );

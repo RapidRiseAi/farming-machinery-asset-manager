@@ -1,4 +1,3 @@
-import Link from "next/link";
 
 import { checkEntitlement, requireRole } from "@/lib/auth";
 import { errorMessage } from "@/lib/errors";
@@ -14,7 +13,7 @@ import { UpgradeNotice } from "@/components/entitlement/upgrade-notice";
 import { Field } from "@/components/ui/field";
 import { Flash } from "@/components/ui/flash";
 import { Input } from "@/components/ui/input";
-import { PageContainer, PageHeader } from "@/components/ui/page-header";
+import { PageContainer, PageHeader, BackLink } from "@/components/ui/page-header";
 import { Stat, StatGrid } from "@/components/ui/stat";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui/table";
@@ -79,7 +78,7 @@ export default async function FuelCardsPage({
 
   return (
     <PageContainer size="wide">
-      <p><Link href="/fuel" className="text-sm underline">{t("fuelCards.back", locale)}</Link></p>
+      <BackLink href="/fuel" label={t("fuelCards.back", locale)} />
       <PageHeader title={t("fuelCards.title", locale)} lead={t("fuelCards.lead", locale)} />
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
       <Flash

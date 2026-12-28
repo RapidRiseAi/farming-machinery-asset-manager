@@ -55,7 +55,7 @@ export default async function WhatsNewPage() {
                 <h2 className="mt-1 text-base font-semibold text-sand-900">{a.title}</h2>
                 {a.body ? <p className="mt-1 whitespace-pre-line text-sm text-sand-700">{a.body}</p> : null}
                 {a.link_path ? (
-                  <Link href={a.link_path} className="mt-2 inline-block text-sm font-medium text-brand-ink underline">
+                  <Link href={a.link_path} className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-2" })}>
                     {t("whatsNew.open", locale)}
                   </Link>
                 ) : null}

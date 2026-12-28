@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { t, type Lang } from "@/lib/i18n";
+import { buttonVariants } from "@/components/ui/button";
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
@@ -40,7 +41,7 @@ export function ConflictHere({ locale }: { locale: Lang }) {
     >
       <h2 className="font-semibold">{t("conflicts.hereTitle", locale)}</h2>
       <p className="mt-0.5">{t("conflicts.hereHelp", locale)}</p>
-      <Link href={href} className="focus-ring mt-1 inline-flex min-h-[44px] items-center font-semibold underline">
+      <Link href={href} className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-1" })}>
         {t("conflicts.hereReview", locale)}
       </Link>
     </section>

@@ -21,6 +21,7 @@ import { RequestIdInput } from "@/components/ui/request-id-input";
 import { PhotoFileInput } from "@/components/ui/photo-file-input";
 
 import { sendIdea } from "./actions";
+import { buttonVariants } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
 
@@ -132,7 +133,7 @@ export default async function IdeasPage({
                     href={shotUrls.get(i.screenshot_path)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="focus-ring mt-2 inline-flex min-h-[44px] items-center text-sm font-medium text-brand-ink underline"
+                    className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-2" })}
                   >
                     {t("ideas.screenshotView", locale)}
                   </a>

@@ -6,7 +6,7 @@ import { mapsAvailable } from "@/lib/features";
 import { dateTime } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { lastSeen, routeSegments, type TrackedPoint } from "@/lib/map-data";
-import { freshnessText } from "@/lib/map-freshness";
+import { freshnessText, shortAge } from "@/lib/map-freshness";
 import { createClient } from "@/lib/supabase/server";
 import { mustAll } from "@/lib/supabase/must";
 import type { LngLat } from "@/lib/routing/geometry";
@@ -92,6 +92,7 @@ export default async function MapLayout({ children }: { children: ReactNode }) {
       tone: fresh.recent ? (driver ? "live" : "seen") : "old",
       href: `/machines/${p.machineId}`,
       openLabel: t("map.openVehicle", locale),
+      age: shortAge(p.at, now, locale),
     };
   });
   const problems: HubPin[] = ((faultData ?? []) as Fault[]).map((f) => ({

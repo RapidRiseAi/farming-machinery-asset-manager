@@ -33,6 +33,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { DialogActions, DialogFields, DialogForm, useDialogForm } from "@/components/ui/dialog-form";
 import { RequestIdInput } from "@/components/ui/request-id-input";
 import { addClientVehicle } from "@/app/(app)/contractor/clients/actions";
+import { buttonVariants } from "@/components/ui/button";
 
 const RECORD_PATH = /^\/(machines|jobcards|work|documents|faults|contractor\/clients)\/([0-9a-f-]{36})$/i;
 const RELOAD_KEY = "fw:on-phone-reload:";
@@ -108,7 +109,7 @@ export function LocalRecord({ locale }: { locale: Lang }) {
           <CardTitle>{t("offline.localMissingTitle", locale)}</CardTitle>
         </CardHeader>
         <p className="text-sm text-ink-muted">{t("offline.localMissing", locale)}</p>
-        <Link href={list} className="focus-ring mt-3 inline-flex min-h-[44px] items-center font-semibold underline">
+        <Link href={list} className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-3" })}>
           {t("offline.localBack", locale)}
         </Link>
       </Card>
@@ -144,7 +145,7 @@ export function LocalRecord({ locale }: { locale: Lang }) {
         <div className="rounded-xl border border-callout-warn-edge bg-callout-warn-bg px-4 py-3 text-sm text-callout-warn-ink">
           <p className="font-semibold">{t("offline.localRefused", locale)}</p>
           <p className="mt-0.5 break-words">{reason}</p>
-          <Link href="/queue" className="focus-ring mt-1 inline-flex min-h-[44px] items-center font-semibold underline">
+          <Link href="/queue" className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-1" })}>
             {t("offline.waitingAll", locale)}
           </Link>
         </div>

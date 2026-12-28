@@ -660,7 +660,7 @@ export default async function MachineDetailPage({
         : t("machines.neverRead", locale),
       stale: isStale,
       trend: ascReadings.map((r) => r.reading),
-      href: `/machines/${machine.id}?tab=overview#meter-reading`,
+      href: `/machines/${machine.id}?tab=history#meter-reading`,
     } : null,
     service: nextLine ? {
       status: nextLine.status as "ok" | "due_soon" | "overdue",
@@ -690,7 +690,7 @@ export default async function MachineDetailPage({
       { label: t("machine.openFaults", locale), value: String(openFaultCount), tone: openFaultCount > 0 ? "bad" as const : "ok" as const, href: `/machines/${machine.id}?tab=history&tl=problems#timeline` },
       { label: t("machine.dash.openJobCards", locale), value: String(openJobCount), href: `/jobcards?machine=${machine.id}` },
       ...(analyticsVisible ? [
-        { label: t("machine.utilisation", locale), value: utilisation.pct != null ? `${utilisation.pct.toFixed(0)}%` : "-", href: `/machines/${machine.id}?tab=overview#utilisation` },
+        { label: t("machine.utilisation", locale), value: utilisation.pct != null ? `${utilisation.pct.toFixed(0)}%` : "-", href: `/machines/${machine.id}?tab=history#utilisation` },
         { label: t("machine.dash.downtime", locale), value: t("machine.dash.days", locale).replace("{n}", String(downtimeDays)) },
       ] : [
         { label: t("machine.watchItems", locale), value: String(openWatch.length) },
@@ -906,6 +906,53 @@ export default async function MachineDetailPage({
     </DialogForm>
   );
 
+  // Log km or hours, one dialog: in the banner (the thing people do most here) and with the meter's history.
+  const logReading = (variant: "primary" | "secondary") => (
+                <DialogForm
+                  trigger={t(machine.meter_type === "km" ? "machines.logKm" : "machines.logHours", locale)}
+                  triggerVariant={variant}
+                  title={t(machine.meter_type === "km" ? "machines.logKm" : "machines.logHours", locale)}
+                  description={machine.name}
+                  closeLabel={closeLabel}
+                  size="md"
+                >
+                <OfflineForm action={addReading} type="log_reading" scope="app" locale={locale}>
+                  <RequestIdInput action="readings:add" />
+                  <input type="hidden" name="machine_id" value={machine.id} />
+                  <input type="hidden" name="farm_id" value={machine.farm_id} />
+                  <DialogFields columns={1}>
+                  <Field
+                    label={`${t("machine.newReading", locale)} (${meterUnit(machine.meter_type, locale)})`}
+                    htmlFor="reading"
+                    hint={machine.current_reading != null
+                      ? t("machine.lastReadingHint", locale)
+                        .replace("{reading}", readingText(machine.current_reading))
+                        .replace("{date}", machine.current_reading_date ? shortDate(machine.current_reading_date, locale) : "-")
+                      : undefined}
+                  >
+                    <Input id="reading" name="reading" type="number" inputMode="decimal" step="0.1" min={readingMin} required />
+                  </Field>
+                  <Field label={t("machine.date", locale)} htmlFor="reading_date">
+                    <Input id="reading_date" name="reading_date" type="date" defaultValue={todayYmd} max={todayYmd} />
+                  </Field>
+                  {operators.length > 0 ? (
+                    <Field label={t("machine.driver", locale)} htmlFor="driver_user_id">
+                      <Select id="driver_user_id" name="driver_user_id" defaultValue={defaultDriver}>
+                        <option value="">{t("machines.noOperator", locale)}</option>
+                        {operators.map((op) => (
+                          <option key={op.id} value={op.id}>{op.name}</option>
+                        ))}
+                      </Select>
+                    </Field>
+                  ) : null}
+                  </DialogFields>
+                  <DialogActions cancelLabel={cancelLabel}>
+                    <SubmitButton variant="primary">{t("machine.log", locale)}</SubmitButton>
+                  </DialogActions>
+                </OfflineForm>
+                </DialogForm>
+  );
+
   return (
     <PageContainer size="wide">
       <BackLink href={backHref(sp.from, "/machines")} label={t("machines.title", locale)} />
@@ -958,6 +1005,9 @@ export default async function MachineDetailPage({
             {canJob ? (
               <NewJobCard {...jobCreation} triggerVariant="primary" />
             ) : null}
+            {/* Log km or hours, a tap from the top (28 Dec 2026, open request 46: the Overview holds what the
+                vehicle is and what to do; its meter history is under History). */}
+            {canAddReading ? logReading(canJob ? "secondary" : "primary") : null}
             {isOutOfService && canEdit ? (
               <form action={returnMachineToService}>
                 <input type="hidden" name="id" value={machine.id} />
@@ -1061,13 +1111,13 @@ export default async function MachineDetailPage({
       {machine.moved_to_machine_id ? (
         <p className="text-sm text-sand-700">
           {t("machineMove.movedAway", locale)}{" "}
-          <Link href={`/machines/${machine.moved_to_machine_id}`} className="underline">{t("machineMove.seeNow", locale)}</Link>
+          <Link href={`/machines/${machine.moved_to_machine_id}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>{t("machineMove.seeNow", locale)}</Link>
         </p>
       ) : null}
       {machine.previous_machine_id ? (
         <p className="text-sm text-sand-700">
           {t("machineMove.cameFrom", locale)}{" "}
-          <Link href={`/machines/${machine.previous_machine_id}`} className="underline">{t("machineMove.seeEarlier", locale)}</Link>
+          <Link href={`/machines/${machine.previous_machine_id}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>{t("machineMove.seeEarlier", locale)}</Link>
         </p>
       ) : null}
       <Flash tone="success" message={sp.saved ? t(savedMsg[sp.saved] ?? financeSavedKey(sp.saved) ?? "ui.saved", locale) : undefined} />
@@ -1108,170 +1158,6 @@ export default async function MachineDetailPage({
                 />
                 </div>
               ) : null}
-              {/* Meter history */}
-              {machine.meter_type !== "none" ? (
-                <Card id="meter-reading" className="scroll-mt-24">
-                  <CardHeader><CardTitle>{t("machine.meterHistory", locale)}</CardTitle></CardHeader>
-                  <MeterGraph readings={readings} unit={machine.meter_type} title={t("machine.meterHistory", locale)} locale={locale} />
-                  {/* A dialog, like every other capture form (5 Dec 2026): three fields sat open
-                      on the page at rest. Same offline-capable form and action. */}
-                  {canAddReading ? (
-                    <div className="mt-3">
-                    <DialogForm
-                      trigger={t(machine.meter_type === "km" ? "machines.logKm" : "machines.logHours", locale)}
-                      triggerVariant="primary"
-                      title={t(machine.meter_type === "km" ? "machines.logKm" : "machines.logHours", locale)}
-                      description={machine.name}
-                      closeLabel={closeLabel}
-                      size="md"
-                    >
-                    <OfflineForm action={addReading} type="log_reading" scope="app" locale={locale}>
-                      <RequestIdInput action="readings:add" />
-                      <input type="hidden" name="machine_id" value={machine.id} />
-                      <input type="hidden" name="farm_id" value={machine.farm_id} />
-                      <DialogFields columns={1}>
-                      <Field
-                        label={`${t("machine.newReading", locale)} (${meterUnit(machine.meter_type, locale)})`}
-                        htmlFor="reading"
-                        hint={machine.current_reading != null
-                          ? t("machine.lastReadingHint", locale)
-                            .replace("{reading}", readingText(machine.current_reading))
-                            .replace("{date}", machine.current_reading_date ? shortDate(machine.current_reading_date, locale) : "-")
-                          : undefined}
-                      >
-                        <Input id="reading" name="reading" type="number" inputMode="decimal" step="0.1" min={readingMin} required />
-                      </Field>
-                      <Field label={t("machine.date", locale)} htmlFor="reading_date">
-                        <Input id="reading_date" name="reading_date" type="date" defaultValue={todayYmd} max={todayYmd} />
-                      </Field>
-                      {operators.length > 0 ? (
-                        <Field label={t("machine.driver", locale)} htmlFor="driver_user_id">
-                          <Select id="driver_user_id" name="driver_user_id" defaultValue={defaultDriver}>
-                            <option value="">{t("machines.noOperator", locale)}</option>
-                            {operators.map((op) => (
-                              <option key={op.id} value={op.id}>{op.name}</option>
-                            ))}
-                          </Select>
-                        </Field>
-                      ) : null}
-                      </DialogFields>
-                      <DialogActions cancelLabel={cancelLabel}>
-                        <SubmitButton variant="primary">{t("machine.log", locale)}</SubmitButton>
-                      </DialogActions>
-                    </OfflineForm>
-                    </DialogForm>
-                    </div>
-                  ) : null}
-                  {readings.length > 0 ? (
-                    <ul className="mt-3 flex flex-col divide-y divide-sand-100 text-sm">
-                      {readings.slice(0, 8).map((r) => (
-                        <li key={r.id} className="flex flex-wrap justify-between gap-x-3 py-1.5">
-                          <span className="tabular-nums">{readingText(r.reading)}</span>
-                          <span className="text-sand-500">{shortDate(r.reading_date, locale)} · {sourceLabel(r.source)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : <p className="mt-3 text-sm text-sand-400">{t("machine.noReadings", locale)}</p>}
-
-                  {/* == When the number is wrong, or the meter itself changed =====
-                      A reading only ever moves forward, so one mistyped figure used to
-                      block every true reading after it for the life of the machine, and a
-                      replaced hour meter, which is routine on an older tractor, did the
-                      same. Both are the farm office's to fix, so this is owner/manager
-                      only and stays shut until it is needed. */}
-                  {/* Two separate fixes, so two separate dialogs. They were stacked in
-                      one `<details>` divided by a hairline rule, which is how somebody
-                      corrects a typo in the form meant for a physically new meter. */}
-                  {canEdit ? (
-                    <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-sand-200 pt-3">
-                      <span className="mr-auto text-sm font-medium text-sand-700">
-                        {t("machine.meterFixTitle", locale)}
-                      </span>
-
-                      {readings.length > 0 ? (
-                        <DialogForm
-                          trigger={t("machine.correctReadingSubmit", locale)}
-                          triggerVariant="secondary"
-                          triggerSize="sm"
-                          title={t("machine.correctReadingSubmit", locale)}
-                          description={t("machine.correctReadingHint", locale)}
-                          closeLabel={closeLabel}
-                          size="md"
-                        >
-                          <form action={correctReading}>
-                            <input type="hidden" name="machine_id" value={machine.id} />
-                            <input type="hidden" name="farm_id" value={machine.farm_id} />
-                            <DialogFields columns={1}>
-                              <Field
-                                label={t("machine.correctReadingLabel", locale)}
-                                htmlFor="reading_id"
-                                hint={t("machine.correctReadingHint", locale)}
-                              >
-                                <Select id="reading_id" name="reading_id" required defaultValue="">
-                                  <option value="" disabled>
-                                    {t("machine.correctReadingPick", locale)}
-                                  </option>
-                                  {readings.slice(0, 8).map((r) => (
-                                    <option key={r.id} value={r.id}>
-                                      {readingText(r.reading)} · {shortDate(r.reading_date, locale)} · {sourceLabel(r.source)}
-                                    </option>
-                                  ))}
-                                </Select>
-                              </Field>
-                              <Field label={t("machine.correctReasonLabel", locale)} htmlFor="reason">
-                                <Input id="reason" name="reason" maxLength={500} />
-                              </Field>
-                            </DialogFields>
-                            <DialogActions cancelLabel={cancelLabel}>
-                              <SubmitButton variant="primary">
-                                {t("machine.correctReadingSubmit", locale)}
-                              </SubmitButton>
-                            </DialogActions>
-                          </form>
-                        </DialogForm>
-                      ) : null}
-
-                      <DialogForm
-                        trigger={t("machine.meterReplacedSubmit", locale)}
-                        triggerVariant="secondary"
-                        triggerSize="sm"
-                        title={t("machine.meterReplacedSubmit", locale)}
-                        description={t("machine.meterReplacedHint", locale)}
-                        closeLabel={closeLabel}
-                        size="md"
-                      >
-                        <form action={replaceMeter}>
-                          <input type="hidden" name="machine_id" value={machine.id} />
-                          <input type="hidden" name="farm_id" value={machine.farm_id} />
-                          <DialogFields>
-                            <Field
-                              label={t("machine.meterReplacedReading", locale)}
-                              htmlFor="new_reading"
-                              hint={t("machine.meterReplacedHint", locale)}
-                            >
-                              <Input id="new_reading" name="new_reading" type="number" inputMode="decimal" step="0.1" min={0} required />
-                            </Field>
-                            <Field label={t("machine.meterReplacedOn", locale)} htmlFor="replaced_on">
-                              <Input id="replaced_on" name="replaced_on" type="date" defaultValue={todayYmd} max={todayYmd} />
-                            </Field>
-                            <div className="sm:col-span-2">
-                              <Field label={t("machine.meterReplacedNote", locale)} htmlFor="note">
-                                <Input id="note" name="note" maxLength={500} />
-                              </Field>
-                            </div>
-                          </DialogFields>
-                          <DialogActions cancelLabel={cancelLabel}>
-                            <SubmitButton variant="primary">
-                              {t("machine.meterReplacedSubmit", locale)}
-                            </SubmitButton>
-                          </DialogActions>
-                        </form>
-                      </DialogForm>
-                    </div>
-                  ) : null}
-                </Card>
-              ) : null}
-
               {/* Watch items */}
               {openWatch.length > 0 ? (
                 <Card>
@@ -1308,186 +1194,6 @@ export default async function MachineDetailPage({
                 </Card>
               ) : null}
 
-              {/* The business's own fields (B5, 20261121100000): none defined, no card. */}
-              <CustomFieldsCard supabase={supabase} machineId={id} farmId={machineBase.farm_id} canEdit={canEdit} locale={locale} />
-              <ManualsCard machineId={id} farmId={machineBase.farm_id} canEdit={canEdit} locale={locale} result={sp.manual} />
-
-              {/* Fuel & consumption (F4), Professional+ (F5 entitlement gate) */}
-              {fuelAllowed ? (
-              <Card>
-                <CardHeader
-                  action={canFuel && fuelTanks.length > 0 ? (
-                    <DialogForm
-                      trigger={t("machine.logFuel", locale)}
-                      triggerIcon={<PlusIcon />}
-                      triggerVariant="secondary"
-                      triggerSize="sm"
-                      title={t("machine.logFuel", locale)}
-                      description={machine.name}
-                      closeLabel={closeLabel}
-                    >
-                      {/* Queueable: a diesel draw is captured at the bowser, which is where
-                          the signal is worst. Offline, OfflineForm queues it and says so
-                          inside this dialog. The form always names a machine, which is how
-                          the replay finds the farm; the farm-level draw on /fuel stays online. */}
-                      <OfflineForm action={addFuelIssue} type="log_fuel" scope="app" locale={locale}>
-                        <RequestIdInput action="fuel:draw" />
-                        <input type="hidden" name="machine_id" value={machine.id} />
-                        <input type="hidden" name="redirect_to" value={`/machines/${machine.id}`} />
-                        <DialogFields>
-                          <Field label={t("fuel.tank", locale)} htmlFor="f_tank">
-                            <Select id="f_tank" name="tank_id" required defaultValue={fuelTanks[0]?.id ?? ""}>
-                              {fuelTanks.map((tk) => (
-                                <option key={tk.id} value={tk.id}>{tk.name}</option>
-                              ))}
-                            </Select>
-                          </Field>
-                          <Field label={t("fuel.litres", locale)} htmlFor="f_litres" required>
-                            <Input id="f_litres" name="litres" type="number" inputMode="decimal" step="0.1" min={0} required />
-                          </Field>
-                          {machine.meter_type !== "none" ? (
-                            <Field label={`${t("fuel.meter", locale)} (${meterUnit(machine.meter_type, locale)})`} htmlFor="f_meter">
-                              <Input id="f_meter" name="meter_reading" type="number" inputMode="decimal" step="0.1" defaultValue={machine.current_reading ?? ""} />
-                            </Field>
-                          ) : null}
-                          {costsVisible ? (
-                            <Field label={t("fuel.cost", locale)} htmlFor="f_cost" hint={t("fuel.drawCostHint", locale)}>
-                              <Input id="f_cost" name="cost" inputMode="decimal" placeholder="R" />
-                            </Field>
-                          ) : null}
-                          <Field label={t("fuel.activityLabel", locale)} htmlFor="f_activity">
-                            <Select id="f_activity" name="activity" defaultValue="">
-                              <option value="">-</option>
-                              {fuelActivitiesFor(locale).map((a) => (
-                                <option key={a} value={a}>{activityLabel(a, locale)}</option>
-                              ))}
-                            </Select>
-                          </Field>
-                          {operators.length > 0 ? (
-                            <Field label={t("fuel.driver", locale)} htmlFor="f_driver">
-                              <Select id="f_driver" name="driver_user_id" defaultValue={defaultDriver}>
-                                <option value="">{t("machines.noOperator", locale)}</option>
-                                {operators.map((op) => (
-                                  <option key={op.id} value={op.id}>{op.name}</option>
-                                ))}
-                              </Select>
-                            </Field>
-                          ) : null}
-                        </DialogFields>
-                        <DialogActions cancelLabel={cancelLabel}>
-                          <SubmitButton variant="primary">{t("machine.logFuel", locale)}</SubmitButton>
-                        </DialogActions>
-                      </OfflineForm>
-                    </DialogForm>
-                  ) : undefined}
-                >
-                  <CardTitle>{t("machine.fuelTitle", locale)}</CardTitle>
-                </CardHeader>
-                {fuelConsumption.display != null ? (
-                  <div className="flex flex-wrap items-end justify-between gap-3">
-                    <div>
-                      <p className="text-xs text-sand-500">{t("machine.fuelConsumption", locale)}</p>
-                      <p className="flex flex-wrap items-center gap-2">
-                        <span className="text-2xl font-bold tabular-nums text-sand-900">{formatConsumption(fuelConsumption, locale)}</span>
-                        {/* The same rule as the sparkline's last bar, so the two never disagree. */}
-                        {latestInterval(fuelConsumption.trend)?.high ? (
-                          <StatusBadge tone="danger" shape="triangle" label={t("fuel.highLatest", locale)} />
-                        ) : null}
-                      </p>
-                      {fuelConsumption.intervals > 0 ? (
-                        <p className="text-xs text-sand-500">{t("machine.fuelIntervals", locale).replace("{n}", String(fuelConsumption.intervals))}</p>
-                      ) : null}
-                    </div>
-                    {fuelConsumption.trend.length > 1 ? (
-                      <div className="w-40">
-                        <FuelTrend trend={fuelConsumption.trend} unit={machine.meter_type === "km" ? t("fuel.perKm", locale) : t("fuel.perHr", locale)} title={t("fuel.trend", locale)} locale={locale} />
-                      </div>
-                    ) : null}
-                  </div>
-                ) : (
-                  // No bold "-" over the hint: until two metered draws exist there is no number.
-                  <p className="text-sm text-sand-500">{t("fuel.needMoreData", locale)}</p>
-                )}
-
-                {fuelDraws.length > 0 ? (
-                  <ul className="mt-3 flex flex-col divide-y divide-sand-100 text-sm">
-                    {fuelDraws.slice(0, 8).map((d) => (
-                      <li key={d.id} className="flex items-center justify-between gap-2 py-1.5">
-                        <span className="min-w-0 truncate">
-                          <span className="font-medium text-sand-800">{num(d.litres)} {t("fuel.litresShort", locale)}</span>
-                          {d.activity ? <span className="text-sand-500"> · {activityLabel(d.activity, locale)}</span> : null}
-                          {d.meter_reading != null ? <span className="text-sand-500"> · {readingText(d.meter_reading)}</span> : null}
-                        </span>
-                        <span className="flex shrink-0 items-center gap-2 text-xs text-sand-500">
-                          {costsVisible && d.cost_cents != null ? <FuelCost cents={d.cost_cents} estimated={d.cost_estimated} locale={locale} /> : null}
-                          {d.anomaly_notified_at ? <Badge tone="danger">{t("fuel.flagged", locale)}</Badge> : null}
-                          <span className="tabular-nums">{shortDate(d.date, locale)}</span>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="mt-3 text-sm text-sand-500">{t("machine.noFuel", locale)}</p>
-                )}
-              </Card>
-              ) : (
-                <Card>
-                  <CardHeader><CardTitle>{t("machine.fuelTitle", locale)}</CardTitle></CardHeader>
-                  {isEquipment ? (
-                    <EquipmentProfileNote locale={locale} />
-                  ) : (
-                    <UpgradeNotice feature="fuel" requiredPlan={requiredPlan("fuel")} currentPlan={plan} locale={locale} compact />
-                  )}
-                </Card>
-              )}
-
-              {/* Utilisation & downtime (§23), trailing window. */}
-              <Card>
-                <CardHeader><CardTitle>{t("machine.utilisationTitle", locale)}</CardTitle></CardHeader>
-                <p className="mb-2 text-xs text-sand-500">{t("machine.utilisationWindow", locale).replace("{n}", String(UTILISATION_WINDOW_DAYS))}</p>
-                <StatGrid columns={4}>
-                  <Stat
-                    size="md"
-                    label={t("machine.utilisation", locale)}
-                    value={utilisation.pct != null ? `${utilisation.pct.toFixed(0)}%` : "-"}
-                  />
-                  <Stat
-                    size="md"
-                    label={`${machine.meter_type === "km" ? t("machine.kmUsed", locale) : t("machine.hoursUsed", locale)}`}
-                    value={utilisation.used != null ? num(utilisation.used, isKm ? 0 : 1) : "-"}
-                  />
-                  <Stat
-                    size="md"
-                    label={`${t("machine.idle", locale)} (${isKm ? t("machine.kmShort", locale) : meterUnit("hours", locale)})`}
-                    value={utilisation.idle != null ? num(utilisation.idle, isKm ? 0 : 1) : "-"}
-                  />
-                  <Stat
-                    size="md"
-                    label={t("machine.downtime", locale)}
-                    value={`${num(downtimeDays)} ${t("machine.daysShort", locale)}`}
-                    tone={downtimeDays > 0 ? "overdue" : "default"}
-                  />
-                </StatGrid>
-                {utilisation.pct != null ? (
-                  <div className="mt-3">
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-sand-100">
-                      <div className="h-full rounded-full bg-brand-600" style={{ width: `${Math.min(100, Math.round(utilisation.pct))}%` }} />
-                    </div>
-                    <p className="mt-1 text-xs text-sand-400">
-                      {t("machine.utilisationBasis", locale)
-                        .replace("{cap}", String(machine.meter_type === "km" ? kmPerDay : hoursPerDay))
-                        .replace("{unit}", machine.meter_type === "km" ? t("machine.kmShort", locale) : t("machine.hrs", locale))}
-                    </p>
-                  </div>
-                ) : (
-                  <p className="mt-2 text-xs text-sand-400">{t("machine.utilisationNoMeter", locale)}</p>
-                )}
-              </Card>
-
-              {/* Photos */}
-              <Card>
-                <MachinePhotos farmId={machine.farm_id} machineId={machine.id} canEdit={canEdit} primaryAttachmentId={machine.primary_attachment_id} locale={locale} />
-              </Card>
 
                 </div>
               ),
@@ -2131,6 +1837,296 @@ export default async function MachineDetailPage({
               label: t("machine.tabHistory", locale),
               content: (
                 <div className="flex flex-col gap-4 xl:block xl:columns-2 xl:gap-4 xl:[&>*]:mb-4 xl:[&>*]:break-inside-avoid">
+              {/* Meter history */}
+              {machine.meter_type !== "none" ? (
+                <Card id="meter-reading" className="scroll-mt-24">
+                  <CardHeader><CardTitle>{t("machine.meterHistory", locale)}</CardTitle></CardHeader>
+                  <MeterGraph readings={readings} unit={machine.meter_type} title={t("machine.meterHistory", locale)} locale={locale} />
+                  {/* A dialog, like every other capture form (5 Dec 2026): three fields sat open
+                      on the page at rest. Same offline-capable form and action. */}
+                  {canAddReading ? <div className="mt-3">{logReading("primary")}</div> : null}
+                  {readings.length > 0 ? (
+                    <ul className="mt-3 flex flex-col divide-y divide-sand-100 text-sm">
+                      {readings.slice(0, 8).map((r) => (
+                        <li key={r.id} className="flex flex-wrap justify-between gap-x-3 py-1.5">
+                          <span className="tabular-nums">{readingText(r.reading)}</span>
+                          <span className="text-sand-500">{shortDate(r.reading_date, locale)} · {sourceLabel(r.source)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : <p className="mt-3 text-sm text-sand-400">{t("machine.noReadings", locale)}</p>}
+
+                  {/* == When the number is wrong, or the meter itself changed =====
+                      A reading only ever moves forward, so one mistyped figure used to
+                      block every true reading after it for the life of the machine, and a
+                      replaced hour meter, which is routine on an older tractor, did the
+                      same. Both are the farm office's to fix, so this is owner/manager
+                      only and stays shut until it is needed. */}
+                  {/* Two separate fixes, so two separate dialogs. They were stacked in
+                      one `<details>` divided by a hairline rule, which is how somebody
+                      corrects a typo in the form meant for a physically new meter. */}
+                  {canEdit ? (
+                    <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-sand-200 pt-3">
+                      <span className="mr-auto text-sm font-medium text-sand-700">
+                        {t("machine.meterFixTitle", locale)}
+                      </span>
+
+                      {readings.length > 0 ? (
+                        <DialogForm
+                          trigger={t("machine.correctReadingSubmit", locale)}
+                          triggerVariant="secondary"
+                          triggerSize="sm"
+                          title={t("machine.correctReadingSubmit", locale)}
+                          description={t("machine.correctReadingHint", locale)}
+                          closeLabel={closeLabel}
+                          size="md"
+                        >
+                          <form action={correctReading}>
+                            <input type="hidden" name="machine_id" value={machine.id} />
+                            <input type="hidden" name="farm_id" value={machine.farm_id} />
+                            <DialogFields columns={1}>
+                              <Field
+                                label={t("machine.correctReadingLabel", locale)}
+                                htmlFor="reading_id"
+                                hint={t("machine.correctReadingHint", locale)}
+                              >
+                                <Select id="reading_id" name="reading_id" required defaultValue="">
+                                  <option value="" disabled>
+                                    {t("machine.correctReadingPick", locale)}
+                                  </option>
+                                  {readings.slice(0, 8).map((r) => (
+                                    <option key={r.id} value={r.id}>
+                                      {readingText(r.reading)} · {shortDate(r.reading_date, locale)} · {sourceLabel(r.source)}
+                                    </option>
+                                  ))}
+                                </Select>
+                              </Field>
+                              <Field label={t("machine.correctReasonLabel", locale)} htmlFor="reason">
+                                <Input id="reason" name="reason" maxLength={500} />
+                              </Field>
+                            </DialogFields>
+                            <DialogActions cancelLabel={cancelLabel}>
+                              <SubmitButton variant="primary">
+                                {t("machine.correctReadingSubmit", locale)}
+                              </SubmitButton>
+                            </DialogActions>
+                          </form>
+                        </DialogForm>
+                      ) : null}
+
+                      <DialogForm
+                        trigger={t("machine.meterReplacedSubmit", locale)}
+                        triggerVariant="secondary"
+                        triggerSize="sm"
+                        title={t("machine.meterReplacedSubmit", locale)}
+                        description={t("machine.meterReplacedHint", locale)}
+                        closeLabel={closeLabel}
+                        size="md"
+                      >
+                        <form action={replaceMeter}>
+                          <input type="hidden" name="machine_id" value={machine.id} />
+                          <input type="hidden" name="farm_id" value={machine.farm_id} />
+                          <DialogFields>
+                            <Field
+                              label={t("machine.meterReplacedReading", locale)}
+                              htmlFor="new_reading"
+                              hint={t("machine.meterReplacedHint", locale)}
+                            >
+                              <Input id="new_reading" name="new_reading" type="number" inputMode="decimal" step="0.1" min={0} required />
+                            </Field>
+                            <Field label={t("machine.meterReplacedOn", locale)} htmlFor="replaced_on">
+                              <Input id="replaced_on" name="replaced_on" type="date" defaultValue={todayYmd} max={todayYmd} />
+                            </Field>
+                            <div className="sm:col-span-2">
+                              <Field label={t("machine.meterReplacedNote", locale)} htmlFor="note">
+                                <Input id="note" name="note" maxLength={500} />
+                              </Field>
+                            </div>
+                          </DialogFields>
+                          <DialogActions cancelLabel={cancelLabel}>
+                            <SubmitButton variant="primary">
+                              {t("machine.meterReplacedSubmit", locale)}
+                            </SubmitButton>
+                          </DialogActions>
+                        </form>
+                      </DialogForm>
+                    </div>
+                  ) : null}
+                </Card>
+              ) : null}
+
+              {/* Fuel & consumption (F4), Professional+ (F5 entitlement gate) */}
+              {fuelAllowed ? (
+              <Card>
+                <CardHeader
+                  action={canFuel && fuelTanks.length > 0 ? (
+                    <DialogForm
+                      trigger={t("machine.logFuel", locale)}
+                      triggerIcon={<PlusIcon />}
+                      triggerVariant="secondary"
+                      triggerSize="sm"
+                      title={t("machine.logFuel", locale)}
+                      description={machine.name}
+                      closeLabel={closeLabel}
+                    >
+                      {/* Queueable: a diesel draw is captured at the bowser, which is where
+                          the signal is worst. Offline, OfflineForm queues it and says so
+                          inside this dialog. The form always names a machine, which is how
+                          the replay finds the farm; the farm-level draw on /fuel stays online. */}
+                      <OfflineForm action={addFuelIssue} type="log_fuel" scope="app" locale={locale}>
+                        <RequestIdInput action="fuel:draw" />
+                        <input type="hidden" name="machine_id" value={machine.id} />
+                        <input type="hidden" name="redirect_to" value={`/machines/${machine.id}`} />
+                        <DialogFields>
+                          <Field label={t("fuel.tank", locale)} htmlFor="f_tank">
+                            <Select id="f_tank" name="tank_id" required defaultValue={fuelTanks[0]?.id ?? ""}>
+                              {fuelTanks.map((tk) => (
+                                <option key={tk.id} value={tk.id}>{tk.name}</option>
+                              ))}
+                            </Select>
+                          </Field>
+                          <Field label={t("fuel.litres", locale)} htmlFor="f_litres" required>
+                            <Input id="f_litres" name="litres" type="number" inputMode="decimal" step="0.1" min={0} required />
+                          </Field>
+                          {machine.meter_type !== "none" ? (
+                            <Field label={`${t("fuel.meter", locale)} (${meterUnit(machine.meter_type, locale)})`} htmlFor="f_meter">
+                              <Input id="f_meter" name="meter_reading" type="number" inputMode="decimal" step="0.1" defaultValue={machine.current_reading ?? ""} />
+                            </Field>
+                          ) : null}
+                          {costsVisible ? (
+                            <Field label={t("fuel.cost", locale)} htmlFor="f_cost" hint={t("fuel.drawCostHint", locale)}>
+                              <Input id="f_cost" name="cost" inputMode="decimal" placeholder="R" />
+                            </Field>
+                          ) : null}
+                          <Field label={t("fuel.activityLabel", locale)} htmlFor="f_activity">
+                            <Select id="f_activity" name="activity" defaultValue="">
+                              <option value="">-</option>
+                              {fuelActivitiesFor(locale).map((a) => (
+                                <option key={a} value={a}>{activityLabel(a, locale)}</option>
+                              ))}
+                            </Select>
+                          </Field>
+                          {operators.length > 0 ? (
+                            <Field label={t("fuel.driver", locale)} htmlFor="f_driver">
+                              <Select id="f_driver" name="driver_user_id" defaultValue={defaultDriver}>
+                                <option value="">{t("machines.noOperator", locale)}</option>
+                                {operators.map((op) => (
+                                  <option key={op.id} value={op.id}>{op.name}</option>
+                                ))}
+                              </Select>
+                            </Field>
+                          ) : null}
+                        </DialogFields>
+                        <DialogActions cancelLabel={cancelLabel}>
+                          <SubmitButton variant="primary">{t("machine.logFuel", locale)}</SubmitButton>
+                        </DialogActions>
+                      </OfflineForm>
+                    </DialogForm>
+                  ) : undefined}
+                >
+                  <CardTitle>{t("machine.fuelTitle", locale)}</CardTitle>
+                </CardHeader>
+                {fuelConsumption.display != null ? (
+                  <div className="flex flex-wrap items-end justify-between gap-3">
+                    <div>
+                      <p className="text-xs text-sand-500">{t("machine.fuelConsumption", locale)}</p>
+                      <p className="flex flex-wrap items-center gap-2">
+                        <span className="text-2xl font-bold tabular-nums text-sand-900">{formatConsumption(fuelConsumption, locale)}</span>
+                        {/* The same rule as the sparkline's last bar, so the two never disagree. */}
+                        {latestInterval(fuelConsumption.trend)?.high ? (
+                          <StatusBadge tone="danger" shape="triangle" label={t("fuel.highLatest", locale)} />
+                        ) : null}
+                      </p>
+                      {fuelConsumption.intervals > 0 ? (
+                        <p className="text-xs text-sand-500">{t("machine.fuelIntervals", locale).replace("{n}", String(fuelConsumption.intervals))}</p>
+                      ) : null}
+                    </div>
+                    {fuelConsumption.trend.length > 1 ? (
+                      <div className="w-40">
+                        <FuelTrend trend={fuelConsumption.trend} unit={machine.meter_type === "km" ? t("fuel.perKm", locale) : t("fuel.perHr", locale)} title={t("fuel.trend", locale)} locale={locale} />
+                      </div>
+                    ) : null}
+                  </div>
+                ) : (
+                  // No bold "-" over the hint: until two metered draws exist there is no number.
+                  <p className="text-sm text-sand-500">{t("fuel.needMoreData", locale)}</p>
+                )}
+
+                {fuelDraws.length > 0 ? (
+                  <ul className="mt-3 flex flex-col divide-y divide-sand-100 text-sm">
+                    {fuelDraws.slice(0, 8).map((d) => (
+                      <li key={d.id} className="flex items-center justify-between gap-2 py-1.5">
+                        <span className="min-w-0 truncate">
+                          <span className="font-medium text-sand-800">{num(d.litres)} {t("fuel.litresShort", locale)}</span>
+                          {d.activity ? <span className="text-sand-500"> · {activityLabel(d.activity, locale)}</span> : null}
+                          {d.meter_reading != null ? <span className="text-sand-500"> · {readingText(d.meter_reading)}</span> : null}
+                        </span>
+                        <span className="flex shrink-0 items-center gap-2 text-xs text-sand-500">
+                          {costsVisible && d.cost_cents != null ? <FuelCost cents={d.cost_cents} estimated={d.cost_estimated} locale={locale} /> : null}
+                          {d.anomaly_notified_at ? <Badge tone="danger">{t("fuel.flagged", locale)}</Badge> : null}
+                          <span className="tabular-nums">{shortDate(d.date, locale)}</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-3 text-sm text-sand-500">{t("machine.noFuel", locale)}</p>
+                )}
+              </Card>
+              ) : (
+                <Card>
+                  <CardHeader><CardTitle>{t("machine.fuelTitle", locale)}</CardTitle></CardHeader>
+                  {isEquipment ? (
+                    <EquipmentProfileNote locale={locale} />
+                  ) : (
+                    <UpgradeNotice feature="fuel" requiredPlan={requiredPlan("fuel")} currentPlan={plan} locale={locale} compact />
+                  )}
+                </Card>
+              )}
+
+              {/* Utilisation & downtime (§23), trailing window. */}
+              <Card>
+                <CardHeader><CardTitle>{t("machine.utilisationTitle", locale)}</CardTitle></CardHeader>
+                <p className="mb-2 text-xs text-sand-500">{t("machine.utilisationWindow", locale).replace("{n}", String(UTILISATION_WINDOW_DAYS))}</p>
+                <StatGrid columns={4}>
+                  <Stat
+                    size="md"
+                    label={t("machine.utilisation", locale)}
+                    value={utilisation.pct != null ? `${utilisation.pct.toFixed(0)}%` : "-"}
+                  />
+                  <Stat
+                    size="md"
+                    label={`${machine.meter_type === "km" ? t("machine.kmUsed", locale) : t("machine.hoursUsed", locale)}`}
+                    value={utilisation.used != null ? num(utilisation.used, isKm ? 0 : 1) : "-"}
+                  />
+                  <Stat
+                    size="md"
+                    label={`${t("machine.idle", locale)} (${isKm ? t("machine.kmShort", locale) : meterUnit("hours", locale)})`}
+                    value={utilisation.idle != null ? num(utilisation.idle, isKm ? 0 : 1) : "-"}
+                  />
+                  <Stat
+                    size="md"
+                    label={t("machine.downtime", locale)}
+                    value={`${num(downtimeDays)} ${t("machine.daysShort", locale)}`}
+                    tone={downtimeDays > 0 ? "overdue" : "default"}
+                  />
+                </StatGrid>
+                {utilisation.pct != null ? (
+                  <div className="mt-3">
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-sand-100">
+                      <div className="h-full rounded-full bg-brand-600" style={{ width: `${Math.min(100, Math.round(utilisation.pct))}%` }} />
+                    </div>
+                    <p className="mt-1 text-xs text-sand-400">
+                      {t("machine.utilisationBasis", locale)
+                        .replace("{cap}", String(machine.meter_type === "km" ? kmPerDay : hoursPerDay))
+                        .replace("{unit}", machine.meter_type === "km" ? t("machine.kmShort", locale) : t("machine.hrs", locale))}
+                    </p>
+                  </div>
+                ) : (
+                  <p className="mt-2 text-xs text-sand-400">{t("machine.utilisationNoMeter", locale)}</p>
+                )}
+              </Card>
+
               {/* Timeline */}
               <Card>
                 <CardHeader><CardTitle>{t("machine.timeline", locale)}</CardTitle></CardHeader>
@@ -2172,7 +2168,7 @@ export default async function MachineDetailPage({
               <Card>
                 <CardHeader
                   action={canFill ? (
-                    <Link href={`/machines/${machine.id}/checklists/new`} className="focus-ring inline-flex items-center gap-1 rounded-md text-sm font-medium text-brand-ink">
+                    <Link href={`/machines/${machine.id}/checklists/new`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
                       <PlusIcon className="text-base" />{t("checklists.newChecklist", locale)}
                     </Link>
                   ) : undefined}
@@ -2279,7 +2275,7 @@ export default async function MachineDetailPage({
                   ) : (
                     <p className="border-t border-sand-100 pt-3 text-sm text-sand-500">
                       {t("work.noContractors", locale)}{" "}
-                      <Link href="/partners" className="focus-ring rounded text-brand-ink">{t("nav.partners", locale)} →</Link>
+                      <Link href="/partners" className={buttonVariants({ variant: "secondary", size: "sm" })}>{t("nav.partners", locale)}</Link>
                     </p>
                   )
                 ) : null}
@@ -2349,8 +2345,8 @@ export default async function MachineDetailPage({
                   <div className="mb-2 flex items-center justify-between gap-2">
                     <p className="text-sm font-medium text-sand-700">{t("machine.finesTitle", locale)}</p>
                     {canEdit ? (
-                      <Link href={`/fines?sm=${machine.id}`} className="focus-ring rounded text-xs font-medium text-brand-ink">
-                        {t("machine.recordFine", locale)} →
+                      <Link href={`/fines?sm=${machine.id}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+                        {t("machine.recordFine", locale)}
                       </Link>
                     ) : null}
                   </div>
@@ -2601,6 +2597,15 @@ export default async function MachineDetailPage({
                 failed. The route is still what refuses, this is presentation only.
               */}
               <DocumentPacks machineId={machine.id} locale={locale} role={resourceRole ?? profile.role} />
+              {/* The business's own fields (B5, 20261121100000): none defined, no card. */}
+              <CustomFieldsCard supabase={supabase} machineId={id} farmId={machineBase.farm_id} canEdit={canEdit} locale={locale} />
+              <ManualsCard machineId={id} farmId={machineBase.farm_id} canEdit={canEdit} locale={locale} result={sp.manual} />
+
+              {/* Photos */}
+              <Card>
+                <MachinePhotos farmId={machine.farm_id} machineId={machine.id} canEdit={canEdit} primaryAttachmentId={machine.primary_attachment_id} locale={locale} />
+              </Card>
+
                 </div>
               ),
             },

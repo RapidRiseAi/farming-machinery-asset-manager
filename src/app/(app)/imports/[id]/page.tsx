@@ -22,6 +22,7 @@ import { Pager } from "@/components/ui/pager";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { BatchStatus, type BatchStatusValue } from "../batch-status";
 import { bulkDecideImport, cancelImport, confirmImport, decideImportRow } from "../actions";
+import { buttonVariants } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
 
@@ -187,7 +188,7 @@ export default async function ImportReviewPage({ params, searchParams }: {
 
       <Card>
         <CardHeader action={open ? (
-          <Link href={showWaiting ? `/imports/${id}` : `/imports/${id}?show=waiting`} className="text-sm font-medium text-brand-700 underline">
+          <Link href={showWaiting ? `/imports/${id}` : `/imports/${id}?show=waiting`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
             {t(showWaiting ? "imports.showAll" : "imports.showWaiting", locale)}
           </Link>
         ) : undefined}>

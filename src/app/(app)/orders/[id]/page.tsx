@@ -33,6 +33,7 @@ import {
 import { expenseTotalCents, type Expense } from "@/lib/expenses";
 import { setOrderStatus, receiveAll, updateOrder, deleteOrder } from "../actions";
 import { isUuid } from "@/lib/ids";
+import { buttonVariants } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
 
@@ -320,7 +321,7 @@ export default async function OrderPage({
             <p className="text-sm text-sand-600">
               <Link
                 href="/expenses"
-                className="focus-ring font-medium text-brand-ink underline underline-offset-2"
+                className={buttonVariants({ variant: "secondary", size: "sm" })}
               >
                 {t("po.seeInExpenses", locale)}
               </Link>

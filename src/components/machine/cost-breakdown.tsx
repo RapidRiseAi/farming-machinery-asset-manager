@@ -10,6 +10,7 @@ import { Modal } from "@/components/ui/dialog";
 import { cn } from "@/components/ui/cn";
 import { ChevronRightIcon } from "@/components/ui/icons";
 import type { CSSProperties } from "react";
+import { buttonVariants } from "@/components/ui/button";
 
 export type CostPeriod = {
   key: "month" | "year" | "life";
@@ -93,7 +94,7 @@ export function CostBreakdown({
               </ul>
             </>
           )}
-          <Link href={fullHref} className="focus-ring inline-flex items-center gap-1 self-start rounded-md font-semibold text-brand-ink hover:underline">
+          <Link href={fullHref} className={buttonVariants({ variant: "secondary", size: "sm", className: "self-start" })}>
             {t("machine.dash.fullCosts", locale)}
             <ChevronRightIcon className="text-base" />
           </Link>

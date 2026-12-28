@@ -24,6 +24,7 @@ import { PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
 import { createSupplier, updateSupplier, setSupplierActive, deleteSupplier } from "./actions";
+import { buttonVariants } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
 
@@ -259,7 +260,7 @@ export default async function SuppliersPage({
                         account" is the action, and a bare name does not look like one. */}
                     <Link
                       href={`/suppliers/${row.id}`}
-                      className="focus-ring inline-flex min-h-[48px] items-center rounded text-sm font-medium text-brand-ink underline-offset-2 hover:underline sm:min-h-[40px]"
+                      className={buttonVariants({ variant: "secondary", size: "sm" })}
                     >
                       {t("supplier.openAccount", locale)}
                     </Link>

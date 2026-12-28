@@ -20,7 +20,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PageContainer, PageHeader } from "@/components/ui/page-header";
+import { PageContainer, PageHeader, BackLink } from "@/components/ui/page-header";
 import { Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui/table";
 import { updateSettings } from "../../settings/actions";
 
@@ -43,7 +43,7 @@ export default async function TripReportPage() {
   if (!(await farmAllows(farmId, "trips", profile))) {
     return (
       <PageContainer>
-        <p><Link href="/trips" className="text-sm underline">{t("trips.back", locale)}</Link></p>
+        <BackLink href="/trips" label={t("trips.back", locale)} />
         <PageHeader title={t("tripReport.title", locale)} />
         <UpgradeNotice
           feature="trips"
@@ -111,7 +111,7 @@ export default async function TripReportPage() {
 
   return (
     <PageContainer>
-      <p><Link href="/trips" className="text-sm underline">{t("trips.back", locale)}</Link></p>
+      <BackLink href="/trips" label={t("trips.back", locale)} />
       <PageHeader title={t("tripReport.title", locale)} lead={t("tripReport.lead", locale).replace("{days}", String(WINDOW_DAYS))} />
       {report.withoutReadings + report.zeroKm + report.cancelled + report.unfinished > 0 ? (
         <ul className="flex flex-col gap-1 text-sm text-sand-600">

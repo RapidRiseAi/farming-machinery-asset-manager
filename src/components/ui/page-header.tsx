@@ -133,19 +133,40 @@ export type BackTarget = {
 /**
  * Chevron plus the name of the place it returns to, at the 48px floor on phones. Detail
  * pages hand-rolled this three ways (a chevron in sand-500, plain underlined brand text,
- * no chevron), none of them tall enough for a thumb.
+ * no chevron), none of them tall enough for a thumb. 28 Dec 2026 (open request 46, "actual
+ * buttons, not text buttons"): a button with an edge, not words on the page.
  */
 export function BackLink({ href, label, className }: BackTarget & { className?: string }) {
   return (
     <Link
       href={href}
       className={cn(
-        "focus-ring -ml-2 inline-flex min-h-[48px] max-w-full items-center gap-1 self-start rounded-lg pl-1 pr-2 text-sm font-medium text-ink-muted hover:bg-sand-100 hover:text-ink sm:min-h-[40px]",
+        "focus-ring inline-flex min-h-[48px] max-w-full items-center gap-1 self-start rounded-full border border-edge-mid bg-surface pl-2 pr-4 text-sm font-semibold text-ink shadow-xs hover:bg-surface-hover active:translate-y-px sm:min-h-[40px]",
         className,
       )}
     >
       <ChevronLeftIcon className="shrink-0 text-lg" />
       <span className="min-w-0 truncate">{label}</span>
+    </Link>
+  );
+}
+
+/**
+ * The round Back beside a page's title (28 Dec 2026, open request 46): the same button the map's panels have, where a
+ * phone app has it. Where it goes is its spoken name and its tooltip.
+ */
+export function BackButton({ href, label, className }: BackTarget & { className?: string }) {
+  return (
+    <Link
+      href={href}
+      aria-label={label}
+      title={label}
+      className={cn(
+        "focus-ring inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-surface-sunken text-xl text-ink hover:bg-sand-200 active:translate-y-px",
+        className,
+      )}
+    >
+      <ChevronLeftIcon aria-hidden />
     </Link>
   );
 }
@@ -260,8 +281,6 @@ export function PageHeader({
 
   return (
     <header className={cn("flex min-w-0 flex-col gap-3", className)}>
-      {back ? <BackLink href={back.href} label={back.label} className="-mb-2 -mt-2" /> : null}
-
       <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           {eyebrow ? <p className="text-sm font-medium text-ink-subtle">{eyebrow}</p> : null}
@@ -270,7 +289,8 @@ export function PageHeader({
                 (7 Dec 2026). The 3 December neutral-ink title lost itself among the cards
                 under it; the founder asked for titles that stand apart. The bar is the
                 website's gold accent, one per screen, and decoration only (aria-hidden). */}
-            <div className="flex min-w-0 items-start gap-1.5">
+            <div className={cn("flex min-w-0 gap-1.5", back ? "items-center" : "items-start")}>
+              {back ? <BackButton href={back.href} label={back.label} className="-ml-1 mr-1 sm:mt-0.5" /> : null}
               <h1 id={titleId} className="min-w-0 break-words text-2xl font-bold tracking-tight text-heading sm:text-3xl">
                 {title}
               </h1>

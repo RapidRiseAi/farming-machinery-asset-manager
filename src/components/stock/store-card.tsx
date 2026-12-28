@@ -78,7 +78,8 @@ export function StoreCard({
       >
         <CardTitle>{t("stock.storeTitle", locale)}</CardTitle>
       </CardHeader>
-      <p className="mb-3 text-sm text-sand-600">{t("stock.storeLead", locale)}</p>
+      {/* What the count means lives behind the page's info button (28 Dec 2026: less text on the screen). */}
+      {rows.length === 0 ? <p className="mb-3 text-sm text-sand-600">{t("stock.storeLead", locale)}</p> : null}
 
       {rows.length === 0 ? (
         <EmptyState title={t("stock.emptyTitle", locale)} hint={t("stock.emptyBody", locale)} />

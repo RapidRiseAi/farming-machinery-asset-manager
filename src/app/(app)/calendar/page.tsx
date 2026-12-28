@@ -251,7 +251,7 @@ export default async function CalendarPage({
             {!isCurrent ? (
               <Link
                 href="/calendar"
-                className="text-xs font-medium text-brand-ink underline underline-offset-2"
+                className={buttonVariants({ variant: "secondary", size: "sm" })}
               >
                 {t("calendar.thisMonth", locale)}
               </Link>

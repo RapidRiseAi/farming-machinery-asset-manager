@@ -301,7 +301,7 @@ export default async function JobCardDetail({ params, searchParams }: {
           </div>
         ) : null}
         {jc.created_from_fault_id ? (
-          <Link href={`/faults/${jc.created_from_fault_id}`} className="focus-ring inline-flex min-h-[44px] items-center rounded text-sm font-medium text-brand-ink underline">
+          <Link href={`/faults/${jc.created_from_fault_id}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
             {t("faultView.seeFault", locale)}
           </Link>
         ) : null}

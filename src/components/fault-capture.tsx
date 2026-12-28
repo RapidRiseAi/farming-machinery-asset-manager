@@ -450,14 +450,14 @@ export function FaultCapture({
             <p className="font-medium">{t("faults.sentNoPhoto", locale)}</p>
             <p className="mt-1">{done.photoProblem}</p>
             {done.faultId && /^[0-9a-f-]{36}$/i.test(done.faultId) ? (
-              <Link className="focus-ring mt-1 inline-flex min-h-[48px] items-center font-medium text-brand-ink underline" href={`/faults/${done.faultId}`}>
+              <Link className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-1" })} href={`/faults/${done.faultId}`}>
                 {t("faults.addPhotoThere", locale)}
               </Link>
             ) : null}
           </div>
         ) : null}
         {!sent ? (
-          <Link className="focus-ring inline-flex min-h-[48px] items-center rounded px-2 text-sm font-medium text-brand-ink underline" href="/queue">
+          <Link className={buttonVariants({ variant: "secondary", size: "sm" })} href="/queue">
             {t("offline.review", locale)}
           </Link>
         ) : null}

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { DownloadLink } from "@/components/ui/download-link";
 import { ReportPending } from "@/components/ui/pending-guard";
 import { t, type Lang } from "@/lib/i18n";
@@ -199,7 +199,7 @@ export function CompleteExport({ farmId, locale, labels }: { farmId: string; loc
               </li>
             ))}
           </ul>
-          <DownloadLink href={`/api/farm/export/jobs/${job.id}/download?manifest=1`} labels={labels} className="mt-2 inline-block font-medium underline">
+          <DownloadLink href={`/api/farm/export/jobs/${job.id}/download?manifest=1`} labels={labels} className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-2" })}>
             {t("exportJob.manifest", locale)}
           </DownloadLink>
           {job.files_missing > 0 ? (

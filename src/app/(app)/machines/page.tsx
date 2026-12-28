@@ -682,7 +682,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
         {showRetiredToggle ? (
           <Link
             href={hrefWithParams("/machines", search, { retired: showRetired ? "" : "1", status: "" })}
-            className="focus-ring inline-flex min-h-[48px] items-center rounded-md font-medium text-brand-ink sm:min-h-[36px]"
+            className={buttonVariants({ variant: "secondary", size: "sm" })}
           >
             {showRetired ? t("machines.hideRetired", locale) : t("machines.showRetired", locale)}
           </Link>

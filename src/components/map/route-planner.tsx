@@ -180,6 +180,9 @@ function withoutKey(set: ReadonlySet<string>, key: string): ReadonlySet<string> 
 const GREEN = "#00572C";
 const GOLD = "#936505";
 
+const backClass =
+  "focus-ring inline-flex size-11 shrink-0 items-center justify-center rounded-full text-xl text-ink active:translate-y-px";
+
 const iconButton =
   "focus-ring inline-flex size-11 shrink-0 items-center justify-center rounded-full text-lg text-sand-700 hover:bg-sand-100 disabled:opacity-40";
 
@@ -705,37 +708,34 @@ export function RoutePlanner({
   const compact = !editing && ends && options.length > 0;
   const first = points[0];
   const last = points[points.length - 1];
+  const backLink = (extra: string) =>
+    back ? (
+      <Link href={back.href} aria-label={back.label} title={back.label} className={cn(backClass, extra)}>
+        <ChevronLeftIcon aria-hidden />
+      </Link>
+    ) : null;
 
   return (
     <MapScreen
       topIn="panel"
-      className={withBar ? "map-screen-bar" : undefined}
+      className={cn(withBar && "map-screen-bar", options.length === 0 && "planner-idle")}
       size={sheet}
       onSize={setSheet}
       labels={{ grow: labels.grow, shrink: labels.shrink }}
       map={<div ref={holder} className="h-full w-full" />}
       top={
         <>
-          {back ? (
-            <div className="flex items-center gap-2 lg:hidden">
-              <Link
-                href={back.href}
-                aria-label={back.label}
-                title={back.label}
-                className="focus-ring inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-sand-200 bg-surface text-xl text-ink shadow-md active:translate-y-px"
-              >
-                <ChevronLeftIcon aria-hidden />
-              </Link>
-              {heading}
-            </div>
-          ) : null}
-          {/* == Where from, where to: one line once a route is found (a phone), the boxes otherwise == */}
+          {/* == Where from, where to: one line once a route is found (a phone), the boxes otherwise ==
+              28 Dec 2026 (open request 46, "too cluttered, you can barely look at the map"): Back and the
+              screen's name sit in the card's own header row, never a row of their own over the map. */}
           {compact ? (
+            <div className="flex items-center gap-2 lg:hidden">
+            {back ? backLink("shadow-md border border-sand-200 bg-surface") : null}
             <button
               type="button"
               onClick={() => setEditing(true)}
               aria-label={labels.editPlaces}
-              className="focus-ring flex min-h-12 w-full items-center gap-2 rounded-full border border-sand-200 bg-surface px-3 text-left shadow-lg lg:hidden"
+              className="focus-ring flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-full border border-sand-200 bg-surface px-3 text-left shadow-lg"
             >
               <span aria-hidden className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-600 text-2xs font-bold text-white">A</span>
               <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{first.label}</span>
@@ -744,8 +744,23 @@ export function RoutePlanner({
               <span className="min-w-0 flex-1 truncate text-sm font-medium text-ink">{last.label}</span>
               <EditIcon aria-hidden className="shrink-0 text-brand-ink" />
             </button>
+            </div>
           ) : null}
           <div className={cn("max-h-[55dvh] overflow-y-auto rounded-2xl border border-sand-200 bg-surface p-2 shadow-lg lg:max-h-none lg:overflow-visible lg:shadow-sm", compact && "max-lg:hidden")}>
+            <div className="mb-1 flex items-center gap-2 pl-0.5">
+              {back ? <span className="lg:hidden">{backLink("bg-surface-sunken hover:bg-sand-200")}</span> : null}
+              {heading ? <div className="min-w-0 flex-1 lg:hidden">{heading}</div> : <div className="flex-1" />}
+              {points.length < 25 ? (
+                <button type="button" onClick={addStop} className={buttonVariants({ variant: "secondary", size: "sm", className: "shrink-0" })}>
+                  <PlusIcon aria-hidden /> {labels.addStop}
+                </button>
+              ) : null}
+              {options.length > 0 ? (
+                <button type="button" onClick={() => setEditing(false)} className={buttonVariants({ variant: "primary", size: "sm", className: "shrink-0 lg:hidden" })}>
+                  {labels.done}
+                </button>
+              ) : null}
+            </div>
             <div className="flex items-stretch gap-1">
               <ol className="flex min-w-0 flex-1 flex-col">
                 {points.map((p, i) => {
@@ -794,7 +809,7 @@ export function RoutePlanner({
                                 if (!busy(p.key)) void search(p.key);
                               }
                             }}
-                            className={cn("min-h-12 w-full min-w-0 rounded-xl border border-sand-200 bg-sand-50 py-2 pl-3 text-base text-ink placeholder:text-sand-500", buttons === 2 ? "pr-20" : buttons === 1 ? "pr-11" : "pr-3")}
+                            className={cn("min-h-11 w-full min-w-0 rounded-xl border border-sand-200 bg-sand-50 py-2 pl-3 text-base text-ink placeholder:text-sand-500", buttons === 2 ? "pr-20" : buttons === 1 ? "pr-11" : "pr-3")}
                           />
                           <span className="absolute inset-y-0 right-1 flex items-center">
                             {showSearch ? (
@@ -890,41 +905,29 @@ export function RoutePlanner({
                 <SwapIcon />
               </button>
             </div>
-            {points.length < 25 ? (
-              <button type="button" onClick={addStop} className="focus-ring ml-9 mt-1 inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-brand-ink hover:bg-brand-tint">
-                <PlusIcon aria-hidden /> {labels.addStop}
-              </button>
-            ) : null}
-            {options.length > 0 ? (
-              <div className="flex justify-end lg:hidden">
-                <button type="button" onClick={() => setEditing(false)} className="focus-ring inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold text-brand-ink hover:bg-brand-tint">
-                  {labels.done}
-                </button>
-              </div>
-            ) : null}
           </div>
         </>
       }
       sheet={
         <div className="flex flex-col gap-3">
-          <p className={cn("text-sm font-medium text-sand-700", options.length > 0 && !active && "order-last")} role="status">
-            {active && activeIndex >= 0 ? labels.tapMapFor.replace("{letter}", letter(activeIndex)) : labels.dragHint}
-          </p>
-          <div>
-            <h3 className="text-sm font-semibold text-sand-900">{labels.routes}</h3>
-            <p role="status" className="text-sm text-sand-600">
-              {status === "loading"
-                ? labels.loading
-                : status === "error"
-                  ? problem
+          {/* Before there is a route: one line saying what to do next, nothing more (28 Dec 2026). */}
+          <p className={cn("text-sm font-medium text-ink", options.length > 0 && !active && status !== "loading" && status !== "error" && "sr-only")} role="status">
+            {status === "loading"
+              ? labels.loading
+              : status === "error"
+                ? problem
+                : active && activeIndex >= 0
+                  ? labels.tapMapFor.replace("{letter}", letter(activeIndex))
                   : !ends
                     ? labels.needEnds
                     : unresolved
                       ? labels.unresolved
-                      : null}
-            </p>
+                      : labels.dragHint}
+          </p>
+          <div className={cn(options.length === 0 && "hidden")}>
+            <h3 className="sr-only">{labels.routes}</h3>
             {options.length > 0 ? (
-              <ul className="mt-2 flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible">
+              <ul className="flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible">
                 {options.map((o, idx) => (
                   <li key={idx} className="min-w-[10.5rem] flex-1 lg:min-w-0">
                     <button
@@ -966,7 +969,8 @@ export function RoutePlanner({
                   {labels.startWaze}
                 </a>
               ) : null}
-              <p className="text-xs text-sand-600">{labels.startHint}</p>
+              {/* Only with stops between: it is about the stops. */}
+              {points.length > 2 ? <p className="text-xs text-sand-600">{labels.startHint}</p> : null}
             </div>
           ) : null}
 
@@ -1019,7 +1023,8 @@ export function RoutePlanner({
               </form>
             </DialogForm>
           ) : null}
-          <p className="order-last text-xs text-sand-500">{labels.attribution}</p>
+          {/* With routes on the map, whose they are (the map's own credits say it too, behind its i). */}
+          {options.length > 0 ? <p className="order-last text-xs text-sand-500">{labels.attribution}</p> : null}
         </div>
       }
     />

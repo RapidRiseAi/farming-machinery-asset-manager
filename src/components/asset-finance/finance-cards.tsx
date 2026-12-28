@@ -47,6 +47,7 @@ import { DownloadLink } from "@/components/ui/download-link";
 import { CalendarIcon, CashIcon, DocumentsIcon, RepeatIcon, TrashIcon } from "@/components/ui/icons";
 
 import { AgreementFields, ContractFields, type MachineOption } from "./finance-fields";
+import { buttonVariants } from "@/components/ui/button";
 import {
   agreementKindLabel,
   agreementStatusLabel,
@@ -77,7 +78,7 @@ function DocList({ docs, locale, back }: { docs: FinanceDoc[]; locale: Lang; bac
           <DownloadLink
             href={`/api/finance/document/${d.id}`}
             labels={downloadLabels(locale)}
-            className="inline-flex min-h-12 min-w-0 items-center gap-2 text-sm font-medium text-brand-ink underline"
+            className={buttonVariants({ variant: "secondary", size: "sm" })}
           >
             <DocumentsIcon className="shrink-0" />
             <span className="truncate">
@@ -209,7 +210,7 @@ export function AgreementCard({
             {machineName && machineId ? (
               <>
                 {" · "}
-                <Link href={`/machines/${machineId}?tab=costs`} className="font-medium text-brand-ink underline">
+                <Link href={`/machines/${machineId}?tab=costs`} className="font-medium text-brand-ink hover:underline">
                   {machineName}
                 </Link>
               </>
@@ -558,7 +559,7 @@ export function ContractCard({
             {contractKindLabel(c.kind, locale)}
             {" · "}
             {machineName && machineId ? (
-              <Link href={`/machines/${machineId}?tab=costs`} className="font-medium text-brand-ink underline">
+              <Link href={`/machines/${machineId}?tab=costs`} className="font-medium text-brand-ink hover:underline">
                 {machineName}
               </Link>
             ) : c.machine_id ? null : (

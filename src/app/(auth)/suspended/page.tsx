@@ -35,6 +35,7 @@ import { SwitchFarm } from "@/components/billing/switch-farm";
 import { BrandMark, Wordmark } from "@/components/ui/brand-mark";
 import { SettlingNotice } from "@/components/billing/settling-notice";
 import { RetrievalNotice, mayExport } from "@/components/billing/retrieval-notice";
+import { buttonVariants } from "@/components/ui/button";
 
 /**
  * The screen a farm sees once an invoice is more than seven days overdue (20261029090100).
@@ -167,7 +168,7 @@ export default async function SuspendedPage({
 
         {role === "owner" && farmId === profile.farm_id ? (
           <p className="mt-3 text-center text-sm">
-            <Link href="/close-account" className="font-medium text-status-due underline">{t("closure.settingsLink", locale)}</Link>
+            <Link href="/close-account" className={buttonVariants({ variant: "secondary", size: "sm" })}>{t("closure.settingsLink", locale)}</Link>
           </p>
         ) : null}
         <p className="mt-4 text-xs text-sand-700">{t("suspended.help", locale).replace("{email}", COMPANY.email)}</p>
@@ -178,7 +179,7 @@ export default async function SuspendedPage({
         <p className="text-xs text-sand-600">
           {t("gate.signedInAs", locale).replace("{email}", profile.email ?? "-")}
         </p>
-        <SubmitButton look="plain" className="mt-1 min-h-12 text-sm font-medium text-brand-ink underline sm:min-h-11">
+        <SubmitButton variant="secondary" size="sm" className="mt-1">
           {t("gate.signOut", locale)}
         </SubmitButton>
       </form>

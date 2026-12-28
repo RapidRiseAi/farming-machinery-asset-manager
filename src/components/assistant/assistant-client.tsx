@@ -1929,16 +1929,11 @@ export function AssistantClient({
   const aboutPanel = (
     <div className="flex flex-col gap-3">
       {infoButton ? <div className="px-1">{infoButton}</div> : null}
-      <p className="px-1 text-xs leading-5 text-ink-muted">
-        {t("assistant.manualFallback", locale)}{" "}
-        <Link href="/faults" className="font-semibold text-brand-ink underline">
-          {t("nav.faults", locale)}
-        </Link>{" "}
-        ·{" "}
-        <Link href="/machines" className="font-semibold text-brand-ink underline">
-          {t("nav.machines", locale)}
-        </Link>
-      </p>
+      <p className="px-1 text-xs leading-5 text-ink-muted">{t("assistant.manualFallback", locale)}</p>
+      <div className="grid grid-cols-2 gap-2 px-1">
+        <Link href="/faults" className={buttonVariants({ variant: "secondary", size: "sm", fullWidth: true })}>{t("nav.faults", locale)}</Link>
+        <Link href="/machines" className={buttonVariants({ variant: "secondary", size: "sm", fullWidth: true })}>{t("nav.machines", locale)}</Link>
+      </div>
       <Disclosure
         summary={t("assistant.aboutTitle", locale)}
         meta={

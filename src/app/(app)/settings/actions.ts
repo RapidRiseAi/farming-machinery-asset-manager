@@ -7,6 +7,8 @@ import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/auth";
 import { formOwnsBilling, mergeSettings } from "@/lib/settings";
 import { errorCode } from "@/lib/action-errors";
+import { withTab } from "@/components/ui/tabs-url";
+import { settingsTab } from "@/lib/settings-tabs";
 
 /**
  * Save the farm's settings.
@@ -38,6 +40,9 @@ export async function setCompanyType(formData: FormData) {
 }
 
 export async function updateSettings(formData: FormData) {
+  // Back to the part of the page the save came from, the error too (so its dialog reopens there).
+  const part = settingsTab(formData.get("settings_tab"));
+  const there = (url: string) => (part ? withTab(url, part) : url);
   const profile = await requireRole(["owner", "manager"]);
   if (!profile.farm_id) redirect("/settings?error=No+farm");
 
@@ -50,7 +55,7 @@ export async function updateSettings(formData: FormData) {
     .maybeSingle();
   // Stop here on a failed read: merging the form over "nothing" and saving the whole blob
   // would wipe every setting this form does not own.
-  if (readError) redirect(`/settings?error=${errorCode(readError, "app/settings/actions:updateSettings-read")}`);
+  if (readError) redirect(there(`/settings?error=${errorCode(readError, "app/settings/actions:updateSettings-read")}`));
 
   const settings = mergeSettings(
     (farm as { settings: Record<string, unknown> | null } | null)?.settings ?? null,
@@ -76,15 +81,15 @@ export async function updateSettings(formData: FormData) {
         p_email: String(formData.get("billing_email") ?? ""),
       })
     ).error;
-    if (billingError) redirect(`/settings?error=${errorCode(billingError, "app/settings/actions:updateSettings")}`);
+    if (billingError) redirect(there(`/settings?error=${errorCode(billingError, "app/settings/actions:updateSettings")}`));
   }
 
   const { error } = await supabase.rpc("update_farm_settings", { p_farm: profile.farm_id, p_settings: settings });
-  if (error) redirect(`/settings?error=${errorCode(error, "app/settings/actions:updateSettings")}`);
+  if (error) redirect(there(`/settings?error=${errorCode(error, "app/settings/actions:updateSettings")}`));
   revalidatePath("/settings");
   // A setting saved from the screen it governs goes back there (driver hours, the trip
   // report's route check). Only those screens: anything else lands on Settings.
   const back = String(formData.get("return_to") ?? "");
   const target = back === "/trips/hours" || back === "/trips/report" ? back : "/settings";
-  redirect(`${target}?saved=1`);
+  redirect(target === "/settings" ? there("/settings?saved=1") : `${target}?saved=1`);
 }

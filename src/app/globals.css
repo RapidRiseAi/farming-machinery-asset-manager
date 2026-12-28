@@ -688,6 +688,13 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
   .map-screen.map-hub {
     --sheet-peek: 19.5rem;
   }
+  /* Plan a route before there is a route (28 Dec 2026): the sheet holds one line, so it lets down low and
+     the map shows (founder: "too cluttered, you can barely look at the map"). */
+  @media (max-width: 1023.98px) {
+    .map-screen.planner-idle {
+      --sheet-peek: 6.5rem;
+    }
+  }
   /* On a laptop the panel carries the page's title, so the map runs down to the window's foot. */
   @media (min-width: 1024px) {
     .map-screen.map-hub {

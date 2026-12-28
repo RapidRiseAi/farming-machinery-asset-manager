@@ -12,6 +12,7 @@ import { cn } from "@/components/ui/cn";
 import { CalendarIcon, CashIcon, ChevronRightIcon, FaultsIcon, FuelIcon, TrendingIcon } from "@/components/ui/icons";
 import { MachineTimeline } from "@/components/machine-timeline";
 import { CostBreakdown, type CostPeriod } from "./cost-breakdown";
+import { buttonVariants } from "@/components/ui/button";
 
 /**
  * The top of a machine's page, after the AutoVault vehicle page the founder pointed to: a
@@ -210,7 +211,7 @@ function ChartCard({
       <header className="mb-3 flex items-center gap-2.5">
         <span aria-hidden="true" data-tone={tone} className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-brand-tint text-base text-brand-ink">{icon}</span>
         <h2 className="min-w-0 flex-1 text-base font-bold tracking-tight text-ink">{title}</h2>
-        <Link href={href} className="focus-ring inline-flex shrink-0 items-center gap-0.5 rounded-md text-sm font-semibold text-brand-ink hover:underline">
+        <Link href={href} className={buttonVariants({ variant: "secondary", size: "sm", className: "shrink-0" })}>
           {more}
           <ChevronRightIcon className="text-base" />
         </Link>

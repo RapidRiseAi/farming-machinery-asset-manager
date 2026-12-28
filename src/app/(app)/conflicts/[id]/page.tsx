@@ -30,6 +30,7 @@ import { ChoiceRadio } from "@/components/preferences/choice-radio";
 
 import { canDecide } from "../can-decide";
 import { decideConflict } from "../actions";
+import { buttonVariants } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
 
@@ -185,7 +186,7 @@ export default async function ConflictPage({
           </p>
         ) : null}
         {href ? (
-          <Link href={href} className="focus-ring mt-3 inline-flex min-h-[44px] items-center text-sm font-medium text-brand-ink underline">
+          <Link href={href} className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-3" })}>
             {t("conflicts.openRecord", locale)}
           </Link>
         ) : null}

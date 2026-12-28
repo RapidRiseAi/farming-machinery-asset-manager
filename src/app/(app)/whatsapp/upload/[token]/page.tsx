@@ -7,6 +7,7 @@ import { isUuid } from "@/lib/ids";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { UploadField } from "@/components/upload/upload-field";
 import { looksLikeUploadToken, uploadTokenHash } from "@/lib/whatsapp/upload-link";
+import { buttonVariants } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
 
@@ -45,11 +46,11 @@ export default async function WhatsAppUploadPage({
   }
   if (answer.purpose === "voice") {
     return shell(<p className="text-sand-700">{t("whatsapp.uploadVoice", lang)}{" "}
-      <Link href="/assistant" className="text-brand-ink underline">{t("whatsapp.uploadOpenAssistant", lang)}</Link></p>);
+      <Link href="/assistant" className={buttonVariants({ variant: "secondary", size: "sm" })}>{t("whatsapp.uploadOpenAssistant", lang)}</Link></p>);
   }
   if (answer.purpose === "document") {
     return shell(<p className="text-sand-700">{t("whatsapp.uploadDocument", lang)}{" "}
-      <Link href="/machines" className="text-brand-ink underline">{t("whatsapp.uploadOpenMachines", lang)}</Link></p>);
+      <Link href="/machines" className={buttonVariants({ variant: "secondary", size: "sm" })}>{t("whatsapp.uploadOpenMachines", lang)}</Link></p>);
   }
 
   // A photo for a fault: the one the link names, or one the person picks on that business.
@@ -70,10 +71,10 @@ export default async function WhatsAppUploadPage({
   return shell(rows.length ? <div className="space-y-2">
     <p className="text-sand-700">{t("whatsapp.uploadPickFault", lang)}</p>
     <ul className="space-y-1">{rows.map((f) => <li key={f.id}>
-      <Link href={`/whatsapp/upload/${token}?fault=${f.id}`} className="text-brand-ink underline">
+      <Link href={`/whatsapp/upload/${token}?fault=${f.id}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
         {f.description || t("whatsapp.uploadUnnamedFault", lang)}
       </Link>
     </li>)}</ul>
   </div> : <p className="text-sand-700">{t("whatsapp.uploadNoFaults", lang)}{" "}
-    <Link href="/faults" className="text-brand-ink underline">{t("whatsapp.uploadOpenFaults", lang)}</Link></p>);
+    <Link href="/faults" className={buttonVariants({ variant: "secondary", size: "sm" })}>{t("whatsapp.uploadOpenFaults", lang)}</Link></p>);
 }

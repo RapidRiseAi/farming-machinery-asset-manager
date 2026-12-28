@@ -9,6 +9,7 @@ import { Field, SelectField, TextField } from "@/components/ui/field";
 import { Checkbox } from "@/components/ui/checkbox";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { setAssetFields } from "@/app/(app)/settings/fields/actions";
+import { buttonVariants } from "@/components/ui/button";
 
 /**
  * The business's own fields on one asset (task B5). Row security decides what this person
@@ -88,7 +89,7 @@ export async function CustomFieldsCard({ supabase, machineId, farmId, canEdit, l
       ))}
       {canEdit ? (
         <p className="mt-2 text-xs text-sand-500">
-          <Link href="/settings/fields" className="underline">{t("customFields.manage", locale)}</Link>
+          <Link href="/settings/fields" className={buttonVariants({ variant: "secondary", size: "sm" })}>{t("customFields.manage", locale)}</Link>
         </p>
       ) : null}
     </Card>

@@ -10,17 +10,16 @@ import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/badge";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Checkbox } from "@/components/ui/checkbox";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { EmptyState, NoMatches } from "@/components/ui/empty-state";
 import { Flash } from "@/components/ui/flash";
-import { BoxIcon, ChecklistIcon, CopyIcon, OutTrayIcon, PlusIcon, TrashIcon, WarningIcon } from "@/components/ui/icons";
+import { BoxIcon, ChecklistIcon, OutTrayIcon, PlusIcon, TrashIcon, WarningIcon } from "@/components/ui/icons";
 import { ActionTileBody, actionTileClass } from "@/components/ui/action-tile";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { SearchField } from "@/components/ui/search-field";
-import { createPartsBulk, updatePart, deletePart } from "./actions";
+import { updatePart, deletePart } from "./actions";
 import { trackPart } from "./stock-actions";
 import { ReceiveDeliveryDialog, StoreCard, TakeOutDialog, type StoreRow } from "@/components/stock/store-card";
 import { CommitmentCard } from "@/components/parts/commitment-card";
@@ -28,11 +27,10 @@ import { shortfallCount, type ShortfallRow } from "@/lib/reorder";
 import { num } from "@/lib/format";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 import { Tabs } from "@/components/ui/tabs";
 import { readTab } from "@/components/ui/tabs-url";
 import { ActionBar, GoToLinks } from "@/components/ui/action-bar";
-import { QuickAddPart } from "@/components/parts/quick-add-part";
+import { AddPartsForm } from "@/components/parts/add-parts-form";
 import { qtyLabel, stockTone } from "@/lib/stock";
 
 type Part = {
@@ -174,40 +172,22 @@ export default async function PartsPage({ searchParams }: { searchParams: Promis
       triggerSize={look === "primary" ? "md" : "sm"}
       triggerLook={look === "tile" ? "tile" : "button"}
       triggerHint={look === "tile" ? t("parts.tileAddHint", locale) : undefined}
-      title={t("parts.add", locale)}
-      description={t("parts.quickHint", locale)}
+      title={t("parts.addTitle", locale)}
+      description={t("parts.manyHint", locale)}
       closeLabel={closeLabel}
     >
-      <QuickAddPart locale={locale} existing={allParts.map((p) => ({ part_no: p.part_no, description: p.description }))}
+      {/* One part or many: "Add another part" under the last card (28 Dec 2026, open request 46). */}
+      <AddPartsForm locale={locale} existing={allParts.map((p) => ({ part_no: p.part_no, description: p.description }))}
         categories={categories} suppliers={suppliers} />
-    </DialogForm>
-  ) : null;
-  const bulkAdd = canAdd ? (
-    <DialogForm
-      trigger={t("parts.bulkAdd", locale)}
-      triggerIcon={<CopyIcon />}
-      triggerVariant="ghost"
-      triggerSize="sm"
-      title={t("parts.bulkAdd", locale)}
-      description={t("parts.bulkHint", locale)}
-      closeLabel={closeLabel}
-    >
-      <form action={createPartsBulk} className="flex flex-col gap-3">
-        <Field label={t("parts.bulkLines", locale)} htmlFor="bulk-lines" required>
-          <Textarea id="bulk-lines" name="lines" rows={8} required placeholder={"RE504836, Oil filter, Filters, John Deere, 320\nRE509672, Fuel filter, Filters, John Deere, 410"} className="font-mono text-sm" />
-        </Field>
-        <Checkbox name="incl_vat" value="1" label={t("parts.inclVat", locale)} />
-        <DialogActions cancelLabel={cancelLabel}>
-          <SubmitButton variant="primary">{t("parts.bulkDo", locale)}</SubmitButton>
-        </DialogActions>
-      </form>
     </DialogForm>
   ) : null;
 
   const savedMessage = sp.saved === "count"
     ? t("stock.countSaved", locale).replace("{n}", String(Number(sp.changed ?? 0)))
     : sp.saved === "bulk"
-      ? t("parts.bulkSaved", locale).replace("{added}", String(Number(sp.added ?? 0))).replace("{skipped}", String(Number(sp.skipped ?? 0)))
+      ? Number(sp.skipped ?? 0) > 0
+        ? t("parts.bulkSaved", locale).replace("{added}", String(Number(sp.added ?? 0))).replace("{skipped}", String(Number(sp.skipped ?? 0)))
+        : Number(sp.added ?? 0) === 1 ? t("parts.manySavedOne", locale) : t("parts.manySaved", locale).replace("{n}", String(Number(sp.added ?? 0)))
       : sp.saved ? t("ui.saved", locale) : undefined;
 
   const catalogue = (
@@ -327,13 +307,7 @@ export default async function PartsPage({ searchParams }: { searchParams: Promis
 
   return (
     <PageContainer size="wide">
-      <PageHeader
-        title={t("parts.title", locale)}
-        infoKey="parts"
-        locale={locale}
-        leadAs="text"
-        lead={t("parts.subtitle", locale)}
-      />
+      <PageHeader title={t("parts.title", locale)} infoKey="parts" locale={locale} />
 
       {/* The one thing on this screen that changes what somebody does today: a callout with its
           own button, not a red underlined sentence in the page's lead (16 Dec 2026). */}
@@ -361,7 +335,6 @@ export default async function PartsPage({ searchParams }: { searchParams: Promis
           </Link>,
           quickAdd("tile"),
         ] : []}
-        setup={[bulkAdd]}
         goTo={showStore ? (
           <GoToLinks label={t("goTo.label", locale)} links={[
             { href: "/orders", label: t("po.nav", locale) },

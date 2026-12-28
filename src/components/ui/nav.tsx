@@ -229,42 +229,41 @@ export function MoreMenu({
         closeLabel={closeLabel}
         rememberKey="nav-more"
       >
+        {/* A page of big buttons, the way the map's page is laid out (28 Dec 2026, open request 46: "only have
+            one page with buttons to access what you want", "the same feel" everywhere): each group's screens as
+            tiles, three across, an icon in a soft square over its name, the count on the tile it belongs to. */}
         <nav className="flex flex-col gap-5">
           {shown.map((group) => (
             <div key={group.key} className="flex flex-col">
-              <p className="sticky top-0 z-10 -mx-4 bg-surface px-7 pb-2 pt-2.5 text-xs font-semibold uppercase tracking-wider text-ink-muted">
+              <p className="sticky top-0 z-10 -mx-4 bg-surface px-5 pb-2 pt-2.5 text-xs font-semibold uppercase tracking-wider text-ink-muted">
                 {group.label}
               </p>
-              {group.items.map((item) => {
-                const isActive = isNavItemActive(pathname, item);
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    prefetch={MENU_PREFETCH}
-                    aria-current={isActive ? "page" : undefined}
-                    className={cn(
-                      "focus-ring flex min-h-[52px] items-center gap-3 rounded-lg px-3 text-base font-medium",
-                      // The selected state is the brand accent (gold) plus a
-                      // weight change and aria-current, never colour alone.
-                      // `ring-inset`: an outside ring is painted over by the sticky
-                      // group heading above (z-10, solid), which cut off the top edge
-                      // and corners of the first row's outline (founder, 28 Nov 2026).
-                      // 5 Dec 2026: the sidebar's look, a quiet fill and a green icon, not gold.
-                      isActive
-                        ? "bg-sand-100 font-semibold text-ink"
-                        : "text-ink hover:bg-surface-sunken",
-                    )}
-                  >
-                    <Icon
-                      name={item.icon}
-                      className={cn("text-xl", isActive ? "text-brand-ink" : "text-ink-muted")}
-                    />
-                    <span className="flex-1 truncate">{item.label}</span>
-                    {item.badge ? <Badge count={item.badge} /> : null}
-                  </Link>
-                );
-              })}
+              <div className="grid grid-cols-3 gap-2">
+                {group.items.map((item) => {
+                  const isActive = isNavItemActive(pathname, item);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      prefetch={MENU_PREFETCH}
+                      aria-current={isActive ? "page" : undefined}
+                      className={cn(
+                        "focus-ring relative flex min-h-[88px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border px-1.5 py-2.5 text-center shadow-xs transition-colors active:translate-y-px",
+                        // The screen you are on: a green edge and its words bolder, with aria-current, never colour alone.
+                        isActive
+                          ? "border-brand-600 bg-brand-tint/40 font-bold text-ink"
+                          : "border-edge-soft bg-surface font-semibold text-ink hover:border-brand-300 hover:bg-brand-tint/30",
+                      )}
+                    >
+                      <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-tint text-xl text-brand-ink">
+                        <Icon name={item.icon} />
+                      </span>
+                      <span className="line-clamp-2 w-full break-words text-xs leading-tight">{item.label}</span>
+                      {item.badge ? <span className="absolute right-1.5 top-1.5"><Badge count={item.badge} /></span> : null}
+                    </Link>
+                  );
+                })}
+              </div>
             </div>
           ))}
           <div className="h-px bg-edge-soft" />
