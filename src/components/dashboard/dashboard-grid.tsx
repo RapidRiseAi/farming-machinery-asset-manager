@@ -711,7 +711,7 @@ function FrameHeader({
               "focus-ring group -mx-1 max-w-full gap-0.5 rounded-md px-1 hover:text-brand-ink",
               tile
                 ? "flex w-[calc(100%+0.5rem)] items-start justify-between max-lg:after:absolute max-lg:after:inset-0 max-lg:after:rounded-2xl max-lg:after:content-['']"
-                : "inline-flex items-center",
+                : "inline-flex items-center max-lg:-my-2.5 max-lg:min-h-11",
             )}
           >
             <span className={tile ? "line-clamp-3" : "line-clamp-2"}>{name}</span>

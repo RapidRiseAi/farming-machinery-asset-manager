@@ -21,6 +21,12 @@ type Flag = { key: string; released: boolean; note: string | null };
 type Access = { key: string; farm_id: string };
 type Business = { id: string; name: string };
 
+/** "general_chat" as a person would say it: "General chat". */
+function featureName(key: string): string {
+  const words = key.replace(/_/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 export default async function AdminFeaturesPage({
   searchParams,
 }: {
@@ -55,11 +61,11 @@ export default async function AdminFeaturesPage({
             <CardHeader
               action={<Badge tone={flag.released ? "ok" : "warning"}>{flag.released ? "Released to everyone" : "In testing"}</Badge>}
             >
-              <CardTitle as="h3">{flag.key}</CardTitle>
+              <CardTitle>{featureName(flag.key)}</CardTitle>
             </CardHeader>
             {flag.note ? <p className="text-sm text-sand-600">{flag.note}</p> : null}
 
-            <h4 className="mt-4 text-sm font-semibold text-sand-900">Testing on</h4>
+            <h3 className="mt-4 text-sm font-semibold text-ink">Testing on</h3>
             {testers.length === 0 ? <p className="text-sm text-sand-500">No business yet.</p> : null}
             <ul className="mt-1 flex flex-col divide-y divide-sand-100">
               {testers.map((a) => (

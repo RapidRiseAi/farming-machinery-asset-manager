@@ -95,7 +95,7 @@ export function TaskFields({
                 if (dateBox.current) dateBox.current.value = q.day;
                 followDay();
               }}
-              className="focus-ring inline-flex min-h-[40px] items-center rounded-full bg-surface-sunken px-3.5 text-sm font-medium text-ink hover:bg-sand-200 active:translate-y-px"
+              className="focus-ring inline-flex min-h-[44px] items-center rounded-full bg-surface-sunken px-3.5 text-sm font-medium text-ink hover:bg-sand-200 active:translate-y-px"
             >
               {q.label}
             </button>

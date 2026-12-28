@@ -80,7 +80,7 @@ export function GoToLinks({ label, links, className }: { label: string; links: G
         <Link
           key={link.href}
           href={link.href}
-          className="focus-ring inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-brand-200 bg-brand-tint/40 px-3.5 text-sm font-medium text-brand-ink hover:bg-brand-tint"
+          className="focus-ring inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-brand-200 bg-brand-tint/40 px-3.5 text-sm font-medium text-brand-ink hover:bg-brand-tint"
         >
           {link.label}
           <ArrowRightIcon className="text-base" aria-hidden />

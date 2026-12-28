@@ -79,7 +79,7 @@ export function AddPartsForm({
                   type="button"
                   onClick={() => remove(row.key)}
                   aria-label={t("parts.manyRemove", locale).replace("{n}", String(i + 1))}
-                  className="focus-ring inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-surface-sunken text-lg text-ink-muted hover:bg-sand-200 hover:text-ink active:translate-y-px"
+                  className="focus-ring inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-surface-sunken text-lg text-ink-muted hover:bg-sand-200 hover:text-ink active:translate-y-px"
                 >
                   <CloseIcon aria-hidden />
                 </button>

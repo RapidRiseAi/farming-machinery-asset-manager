@@ -171,12 +171,12 @@ export function MachineDashboard(p: MachineDashboardProps) {
 
       {/* Quick figures, each a way into the detail. */}
       {p.quick.length > 0 ? (
-        <dl className="grid grid-cols-2 overflow-hidden rounded-2xl border border-sand-200 bg-surface shadow-card sm:grid-cols-4">
+        <div className="grid grid-cols-2 overflow-hidden rounded-2xl border border-sand-200 bg-surface shadow-card sm:grid-cols-4">
           {p.quick.map((q, i) => {
             const body = (
               <>
-                <dt className="text-xs font-medium text-ink-muted">{q.label}</dt>
-                <dd className={cn("mt-0.5 text-xl font-semibold tabular-nums", q.tone ? QUICK_TONE[q.tone] : "text-ink")}>{q.value}</dd>
+                <span className="block text-xs font-medium text-ink-muted">{q.label}</span>
+                <span className={cn("mt-0.5 block text-xl font-semibold tabular-nums", q.tone ? QUICK_TONE[q.tone] : "text-ink")}>{q.value}</span>
               </>
             );
             const cls = cn("px-4 py-3", i > 0 && "sm:border-l sm:border-sand-100", i % 2 === 1 && "border-l border-sand-100", i > 1 && "border-t border-sand-100 sm:border-t-0");
@@ -186,7 +186,7 @@ export function MachineDashboard(p: MachineDashboardProps) {
               <div key={q.label} className={cls}>{body}</div>
             );
           })}
-        </dl>
+        </div>
       ) : null}
 
       {/* The months behind the tiles. */}

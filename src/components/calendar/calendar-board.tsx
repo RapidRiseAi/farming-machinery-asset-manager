@@ -333,7 +333,7 @@ function Group({ title, tone, onTitle, children }: { title: string; tone?: "dang
   const look = cn("px-4 pb-1 pt-3 text-left text-sm font-semibold", tone === "danger" ? "text-status-overdue" : "text-ink");
   return (
     <div className="border-t border-edge-soft first:border-t-0">
-      {onTitle ? <button type="button" onClick={onTitle} className={cn(look, "focus-ring block w-full rounded-lg hover:text-brand-ink")}>{title}</button> : <h3 className={look}>{title}</h3>}
+      {onTitle ? <button type="button" onClick={onTitle} className={cn(look, "focus-ring flex min-h-11 w-full items-end rounded-lg hover:text-brand-ink")}>{title}</button> : <h3 className={look}>{title}</h3>}
       <ul className="divide-y divide-edge-soft">{children}</ul>
     </div>
   );

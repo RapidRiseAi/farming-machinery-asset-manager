@@ -847,7 +847,7 @@ export function RoutePlanner({
                       </div>
                       <div className="pl-10">
                         {i === 0 && (p.label === "" || (locating && !placed(p))) ? (
-                          <button type="button" onClick={() => fromHere(false)} disabled={locating} className="focus-ring mb-1 inline-flex min-h-9 items-center gap-1.5 rounded-full bg-brand-tint px-3 text-sm font-medium text-brand-ink">
+                          <button type="button" onClick={() => fromHere(false)} disabled={locating} className="focus-ring mb-1 inline-flex min-h-11 items-center gap-1.5 rounded-full bg-brand-tint px-3.5 text-sm font-medium text-brand-ink">
                             <PinIcon aria-hidden /> {locating ? labels.locating : labels.useMyLocation}
                           </button>
                         ) : null}
