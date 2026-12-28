@@ -32,7 +32,7 @@ export async function addReading(formData: FormData) {
       const landing = (param: "saved" | "error", value: string) =>
         returnTo
           ? withTab(returnTo, value, param)
-          : withTab(withTab(`/machines/${machineId}`, value, param), "overview");
+          : withTab(withTab(`/machines/${machineId}`, value, param), "history");
 
       if (!machineId || !farmId || readingRaw === "" || !Number.isFinite(reading) || reading < 0) {
         redirect(landing("error", "Enter a valid reading"));
@@ -84,11 +84,11 @@ export async function correctReading(formData: FormData) {
   const reason = String(formData.get("reason") ?? "").trim() || null;
   const back = `/machines/${machineId}`;
 
-  if (!machineId || !farmId || !readingId) redirect(withTab(`${back}?error=meter-correct-missing`, "overview"));
+  if (!machineId || !farmId || !readingId) redirect(withTab(`${back}?error=meter-correct-missing`, "history"));
   const profile = await requireProfile();
   const role = await effectiveFarmRole(farmId, profile);
   if (!role || !["rr_admin", "owner", "manager"].includes(role)) {
-    redirect(withTab(`${back}?error=forbidden`, "overview"));
+    redirect(withTab(`${back}?error=forbidden`, "history"));
   }
   await requireUsableFarm(farmId, profile);
 
@@ -97,11 +97,11 @@ export async function correctReading(formData: FormData) {
     await correctMeterReading(supabase, { farmId, machineId, readingId, reason });
   } catch {
     // Never the raw message: the command refuses in English prose written in a migration.
-    redirect(withTab(`${back}?error=meter-correct-failed`, "overview"));
+    redirect(withTab(`${back}?error=meter-correct-failed`, "history"));
   }
 
   revalidatePath(back);
-  redirect(withTab(`${back}?saved=meter-corrected`, "overview"));
+  redirect(withTab(`${back}?saved=meter-corrected`, "history"));
 }
 
 /**
@@ -121,12 +121,12 @@ export async function replaceMeter(formData: FormData) {
   const back = `/machines/${machineId}`;
 
   if (!machineId || !farmId || readingRaw === "" || !Number.isFinite(newReading) || newReading < 0) {
-    redirect(withTab(`${back}?error=meter-replace-invalid`, "overview"));
+    redirect(withTab(`${back}?error=meter-replace-invalid`, "history"));
   }
   const profile = await requireProfile();
   const role = await effectiveFarmRole(farmId, profile);
   if (!role || !["rr_admin", "owner", "manager"].includes(role)) {
-    redirect(withTab(`${back}?error=forbidden`, "overview"));
+    redirect(withTab(`${back}?error=forbidden`, "history"));
   }
   await requireUsableFarm(farmId, profile);
 
@@ -134,9 +134,9 @@ export async function replaceMeter(formData: FormData) {
   try {
     await recordMeterReplacement(supabase, { farmId, machineId, newReading, replacedOn, note });
   } catch {
-    redirect(withTab(`${back}?error=meter-replace-failed`, "overview"));
+    redirect(withTab(`${back}?error=meter-replace-failed`, "history"));
   }
 
   revalidatePath(back);
-  redirect(withTab(`${back}?saved=meter-replaced`, "overview"));
+  redirect(withTab(`${back}?saved=meter-replaced`, "history"));
 }

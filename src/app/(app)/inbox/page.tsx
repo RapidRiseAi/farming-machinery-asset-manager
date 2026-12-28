@@ -195,7 +195,7 @@ export default async function InboxPage({
       <Card>
         <CardHeader
           action={
-            <Link href="/work" className="focus-ring inline-flex items-center gap-0.5 rounded-md text-sm font-medium text-brand-ink">
+            <Link href="/work" className={buttonVariants({ variant: "secondary", size: "sm" })}>
               {t("nav.work", locale)}
               <ChevronRightIcon className="text-base" />
             </Link>
@@ -414,7 +414,7 @@ export default async function InboxPage({
                   </SubmitButton>
                 </form>
               ) : null}
-              <Link href="/notifications" className="focus-ring inline-flex min-h-[48px] items-center gap-0.5 rounded-md text-sm font-medium text-brand-ink sm:min-h-0">
+              <Link href="/notifications" className={buttonVariants({ variant: "secondary", size: "sm" })}>
                 {t("nav.notifications", locale)}
                 <ChevronRightIcon className="text-base" />
               </Link>

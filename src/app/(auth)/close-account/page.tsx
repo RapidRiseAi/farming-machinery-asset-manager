@@ -69,7 +69,7 @@ export default async function CloseAccountPage({
           <BrandMark />
           <Wordmark name={APP_NAME} className="text-xl" />
         </div>
-        <Link href="/home" className="text-sm font-medium text-brand-ink underline">{t("closure.back", locale)}</Link>
+        <Link href="/home" className={buttonVariants({ variant: "secondary", size: "sm" })}>{t("closure.back", locale)}</Link>
       </div>
       <PageHeader
         title={t("closure.title", locale)}

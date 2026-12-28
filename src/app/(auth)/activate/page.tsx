@@ -21,6 +21,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { isUuid } from "@/lib/ids";
 import { BrandMark, Wordmark } from "@/components/ui/brand-mark";
 import { SwitchFarm } from "@/components/billing/switch-farm";
+import { buttonVariants } from "@/components/ui/button";
 
 /**
  * The screen a farm sees between signing up and paying.
@@ -199,7 +200,7 @@ export default async function ActivatePage({
         <p className="text-xs text-sand-600">
           {t("gate.signedInAs", locale).replace("{email}", profile.email ?? "-")}
         </p>
-        <SubmitButton look="plain" className="mt-1 min-h-12 text-sm font-medium text-brand-ink underline sm:min-h-11">
+        <SubmitButton variant="secondary" size="sm" className="mt-1">
           {t("gate.signOut", locale)}
         </SubmitButton>
       </form>

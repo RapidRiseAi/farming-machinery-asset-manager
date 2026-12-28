@@ -80,7 +80,7 @@ export default async function PlanRoutePage({ searchParams }: { searchParams: Pr
         <div className="fw-page-up">
         <RoutePlanner
           back={{ href: "/map", label: t("road.backToMap", locale) }}
-          heading={<MapScreenTitle variant="pill">{t("routes.freeTitle", locale)}</MapScreenTitle>}
+          heading={<MapScreenTitle variant="bar">{t("routes.freeTitle", locale)}</MapScreenTitle>}
           initialStops={[]}
           origin=""
           destination=""

@@ -17,6 +17,7 @@ import { Card } from "@/components/ui/card";
 import { MachinesIcon } from "@/components/ui/icons";
 import { acknowledgeQrLabels } from "@/app/(app)/onboarding/actions";
 import { MACHINE_TYPES } from "@/lib/machine-options";
+import { buttonVariants } from "@/components/ui/button";
 
 type SP = { type?: string; cc?: string; dept?: string; q?: string; from?: string };
 
@@ -105,7 +106,7 @@ export default async function MachineQrSheetPage({ searchParams }: { searchParam
           {t("machines.qrSheetFiltered", locale)}{" "}
           <Link
             href="/machines/qr"
-            className="focus-ring inline-flex min-h-[48px] items-center rounded font-medium text-brand-ink underline-offset-2 hover:underline sm:min-h-0"
+            className={buttonVariants({ variant: "secondary", size: "sm" })}
           >
             {t("machines.qrSheetAll", locale)}
           </Link>

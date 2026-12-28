@@ -27,6 +27,7 @@ import { ReceiptUpload } from "@/components/expenses/receipt-upload";
 import { signedReceiptUrls, claimNeedsProof } from "@/lib/receipt-media";
 import { markExpensePaid, deleteExpense, removeReceipt } from "./actions";
 import { errorMessage } from "@/lib/errors";
+import { buttonVariants } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
 
@@ -305,7 +306,7 @@ export default async function ExpensesPage({
                           {e.purchase_order_id ? (
                             <a
                               href={`/orders/${e.purchase_order_id}`}
-                              className="focus-ring mt-0.5 block text-xs font-medium text-brand-ink underline underline-offset-2"
+                              className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-0.5" })}
                             >
                               {t("supplier.fromOrder", locale)}{" "}
                               {orders.get(e.purchase_order_id)?.reference ?? t("supplier.fromOrderNoRef", locale)}
@@ -341,7 +342,7 @@ export default async function ExpensesPage({
                               href={receiptUrls.get(e.receipt_path) ?? "#"}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="focus-ring inline-flex min-h-[48px] items-center text-sm font-medium text-brand-ink underline underline-offset-2 lg:min-h-0"
+                              className={buttonVariants({ variant: "secondary", size: "sm" })}
                             >
                               {t("expenses.receiptView", locale)}
                             </a>

@@ -53,7 +53,7 @@ import {
 } from "@/lib/dfy-quotes/presets";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Card, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -1169,7 +1169,7 @@ export function QuoteBuilder({
         <DownloadLink
           href={`/api/admin/quotes/${savedId}/pdf`}
           labels={downloadLabels(locale)}
-          className="mt-4 inline-flex min-h-12 items-center font-semibold text-brand-700 underline"
+          className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-4" })}
         >
           {t("dfy.pdf", locale)}
         </DownloadLink>
@@ -1360,7 +1360,7 @@ export function QuoteBuilder({
                 {submit}
                 <Link
                   href="/admin/quotes"
-                  className="mt-3 inline-flex min-h-12 items-center text-sm text-sand-600 underline"
+                  className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-3" })}
                 >
                   {t("dfy.saved", locale)}
                 </Link>

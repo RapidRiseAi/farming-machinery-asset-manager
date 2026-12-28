@@ -81,6 +81,7 @@ import {
 } from "@/lib/preferences";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { AppVersion } from "@/components/app-version";
+import { PageTransition } from "@/components/ui/page-transition";
 
 /**
  * Two-letter initials from a display name, for the avatar chip. A bracketed part is
@@ -1028,7 +1029,7 @@ export default async function AppLayout({
           {supporting ? null : <PushPrompt locale={locale} userId={profile.id} nativeReady={nativePushConfigured()} />}
           {/* The app's first start on a phone: every permission asked at once (26 Dec 2026). */}
           {supporting ? null : <PermissionsIntro locale={locale} userId={profile.id} nativeReady={nativePushConfigured()} />}
-        {children}
+        <PageTransition>{children}</PageTransition>
         </main>
       </div>
 

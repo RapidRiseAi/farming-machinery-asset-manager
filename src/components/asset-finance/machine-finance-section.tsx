@@ -12,6 +12,7 @@ import { PlusIcon } from "@/components/ui/icons";
 
 import { AgreementCard, ContractCard } from "./finance-cards";
 import { AgreementFields, ContractFields } from "./finance-fields";
+import { buttonVariants } from "@/components/ui/button";
 
 /**
  * The Finance section of a machine's Costs tab: its finance agreements and the leases,
@@ -131,7 +132,7 @@ export async function MachineFinanceSection({
         </ul>
       )}
       <div className="border-t border-sand-100 p-4 sm:p-5">
-        <Link href="/finance" className="inline-flex min-h-12 items-center text-sm font-medium text-brand-ink underline">
+        <Link href="/finance" className={buttonVariants({ variant: "secondary", size: "sm" })}>
           {L("allFinanceLink")}
         </Link>
       </div>

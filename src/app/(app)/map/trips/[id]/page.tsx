@@ -6,6 +6,7 @@ import { num } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { isUuid } from "@/lib/ids";
 import { routeSegments, segmentsKm } from "@/lib/map-data";
+import { shortAge } from "@/lib/map-freshness";
 import { googleMapsLink, googleMapsToPlace, type Stop } from "@/lib/routing/links";
 import type { LngLat } from "@/lib/routing/geometry";
 import { createClient } from "@/lib/supabase/server";
@@ -87,7 +88,7 @@ export default async function MapTripPage({ params, searchParams }: { params: Pr
       tone: "stop" as const,
     })),
     ...(trip.status === "underway" && trail.length > 0
-      ? [{ id: trip.machine_id, lat: trail[trail.length - 1].lat, lng: trail[trail.length - 1].lng, label: vehicle, detail: driver ?? "", tone: "live" as const, href: `/machines/${trip.machine_id}`, openLabel: t("map.openVehicle", locale) }]
+      ? [{ id: trip.machine_id, lat: trail[trail.length - 1].lat, lng: trail[trail.length - 1].lng, label: vehicle, detail: driver ?? "", tone: "live" as const, href: `/machines/${trip.machine_id}`, openLabel: t("map.openVehicle", locale), age: shortAge(trail[trail.length - 1].at, new Date(), locale) }]
       : []),
   ];
   const lines: HubLine[] = [

@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { Button, type ButtonVariant, type ButtonSize } from "@/components/ui/button";
+import { Button, type ButtonVariant, type ButtonSize, buttonVariants } from "@/components/ui/button";
 import { PlusIcon } from "@/components/ui/icons";
 import { createJobCard } from "./actions";
 import { createWorkRequest } from "../work/actions";
@@ -147,7 +147,7 @@ function IntakeForm({ machines, contractors, isContractor, locale, actorId, defa
                 {linked.map((contractor) => <option key={contractor.id} value={contractor.id}>{contractor.name}</option>)}
               </Select>
             </Field>
-          ) : machine ? <p className="text-sm text-sand-600">{t("work.noContractors", locale)} <Link href="/partners" className="focus-ring rounded font-medium text-brand-ink underline">{t("nav.partners", locale)}</Link></p> : null : draft.mode === "external" && !isContractor ? (
+          ) : machine ? <p className="text-sm text-sand-600">{t("work.noContractors", locale)} <Link href="/partners" className={buttonVariants({ variant: "secondary", size: "sm" })}>{t("nav.partners", locale)}</Link></p> : null : draft.mode === "external" && !isContractor ? (
             <Field label={t("jobcards.workflow.providerName", locale)} htmlFor={`${uid}-provider`} required>
               <Input id={`${uid}-provider`} name="external_provider_name" value={draft.providerName} onChange={(event) => change({ providerName: event.target.value })} required maxLength={200} />
             </Field>

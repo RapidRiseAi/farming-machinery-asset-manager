@@ -326,7 +326,7 @@ export default async function FinancePage({
           </Card>
 
           <p className="text-xs text-sand-500">
-            <Link href="/calendar" className="font-medium text-brand-ink underline">
+            <Link href="/calendar" className={buttonVariants({ variant: "secondary", size: "sm" })}>
               {L("calendarLink")}
             </Link>
           </p>

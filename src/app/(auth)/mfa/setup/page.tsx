@@ -11,6 +11,7 @@ import { PublicShell } from "@/components/public-shell";
 import { SetupForm } from "./setup-form";
 import { authUnanswered } from "@/lib/auth-unanswered";
 import { ReadFailed } from "@/lib/supabase/must";
+import { buttonVariants } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
 
@@ -50,7 +51,7 @@ export default async function MfaSetupPage({ searchParams }: { searchParams: Pro
         {alreadyOn ? (
           <div className="flex flex-col gap-4">
             <p className="text-sand-800">{t("mfa.alreadyOn", locale)}</p>
-            <Link href="/account" className="focus-ring inline-flex min-h-[48px] items-center rounded text-sm underline">
+            <Link href="/account" className={buttonVariants({ variant: "secondary", size: "sm" })}>
               {t("mfa.backToAccount", locale)}
             </Link>
           </div>

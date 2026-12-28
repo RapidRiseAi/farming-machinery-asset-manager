@@ -21,6 +21,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { SwitchFarm } from "@/components/billing/switch-farm";
 import { BrandMark, Wordmark } from "@/components/ui/brand-mark";
 import { isUuid } from "@/lib/ids";
+import { buttonVariants } from "@/components/ui/button";
 
 /**
  * The screen a farm sees once it has lapsed.
@@ -167,7 +168,7 @@ export default async function ClosedPage({
 
         {farmRole === "owner" && farmId === profile.farm_id ? (
           <p className="mt-3 text-center text-sm">
-            <Link href="/close-account" className="font-medium text-status-due underline">{t("closure.settingsLink", locale)}</Link>
+            <Link href="/close-account" className={buttonVariants({ variant: "secondary", size: "sm" })}>{t("closure.settingsLink", locale)}</Link>
           </p>
         ) : null}
         <p className="mt-4 text-xs text-sand-700">
@@ -182,7 +183,7 @@ export default async function ClosedPage({
         <p className="text-xs text-sand-600">
           {t("gate.signedInAs", locale).replace("{email}", profile.email ?? "-")}
         </p>
-        <SubmitButton look="plain" className="mt-1 min-h-12 text-sm font-medium text-brand-ink underline sm:min-h-11">
+        <SubmitButton variant="secondary" size="sm" className="mt-1">
           {t("gate.signOut", locale)}
         </SubmitButton>
       </form>

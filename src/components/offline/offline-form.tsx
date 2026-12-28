@@ -9,6 +9,7 @@ import { CheckIcon } from "@/components/ui/icons";
 import { reportClientError } from "@/lib/client-report";
 import { asError } from "@/lib/single-flight";
 import { REQUEST_SETTLED_EVENT } from "@/lib/request-id";
+import { buttonVariants } from "@/components/ui/button";
 
 /**
  * Wraps a server-action form so that, when offline, the submit is intercepted and queued
@@ -84,7 +85,7 @@ export function OfflineForm({
           <span className="min-w-0 flex-1">
             <span className="block font-semibold">{t("offline.savedOnPhone", locale)}</span>
             <span className="block text-sm">{t("offline.savedOffline", locale)}</span>
-            <Link href="/queue" className="focus-ring mt-1 inline-flex min-h-[48px] items-center rounded text-sm font-medium underline sm:min-h-[36px]">
+            <Link href="/queue" className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-1" })}>
               {t("offline.review", locale)}
             </Link>
           </span>

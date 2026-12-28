@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { canReachServer } from "@/lib/offline/reach";
 import { tellWorker } from "@/lib/offline/screen-wait";
 import { isKeptCopy, mayReloadKeptCopy } from "@/lib/offline/kept-copy";
+import { buttonVariants } from "@/components/ui/button";
 
 /** How often to ask again while the banner shows: weak signal sends no online or offline event. */
 const RECHECK_MS = 15_000;
@@ -99,7 +100,7 @@ export function OfflineSnapshot({
     >
       <p>{(back ? backLabel : label).replace("{time}", time)}</p>
       {back ? (
-        <button type="button" onClick={() => window.location.reload()} className="mt-1.5 font-semibold underline underline-offset-2">
+        <button type="button" onClick={() => window.location.reload()} className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-1.5" })}>
           {loadLabel}
         </button>
       ) : null}

@@ -270,7 +270,7 @@ export default async function AdminBillingPage({
         infoKey="adminBilling"
         locale={locale}
       />
-      <Link href="/admin/billing/test" className="mb-4 inline-flex min-h-12 items-center font-semibold text-brand-ink underline">
+      <Link href="/admin/billing/test" className={buttonVariants({ variant: "secondary", size: "sm", className: "mb-4" })}>
         {t("adminBilling.testTitle", locale)}
       </Link>
 

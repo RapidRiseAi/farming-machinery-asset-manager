@@ -46,6 +46,8 @@ import { meterReading, num, shortDate, todayLocal } from "@/lib/format";
 import { RequestIdInput } from "@/components/ui/request-id-input";
 import { FuelCost } from "@/components/fuel/fuel-cost";
 import { MoveDieselFields } from "@/components/fuel/move-diesel-fields";
+import { Tabs } from "@/components/ui/tabs";
+import { readTab } from "@/components/ui/tabs-url";
 
 export const dynamic = "force-dynamic";
 
@@ -81,7 +83,7 @@ const LOW_TANK_PCT = 15;
 export default async function FuelPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; saved?: string; machine?: string }>;
+  searchParams: Promise<{ error?: string; saved?: string; machine?: string; view?: string }>;
 }) {
   // Fuel is a Professional+ feature (FR-19.2 mapping). Deny server-side for under-plan
   // farms, fuel data is never fetched; an upgrade prompt shows instead.
@@ -593,7 +595,18 @@ export default async function FuelPage({
           action={addTankDialog(true)}
         />
       ) : (
-        <>
+        // Three parts, a tap apart, instead of one long page (28 Dec 2026, open request 46: "the same feel" as the
+        // map's page): what is in the tanks (with this month and anything flagged), every litre that moved, and use
+        // per machine.
+        <Tabs
+          param="view"
+          defaultTab={readTab(sp.view, ["tanks", "activity", "use"]) ?? "tanks"}
+          tabs={[
+            {
+              key: "tanks",
+              label: t("fuel.tabTanks", locale),
+              content: (
+                <div className="flex flex-col gap-6">
           {/* == The answer: what is in each tank ============================== */}
           <section aria-labelledby="fuel-tanks" className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -742,6 +755,14 @@ export default async function FuelPage({
             </Card>
           ) : null}
 
+                </div>
+              ),
+            },
+            {
+              key: "activity",
+              label: t("fuel.tabActivity", locale),
+              content: (
+                <>
           {/* == Recent activity, as a statement ==================================
               Every litre that moved, newest first, in one list: in (a delivery), out (a draw),
               moved (between tanks). Three cards of the same kind of row became one, each row
@@ -797,6 +818,14 @@ export default async function FuelPage({
             )}
           </Card>
 
+                </>
+              ),
+            },
+            {
+              key: "use",
+              label: t("fuel.tabUse", locale),
+              content: (
+                <>
           {/* Consumption per machine */}
           <Card>
             <CardHeader><CardTitle>{t("fuel.consumptionTitle", locale)}</CardTitle></CardHeader>
@@ -841,8 +870,11 @@ export default async function FuelPage({
               </ul>
             )}
           </Card>
-
-        </>
+                </>
+              ),
+            },
+          ]}
+        />
       )}
     </PageContainer>
   );

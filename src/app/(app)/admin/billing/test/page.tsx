@@ -5,6 +5,7 @@ import { requireRole } from "@/lib/auth";
 import { billingSiteUrl, chargingEnabled } from "@/lib/billing/config";
 import { t } from "@/lib/i18n";
 import { createTestOwner } from "./actions";
+import { buttonVariants } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ export default async function TestSignupPage({ searchParams }: {
   const ready = chargingEnabled("test") && !!billingSiteUrl();
   return (
     <div className="mx-auto max-w-6xl space-y-4">
-      <Link href="/admin/billing" className="inline-flex min-h-12 items-center font-medium text-brand-ink underline">
+      <Link href="/admin/billing" className={buttonVariants({ variant: "secondary", size: "sm" })}>
         {t("adminBilling.title", locale)}
       </Link>
       <div className="rounded-md border border-gold-500 bg-gold-100 p-4 text-sand-900">

@@ -3,7 +3,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import { t, localeOf, type Lang } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/client";
 import { CHAT_BODY, CHAT_PAGE, draftKey, readDraft, mergeMessages, type Draft, type ChatRoom, type ChatMessage, type ChatAttachment } from "@/lib/chat/protocol";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input, controlBase } from "@/components/ui/input";
 import { DialogForm, useDialogForm } from "@/components/ui/dialog-form";
@@ -84,7 +84,7 @@ function Attachment({file,locale,mine}:{file:ChatAttachment;locale:Lang;mine:boo
       <div className={`flex items-center gap-3 rounded-xl p-2.5 ${mine?"bg-white/15":"bg-surface-sunken"}`}>
         <span aria-hidden className={`grid size-10 shrink-0 place-items-center rounded-lg text-xl ${mine?"bg-white/20":"bg-surface"}`}><DocumentsIcon/></span>
         <span className="min-w-0 flex-1 text-sm"><span className="block font-semibold">PDF</span><span className="block text-xs opacity-80">{size}</span></span>
-        {url?<a href={url} target="_blank" rel="noreferrer" className="text-sm font-semibold underline underline-offset-2">{t("chat.viewFile",locale)}</a>
+        {url?<a href={url} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "secondary", size: "sm" })}>{t("chat.viewFile",locale)}</a>
           :<Button size="sm" variant="secondary" loading={task.busy} onClick={()=>void load()}>{t("chat.openFile",locale)}</Button>}
       </div>
     )}

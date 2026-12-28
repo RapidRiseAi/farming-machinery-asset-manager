@@ -10,6 +10,7 @@ import { belongsHere } from "@/lib/offline/form-summary";
 import type { QueuedMutation } from "@/lib/offline/types";
 import { entryPairs, entryReason, entryTitle } from "@/lib/offline/waiting-text";
 import { createdBy, localListPath, localRecordAt, localRecordPath } from "@/lib/offline/local-records";
+import { buttonVariants } from "@/components/ui/button";
 
 /**
  * Your own saves that have not reached FLEETWISE yet, on the screens they belong to (offline-first,
@@ -89,7 +90,7 @@ export function WaitingHere({ locale }: { locale: Lang }) {
               {opens(m) ? (
                 <Link
                   href={opens(m) as string}
-                  className="focus-ring mt-1 inline-flex min-h-[44px] items-center font-semibold underline underline-offset-2"
+                  className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-1" })}
                 >
                   {t("offline.localOpen", locale)}
                 </Link>
@@ -98,7 +99,7 @@ export function WaitingHere({ locale }: { locale: Lang }) {
           );
         })}
       </ul>
-      <Link href="/queue" className="focus-ring mt-2 inline-flex min-h-[44px] items-center font-medium underline underline-offset-2">
+      <Link href="/queue" className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-2" })}>
         {here.length > 5 ? t("offline.waitingMore", locale).replace("{count}", String(here.length - 5)) : t("offline.waitingAll", locale)}
       </Link>
     </section>

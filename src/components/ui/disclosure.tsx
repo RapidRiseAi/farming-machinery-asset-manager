@@ -61,10 +61,12 @@ export function Disclosure({
           // so the row rendered with two arrows on iOS.
           "focus-ring flex cursor-pointer list-none items-center justify-between gap-3",
           "[&::-webkit-details-marker]:hidden",
-          card ? "p-4 sm:p-5" : "min-h-[48px] rounded-lg px-1 sm:min-h-[36px]",
+          // The inline one (a dialog's More details) is a button with an edge, not green words
+          // (28 Dec 2026, open request 46: "actual buttons").
+          card ? "p-4 sm:p-5" : "min-h-[48px] rounded-xl border border-edge-soft bg-surface px-3.5 shadow-xs hover:bg-surface-hover sm:min-h-[40px]",
         )}
       >
-        <span className={cn("min-w-0", card ? "section-mark font-bold tracking-tight text-ink sm:text-lg" : "text-sm font-medium text-brand-ink")}>
+        <span className={cn("min-w-0", card ? "section-mark font-bold tracking-tight text-ink sm:text-lg" : "text-sm font-semibold text-ink")}>
           {summary}
         </span>
         <span className="flex shrink-0 items-center gap-2">
@@ -72,7 +74,7 @@ export function Disclosure({
           <ChevronDownIcon className="shrink-0 text-sand-500 transition-transform group-open:rotate-180" />
         </span>
       </summary>
-      <div className={cn(card ? "px-4 pb-4 sm:px-5 sm:pb-5" : "px-1 pb-2 pt-1")}>{children}</div>
+      <div className={cn(card ? "px-4 pb-4 sm:px-5 sm:pb-5" : "px-1 pb-2 pt-3")}>{children}</div>
     </details>
   );
 }

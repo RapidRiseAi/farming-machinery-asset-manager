@@ -9,7 +9,7 @@ import {
 } from "@/lib/native/permissions";
 import { enableNativePush } from "@/lib/push/device";
 import { PUSH_PROMPT_LATER_KEY } from "@/components/push/push-prompt";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { BellIcon, CameraIcon, CheckIcon, MicIcon, PinIcon } from "@/components/ui/icons";
 import { cn } from "@/components/ui/cn";
 
@@ -109,12 +109,10 @@ export function PermissionsIntro({ locale, userId, nativeReady }: { locale: Lang
             </div>
           </li>
         </ul>
-        <p className="mt-4 text-xs text-ink-muted">
-          {t("phonePerm.changeLater", locale)}{" "}
-          <Link href="/account#phone-permissions" className="font-medium text-brand-ink underline" onClick={() => { finish(); setOpen(false); }}>
-            {t("phonePerm.changeLaterLink", locale)}
-          </Link>
-        </p>
+        <p className="mt-4 text-xs text-ink-muted">{t("phonePerm.changeLater", locale)}</p>
+        <Link href="/account#phone-permissions" className={buttonVariants({ variant: "ghost", size: "sm", className: "mt-2" })} onClick={() => { finish(); setOpen(false); }}>
+          {t("phonePerm.changeLaterLink", locale)}
+        </Link>
         <div className="mt-4 flex flex-col gap-2">
           {result ? (
             <Button type="button" variant="primary" size="lg" fullWidth onClick={() => setOpen(false)}>

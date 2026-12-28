@@ -39,6 +39,8 @@ export type HubPin = {
   href?: string;
   /** What the card's Open button says (a vehicle, a problem); `labels.open` otherwise. */
   openLabel?: string;
+  /** How old a vehicle's position is, beside its name on the map ("5 min", "2 d"). */
+  age?: string;
 };
 export type HubLine = { id: string; kind: "planned" | "driven"; coords: [number, number][] };
 export type StageLabels = {
@@ -94,7 +96,7 @@ function pinElement(pin: HubPin, chosen: boolean): HTMLElement {
   }
   // A vehicle: a dot and its name, like a friend on a phone's map; the chosen one stands out.
   el.className = cn(
-    "flex max-w-[11rem] items-center gap-1.5 rounded-full border-2 py-0.5 pl-1 pr-2.5 text-xs font-semibold text-white shadow-md transition-transform",
+    "flex max-w-[13rem] items-center gap-1.5 rounded-full border-2 py-0.5 pl-1 pr-1.5 text-xs font-semibold text-white shadow-md transition-transform",
     chosen ? "scale-110 border-gold-500" : "border-white",
   );
   el.style.background = pin.tone === "old" ? GREY : GREEN;
@@ -105,6 +107,13 @@ function pinElement(pin: HubPin, chosen: boolean): HTMLElement {
   name.className = "truncate";
   name.textContent = pin.label;
   el.append(dot, name);
+  // When it was last heard from, on the map itself (28 Dec 2026, open request 46).
+  if (pin.age) {
+    const age = document.createElement("span");
+    age.className = "shrink-0 rounded-full bg-white/25 px-1.5 text-2xs font-bold leading-4";
+    age.textContent = pin.age;
+    el.append(age);
+  }
   return el;
 }
 

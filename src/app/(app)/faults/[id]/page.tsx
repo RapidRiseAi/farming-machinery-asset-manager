@@ -261,7 +261,7 @@ export default async function FaultDetail({ params, searchParams }: {
             {fault.checklist_instance_id ? <Fact label={t("faultView.source", locale)} value={t("faultView.fromChecklist", locale)} /> : null}
           </FactList>
           {fault.lat != null && fault.lng != null ? (
-            <a href={`https://www.google.com/maps?q=${fault.lat},${fault.lng}`} target="_blank" rel="noopener noreferrer" className="focus-ring inline-flex min-h-[44px] items-center rounded text-sm font-medium text-brand-ink underline">
+            <a href={`https://www.google.com/maps?q=${fault.lat},${fault.lng}`} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "secondary", size: "sm" })}>
               {t("faults.viewLocation", locale)}
             </a>
           ) : null}

@@ -996,7 +996,10 @@
     "moveShort": "By the book {tank} holds {balance}. Moving {litres} takes it below zero.",
     "moveShortAlready": "By the book {tank} is already at {balance}. Moving {litres} takes it further below zero.",
     "moveShortConfirm": "The diesel really moved. Save it, and the owner is asked to check the book.",
-    "belowZero": "Below zero: check"
+    "belowZero": "Below zero: check",
+    "tabTanks": "Tanks",
+    "tabActivity": "Activity",
+    "tabUse": "Use per {{asset}}"
   },
   "machine": {
     "kitQty": "Quantity",
@@ -1581,7 +1584,12 @@
     "simpleDriverMode": "Simple mode for drivers",
     "simpleDriverModeHint": "Drivers see only their home screen, help and the Report button. Their home already has their {{assets}}, hours, problems and diesel.",
     "companyType": "What kind of business this is",
-    "companyTypeHint": "This sets the words everyone here sees and the vehicle types on offer. Nothing is deleted when you change it."
+    "companyTypeHint": "This sets the words everyone here sees and the vehicle types on offer. Nothing is deleted when you change it.",
+    "tabBusiness": "{{Org}}",
+    "tabAlerts": "Alerts",
+    "tabMenus": "Menus",
+    "tabWorkflow": "Workflow",
+    "tabRecords": "Records"
   },
   "apiTokens": {
     "title": "API access",
@@ -1866,6 +1874,7 @@
     "noPhoto": "No photo",
     "voiceNoteAnon": "Voice note",
     "playVoiceNote": "Play the voice note",
+    "hasVoiceNote": "Voice note",
     "reportedByWhen": "{name}, {when}",
     "howBad": "How bad is it?",
     "photoAdded": "Photo added",
@@ -2855,6 +2864,17 @@
     "search": "Search",
     "searchPlaceholder": "Part no, description, category…",
     "add": "Add part",
+    "addTitle": "Add parts",
+    "manyHint": "One card per part. Add another part for the next one; FLEETWISE says at once if a part number is already in your catalogue.",
+    "manyRow": "Part {n}",
+    "manyRemove": "Remove part {n}",
+    "manyAnother": "Add another part",
+    "manySupplierHint": "For every part above",
+    "manySave": "Save {n} parts",
+    "manySaveOne": "Save part",
+    "manyTwice": "Already listed above",
+    "manySaved": "{n} parts added.",
+    "manySavedOne": "Part added.",
     "partNo": "Part no.",
     "description": "Description",
     "category": "Category",
@@ -2895,7 +2915,8 @@
     "tabNeededShort": "Needed soon ({n} short)",
     "tabCatalogue": "Catalogue ({n})",
     "tileAddHint": "New to the catalogue",
-    "seeShort": "See what is short"
+    "seeShort": "See what is short",
+    "price": "Price (ex-VAT)"
   },
   "partnerKind": {
     "mechanic": "Mechanic",
@@ -8843,6 +8864,10 @@
     "lastSeenTitle": "Where each {{asset}} was last seen",
     "lastSeenHint": "These are the last positions a phone or tracker sent, with their age. A phone stops sending when its screen locks, so an old position is not where the {{asset}} is now.",
     "justNow": "just now",
+    "ageNow": "now",
+    "ageMinutes": "{n} min",
+    "ageHours": "{n} h",
+    "ageDays": "{n} d",
     "minutesAgo": "{n} min ago",
     "hoursAgo": "{n} h ago",
     "hubLead": "Where every vehicle is, the drives under way and the {{trips}} planned. Tap a name to find it on the map.",
@@ -11225,8 +11250,8 @@
     "asking": "Asking…",
     "later": "Choose later",
     "done": "Done",
-    "changeLater": "You can change these at any time in",
-    "changeLaterLink": "Your account, Phone permissions.",
+    "changeLater": "You can change these at any time in Your account.",
+    "changeLaterLink": "Phone permissions",
     "title": "Phone permissions",
     "lead": "What FLEETWISE may use on this phone. Android lets you switch each one off or on again in the phone's settings.",
     "on": "On",

@@ -3,7 +3,7 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { t, type Lang } from "@/lib/i18n";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Modal } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
@@ -78,7 +78,7 @@ export function LifecycleActions({
           <ul className="divide-y divide-sand-100">
             {item(hasWorkPerformed, t("jobview.ready.work", locale), fixWork)}
             {meterRequired ? item(!needsMeter, t("jobview.ready.meter", locale), fixMeter) : null}
-            {needsServiceSelection ? item(false, t("jobview.ready.tasks", locale), <a href="#tasks" className="focus-ring inline-flex min-h-[44px] items-center rounded px-2 text-sm font-medium text-brand-ink underline">{t("common.edit", locale)}</a>) : null}
+            {needsServiceSelection ? item(false, t("jobview.ready.tasks", locale), <a href="#tasks" className={buttonVariants({ variant: "secondary", size: "sm" })}>{t("common.edit", locale)}</a>) : null}
           </ul>
         </div>
       ) : null}

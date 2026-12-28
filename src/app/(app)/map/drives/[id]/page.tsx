@@ -8,6 +8,7 @@ import { num } from "@/lib/format";
 import { t, type Lang } from "@/lib/i18n";
 import { isUuid } from "@/lib/ids";
 import { drivingDistance } from "@/lib/manual-driving";
+import { shortAge } from "@/lib/map-freshness";
 import { must, mustAll } from "@/lib/supabase/must";
 import { readAll } from "@/lib/supabase/read-all";
 import { createClient } from "@/lib/supabase/server";
@@ -80,7 +81,7 @@ export default async function MapDrivePage({ params }: { params: Promise<{ id: s
   const pins: HubPin[] = [
     ...(first ? [{ id: "drive-start", lat: first[1], lng: first[0], label: "A", detail: t("routes.start", locale), tone: "stop" as const }] : []),
     ...(last && running
-      ? [{ id: session.machine_id, lat: last[1], lng: last[0], label: vehicle, detail: driver, tone: "live" as const, href: `/machines/${session.machine_id}`, openLabel: t("map.openVehicle", locale) }]
+      ? [{ id: session.machine_id, lat: last[1], lng: last[0], label: vehicle, detail: driver, tone: "live" as const, href: `/machines/${session.machine_id}`, openLabel: t("map.openVehicle", locale), age: summary.lastAt ? shortAge(summary.lastAt, new Date(), locale) : undefined }]
       : last ? [{ id: "drive-end", lat: last[1], lng: last[0], label: "B", detail: t("routes.end", locale), tone: "stop" as const }] : []),
   ];
   const lines: HubLine[] = drawn.map((coords, i) => ({ id: `drive-${id}-${i}`, kind: "driven" as const, coords }));

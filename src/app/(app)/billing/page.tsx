@@ -1289,7 +1289,7 @@ export default async function BillingPage({
                       {docs.receipt ? (
                         <DownloadLink
                           href={`/api/billing/invoice/${inv.id}/receipt.pdf`}
-                          className="inline-flex min-h-12 items-center text-sm font-medium text-brand-ink underline"
+                          className={buttonVariants({ variant: "secondary", size: "sm" })}
                           labels={downloadLabels(locale)}
                         >
                           {t("billing.downloadReceiptFull", locale)}
@@ -1298,7 +1298,7 @@ export default async function BillingPage({
                       {docs.invoice ? (
                         <DownloadLink
                           href={`/api/billing/invoice/${inv.id}/invoice.pdf`}
-                          className="inline-flex min-h-12 items-center text-sm font-medium text-brand-ink underline"
+                          className={buttonVariants({ variant: "secondary", size: "sm" })}
                           labels={downloadLabels(locale)}
                         >
                           {t("billing.downloadInvoice", locale)}
@@ -1362,7 +1362,7 @@ export default async function BillingPage({
                           {docs.receipt ? (
                             <DownloadLink
                               href={`/api/billing/invoice/${inv.id}/receipt.pdf`}
-                              className="text-sm font-medium text-brand-ink underline"
+                              className={buttonVariants({ variant: "secondary", size: "sm" })}
                               labels={downloadLabels(locale)}
                             >
                               {t("billing.downloadReceipt", locale)}
@@ -1371,7 +1371,7 @@ export default async function BillingPage({
                           {docs.invoice ? (
                             <DownloadLink
                               href={`/api/billing/invoice/${inv.id}/invoice.pdf`}
-                              className="text-sm font-medium text-brand-ink underline"
+                              className={buttonVariants({ variant: "secondary", size: "sm" })}
                               labels={downloadLabels(locale)}
                             >
                               {t("billing.downloadInvoice", locale)}

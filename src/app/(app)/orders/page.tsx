@@ -227,7 +227,7 @@ export default async function OrdersPage({
                       <Td label={t("po.colOrder", locale)}>
                         <Link
                           href={`/orders/${o.id}`}
-                          className="focus-ring font-medium text-brand-ink underline underline-offset-2"
+                          className="focus-ring font-medium text-brand-ink underline-offset-2 hover:underline"
                         >
                           {o.reference ?? o.supplier_name}
                         </Link>

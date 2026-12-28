@@ -63,7 +63,7 @@ export function UpgradeNotice({
         {owner ? (
           <Link
             href="/billing"
-            className="mt-2 inline-flex min-h-[48px] items-center font-semibold text-brand-ink underline-offset-2 hover:underline sm:min-h-0"
+            className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-2" })}
           >
             {t("upgrade.seePlans", locale)}
           </Link>

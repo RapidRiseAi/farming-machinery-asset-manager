@@ -25,8 +25,13 @@ const VARIANTS: Record<ButtonVariant, string> = {
     // A white key with a quiet edge (5 Dec 2026). It wore the 3:1 control border, which drew a
     // heavy dark outline round every secondary action; its words identify it, not its edge.
     "bg-surface text-ink border border-edge-mid shadow-xs hover:border-sand-300/70 hover:bg-surface-hover active:bg-sand-100 disabled:opacity-50",
+  /**
+   * The quiet button: a soft grey key (28 Dec 2026, open request 46, the founder: "I don't like text buttons ...
+   * actual buttons"). It was words on the page until then (no fill, no edge), used for Cancel, Remove, Download and
+   * the other second-rank actions; now it is plainly a button, still a step below secondary's white key.
+   */
   ghost:
-    "bg-transparent text-ink-muted hover:bg-sand-100 hover:text-ink active:bg-sand-200 disabled:opacity-50",
+    "bg-surface-sunken text-ink hover:bg-sand-200 active:bg-sand-300 disabled:opacity-50",
   /**
    * Destructive. The ink flips WITH the fill, white on the deep red in light
    * (6.68:1), black on the lighter red in dark (6.34:1). A fixed `text-white`

@@ -22,6 +22,7 @@ import { PlusIcon } from "@/components/ui/icons";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { num } from "@/lib/format";
 import { farmHealth, type HealthLevel } from "@/lib/admin/farm-health";
+import { buttonVariants } from "@/components/ui/button";
 
 const HEALTH_TONE: Record<HealthLevel, "ok" | "warning" | "danger"> = { healthy: "ok", watch: "warning", risk: "danger" };
 
@@ -163,7 +164,7 @@ export default async function AdminFarmsPage({
       />
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
       <Flash tone="success" message={sp.created ? t("admin.farmCreated", locale) : undefined} />
-      <Link className="underline" href="/admin/driver-integrations">{t("driving.integrations",locale)}</Link>
+      <Link className={buttonVariants({ variant: "secondary", size: "sm" })} href="/admin/driver-integrations">{t("driving.integrations",locale)}</Link>
 
       {farms.length === 0 ? (
         <EmptyState title="No businesses yet" hint="Create the first one with New business." />

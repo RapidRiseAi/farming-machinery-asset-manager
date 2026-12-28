@@ -21,6 +21,7 @@ import { PlusIcon } from "@/components/ui/icons";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { startDocumentImport, startReadingsImport } from "./actions";
 import { BatchStatus, type BatchStatusValue } from "./batch-status";
+import { buttonVariants } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
 
@@ -92,7 +93,7 @@ export default async function ImportsPage({ searchParams }: { searchParams: Prom
                 <Field label={t("imports.file", locale)} hint={t("imports.fileHint", locale)} htmlFor="import_file">
                   <Input id="import_file" name="file" type="file" accept=".csv,text/csv" required />
                 </Field>
-                <DownloadLink href="/api/imports/readings-template.csv" labels={downloadLabels(locale)} className="text-sm font-medium text-brand-700 underline">
+                <DownloadLink href="/api/imports/readings-template.csv" labels={downloadLabels(locale)} className={buttonVariants({ variant: "secondary", size: "sm" })}>
                   {t("imports.template", locale)}
                 </DownloadLink>
               </DialogFields>

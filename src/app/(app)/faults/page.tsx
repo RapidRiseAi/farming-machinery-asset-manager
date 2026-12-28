@@ -15,7 +15,7 @@ import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { AllClear } from "@/components/ui/empty-state";
 import { Flash } from "@/components/ui/flash";
-import { FaultsIcon, PlusIcon } from "@/components/ui/icons";
+import { FaultsIcon, MicIcon, PlusIcon } from "@/components/ui/icons";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
 import { Field } from "@/components/ui/field";
@@ -28,6 +28,7 @@ import { windowStart } from "@/lib/dashboard/compute";
 import { FilteredEmpty } from "@/components/ui/empty-state";
 import { ReportFaultDialog } from "@/components/report-fault-dialog";
 import { num } from "@/lib/format";
+import { Photo } from "@/components/ui/photo";
 
 type Fault = {
   id: string; machine_id: string; farm_id: string; description: string | null;
@@ -315,81 +316,61 @@ export default async function FaultsPage({
                     !resolved && f.urgency === "limping" && "border-l-4 border-l-accent",
                   )}
                 >
-                  {/* The name shares its row with the urgency badge and everything after it runs
-                      the card's full width (7 Dec 2026): on a phone the badge's column squeezed
-                      the description into a strip of two or three words a line. */}
-                  <div className="flex items-start justify-between gap-3">
-                    {/* The name opens the fault's own page: the photo large, the details, then the job card. */}
-                    <Link href={`/faults/${f.id}`} className="focus-ring min-w-0 break-words rounded text-base font-bold text-ink hover:underline">{nameById[f.machine_id] ?? "-"}</Link>
-                    {f.urgency && !resolved ? <UrgencyStatus value={f.urgency} locale={locale} className="shrink-0" /> : null}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="mt-0.5 text-sm text-sand-700">{f.description}</p>
-                    <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-sand-500">
-                      <FaultStatus value={f.status} locale={locale} />
-                      <span>
-                        {f.reporter_name
-                          ? t("faults.reportedByWhen", locale)
-                              .replace("{name}", f.reporter_name)
-                              .replace("{when}", relativeDate(f.created_at, locale))
-                          : relativeDate(f.created_at, locale)}
-                      </span>
-                      {/* Who has it. A fault in a job says where the work is instead of
-                          "nobody looking", which contradicted its own "In job" badge. */}
-                      {f.job_card_id && jobStatus.has(f.job_card_id) ? (
-                        <span className="inline-flex items-center gap-1.5">
-                          {t("work.jobCard", locale)}
-                          <JobStatus value={jobStatus.get(f.job_card_id)} locale={locale} />
+                  {/* One tap opens the problem's own page (28 Dec 2026, open request 46: "the same feel" as the map's
+                      page, less on the screen): the name and the urgency, two lines of what is wrong, who has it, a small
+                      photo. The photos large, the voice note and where it happened are on that page. */}
+                  {(() => {
+                    const photos = media.filter((m) => m.kind === "photo");
+                    const voice = media.some((m) => m.kind === "voice");
+                    return (
+                      <Link href={`/faults/${f.id}`} className="focus-ring -m-1 flex min-w-0 items-start gap-3 rounded-xl p-1 hover:bg-surface-sunken" data-fault-row="">
+                        {photos.length > 0 ? (
+                          <span className="relative shrink-0">
+                            <Photo src={photos[0].url} alt="" size="thumb" className="size-16 rounded-xl ring-1 ring-sand-200" />
+                            {photos.length > 1 ? (
+                              <span className="absolute bottom-1 right-1 rounded-full bg-black/65 px-1.5 text-2xs font-bold leading-4 text-white">+{photos.length - 1}</span>
+                            ) : null}
+                          </span>
+                        ) : null}
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-start justify-between gap-2">
+                            <span className="min-w-0 break-words text-base font-bold text-ink">{nameById[f.machine_id] ?? "-"}</span>
+                            {f.urgency && !resolved ? <UrgencyStatus value={f.urgency} locale={locale} className="shrink-0" /> : null}
+                          </span>
+                          <span className="mt-0.5 line-clamp-2 block break-words text-sm text-sand-700">{f.description}</span>
+                          <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-sand-500">
+                            <FaultStatus value={f.status} locale={locale} />
+                            <span>
+                              {f.reporter_name
+                                ? t("faults.reportedByWhen", locale).replace("{name}", f.reporter_name).replace("{when}", relativeDate(f.created_at, locale))
+                                : relativeDate(f.created_at, locale)}
+                            </span>
+                            {/* Who has it. A fault in a job says where the work is instead of "nobody looking". */}
+                            {f.job_card_id && jobStatus.has(f.job_card_id) ? (
+                              <span className="inline-flex items-center gap-1.5">
+                                {t("work.jobCard", locale)}
+                                <JobStatus value={jobStatus.get(f.job_card_id)} locale={locale} />
+                              </span>
+                            ) : f.assigned_to ? (
+                              <span>{`${t("faults.assignedTo", locale)} ${userName.get(f.assigned_to) ?? "-"}`}</span>
+                            ) : !resolved && !f.job_card_id ? (
+                              <span className="font-medium text-status-due">{t("faults.nobodyLooking", locale)}</span>
+                            ) : null}
+                            {voice ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-surface-sunken px-2 py-0.5 font-medium text-ink-muted">
+                                <MicIcon aria-hidden /> {t("faults.hasVoiceNote", locale)}
+                              </span>
+                            ) : null}
+                          </span>
                         </span>
-                      ) : f.assigned_to ? (
-                        <span>{`${t("faults.assignedTo", locale)} ${userName.get(f.assigned_to) ?? "-"}`}</span>
-                      ) : !resolved && !f.job_card_id ? (
-                        <span className="font-medium text-status-due">{t("faults.nobodyLooking", locale)}</span>
-                      ) : null}
-                    </p>
-                    {f.lat != null && f.lng != null ? (
-                      <a
-                        href={`https://www.google.com/maps?q=${f.lat},${f.lng}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="focus-ring mt-1 inline-flex items-center gap-1 rounded text-xs font-medium text-brand-ink"
-                      >
-                        {t("faults.viewLocation", locale)}
-                      </a>
-                    ) : null}
-                  </div>
-
-                  {media.length > 0 ? (
-                    <div className="mt-3 flex flex-wrap items-start gap-3">
-                      {media.filter((m) => m.kind === "photo").map((m, i) => (
-                        <a key={i} href={m.url} target="_blank" rel="noopener noreferrer" className="focus-ring rounded-xl">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={m.url}
-                            alt={t("faults.viewPhoto", locale)}
-                            className={`rounded-xl object-cover ring-1 ring-sand-200 ${
-                              f.urgency === "stopped" ? "h-[132px] w-[132px]" : "h-24 w-24"
-                            }`}
-                          />
-                        </a>
-                      ))}
-                      {media.filter((m) => m.kind === "voice").map((m, i) => (
-                        <figure key={i} className="rounded-xl border border-sand-200 bg-sand-50 p-2.5">
-                          <figcaption className="mb-1.5 text-xs font-medium text-sand-600">
-                            {f.reporter_name
-                              ? t("faults.voiceNote", locale).replace("{name}", f.reporter_name)
-                              : t("faults.voiceNoteAnon", locale)}
-                          </figcaption>
-                          <audio controls src={m.url} className="h-10 max-w-[240px]" aria-label={t("faults.playVoiceNote", locale)} />
-                        </figure>
-                      ))}
-                    </div>
-                  ) : null}
+                      </Link>
+                    );
+                  })()}
 
                   {/* The plain link only where the button below is not shown (a sorted-out
                       fault, or a job card whose status this person cannot read): both at
                       once put "Open job card" on the row twice. */}
-                  {f.job_card_id && (resolved || !jobStatus.has(f.job_card_id)) ? <Link href={`/jobcards/${f.job_card_id}`} className="focus-ring mt-3 inline-flex min-h-[44px] items-center rounded text-sm font-medium text-brand-ink underline">{t("jobcards.workflow.openJob", locale)}</Link> : null}
+                  {f.job_card_id && (resolved || !jobStatus.has(f.job_card_id)) ? <Link href={`/jobcards/${f.job_card_id}`} className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-3" })}>{t("jobcards.workflow.openJob", locale)}</Link> : null}
                   {!resolved ? (
                     <div className="mt-3 flex flex-wrap items-center gap-2">
                       {f.job_card_id && jobStatus.has(f.job_card_id) ? (
@@ -406,7 +387,6 @@ export default async function FaultsPage({
                         The job-card action stays visible; per-row actions use the same
                         secondary styling as the rest of the list.
                       */}
-                      <Link href={`/faults/${f.id}`} className={buttonVariants({ variant: "ghost", size: "sm" })}>{t("faultView.details", locale)}</Link>
                       {canJob && !f.job_card_id && !requestByFault.has(f.id) ? (
                         <NewJobCard
                           triggerVariant="secondary" triggerSize="sm"
@@ -415,7 +395,7 @@ export default async function FaultsPage({
                           contractors={contractors} isContractor={profile.role === "workshop"} locale={locale} sourceFault={f}
                         />
                       ) : null}
-                      {!f.job_card_id && requestByFault.has(f.id) ? <Link href={`/work/${requestByFault.get(f.id)}`} className="focus-ring rounded text-sm font-medium text-brand-ink underline">{t("jobcards.workflow.openRequest", locale)}</Link> : null}
+                      {!f.job_card_id && requestByFault.has(f.id) ? <Link href={`/work/${requestByFault.get(f.id)}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>{t("jobcards.workflow.openRequest", locale)}</Link> : null}
 
                       {canJob || canResolve ? (
                         <ActionMenu
@@ -499,8 +479,8 @@ export default async function FaultsPage({
       )}
       {page > 1 || openCount > page * 50 ? (
         <nav aria-label={t("faults.pages", locale)} className="flex items-center justify-between gap-3">
-          {page > 1 ? <Link className="focus-ring inline-flex min-h-[48px] items-center rounded px-3 underline" href={pageHref(page - 1)}>{t("faults.previousPage", locale)}</Link> : <span />}
-          {openCount > page * 50 ? <Link className="focus-ring inline-flex min-h-[48px] items-center rounded px-3 underline" href={pageHref(page + 1)}>{t("faults.nextPage", locale)}</Link> : null}
+          {page > 1 ? <Link className={buttonVariants({ variant: "secondary", size: "sm" })} href={pageHref(page - 1)}>{t("faults.previousPage", locale)}</Link> : <span />}
+          {openCount > page * 50 ? <Link className={buttonVariants({ variant: "secondary", size: "sm" })} href={pageHref(page + 1)}>{t("faults.nextPage", locale)}</Link> : null}
         </nav>
       ) : null}
 
@@ -524,7 +504,7 @@ export default async function FaultsPage({
                     {f.job_card_id && jobStatus.has(f.job_card_id) ? (
                       <Link
                         href={`/jobcards/${f.job_card_id}`}
-                        className="focus-ring inline-flex min-h-[48px] items-center rounded px-1 text-sm font-medium text-brand-ink underline sm:min-h-[36px]"
+                        className={buttonVariants({ variant: "secondary", size: "sm" })}
                       >
                         {t("work.openJobCard", locale)}
                       </Link>

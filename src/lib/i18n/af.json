@@ -996,7 +996,10 @@
     "moveShort": "Volgens die boek hou {tank} {balance}. Om {litres} te skuif, sit dit onder nul.",
     "moveShortAlready": "Volgens die boek is {tank} reeds op {balance}. Om {litres} te skuif, sit dit verder onder nul.",
     "moveShortConfirm": "Die diesel is regtig geskuif. Stoor dit, en die eienaar word gevra om die boek na te gaan.",
-    "belowZero": "Onder nul: gaan na"
+    "belowZero": "Onder nul: gaan na",
+    "tabTanks": "Tenks",
+    "tabActivity": "Bewegings",
+    "tabUse": "Gebruik per {{asset}}"
   },
   "machine": {
     "kitQty": "Hoeveelheid",
@@ -1581,7 +1584,12 @@
     "simpleDriverMode": "Eenvoudige modus vir bestuurders",
     "simpleDriverModeHint": "Bestuurders sien net hul tuisskerm, hulp en die Meld-knoppie. Hul tuisskerm het reeds hul {{assets}}, ure, probleme en diesel.",
     "companyType": "Watter soort besigheid dit is",
-    "companyTypeHint": "Dit bepaal die woorde wat almal hier sien en die voertuigtipes wat aangebied word. Niks word uitgevee as jy dit verander nie."
+    "companyTypeHint": "Dit bepaal die woorde wat almal hier sien en die voertuigtipes wat aangebied word. Niks word uitgevee as jy dit verander nie.",
+    "tabBusiness": "{{Org}}",
+    "tabAlerts": "Waarskuwings",
+    "tabMenus": "Kieslyste",
+    "tabWorkflow": "Werkvloei",
+    "tabRecords": "Rekords"
   },
   "apiTokens": {
     "title": "API-toegang",
@@ -1866,6 +1874,7 @@
     "noPhoto": "Geen foto",
     "voiceNoteAnon": "Stemnota",
     "playVoiceNote": "Speel die stemnota",
+    "hasVoiceNote": "Stemnota",
     "reportedByWhen": "{name}, {when}",
     "howBad": "Hoe erg is dit?",
     "photoAdded": "Foto bygevoeg",
@@ -2855,6 +2864,17 @@
     "search": "Soek",
     "searchPlaceholder": "Onderdeelnr, beskrywing, kategorie…",
     "add": "Voeg onderdeel by",
+    "addTitle": "Voeg onderdele by",
+    "manyHint": "Een kaart per onderdeel. Voeg nog een by vir die volgende; FLEETWISE sê dadelik as 'n onderdeelnommer reeds in jou katalogus is.",
+    "manyRow": "Onderdeel {n}",
+    "manyRemove": "Verwyder onderdeel {n}",
+    "manyAnother": "Voeg nog 'n onderdeel by",
+    "manySupplierHint": "Vir elke onderdeel hierbo",
+    "manySave": "Stoor {n} onderdele",
+    "manySaveOne": "Stoor onderdeel",
+    "manyTwice": "Reeds hierbo gelys",
+    "manySaved": "{n} onderdele bygevoeg.",
+    "manySavedOne": "Onderdeel bygevoeg.",
     "partNo": "Onderdeelnr.",
     "description": "Beskrywing",
     "category": "Kategorie",
@@ -2895,7 +2915,8 @@
     "tabNeededShort": "Binnekort nodig ({n} kort)",
     "tabCatalogue": "Katalogus ({n})",
     "tileAddHint": "Nuut in die katalogus",
-    "seeShort": "Sien wat kort"
+    "seeShort": "Sien wat kort",
+    "price": "Prys (excl. BTW)"
   },
   "partnerKind": {
     "mechanic": "Werktuigkundige",
@@ -8843,6 +8864,10 @@
     "lastSeenTitle": "Waar elke {{asset}} laas gesien is",
     "lastSeenHint": "Dit is die laaste posisies wat 'n foon of spoorder gestuur het, met hul ouderdom. 'n Foon hou op stuur wanneer sy skerm sluit, so 'n ou posisie is nie waar die {{asset}} nou is nie.",
     "justNow": "so pas",
+    "ageNow": "nou",
+    "ageMinutes": "{n} min",
+    "ageHours": "{n} u",
+    "ageDays": "{n} d",
     "minutesAgo": "{n} min gelede",
     "hoursAgo": "{n} h gelede",
     "hubLead": "Waar elke voertuig is, die ritte aan die gang en die beplande {{trips}}. Tik 'n naam om dit op die kaart te vind.",
@@ -11225,8 +11250,8 @@
     "asking": "Vra…",
     "later": "Kies later",
     "done": "Klaar",
-    "changeLater": "Jy kan dit enige tyd verander by",
-    "changeLaterLink": "Jou rekening, Foontoestemmings.",
+    "changeLater": "Jy kan dit enige tyd in Jou rekening verander.",
+    "changeLaterLink": "Foontoestemmings",
     "title": "Foontoestemmings",
     "lead": "Wat FLEETWISE op hierdie foon mag gebruik. Android laat jou elkeen in die foon se instellings af- of weer aanskakel.",
     "on": "Aan",

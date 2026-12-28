@@ -29,6 +29,9 @@ import { OWNED_FIELD } from "@/lib/settings";
 import { MODULE_KEYS, moduleOn, moduleSettingKey, simpleDriverMode } from "@/lib/modules";
 import { CompleteExport } from "@/components/export/complete-export";
 import { downloadLabels } from "@/lib/interaction-labels";
+import { Tabs } from "@/components/ui/tabs";
+import { readTab } from "@/components/ui/tabs-url";
+import { SETTINGS_TABS } from "@/lib/settings-tabs";
 
 type Settings = Record<string, unknown>;
 
@@ -56,7 +59,7 @@ type Settings = Record<string, unknown>;
 export default async function SettingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; saved?: string }>;
+  searchParams: Promise<{ error?: string; saved?: string; tab?: string }>;
 }) {
   const profile = await requireProfile();
   if (profile.role !== "owner" && profile.role !== "manager") redirect(`${homePathFor(profile.role)}?denied=1`);
@@ -122,12 +125,15 @@ export default async function SettingsPage({
     facts,
     fields,
     hint,
+    tab,
   }: {
     title: string;
     owns: string[];
     facts: ReactNode;
     fields: ReactNode;
     hint?: string;
+    /** The part of the page it is in: its save comes back there (SETTINGS_TABS). */
+    tab?: string;
   }) => (
     <Card>
       <CardHeader
@@ -143,6 +149,7 @@ export default async function SettingsPage({
           >
             <form action={updateSettings}>
               <input type="hidden" name={OWNED_FIELD} value={owns.join(" ")} />
+              {tab ? <input type="hidden" name="settings_tab" value={tab} /> : null}
               <DialogFields columns={1}>{fields}</DialogFields>
               <DialogActions cancelLabel={cancelLabel}>
                 <SubmitButton variant="primary">{t("common.save", locale)}</SubmitButton>
@@ -167,6 +174,12 @@ export default async function SettingsPage({
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
       <Flash tone="success" message={sp.saved ? t("ui.saved", locale) : undefined} />
 
+      {/* Five parts, a tap apart, instead of one long page (28 Dec 2026, open request 46): a save comes back to its part. */}
+      <Tabs
+        param="tab"
+        defaultTab={readTab(sp.tab, SETTINGS_TABS)}
+        tabs={[
+          { key: "business", label: t("settings.tabBusiness", locale), content: (<div className="flex flex-col gap-6">
       <Card>
         <CardHeader>
           <CardTitle as="h3">{t("settings.companyType", locale)}</CardTitle>
@@ -251,7 +264,7 @@ export default async function SettingsPage({
             full tax invoice over R5 000 (VAT Act s20(4)) and the farm cannot claim the
             input VAT back. They go on the document, not in a settings blob, which is
             also why this group's `__fields` is what permits the billing RPC to run. */}
-        {group({
+        {group({ tab: "business",
           title: t("settings.billingSection", locale),
           hint: t("settings.billingHint", locale),
           owns: ["trading_name", "reg_number", "vat_number", "billing_address", "billing_email"],
@@ -305,7 +318,7 @@ export default async function SettingsPage({
           ),
         })}
 
-        {group({
+        {group({ tab: "business",
           title: t("settings.money", locale),
           owns: ["vat_rate_bps"],
           facts: <Fact label={t("settings.vatRateShort", locale)} value={vatPercent(n("vat_rate_bps", 1500))} />,
@@ -314,10 +327,12 @@ export default async function SettingsPage({
       </section>
 
       {/* == Reminders and alerts ============================================== */}
+          </div>) },
+          { key: "alerts", label: t("settings.tabAlerts", locale), content: (<div className="flex flex-col gap-6">
       <section aria-labelledby="settings-alerts" className="flex flex-col gap-4 xl:block xl:columns-2 xl:gap-4 xl:[&>*]:mb-4 xl:[&>*]:break-inside-avoid">
         {heading("settings-alerts", "settings.sectionAlerts")}
 
-        {group({
+        {group({ tab: "alerts",
           title: t("settings.thresholds", locale),
           owns: ["due_soon_hours", "due_soon_days", "stale_reading_days"],
           facts: (
@@ -342,7 +357,7 @@ export default async function SettingsPage({
           ),
         })}
 
-        {group({
+        {group({ tab: "alerts",
           title: t("settings.expirySection", locale),
           owns: ["warranty_lead_days", "warranty_hours_lead", "licence_lead_days", "aarto_nomination_lead_days"],
           facts: (
@@ -371,7 +386,7 @@ export default async function SettingsPage({
           ),
         })}
 
-        {group({
+        {group({ tab: "alerts",
           title: t("settings.fuelSection", locale),
           owns: ["fuel_anomaly_pct", "fuel_anomaly_min_history"],
           facts: (
@@ -395,7 +410,7 @@ export default async function SettingsPage({
           ),
         })}
 
-        {group({
+        {group({ tab: "alerts",
           title: t("settings.quietHours", locale),
           hint: t("settings.quietHint", locale),
           owns: ["quiet_hours_start", "quiet_hours_end"],
@@ -425,10 +440,12 @@ export default async function SettingsPage({
 
       {/* == Menus: module switches and simple mode for drivers (H9) ============ */}
       {/* One card: the full width, not half of two columns. */}
+          </div>) },
+          { key: "menus", label: t("settings.tabMenus", locale), content: (<div className="flex flex-col gap-6">
       <section aria-labelledby="settings-menus" className="flex flex-col gap-4">
         {heading("settings-menus", "settings.sectionMenus")}
 
-        {group({
+        {group({ tab: "menus",
           title: t("settings.modulesTitle", locale),
           hint: t("settings.modulesHint", locale),
           owns: [...MODULE_KEYS.map(moduleSettingKey), "simple_driver_mode"],
@@ -471,10 +488,12 @@ export default async function SettingsPage({
       </section>
 
       {/* == Workflow and reports ============================================== */}
+          </div>) },
+          { key: "workflow", label: t("settings.tabWorkflow", locale), content: (<div className="flex flex-col gap-6">
       <section aria-labelledby="settings-workflow" className="flex flex-col gap-4 xl:block xl:columns-2 xl:gap-4 xl:[&>*]:mb-4 xl:[&>*]:break-inside-avoid">
         {heading("settings-workflow", "settings.sectionWorkflow")}
 
-        {group({
+        {group({ tab: "workflow",
           title: t("settings.workflow", locale),
           owns: ["approval_required", "cost_visible_to_operators"],
           facts: (
@@ -499,7 +518,7 @@ export default async function SettingsPage({
           ),
         })}
 
-        {group({
+        {group({ tab: "workflow",
           title: t("settings.analyticsSection", locale),
           owns: ["repair_replace_pct", "utilisation_hours_per_day", "utilisation_km_per_day"],
           facts: (
@@ -531,7 +550,7 @@ export default async function SettingsPage({
         })}
 
         {/* The language NEW people start in, not the owner's own (that is on /account). */}
-        {group({
+        {group({ tab: "workflow",
           title: t("settings.language", locale),
           owns: ["default_language"],
           facts: (
@@ -552,6 +571,8 @@ export default async function SettingsPage({
         })}
       </section>
 
+          </div>) },
+          { key: "records", label: t("settings.tabRecords", locale), content: (<div className="flex flex-col gap-6">
       {/* The complete export with files (20261120110000), for the owner and managers. */}
       {profile.farm_id ? (
         <Card id="export">
@@ -563,12 +584,15 @@ export default async function SettingsPage({
       {profile.role === "owner" ? (
         <p className="text-sm text-sand-600">
           {t("closure.settingsLine", locale)}{" "}
-          <Link href="/close-account" className="font-medium text-status-due underline">{t("closure.settingsLink", locale)}</Link>
+          <Link href="/close-account" className={buttonVariants({ variant: "secondary", size: "sm" })}>{t("closure.settingsLink", locale)}</Link>
         </p>
       ) : null}
 
       {/* Rapid Rise's support visits to this farm, with the reason given: the owner's. */}
       {profile.role === "owner" && profile.farm_id ? <SupportVisits farmId={profile.farm_id} locale={locale} /> : null}
+          </div>) },
+        ]}
+      />
     </PageContainer>
   );
 }

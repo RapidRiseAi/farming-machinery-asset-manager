@@ -7,6 +7,7 @@ import { t, type Lang } from "@/lib/i18n";
 import { menuItemClass } from "@/components/ui/menu-item";
 import { ReceiptIcon } from "@/components/ui/icons";
 import { attachReceipt } from "@/app/(app)/expenses/actions";
+import { buttonVariants } from "@/components/ui/button";
 
 /**
  * Attaching the supplier's tax invoice to a row that is already captured.
@@ -98,7 +99,7 @@ export function ReceiptUpload({
       </label>
       {compact ? null : (
         <noscript>
-          <button type="submit" className="text-sm underline">
+          <button type="submit" className={buttonVariants({ variant: "secondary", size: "sm" })}>
             {t("expenses.receiptAttach", locale)}
           </button>
         </noscript>
