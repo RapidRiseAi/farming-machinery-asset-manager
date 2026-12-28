@@ -8144,3 +8144,9 @@ Job cards stuck on grey placeholders, and "it almost seems like the offline func
   error coverage, dashes, design lint (a raw img on Problems became `Photo`), security inventory.
 - **Left as it is.** Your account stays one page (other screens jump to its sections by anchor); the driver's home keeps
   its two-row machine buttons; Reports keep their stacked tables on a phone; the dashboard stays the person's own grid.
+- **Follow-ups `09baa5e9`, released as `19d1f002` (CI `52301565287` green; Vercel `ju65atetm` Ready), no migration.** The
+  live tour found a partner's Quotes and invoices put Attach before New: New document now comes first. Skip on the tour,
+  a message's close and the QR chooser's back are buttons; a vehicle's chip on the map sits above a problem's dot.
+  Checked live as the owner and Agri Trek at 390: the chip "Isuzu FTR 8502 d" above the dot, New document then Attach,
+  nothing wider than the screen; the error log empty. The offline branch has all of it (`bedafbf1`, the way back as the
+  same pill button `bd55b3c0`; gates green, 1643 tests), still local only.
