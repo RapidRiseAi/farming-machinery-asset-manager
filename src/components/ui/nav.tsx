@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "./cn";
-import { ChevronDownIcon, Icon, MoreIcon, type IconName } from "./icons";
+import { ChevronDownIcon, ChevronRightIcon, Icon, MoreIcon, type IconName } from "./icons";
 import { Sheet } from "./dialog";
 import { INSTALL_HREF, useStandalone } from "./use-standalone";
 
@@ -229,17 +229,17 @@ export function MoreMenu({
         closeLabel={closeLabel}
         rememberKey="nav-more"
       >
-        {/* A page of big buttons, the way the map's page is laid out (28 Dec 2026, open request 46: "only have
-            one page with buttons to access what you want", "the same feel" everywhere): each group's screens as
-            tiles, three across, an icon in a soft square over its name, the count on the tile it belongs to. */}
-        <nav className="flex flex-col gap-5">
+        {/* The list again, laid out better (28 Dec 2026, open request 47: the founder preferred the list to 46's tiles,
+            "but i would like it upgraded"): each group a card of rows, an icon in a soft square, the name in full, the
+            count where it belongs and an arrow; the screen you are on tinted and bolder, with aria-current. */}
+        <nav className="flex flex-col gap-4">
           {shown.map((group) => (
             <div key={group.key} className="flex flex-col">
-              <p className="sticky top-0 z-10 -mx-4 bg-surface px-5 pb-2 pt-2.5 text-xs font-semibold uppercase tracking-wider text-ink-muted">
+              <p className="sticky top-0 z-10 -mx-4 bg-surface px-5 pb-1.5 pt-2.5 text-xs font-semibold uppercase tracking-wider text-ink-muted">
                 {group.label}
               </p>
-              <div className="grid grid-cols-3 gap-2">
-                {group.items.map((item) => {
+              <div className="overflow-hidden rounded-2xl border border-edge-soft bg-surface shadow-xs">
+                {group.items.map((item, i) => {
                   const isActive = isNavItemActive(pathname, item);
                   return (
                     <Link
@@ -248,18 +248,25 @@ export function MoreMenu({
                       prefetch={MENU_PREFETCH}
                       aria-current={isActive ? "page" : undefined}
                       className={cn(
-                        "focus-ring relative flex min-h-[88px] min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border px-1.5 py-2.5 text-center shadow-xs transition-colors active:translate-y-px",
-                        // The screen you are on: a green edge and its words bolder, with aria-current, never colour alone.
-                        isActive
-                          ? "border-brand-600 bg-brand-tint/40 font-bold text-ink"
-                          : "border-edge-soft bg-surface font-semibold text-ink hover:border-brand-300 hover:bg-brand-tint/30",
+                        // `focus-visible:ring-inset`: an outside ring is cut off by the card's rounded clip and by the
+                        // sticky heading above it (founder, 28 Nov 2026).
+                        "focus-ring flex min-h-[56px] items-center gap-3 px-3 text-base transition-colors focus-visible:ring-inset active:bg-sand-100",
+                        i > 0 && "border-t border-edge-soft",
+                        isActive ? "bg-brand-tint/50 font-semibold text-ink" : "font-medium text-ink hover:bg-surface-sunken",
                       )}
                     >
-                      <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand-tint text-xl text-brand-ink">
+                      <span
+                        aria-hidden
+                        className={cn(
+                          "grid size-9 shrink-0 place-items-center rounded-xl text-lg",
+                          isActive ? "bg-brand-600 text-white" : "bg-brand-tint text-brand-ink",
+                        )}
+                      >
                         <Icon name={item.icon} />
                       </span>
-                      <span className="line-clamp-2 w-full break-words text-xs leading-tight">{item.label}</span>
-                      {item.badge ? <span className="absolute right-1.5 top-1.5"><Badge count={item.badge} /></span> : null}
+                      <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                      {item.badge ? <Badge count={item.badge} /> : null}
+                      <ChevronRightIcon aria-hidden className="shrink-0 text-lg text-ink-subtle" />
                     </Link>
                   );
                 })}
