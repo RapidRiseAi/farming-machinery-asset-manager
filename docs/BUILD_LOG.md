@@ -8150,3 +8150,46 @@ Job cards stuck on grey placeholders, and "it almost seems like the offline func
   Checked live as the owner and Agri Trek at 390: the chip "Isuzu FTR 8502 d" above the dot, New document then Attach,
   nothing wider than the screen; the error log empty. The offline branch has all of it (`bedafbf1`, the way back as the
   same pill button `bd55b3c0`; gates green, 1643 tests), still local only.
+
+## 28 December 2026 (evening): saves that did nothing, services and parts that hold, tasks on the calendar (open request 47)
+
+- **Asked.** The previous phone menu back, upgraded; the UI optimal; every function working with nothing missing,
+  "service plans and parts and reminders" foolproof for every case, all data that can be shown shown; and (mid-turn)
+  tasks and reminders on the calendar.
+- **Built `4501f248`, `0e097b06`, `079bd537`, released as `1de48af5` (CI `52333969358` green; Vercel `7he2sofkb`
+  Ready; error log empty; checked live read only as Pieter at 390: the menu, the calendar in words, a vehicle's
+  Servicing, a part's page). Migrations `20261228090000` to `20261228120000` applied to production
+  (probes true, cron `fleetwise-calendar-reminders` every 5 minutes).**
+  - **Saves that did nothing (live since 18 Dec).** `submitOrKeep` resubmitted a held form when FLEETWISE answered;
+    an answer under 8 s old (`FRESH_MS`) resolves at once, so `requestSubmit` ran while the held submit was still
+    dispatching, and the standard ignores it there: no event, no error. Log km or hours, fuel draws, job card lines
+    and steps saved within 8 s of opening a page (it pings on load) did nothing; a later tap worked. Found adding a
+    job card line on a throwaway test business, confirmed on the live site with Log km (no request in 25 s).
+    `resubmit` now sends in a task of its own; sign-out the same.
+  - **Menu:** the list again, each group a card of rows (icon in a soft square, count, arrow); the account rows in a
+    matching card.
+  - **Services:** a km window (`due_soon_km`, 1 000 km; 25 "hours" made km services jump from OK to Overdue), a
+    window change works the plan out at once; 0 intervals, future or above-the-meter last services refused; Mark
+    done and Record a service make a completed scheduled-service job card covering the tasks ticked
+    (`record_service_done`); "around 7 Jan at your usual use" under services due by the meter. Applying a template
+    with a last-service date was refused since `41a10054` (8 Dec): `/^d{4}-d{2}-d{2}$/` had lost its backslashes
+    (a sweep of every regex found no other).
+  - **Parts:** a part line on a farm's own job card whose number is in the store comes off the shelf, one issue per
+    line that follows it (quantity, removal, the card removed); "Bought for this job" and "Take it from the store";
+    kits name parts by catalogue number; the shortfall no longer counts parts already out for the open card. A
+    part's own page (`/parts/[id]`): the count, taken out in 90 days, the kits, every move with vehicle, person and
+    job card. The store's moves were on no screen before.
+  - **Tasks and reminders** (`calendar_tasks`): for you or, from an owner or manager, anyone; time, vehicle, notes;
+    reminders at the time, an hour, a day or a week before; repeating, the next never in the past; told when given
+    one; on the calendar (tick off, edit, remove) and the driver's home ("Your tasks").
+  - The calendar printed codes as titles ("repair", "vehicle_licence", "prdp"): now words (`calendarItemTitle`).
+- **Checked.** SQL suite `service_parts_tasks.sql` (km window, Mark done on record and once, a part off the shelf and
+  back, the dealer's job left alone, the shortfall, tasks, repeats, reminders once, isolation); every SQL suite on
+  PGlite; 1610 TS tests; tsc, lint, i18n, errors, dashes, design lint, security inventory. Read only as Pieter at
+  390: menu, calendar, Add a task, Record a service, Settings, Parts, a part, a job card. Written through the screens
+  on a throwaway test business (removed after, every count zero): a weekly task added, ticked (next made in
+  January), edited, removed; a service recorded; a part fitted (6 to 4 on the shelf, no second cost), put back,
+  taken again; the part's history; Log km.
+- **Open.** After a save that returns to the same page the screen is blank while the next page streams (about 10 s
+  on a throttled phone on the live site, then it shows with its message). Reproduced on the live commit too, so
+  not this release; locally the page never comes back (this machine's database link). Not yet understood.

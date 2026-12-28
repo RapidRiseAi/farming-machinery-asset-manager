@@ -74,7 +74,12 @@ Supabase auth shim, applies every migration in order, then runs the RLS isolatio
 
 ## Current state
 
-**Release update, 2026-12-28:** production is `19d1f002` (CI green), no new migration: buttons, not text buttons (the quiet
+**Release update, 2026-12-28 (evening):** production is `1de48af5` (CI green), `20261228090000` to `20261228120000` applied: saves
+that did nothing within 8 s of a ping fixed (`resubmit`), the phone menu a list again, a km due-soon window, Mark done as a
+job card (`record_service_done`), job card parts off the shelf (`job_card_lines.stock_item_id`), a part's page, tasks and
+reminders on the calendar (`calendar_tasks`). Details: `docs/BUILD_LOG.md`, "28 December 2026 (evening)".
+
+**Release update, 2026-12-28:** production was `19d1f002` (CI green), no new migration: buttons, not text buttons (the quiet
 button a soft grey key, pill tabs, a round Back beside titles, `PageTransition`, the More menu as tiles), parts added several at
 once (`createPartsMany`), Plan a route uncluttered, each vehicle's position age on the map (`shortAge`), Fuel and Settings in tabs.
 Details: `docs/BUILD_LOG.md`, "28 December 2026".
@@ -596,6 +601,11 @@ will bite again.
   dialog waited for ever on a file never kept and the reading was lost (18 Dec 2026). `/api/public/offline-assets`
   lists the whole release (built with it) and the worker keeps it (`keepBuild`). Test offline by replaying a person's
   real steps with requests held (open a vehicle, signal gone, Log km, tap a tab), not only by loading pages.
+- **`requestSubmit()` inside a submit that is still dispatching does nothing.** The standard ignores it on a form
+  that is firing its submit: no event, no error. A held submit resubmitted from a promise that resolves at once (a
+  cached "can we reach FLEETWISE" answer) ran there, and every offline-capable save made within 8 s of a ping was
+  lost for ten days (`lib/offline/capture.ts`, `resubmit`, 28 Dec 2026). Resubmit in a task of its own. And a test
+  file under an `[id]` folder is a glob to `node --test`: it is skipped silently, so put it under `src/lib`.
 - **Never resolve a promise to a Capacitor plugin.** Its proxy answers every property as a
   native method, `then` included, so `await` throws "X.then() is not implemented on android"
   and only the installed app fails (every download and print, 7 Dec 2026). Box it: `{ plugin }`.
