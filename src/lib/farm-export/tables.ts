@@ -64,6 +64,8 @@ export const EXPORT_TABLES: readonly ExportTable[] = [
   { name: "meter_replacements", order: "created_at" },
   { name: "asset_aliases" },
   { name: "watch_items", order: "created_at" },
+  // Tasks and reminders on the calendar (20261228120000).
+  { name: "calendar_tasks", order: "created_at" },
   { name: "stock_movements", source: "stock_movements_visible", order: "created_at" },
   { name: "service_kits" },
   { name: "checklist_templates" },

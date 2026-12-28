@@ -29,6 +29,7 @@ import {
   stateLook,
   weekdayIndex,
   worstState,
+  calendarItemTitle,
   type CalendarItem,
 } from "./calendar";
 
@@ -185,4 +186,14 @@ test("firstUpcoming picks the soonest, then the loudest", () => {
   const b = { ...base, kind: "service_due" as const, on_date: "2026-11-03", state: "due_soon" as const };
   const c = { ...base, kind: "job_card" as const, on_date: "2026-12-01", state: "overdue" as const };
   assert.equal(firstUpcoming([c, a, b]), b);
+});
+
+test("a code from the calendar reads as words, in both languages (open request 47)", () => {
+  assert.equal(calendarItemTitle(item({ kind: "job_card", title: "repair" }), "en"), "Repair");
+  assert.equal(calendarItemTitle(item({ kind: "licence", title: "vehicle_licence" }), "en"), "Vehicle licence");
+  assert.notEqual(calendarItemTitle(item({ kind: "driver_document", title: "prdp" }), "af"), "prdp");
+  assert.notEqual(calendarItemTitle(item({ kind: "work_request", title: "inspection" }), "en"), "inspection");
+  // Words already pass through: a task, a service, a lender.
+  assert.equal(calendarItemTitle(item({ kind: "task", title: "Collect the tyres" }), "en"), "Collect the tyres");
+  assert.equal(calendarItemTitle(item({ kind: "finance_instalment", title: "WesBank" }), "en"), "WesBank");
 });

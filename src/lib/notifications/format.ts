@@ -73,6 +73,14 @@ export function formatNotification(
     case "job_assigned":
     case "fault_assigned":
       return t("notifications.tplJobAssigned", locale);
+    // Tasks and reminders on the calendar (20261228120000): the reminder, and one given to you.
+    case "calendar_task":
+    case "calendar_task_assigned": {
+      const when = [day(p.due_date, locale), typeof p.due_time === "string" ? p.due_time.slice(0, 5) : ""].filter(Boolean).join(" ");
+      return fill(template === "calendar_task" ? "notifications.tplCalendarTask" : "notifications.tplCalendarTaskGiven", locale, {
+        task: String(p.title ?? ""), when,
+      });
+    }
     case "service_due_soon":
       return fill("notifications.tplServiceDueSoon", locale, { machine: m, task: String(p.task ?? "") });
     case "service_overdue":
@@ -582,6 +590,8 @@ export function notificationTitle(template: string, locale: Lang): string {
           ? "clientMessage"
         : template === "idea_update"
           ? "ideas"
+        : template.startsWith("calendar_task")
+          ? "calendar"
         : template.startsWith("edit_conflict_")
           ? "conflicts"
         : template === "record_flag"
@@ -629,6 +639,12 @@ export function notificationUrl(template: string, payload: NotePayload): string 
   if (template.startsWith("edit_conflict_"))
     return typeof p.conflict_id === "string" && /^[0-9a-f-]{36}$/i.test(p.conflict_id) ? `/conflicts/${p.conflict_id}` : "/conflicts";
   if (template === "record_flag") return "/conflicts#flags";
+  // A task opens on its month, at the task (20261228120000).
+  if (template.startsWith("calendar_task")) {
+    const month = typeof p.due_date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p.due_date) ? p.due_date.slice(0, 7) : "";
+    const task = typeof p.task_id === "string" && /^[0-9a-f-]{36}$/i.test(p.task_id) ? `#task-${p.task_id}` : "";
+    return `/calendar${month ? `?m=${month}` : ""}${task}`;
+  }
   if (template === "staff_chat") return typeof p.href === "string" && /^\/chat\/[0-9a-f-]{36}$/i.test(p.href) ? p.href : "/chat";
   // A fault opens its own page, photo and all (16 Dec 2026); the list when the id is missing.
   if (template.startsWith("fault_")) return typeof p.fault_id === "string" && /^[0-9a-f-]{36}$/i.test(p.fault_id) ? `/faults/${p.fault_id}` : "/faults";

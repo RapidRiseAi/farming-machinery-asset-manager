@@ -12,6 +12,8 @@
  */
 
 import type { BadgeTone } from "@/components/ui/badge";
+import { enumLabel } from "@/lib/format";
+import type { Lang } from "@/lib/i18n";
 
 /** `public.calendar_item_kind`. */
 export const CALENDAR_KINDS = [
@@ -24,6 +26,8 @@ export const CALENDAR_KINDS = [
   "finance_instalment",
   "contract_notice",
   "contract_end",
+  // Tasks and reminders people add (20261228120000).
+  "task",
 ] as const;
 
 type CalendarKind = (typeof CALENDAR_KINDS)[number];
@@ -39,6 +43,25 @@ export type CalendarItem = {
   on_date: string;
   state: CalendarState;
 };
+
+/**
+ * The words for an item's title where farm_calendar hands over a code (28 Dec 2026, open request 47):
+ * a job card's type, a document's type, a request's kind. They were printed as they came, so the
+ * calendar read "repair", "vehicle_licence" and "prdp". A service's task, a task's title and a
+ * lender's name are words already and pass through.
+ */
+const TITLE_GROUP: Partial<Record<CalendarKind, string>> = {
+  job_card: "jobType",
+  licence: "licenceType",
+  driver_document: "credentialType",
+  work_request: "workKind",
+};
+
+export function calendarItemTitle(item: Pick<CalendarItem, "kind" | "title">, locale: Lang): string {
+  const group = TITLE_GROUP[item.kind];
+  if (item.title && group) return enumLabel(group, item.title, locale);
+  return item.title ?? enumLabel("calendarKind", item.kind, locale);
+}
 
 /** Is this a `YYYY-MM` we can work with? Anything else falls back to the current month. */
 export function isMonth(value: string | null | undefined): value is string {
@@ -159,6 +182,9 @@ export function itemHref(item: CalendarItem): string {
     case "contract_notice":
     case "contract_end":
       return "/finance";
+    // A task opens where it is, on its month.
+    case "task":
+      return `/calendar?m=${item.on_date.slice(0, 7)}#task-${item.item_id}`;
     default:
       return item.machine_id ? `/machines/${item.machine_id}` : "/machines";
   }

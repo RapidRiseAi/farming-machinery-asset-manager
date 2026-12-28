@@ -219,7 +219,8 @@ export async function WarrantyPanel({
     return (
       <Disclosure
         summary={
-          <span className="flex flex-wrap items-center gap-2">
+          // Inline beside the heading's marker: a block here put the marker on a line of its own.
+          <span className="inline-flex flex-wrap items-center gap-2 align-middle">
             {t("warranty.title", locale)}
             <Badge tone={look.tone}>{t(look.labelKey, locale)}</Badge>
           </span>

@@ -1244,7 +1244,17 @@
     "kitReady": "Ready: every part is on the shelf",
     "kitShort": "Not ready: {n} short",
     "kitShortLine": "{part}: needs {need}, on the shelf {have}",
-    "kitNotStocked": "{part}: not on the stock list"
+    "kitNotStocked": "{part}: not on the stock list",
+    "savedServiceDone": "Service recorded. It is in the history and on a job card, where its bill and parts can still be added.",
+    "serviceDoneTasks": "What was done",
+    "serviceDoneNote": "Notes",
+    "serviceDoneHint": "It is kept as a job card, so the bill and the parts can be added later.",
+    "serviceDoneSave": "Record the service",
+    "serviceDoneMore": "More details",
+    "recordService": "Record a service",
+    "openServiceCard": "Open its job card",
+    "serviceDoneOn": "Done on",
+    "dueAroundUse": "Around {date} at your usual use"
   },
   "admin": {
     "farms": "{{Orgs}}",
@@ -1481,7 +1491,9 @@
     "tplFlagJump": "The meter on {machine} jumped to {reading}. Take a look.",
     "tplFlagOverTank": "{litres} drawn for {machine}, more than its tank holds. Take a look.",
     "tplFlagDip": "The dip on {tank} is {off} off the book. Take a look.",
-    "tplFlagOther": "Some records do not add up. Take a look."
+    "tplFlagOther": "Some records do not add up. Take a look.",
+    "tplCalendarTask": "Reminder: {task}, {when}",
+    "tplCalendarTaskGiven": "A task for you: {task}, {when}"
   },
   "settings": {
     "notSet": "Not set",
@@ -1589,7 +1601,9 @@
     "tabAlerts": "Alerts",
     "tabMenus": "Menus",
     "tabWorkflow": "Workflow",
-    "tabRecords": "Records"
+    "tabRecords": "Records",
+    "dueKm": "Service due soon, by kilometres",
+    "inKm": "In kilometres."
   },
   "apiTokens": {
     "title": "API access",
@@ -2572,7 +2586,8 @@
     "work_request": "Contractor",
     "finance_instalment": "Instalment",
     "contract_notice": "Contract notice",
-    "contract_end": "Contract ends"
+    "contract_end": "Contract ends",
+    "task": "Task"
   },
   "calendar": {
     "title": "Calendar",
@@ -2608,7 +2623,47 @@
     "emptyNext": "Nothing this month. Next: {title} on {date}",
     "carriedOver": "Overdue, carried over",
     "dueByHours": "Due by hours",
-    "dueAtReading": "due at {reading}"
+    "dueAtReading": "due at {reading}",
+    "addTask": "Add a task",
+    "addTaskHint": "A job to do or a reminder, for you or someone on the team.",
+    "addTaskSave": "Add the task",
+    "editTask": "Change the task",
+    "removeTask": "Remove",
+    "removeTaskTitle": "Remove \"{task}\"?",
+    "removeTaskYes": "Remove the task",
+    "taskTitle": "What to do",
+    "taskTitleHint": "Collect the new tyres",
+    "taskDate": "Day",
+    "taskTime": "Time",
+    "taskTimeHint": "Leave empty for any time that day.",
+    "taskFor": "For",
+    "taskForMe": "Me",
+    "taskForName": "for {name}",
+    "someoneElse": "Someone else",
+    "taskRemind": "Remind",
+    "remindNone": "No reminder",
+    "remindAtTime": "At the time",
+    "remindHour": "An hour before",
+    "remindDay": "A day before",
+    "remindWeek": "A week before",
+    "taskRepeat": "Repeats",
+    "repeat": {
+      "none": "Once",
+      "daily": "Every day",
+      "weekly": "Every week",
+      "monthly": "Every month",
+      "yearly": "Every year"
+    },
+    "taskVehicle": "{{Asset}}",
+    "taskNoVehicle": "None",
+    "taskMore": "More details",
+    "taskNotes": "Notes",
+    "taskTick": "Tick off: {task}",
+    "taskUndo": "Not done after all: {task}",
+    "taskDoneBadge": "Done",
+    "savedTask": "Task saved.",
+    "savedTaskDone": "Ticked off.",
+    "savedTaskRemoved": "Task removed."
   },
   "help": {
     "title": "Get help",
@@ -2817,7 +2872,8 @@
     "partners": "Partners",
     "test": "Test notification",
     "conflicts": "Needs a decision",
-    "flags": "Needs a look"
+    "flags": "Needs a look",
+    "calendar": "Calendar"
   },
   "prefs": {
     "title": "Your alert preferences",
@@ -3598,7 +3654,8 @@
     "fixedTitle": "Fixed recently",
     "fixedWhen": "Fixed {when}",
     "tileTrips": "My {{trips}}",
-    "tileTripsHint": "See what is planned and sign off your {{loads}}"
+    "tileTripsHint": "See what is planned and sign off your {{loads}}",
+    "tasksTitle": "Your tasks"
   },
   "pageInfo": {
     "button": "What is this?",
@@ -6141,7 +6198,15 @@
     "partsBulkEmpty": "Paste at least one line with a part number.",
     "tooManyLines": "A new quote or invoice takes at most 50 lines here. Save it, then add the rest on the draft.",
     "linesNotSaved": "The draft was saved but its lines were not. Open the draft and add them there.",
-    "manualScannedOff": "This manual is scanned (pictures of pages), and reading scans is switched off. A PDF saved as text is read without it."
+    "manualScannedOff": "This manual is scanned (pictures of pages), and reading scans is switched off. A PDF saved as text is read without it.",
+    "serviceDoneFuture": "The service date can't be later than today.",
+    "serviceDoneNoTask": "Tick at least one task that was done.",
+    "serviceIntervalPositive": "An interval must be more than 0.",
+    "serviceLastAboveMeter": "The last service reading can't be above what the meter reads now. Log the new reading first.",
+    "taskAssigneeNotMember": "That person is not on this team.",
+    "taskTitleRequired": "Say what the task is.",
+    "taskDateRequired": "Choose the day it is for.",
+    "stockNotKept": "This part number is not kept in your store."
   },
   "billing": {
     "title": "Billing",
@@ -7219,7 +7284,11 @@
       "outside": "Another company",
       "outsideHint": "Keep a record of their work and file the invoice they send.",
       "contractorHint": "The job is for your workshop. You record the work and send the invoice."
-    }
+    },
+    "fromStore": "From the store",
+    "storeLeft": "{n} left",
+    "boughtForJob": "Bought for this job, not from the store",
+    "takeFromStore": "Take it from the store"
   },
   "workview": {
     "progress": "Request progress",
@@ -11116,7 +11185,8 @@
       "purchase_orders": "Purchase order",
       "purchase_order_lines": "Purchase order line",
       "recurring_expenses": "Recurring expense",
-      "other": "Record"
+      "other": "Record",
+      "calendar_tasks": "Task"
     },
     "title": "Changes to review",
     "lead": "When two people change the same thing at the same time, nothing is overwritten: the change that arrived first stays, and an owner or a manager decides which is right.",
@@ -11289,5 +11359,26 @@
     "startDrive": "Start a drive",
     "tripsAppearHere": "No {{trip}} is planned for you right now.",
     "history": "Your drives so far"
+  },
+  "part": {
+    "back": "Parts",
+    "onShelf": "On the shelf",
+    "used90": "Taken out, last 90 days",
+    "perMonth": "About {n} a month",
+    "supplier": "Supplier",
+    "typicalCost": "Usual price",
+    "lastIn": "Last came in",
+    "kits": "In these service kits",
+    "kitForType": "For every one of its kind",
+    "history": "What happened to it",
+    "noHistory": "Nothing has come in or gone out yet.",
+    "historyCapped": "The last {n} moves. The export has them all.",
+    "openJobCard": "Open the job card",
+    "move": {
+      "receipt": "Came in",
+      "issue": "Taken out",
+      "adjustment": "Counted, more than the book",
+      "return": "Brought back"
+    }
   }
 }

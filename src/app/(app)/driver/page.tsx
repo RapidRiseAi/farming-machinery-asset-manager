@@ -1,6 +1,8 @@
 import { usableBy } from "@/lib/checklists";
 import { DriveHub } from "@/components/driving/drive-hub";
 import Link from "next/link";
+import { TASK_COLUMNS, shortTime, type CalendarTask } from "@/lib/calendar-tasks";
+import { toggleTaskDone } from "@/app/(app)/calendar/actions";
 import { Photo } from "@/components/ui/photo";
 import { redirect } from "next/navigation";
 import { requireProfile, currentFarmId, effectiveFarmRole, checkEntitlement, homePathFor } from "@/lib/auth";
@@ -8,7 +10,7 @@ import { moduleOn } from "@/lib/modules";
 import { mapsAvailable } from "@/lib/features";
 import { createClient } from "@/lib/supabase/server";
 import { t } from "@/lib/i18n";
-import { meterReading, relativeDate } from "@/lib/format";
+import { meterReading, relativeDate, shortDate, todayLocal } from "@/lib/format";
 import { signOut } from "../actions";
 import { AssistantSafeSignOutForm } from "@/components/assistant/sign-out-form";
 import { AllClear } from "@/components/ui/empty-state";
@@ -18,9 +20,9 @@ import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { DateText } from "@/components/ui/date-text";
 import { FaultStatus } from "@/components/ui/status";
 import { ReportFaultDialog } from "@/components/report-fault-dialog";
-import { mustAll, soft } from "@/lib/supabase/must";
+import { must, mustAll, soft } from "@/lib/supabase/must";
 import {
-  MachinesIcon, FaultsIcon, FuelIcon, JobCardsIcon, SignOutIcon, ChevronRightIcon, CheckIcon, WorkIcon, ChecklistIcon, HistoryIcon, PinIcon } from "@/components/ui/icons";
+  MachinesIcon, FaultsIcon, FuelIcon, JobCardsIcon, SignOutIcon, ChevronRightIcon, CheckIcon, WorkIcon, ChecklistIcon, HistoryIcon, PinIcon, SquareIcon } from "@/components/ui/icons";
 
 type MachineRow = {
   id: string;
@@ -118,6 +120,18 @@ export default async function DriverHomePage({
   // A failed read told an operator "no machines" and "nothing reported". Fail honestly instead.
   mustAll(results, "driver:home");
   const [{ data: mData }, { data: openData }, { data: fixedData }, { count: everCount }] = results;
+
+  // The tasks that are theirs (open request 47): given to them, or their own with nobody else on
+  // it, not done, due within the week or already late. Ticked off from here.
+  const today = todayLocal();
+  const weekOn = new Date(Date.parse(`${today}T00:00:00Z`) + 7 * 86_400_000).toISOString().slice(0, 10);
+  const myTasks = (must(
+    await supabase.from("calendar_tasks").select(TASK_COLUMNS)
+      .or(`assigned_to.eq.${profile.id},and(created_by.eq.${profile.id},assigned_to.is.null)`)
+      .is("done_at", null).lte("due_date", weekOn)
+      .order("due_date").order("due_time", { nullsFirst: false }).limit(6),
+    "driver:tasks",
+  ) as CalendarTask[] | null) ?? [];
 
   const machines = (mData as MachineRow[] | null) ?? [];
   const openMine = (openData as MyFault[] | null) ?? [];
@@ -349,6 +363,44 @@ export default async function DriverHomePage({
                 </Link>
               </li>
             ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {myTasks.length > 0 ? (
+        <section aria-labelledby="driver-tasks" className="rounded-2xl border border-sand-200 bg-surface p-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 id="driver-tasks" className="font-semibold text-sand-900">{t("driver.tasksTitle", locale)}</h2>
+            <Link href="/calendar" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+              {t("nav.calendar", locale)}
+              <ChevronRightIcon />
+            </Link>
+          </div>
+          <ul className="mt-2 flex flex-col divide-y divide-sand-100">
+            {myTasks.map((task) => {
+              const late = task.due_date < today;
+              return (
+                <li key={task.id} className="flex min-h-[56px] items-center gap-2 py-1.5">
+                  <form action={toggleTaskDone}>
+                    <input type="hidden" name="id" value={task.id} />
+                    <input type="hidden" name="done" value="1" />
+                    <input type="hidden" name="return_to" value="/driver" />
+                    <SubmitButton look="plain" aria-label={t("calendar.taskTick", locale).replace("{task}", task.title)}
+                      className="focus-ring grid size-11 shrink-0 place-items-center rounded-full hover:bg-sand-100">
+                      <SquareIcon className="text-2xl text-sand-400" />
+                    </SubmitButton>
+                  </form>
+                  <Link href={`/calendar?m=${task.due_date.slice(0, 7)}#task-${task.id}`} className="focus-ring min-w-0 flex-1 rounded py-1">
+                    <span className="block truncate font-medium text-sand-900">{task.title}</span>
+                    <span className={late ? "block text-sm font-medium text-status-overdue" : "block text-sm text-sand-500"}>
+                      {task.due_date === today ? t("calendar.today", locale) : shortDate(task.due_date, locale)}
+                      {task.due_time ? ` · ${shortTime(task.due_time)}` : ""}
+                      {late ? ` · ${t("calendar.stateOverdue", locale)}` : ""}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         </section>
       ) : null}

@@ -46,13 +46,15 @@ const ENUM_GROUPS: Record<string, string> = {
   "job_card_lines.kind": "lineKind",
   "recurring_invoices.cadence": "cadence",
   "recurring_expenses.cadence": "cadence",
+  "calendar_tasks.repeat": "calendar.repeat",
 };
 
-const PEOPLE = new Set(["assigned_operator_id", "driver_user_id"]);
+const PEOPLE = new Set(["assigned_operator_id", "driver_user_id", "assigned_to"]);
 const BOOLS = new Set(["auto_send", "auto_paid", "vat_claimable"]);
 const NUMBERS = new Set([
   "year", "qty", "hours", "interval_hours", "interval_months", "reminder_lead_days", "payment_terms_days",
   "warranty_expiry_hours", "fuel_tank_litres", "meter_reading", "last_done_reading", "reorder_point", "qty_ordered",
+  "remind_minutes",
 ]);
 
 export function valueKind(entity: string, column: string): ValueKind {

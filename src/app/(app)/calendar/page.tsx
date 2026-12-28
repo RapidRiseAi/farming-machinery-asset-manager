@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { currentFarmId, requireProfile } from "@/lib/auth";
+import { currentFarmId, effectiveFarmRole, requireProfile } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { readAll } from "@/lib/supabase/read-all";
 import { must, mustAll } from "@/lib/supabase/must";
@@ -9,6 +9,7 @@ import { enumLabel, meterReading, shortDate, todayLocal } from "@/lib/format";
 import { longMonthYear } from "@/lib/month-names";
 import {
   byDay,
+  calendarItemTitle,
   firstUpcoming,
   isMonth,
   itemHref,
@@ -31,7 +32,18 @@ import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { GetStarted } from "@/components/ui/empty-state";
 import { buttonVariants } from "@/components/ui/button";
 import { withTab } from "@/components/ui/tabs-url";
-import { ChevronLeftIcon, ChevronRightIcon } from "@/components/ui/icons";
+import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon, SquareIcon, TrashIcon } from "@/components/ui/icons";
+import { DialogActions, DialogForm } from "@/components/ui/dialog-form";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { RequestIdInput } from "@/components/ui/request-id-input";
+import { ActionMenu } from "@/components/ui/action-menu";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Flash } from "@/components/ui/flash";
+import { cn } from "@/components/ui/cn";
+import { errorMessage } from "@/lib/errors";
+import { canChangeTask, shortTime, TASK_COLUMNS, type CalendarTask } from "@/lib/calendar-tasks";
+import { TaskFields, type TaskPerson } from "@/components/calendar/task-fields";
+import { createTask, deleteTask, toggleTaskDone, updateTask } from "./actions";
 
 export const dynamic = "force-dynamic";
 
@@ -91,7 +103,7 @@ type HoursLine = {
 export default async function CalendarPage({
   searchParams,
 }: {
-  searchParams: Promise<{ m?: string }>;
+  searchParams: Promise<{ m?: string; error?: string; saved?: string }>;
 }) {
   const profile = await requireProfile();
   const locale = profile.lang;
@@ -125,11 +137,27 @@ export default async function CalendarPage({
           .is("next_due_date", null)
           .in("status", ["overdue", "due_soon"]))
       : Promise.resolve({ data: [], error: null }),
-    isCurrent && farmId
-      ? supabase.from("machines").select("id, name, meter_type, status").eq("farm_id", farmId).is("deleted_at", null)
+    farmId
+      ? supabase.from("machines").select("id, name, meter_type, status").eq("farm_id", farmId).is("deleted_at", null).order("name")
       : Promise.resolve({ data: [], error: null }),
   ]);
   mustAll([hoursRes, machinesRes], "calendar:by-meter");
+
+  // Tasks and reminders (open request 47): who may give one to someone else, and to whom.
+  const role = farmId ? await effectiveFarmRole(farmId, profile) : null;
+  const manager = role === "owner" || role === "manager" || role === "rr_admin";
+  const [peopleRes, memberRes] = farmId
+    ? await Promise.all([
+        supabase.from("users").select("id, name, email, role, farm_id").eq("active", true).is("deleted_at", null).order("name"),
+        supabase.from("user_farm_memberships").select("user_id, role").eq("farm_id", farmId).eq("active", true).is("deleted_at", null),
+      ])
+    : [{ data: [], error: null }, { data: [], error: null }];
+  mustAll([peopleRes, memberRes], "calendar:people");
+  const memberRole = new Map(((memberRes.data as { user_id: string; role: string }[] | null) ?? []).map((m) => [m.user_id, m.role]));
+  const people: TaskPerson[] = ((peopleRes.data as { id: string; name: string | null; email: string | null; role: string; farm_id: string | null }[] | null) ?? [])
+    .filter((p) => ["owner", "manager", "mechanic", "operator"].includes(memberRole.get(p.id) ?? (p.farm_id === farmId ? p.role : "")))
+    .map((p) => ({ id: p.id, name: p.name || p.email || t("calendar.someoneElse", locale) }));
+  const nameOf = (id: string | null) => (id ? people.find((p) => p.id === id)?.name ?? t("calendar.someoneElse", locale) : null);
 
   const carried = lookback
     .filter((i) => i.state === "overdue")
@@ -147,6 +175,19 @@ export default async function CalendarPage({
   const next = items.length === 0 && carried.length === 0 && byHours.length === 0
     ? firstUpcoming(await calendar(lookaheadRange(month)))
     : null;
+
+  const taskIds = [...new Set([...items, ...carried].filter((i) => i.kind === "task").map((i) => i.item_id))];
+  const taskRes = taskIds.length > 0
+    ? await supabase.from("calendar_tasks").select(TASK_COLUMNS).in("id", taskIds)
+    : { data: [], error: null };
+  mustAll([taskRes], "calendar:tasks");
+  const taskById = new Map(((taskRes.data as CalendarTask[] | null) ?? []).map((tk) => [tk.id, tk]));
+  const vehicles = machineRows.filter((m) => m.status !== "retired" && m.status !== "sold").map((m) => ({ id: m.id, name: m.name }));
+  const closeLabel = t("ui.close", locale);
+  const cancelLabel = t("common.cancel", locale);
+  const remindText = (minutes: number | null) =>
+    minutes == null ? null : t(minutes === 0 ? "calendar.remindAtTime" : minutes === 60 ? "calendar.remindHour"
+      : minutes === 10080 ? "calendar.remindWeek" : "calendar.remindDay", locale);
 
   const grouped = byDay(items);
   const totals = monthTotals(items);
@@ -170,7 +211,81 @@ export default async function CalendarPage({
     </Link>
   );
 
+  const taskRow = (i: CalendarItem, task: CalendarTask, showDate: boolean) => {
+    const done = !!task.done_at;
+    const mine = canChangeTask(task, profile.id, manager);
+    const look = stateLook(i.state);
+    const who = task.assigned_to && task.assigned_to !== profile.id ? nameOf(task.assigned_to) : null;
+    const facts = [
+      showDate ? shortDate(i.on_date, locale) : null,
+      task.due_time ? shortTime(task.due_time) : null,
+      i.machine_name,
+      who ? t("calendar.taskForName", locale).replace("{name}", who) : null,
+      task.repeat !== "none" ? t(`calendar.repeat.${task.repeat}`, locale) : null,
+      !done ? remindText(task.remind_minutes) : null,
+    ].filter(Boolean).join(" · ");
+    return (
+      <li key={`task-${task.id}`} id={`task-${task.id}`} className="scroll-mt-24">
+        <div className={cn("flex min-h-[56px] items-start gap-2 rounded-lg border px-2 py-2", done ? "border-sand-200 bg-sand-50" : "border-sand-200")}>
+          {mine ? (
+            <form action={toggleTaskDone}>
+              <input type="hidden" name="id" value={task.id} />
+              <input type="hidden" name="done" value={done ? "0" : "1"} />
+              <input type="hidden" name="month" value={month} />
+              <SubmitButton look="plain" aria-pressed={done} aria-label={t(done ? "calendar.taskUndo" : "calendar.taskTick", locale).replace("{task}", task.title)}
+                className="focus-ring grid size-11 shrink-0 place-items-center rounded-full hover:bg-sand-100">
+                {done ? <CheckIcon className="text-2xl text-status-ok" /> : <SquareIcon className="text-2xl text-sand-400" />}
+              </SubmitButton>
+            </form>
+          ) : (
+            <span aria-hidden className="grid size-11 shrink-0 place-items-center">
+              {done ? <CheckIcon className="text-2xl text-status-ok" /> : <SquareIcon className="text-2xl text-sand-400" />}
+            </span>
+          )}
+          <div className="min-w-0 flex-1 py-1">
+            <p className={cn("text-sm font-medium", done ? "text-sand-500 line-through" : "text-ink")}>{task.title}</p>
+            {facts ? <p className="mt-0.5 text-xs text-sand-600">{facts}</p> : null}
+            {task.notes ? <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-xs text-sand-600">{task.notes}</p> : null}
+          </div>
+          <div className="flex shrink-0 items-center gap-1 py-1">
+            <Badge tone={done ? "ok" : look.tone}>{done ? t("calendar.taskDoneBadge", locale) : t(look.labelKey, locale)}</Badge>
+            {mine ? (
+              <ActionMenu title={task.title} label={`${t("common.actions", locale)}: ${task.title}`} closeLabel={closeLabel}>
+                <DialogForm triggerLook="menuItem" trigger={t("common.edit", locale)} title={t("calendar.editTask", locale)} description={task.title} closeLabel={closeLabel} size="md">
+                  <form action={updateTask}>
+                    <input type="hidden" name="id" value={task.id} />
+                    <input type="hidden" name="month" value={month} />
+                    <TaskFields locale={locale} idPrefix={`tk-${task.id}`} task={task} defaultDate={task.due_date} me={profile.id}
+                      people={people} vehicles={vehicles} canAssign={manager} />
+                    <DialogActions cancelLabel={cancelLabel}>
+                      <SubmitButton variant="primary">{t("common.save", locale)}</SubmitButton>
+                    </DialogActions>
+                  </form>
+                </DialogForm>
+                <ConfirmDialog
+                  action={deleteTask}
+                  triggerLook="menuItem"
+                  triggerIcon={<TrashIcon />}
+                  triggerLabel={t("calendar.removeTask", locale)}
+                  title={t("calendar.removeTaskTitle", locale).replace("{task}", task.title)}
+                  confirmLabel={t("calendar.removeTaskYes", locale)}
+                  cancelLabel={t("confirm.keepIt", locale)}
+                  closeLabel={closeLabel}
+                >
+                  <input type="hidden" name="id" value={task.id} />
+                  <input type="hidden" name="month" value={month} />
+                </ConfirmDialog>
+              </ActionMenu>
+            ) : null}
+          </div>
+        </div>
+      </li>
+    );
+  };
+
   const itemRow = (i: CalendarItem, showDate = false) => {
+    const task = i.kind === "task" ? taskById.get(i.item_id) : undefined;
+    if (task) return taskRow(i, task, showDate);
     const look = stateLook(i.state);
     return (
       <li key={`${i.kind}-${i.item_id}`}>
@@ -180,7 +295,7 @@ export default async function CalendarPage({
         >
           <span className="min-w-0">
             <span className="block text-sm font-medium text-ink">
-              {i.title ?? enumLabel("calendarKind", i.kind, locale)}
+              {calendarItemTitle(i, locale)}
             </span>
             <span className="mt-0.5 block text-xs text-sand-600">
               {showDate ? `${shortDate(i.on_date, locale)} · ` : ""}
@@ -237,7 +352,25 @@ export default async function CalendarPage({
         lead={t("calendar.lead", locale)}
         infoKey="calendar"
         locale={locale}
+        actions={farmId && role ? (
+          <DialogForm trigger={t("calendar.addTask", locale)} triggerIcon={<PlusIcon />} triggerVariant="primary"
+            title={t("calendar.addTask", locale)} description={t("calendar.addTaskHint", locale)} closeLabel={closeLabel} size="md">
+            <form action={createTask}>
+              <RequestIdInput action="calendar:task" />
+              <input type="hidden" name="month" value={month} />
+              <TaskFields locale={locale} idPrefix="tk-new" defaultDate={isCurrent ? today : `${month}-01`} me={profile.id}
+                people={people} vehicles={vehicles} canAssign={manager} />
+              <DialogActions cancelLabel={cancelLabel}>
+                <SubmitButton variant="primary">{t("calendar.addTaskSave", locale)}</SubmitButton>
+              </DialogActions>
+            </form>
+          </DialogForm>
+        ) : undefined}
       />
+      <Flash tone="error" message={errorMessage(sp.error, locale)} />
+      <Flash tone="success" message={sp.saved
+        ? t(sp.saved === "task-done" ? "calendar.savedTaskDone" : sp.saved === "task-removed" ? "calendar.savedTaskRemoved" : "calendar.savedTask", locale)
+        : undefined} />
 
       {/* The month, and the way through it. The label is the month itself rather than a
           heading above it, so the control and the thing it controls are one row. */}
@@ -300,7 +433,7 @@ export default async function CalendarPage({
           title={
             next
               ? t("calendar.emptyNext", locale)
-                  .replace("{title}", next.title ?? enumLabel("calendarKind", next.kind, locale))
+                  .replace("{title}", calendarItemTitle(next, locale))
                   .replace("{date}", shortDate(next.on_date, locale))
               : t("calendar.emptyTitle", locale)
           }

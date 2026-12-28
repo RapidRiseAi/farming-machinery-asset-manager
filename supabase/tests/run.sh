@@ -406,6 +406,8 @@ echo "==> running record flag tests (three phones empty the bowser offline: ever
 pg "$DB" < "$ROOT/supabase/tests/record_flags.sql"
 echo "==> running records made offline tests (a job card or work request keeps the id the phone gave it)"
 pg "$DB" < "$ROOT/supabase/tests/records_made_offline.sql"
+echo "==> running service, parts and task tests (a km window, Mark done on record, a part fitted off the shelf, tasks and reminders on the calendar)"
+pg "$DB" < "$ROOT/supabase/tests/service_parts_tasks.sql"
 echo "==> running app version tests (the service key only, Rapid Rise sets it, versions and link checked)"
 pg "$DB" < "$ROOT/supabase/tests/native_app_releases.sql"
 echo "==> running definer guard sweep (every callable SECURITY DEFINER function checks its caller)"

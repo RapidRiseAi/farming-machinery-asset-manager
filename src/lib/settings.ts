@@ -32,6 +32,8 @@ export type { FormLike };
 
 export const SETTING_NUMBERS = {
   due_soon_hours: 25,
+  // How far before a km service it reads "due soon" (20261228100000).
+  due_soon_km: 1000,
   due_soon_days: 14,
   stale_reading_days: 30,
   vat_rate_bps: 1500,
