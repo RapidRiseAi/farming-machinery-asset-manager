@@ -13,6 +13,7 @@ import { CalendarIcon, CashIcon, ChevronRightIcon, FaultsIcon, FuelIcon, Trendin
 import { MachineTimeline } from "@/components/machine-timeline";
 import { CostBreakdown, type CostPeriod } from "./cost-breakdown";
 import { buttonVariants } from "@/components/ui/button";
+import { PageHeader, type BackTarget } from "@/components/ui/page-header";
 
 /**
  * The top of a machine's page, after the AutoVault vehicle page the founder pointed to: a
@@ -22,35 +23,46 @@ import { buttonVariants } from "@/components/ui/button";
  * one the tabs below explain in full, and each tile links to where.
  */
 export function MachineHero({
-  title, subtitle, photo, status, chips, note, actions,
-}: { title: string; subtitle: string; photo: ReactNode; status: ReactNode; chips: (string | null)[]; note?: string | null; actions: ReactNode }) {
-  // A white card since 5 Dec 2026 (premium overhaul): the photo and name lead, the state
-  // follows as quiet chips, the actions sit under a hairline. It was a dark green gradient
-  // with a gold button, the loudest block in the product.
+  title, back, lines, photo, status, chips, note, actions,
+}: {
+  title: string; back: BackTarget;
+  /** What it is, a short line each: kind and make, number plate and place, serial number. */
+  lines: (string | null)[];
+  photo: ReactNode; status: ReactNode; chips: (string | null)[]; note?: string | null; actions: ReactNode;
+}) {
+  // The name is the page's title with the round Back beside it, as on every other screen (28 Dec 2026, open request 48):
+  // inside the card, beside the photo, a long name broke into three lines and Back needed a pill of its own above.
+  // The card under it is white since 5 Dec 2026: photo and what it is, its state as quiet chips, what to do under a hairline.
+  const state = (
+    <>
+      {status}
+      {chips.filter(Boolean).map((c) => (
+        <span key={c} className="rounded-full bg-sand-100 px-2.5 py-1 text-xs font-medium text-ink-muted">{c}</span>
+      ))}
+    </>
+  );
   return (
-    <section className="rounded-3xl border border-sand-200 bg-surface p-4 shadow-card sm:p-6">
-      <div className="flex min-w-0 items-start gap-4 sm:gap-6">
-        <div className="shrink-0 overflow-hidden rounded-2xl bg-brand-tint text-brand-ink ring-1 ring-brand-ink/15">{photo}</div>
-        <div className="min-w-0 flex-1">
-          {/* The page title, as on every screen (7 Dec 2026): FleetWise Green, bold, the gold bar. */}
-          <h1 className="break-words text-2xl font-bold tracking-tight text-heading sm:text-3xl">{title}</h1>
-          <span aria-hidden className="mt-2 block h-1 w-10 rounded-full bg-gold-500" />
-          {subtitle ? <p className="mt-1 text-sm text-ink-muted sm:text-base">{subtitle}</p> : null}
+    <>
+      <PageHeader title={title} back={back} />
+      <section className="rounded-2xl border border-sand-200 bg-surface p-4 shadow-card sm:p-5">
+        <div className="flex min-w-0 items-start gap-4 sm:gap-5">
+          <div className="shrink-0 overflow-hidden rounded-2xl bg-brand-tint text-brand-ink ring-1 ring-brand-ink/15">{photo}</div>
+          <div className="min-w-0 flex-1">
+            {lines.filter(Boolean).map((line, i) => (
+              <p key={line} className={cn("break-words text-sm", i === 0 ? "font-semibold text-ink sm:text-base" : "mt-0.5 text-ink-muted")}>{line}</p>
+            ))}
+            <div className="mt-3 flex flex-wrap items-center gap-2 max-sm:hidden">{state}</div>
+          </div>
         </div>
-      </div>
-      {/* The state across the card's full width on a phone, lined up under the name from `sm`
-          (7 Dec 2026): beside the photo, three chips stacked one per line in a narrow column. */}
-      <div className="mt-3 flex flex-wrap items-center gap-2 sm:ml-[7.5rem]">
-        {status}
-        {chips.filter(Boolean).map((c) => (
-          <span key={c} className="rounded-full bg-sand-100 px-2.5 py-1 text-xs font-medium text-ink-muted">{c}</span>
-        ))}
-      </div>
-      {note ? <p className="mt-3 max-w-prose text-sm text-ink-muted">{note}</p> : null}
-      {/* On a phone the primary action takes its own row, so the others share the next one
-          instead of "More" wrapping onto a line of its own. */}
-      <div className="mt-4 flex flex-wrap gap-2 border-t border-sand-200 pt-4 max-sm:[&>button:first-child]:w-full">{actions}</div>
-    </section>
+        {/* The state across the card's full width on a phone (7 Dec 2026): beside the photo, three
+            chips stacked one per line in a narrow column. */}
+        <div className="mt-3 flex flex-wrap items-center gap-2 sm:hidden">{state}</div>
+        {note ? <p className="mt-3 max-w-prose text-sm text-ink-muted">{note}</p> : null}
+        {/* On a phone the primary action takes its own row, so the others share the next one
+            instead of "More" wrapping onto a line of its own. */}
+        <div className="mt-4 flex flex-wrap gap-2 border-t border-edge-soft pt-4 max-sm:[&>*]:grow max-sm:[&>button:first-child]:w-full">{actions}</div>
+      </section>
+    </>
   );
 }
 

@@ -175,20 +175,20 @@ export default async function SupportSettingsPage({
         {coming.length === 0 ? (
           <p className="px-4 pb-4 text-sm text-sand-600">{t("support.holidaysEmpty", locale)}</p>
         ) : (
-          <Table>
+          <Table stacked>
             <Thead>
               <Tr>
                 <Th>{t("support.holidayDay", locale)}</Th>
                 <Th>{t("support.holidayName", locale)}</Th>
-                <Th />
+                <Th><span className="sr-only">{t("common.actions", locale)}</span></Th>
               </Tr>
             </Thead>
             <Tbody>
               {coming.map((h) => (
                 <Tr key={h.day}>
-                  <Td className="tnum">{shortDate(h.day, locale)}</Td>
-                  <Td>{h.name}</Td>
-                  <Td className="text-right">
+                  <Td label={t("support.holidayDay", locale)} className="tnum">{shortDate(h.day, locale)}</Td>
+                  <Td label={t("support.holidayName", locale)}>{h.name}</Td>
+                  <Td corner className="text-right">
                     <ConfirmDialog
                       action={removeSupportHoliday}
                       triggerLabel={t("common.remove", locale)}

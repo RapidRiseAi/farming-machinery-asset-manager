@@ -21,7 +21,8 @@ export function Input({ className, invalid, ...props }: InputProps) {
   return (
     <input
       aria-invalid={invalid || undefined}
-      className={cn(controlBase, className)}
+      // A file box shows the browser's own button; `fw-file` (globals.css) dresses it as one of ours.
+      className={cn(controlBase, props.type === "file" && "fw-file", className)}
       {...props}
     />
   );

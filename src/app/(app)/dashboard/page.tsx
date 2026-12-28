@@ -202,7 +202,7 @@ export default async function DashboardPage({
 
   const savedKey = sp.saved ? (SAVED_KEYS[sp.saved] ?? "ui.saved") : null;
   const headerActions = (
-    <div className="flex flex-wrap gap-2">
+    <>
       {metered.length > 0 ? (
         <DialogForm
           trigger={t("dashboard.quickCaptureHours", locale)}
@@ -249,7 +249,7 @@ export default async function DashboardPage({
       ) : null}
       {/* Customising is rare, so on a phone it waits at the foot of the board (5 Dec 2026). */}
       {farmId && active.length > 0 ? <div className="hidden lg:block"><CustomiseButton locale={locale} /></div> : null}
-    </div>
+    </>
   );
 
   return (

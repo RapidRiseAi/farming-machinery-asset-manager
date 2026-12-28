@@ -56,40 +56,38 @@ export default async function AdminSecurityPage() {
           <CardTitle>{t("adminSecurity.accountsTitle", locale)}</CardTitle>
           <p className="mt-1 text-sm text-sand-600">{t("adminSecurity.accountsNote", locale)}</p>
         </div>
-        <div className="overflow-x-auto p-4 sm:p-5">
-          <Table>
-            <Thead>
-              <Tr>
-                <Th>{t("adminSecurity.name", locale)}</Th>
-                <Th>{t("adminSecurity.email", locale)}</Th>
-                <Th>{t("adminSecurity.twoStep", locale)}</Th>
-                <Th className="text-right">{t("adminSecurity.lastSignIn", locale)}</Th>
+        <Table stacked>
+          <Thead>
+            <Tr>
+              <Th>{t("adminSecurity.name", locale)}</Th>
+              <Th>{t("adminSecurity.email", locale)}</Th>
+              <Th>{t("adminSecurity.twoStep", locale)}</Th>
+              <Th className="text-right">{t("adminSecurity.lastSignIn", locale)}</Th>
+            </Tr>
+          </Thead>
+          <Tbody>
+            {accounts.map((a) => (
+              <Tr key={a.user_id}>
+                <Td label={t("adminSecurity.name", locale)} className="font-medium">
+                  {a.name}
+                  {a.is_test ? <Badge className="ml-2">Test</Badge> : null}
+                  {!a.active ? <Badge className="ml-2" tone="warning">Off</Badge> : null}
+                </Td>
+                <Td label={t("adminSecurity.email", locale)} className="text-sand-600">{a.email ?? "-"}</Td>
+                <Td label={t("adminSecurity.twoStep", locale)}>
+                  {a.two_step === null ? (
+                    <Badge tone="neutral">{t("adminSecurity.unknown", locale)}</Badge>
+                  ) : a.two_step ? (
+                    <Badge tone="ok">{t("adminSecurity.yes", locale)}</Badge>
+                  ) : (
+                    <Badge tone="danger">{t("adminSecurity.no", locale)}</Badge>
+                  )}
+                </Td>
+                <Td label={t("adminSecurity.lastSignIn", locale)} className="text-right text-sand-600">{a.last_sign_in ? dateTime(a.last_sign_in, locale) : t("adminSecurity.never", locale)}</Td>
               </Tr>
-            </Thead>
-            <Tbody>
-              {accounts.map((a) => (
-                <Tr key={a.user_id}>
-                  <Td className="font-medium">
-                    {a.name}
-                    {a.is_test ? <Badge className="ml-2">Test</Badge> : null}
-                    {!a.active ? <Badge className="ml-2" tone="warning">Off</Badge> : null}
-                  </Td>
-                  <Td className="text-sand-600">{a.email ?? "-"}</Td>
-                  <Td>
-                    {a.two_step === null ? (
-                      <Badge tone="neutral">{t("adminSecurity.unknown", locale)}</Badge>
-                    ) : a.two_step ? (
-                      <Badge tone="ok">{t("adminSecurity.yes", locale)}</Badge>
-                    ) : (
-                      <Badge tone="danger">{t("adminSecurity.no", locale)}</Badge>
-                    )}
-                  </Td>
-                  <Td className="text-right text-sand-600">{a.last_sign_in ? dateTime(a.last_sign_in, locale) : t("adminSecurity.never", locale)}</Td>
-                </Tr>
-              ))}
-            </Tbody>
-          </Table>
-        </div>
+            ))}
+          </Tbody>
+        </Table>
       </Card>
 
       <Card>

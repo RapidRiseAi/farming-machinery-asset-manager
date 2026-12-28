@@ -321,7 +321,7 @@ export default async function SupplierAccountPage({
                   {lines.map((l, i) => (
                     <Tr key={`${l.kind}-${l.expense_id ?? "opening"}-${i}`}>
                       <Td label={t("supplierStatement.date", locale)} className="whitespace-nowrap text-sand-600">{shortDate(l.entry_date, locale)}</Td>
-                      <Td label={t("supplierStatement.what", locale)}>
+                      <Td lead label={t("supplierStatement.what", locale)}>
                         <span className="text-sand-900">{supplierStatementLabel(l, locale)}</span>
                         {l.reference ? <span className="ml-2 font-mono text-xs text-sand-500">{l.reference}</span> : null}
                         {l.category ? (
@@ -420,39 +420,37 @@ export default async function SupplierAccountPage({
             <p className="mt-3 text-sm text-sand-500">{t("supplierStatement.remitEmpty", locale)}</p>
           ) : (
             <>
-              <div className="-mx-4 mt-3 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-                <Table stacked className="lg:min-w-[34rem]">
-                  <Thead>
-                    <Tr className="text-left text-sand-500">
-                      <Th className="font-medium">{t("supplierStatement.theirInvoice", locale)}</Th>
-                      <Th className="font-medium">{t("supplierStatement.dated", locale)}</Th>
-                      <Th className="text-right font-medium">{t("supplierStatement.exVat", locale)}</Th>
-                      <Th className="text-right font-medium">{t("supplierStatement.vat", locale)}</Th>
-                      <Th className="text-right font-medium">{t("supplierStatement.total", locale)}</Th>
+              <Table stacked className="lg:min-w-[34rem]">
+                <Thead>
+                  <Tr className="text-left text-sand-500">
+                    <Th className="font-medium">{t("supplierStatement.theirInvoice", locale)}</Th>
+                    <Th className="font-medium">{t("supplierStatement.dated", locale)}</Th>
+                    <Th className="text-right font-medium">{t("supplierStatement.exVat", locale)}</Th>
+                    <Th className="text-right font-medium">{t("supplierStatement.vat", locale)}</Th>
+                    <Th className="text-right font-medium">{t("supplierStatement.total", locale)}</Th>
+                  </Tr>
+                </Thead>
+                <Tbody>
+                  {remittance.map((r) => (
+                    <Tr key={r.expense_id}>
+                      <Td label={t("supplierStatement.theirInvoice", locale)}>
+                        <span className="font-mono text-sand-900">{r.reference ?? "-"}</span>
+                        {r.description ? (
+                          <span className="block text-xs text-sand-500">{r.description}</span>
+                        ) : null}
+                      </Td>
+                      <Td label={t("supplierStatement.dated", locale)} className="whitespace-nowrap text-sand-600">
+                        {shortDate(r.expense_date, locale)}
+                      </Td>
+                      <Td label={t("supplierStatement.exVat", locale)} className="text-right tabular-nums text-sand-800">{rands(r.amount_cents)}</Td>
+                      <Td label={t("supplierStatement.vat", locale)} className="text-right tabular-nums text-sand-800">{rands(r.vat_cents)}</Td>
+                      <Td label={t("supplierStatement.total", locale)} className="text-right font-medium tabular-nums text-sand-900">
+                        {rands(r.total_cents)}
+                      </Td>
                     </Tr>
-                  </Thead>
-                  <Tbody>
-                    {remittance.map((r) => (
-                      <Tr key={r.expense_id}>
-                        <Td label={t("supplierStatement.theirInvoice", locale)}>
-                          <span className="font-mono text-sand-900">{r.reference ?? "-"}</span>
-                          {r.description ? (
-                            <span className="block text-xs text-sand-500">{r.description}</span>
-                          ) : null}
-                        </Td>
-                        <Td label={t("supplierStatement.dated", locale)} className="whitespace-nowrap text-sand-600">
-                          {shortDate(r.expense_date, locale)}
-                        </Td>
-                        <Td label={t("supplierStatement.exVat", locale)} className="text-right tabular-nums text-sand-800">{rands(r.amount_cents)}</Td>
-                        <Td label={t("supplierStatement.vat", locale)} className="text-right tabular-nums text-sand-800">{rands(r.vat_cents)}</Td>
-                        <Td label={t("supplierStatement.total", locale)} className="text-right font-medium tabular-nums text-sand-900">
-                          {rands(r.total_cents)}
-                        </Td>
-                      </Tr>
-                    ))}
-                  </Tbody>
-                </Table>
-              </div>
+                  ))}
+                </Tbody>
+              </Table>
 
               <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-sand-200 pt-3">
                 <p className="text-sm text-sand-700">

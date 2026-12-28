@@ -284,7 +284,7 @@ export default async function ExpensesPage({
                     <Th className="text-right font-medium">{t("expenses.colTotal", locale)}</Th>
                     <Th className="font-medium">{t("expenses.colPaid", locale)}</Th>
                     <Th className="font-medium">{t("expenses.colProof", locale)}</Th>
-                    <Th />
+                    <Th><span className="sr-only">{t("common.actions", locale)}</span></Th>
                   </Tr>
                 </Thead>
                 <Tbody>
@@ -293,7 +293,7 @@ export default async function ExpensesPage({
                     return (
                       <Tr key={e.id}>
                         <Td label={t("expenses.colDate", locale)} className="whitespace-nowrap text-sand-600">{shortDate(e.expense_date, locale)}</Td>
-                        <Td label={t("expenses.colSupplier", locale)}>
+                        <Td lead label={t("expenses.colSupplier", locale)}>
                           <span className="text-sand-900">{e.supplier_name}</span>
                           {e.reference ? <span className="block break-all font-mono text-xs text-sand-500">{e.reference}</span> : null}
                           {e.description ? <span className="block text-xs text-sand-500">{e.description}</span> : null}
@@ -352,7 +352,7 @@ export default async function ExpensesPage({
                             <span className="text-sand-400">-</span>
                           )}
                         </Td>
-                        <Td className="text-right">
+                        <Td corner className="text-right">
                           <ActionMenu
                             title={`${e.supplier_name} · ${total}`}
                             label={t("common.actions", locale)}

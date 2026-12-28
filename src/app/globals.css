@@ -210,7 +210,7 @@
     --ink-subtle: 150 147 136; /*              ,  5.30:1 */
 
     --edge: 143 139 127; /*              ,  4.79:1 */
-    --edge-soft: 83 82 74;
+    --edge-soft: 58 63 57;
     --row-hover: 45 51 45; /* lifts off --surface (29 33 29) rather than sinking */
 
     --accent: 234 165 12;
@@ -289,7 +289,7 @@
   --ink-subtle: 150 147 136;
 
   --edge: 143 139 127;
-  --edge-soft: 83 82 74;
+  --edge-soft: 58 63 57;
   --row-hover: 45 51 45; /* lifts off --surface (29 33 29) rather than sinking */
 
   --accent: 234 165 12;
@@ -791,23 +791,49 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
     border-radius: 0.5rem;
   }
 
+  /* A file box: the browser's grey "Choose file" as one of our quiet buttons (28 Dec 2026, open request 48). */
+  .fw-file {
+    cursor: pointer;
+    padding: 0.3125rem 0.75rem 0.3125rem 0.3125rem;
+    font-size: 0.875rem;
+    color: rgb(var(--ink-muted));
+  }
+  .fw-file::file-selector-button {
+    min-height: 2.25rem;
+    margin-inline-end: 0.75rem;
+    padding: 0 0.875rem;
+    border: 0;
+    border-radius: 0.625rem;
+    background: rgb(var(--surface-sunken));
+    color: rgb(var(--ink));
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
   /* Digits that line up in a column, money, meters, quantities. */
   .tnum {
     font-variant-numeric: tabular-nums;
   }
 
   /*
-   * A wide table, restacked as one card per row on a phone.
+   * A wide table on a phone: a list of entries, not a grid of columns.
    *
    * Opt in with `<Table stacked>`, which sets `data-stacked` on the <table> and needs a
-   * `label` on every <Td>. Below 1024px each row becomes a bordered card and each cell
-   * becomes a "Column name ....... value" line; from `lg` up nothing here applies and it
-   * is an ordinary table again.
+   * `label` on every <Td>. Below 1024px each row reads as an entry: its headline, then its
+   * figures two abreast, each under its column's name; from `lg` up it is an ordinary table.
+   * Rows are separated by a hairline inside the card that holds the table (28 Dec 2026, open
+   * request 48). Before that every row was a frame inside the card's frame with
+   * "Column ....... value" on a line each, so eight columns were eight lines, half saying "-".
    *
    * Written as plain CSS on purpose. The equivalent Tailwind is a stack of nested
    * arbitrary variants (`max-lg:[table[data-stacked]_&]:flex`), which is unreadable, and
    * whether the generator emits a bracket inside a bracket at all is not something to
    * find out from a phone. This compiles to exactly what it says.
+   *
+   * `td[class]` and `tr` in the selectors are there for their weight: `Td` carries
+   * `first:pl-4 last:pr-4` at (0,2,0), which beat a plain `table[data-stacked] td` and left
+   * the first and last cells indented.
    *
    * The <thead> is `sr-only`, NOT `display: none`: the real <th scope="col"> elements
    * stay in the accessibility tree, so the thing remains a table to a screen reader and
@@ -815,12 +841,11 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
    */
   @media (max-width: 1023.98px) {
     table[data-stacked],
-    table[data-stacked] tbody,
-    table[data-stacked] tr {
+    table[data-stacked] > tbody {
       display: block;
     }
 
-    table[data-stacked] thead {
+    table[data-stacked] > thead {
       position: absolute;
       width: 1px;
       height: 1px;
@@ -832,77 +857,129 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
       border-width: 0;
     }
 
-    /*
-     * `Tbody` carries `divide-y divide-edge-soft`, which is
-     * `.divide-y > :not([hidden]) ~ :not([hidden])` at (0,3,0) and therefore BEATS the
-     * rule below at (0,1,2). It does not matter: both resolve the top border to 1px of
-     * `--edge-soft`, so rows 2..n take their border from the divide utility and row 1
-     * from here, and they look identical. Measured at 360px in both themes:
-     * rgb(230 226 215) light, rgb(83 82 74) dark, 1px, 12px radius.
-     */
-    table[data-stacked] tbody > tr {
-      border-width: 1px;
-      border-color: rgb(var(--edge-soft));
-      border-radius: 0.75rem;
-      margin-bottom: 0.625rem;
-      padding: 0.25rem;
+    table[data-stacked] > tbody > tr {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.5rem 1rem;
+      padding: 0.875rem 0;
     }
-    table[data-stacked] tbody > tr:last-child {
-      margin-bottom: 0;
+    table[data-stacked] > tbody > tr:first-child {
+      padding-top: 0.25rem;
+    }
+    table[data-stacked] > tbody > tr:last-child {
+      padding-bottom: 0.25rem;
     }
 
-    table[data-stacked] td {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 0.75rem;
-      padding: 0.375rem 0.625rem;
-      /* first:pl-4 / last:pr-4 are for columns, and there are no columns here. */
-      padding-left: 0.625rem;
-      padding-right: 0.625rem;
+    table[data-stacked] > tbody > tr > td[class] {
+      display: block;
+      min-width: 0;
+      padding: 0;
+      text-align: left;
     }
-
     /* The column name, rendered from the cell's `label`. */
     table[data-stacked] td > [data-cell-label] {
-      display: inline;
+      display: block;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      line-height: 1.125rem;
+      color: rgb(var(--ink-muted));
     }
     /*
      * The value wrapper is `display: contents` everywhere else, so it cannot disturb a
-     * cell holding a div or a button row. Here it becomes a real box, so it can sit to
-     * the right of its label. A cell with no label simply fills the line.
+     * cell holding a div or a button row. Here it becomes a real box under its label.
      */
     table[data-stacked] td > [data-cell-value] {
       display: block;
       min-width: 0;
-      text-align: right;
+      overflow-wrap: anywhere;
     }
-    /*
-     * A `lead` cell is the card's headline and a `corner` cell (the row's menu) pins to
-     * its top-right (7 Dec 2026): /team on a phone read "Name ....... Fred" right-aligned
-     * over a lone menu button on a line of its own at the bottom of every card.
-     */
-    table[data-stacked] tbody > tr {
-      position: relative;
-      background-color: rgb(var(--surface));
+
+    /* The headline: the cell marked `lead`, else the first one. Its label is not shown. */
+    table[data-stacked] > tbody > tr > td[data-cell-lead],
+    table[data-stacked] > tbody > tr:not(:has(> td[data-cell-lead])) > td:first-child {
+      order: -1;
+      grid-column: 1 / -1;
+      font-size: 1rem;
+      font-weight: 600;
+      line-height: 1.5rem;
     }
-    /* A card holding nothing but a stacked table steps aside: its rows are the cards, and a
-       frame around them drew a second edge hard against each row's own. */
-    [data-card]:has(> div:only-child > table[data-stacked]) {
-      border-color: transparent;
-      background-color: transparent;
-      box-shadow: none;
+    table[data-stacked] > tbody > tr > td[data-cell-lead] > [data-cell-label],
+    table[data-stacked] > tbody > tr:not(:has(> td[data-cell-lead])) > td:first-child > [data-cell-label] {
+      display: none;
     }
-    table[data-stacked] td[data-cell-lead] > [data-cell-value] {
-      text-align: left;
+
+    /* A sentence, a row of buttons, anything without a label: the whole width. */
+    table[data-stacked] > tbody > tr > td[data-cell-wide],
+    table[data-stacked] > tbody > tr > td:not(:has(> [data-cell-label])) {
+      grid-column: 1 / -1;
     }
-    table[data-stacked] td[data-cell-corner] {
+    /* Nothing in it, nothing said. */
+    table[data-stacked] > tbody > tr > td[data-cell-blank] {
+      display: none;
+    }
+
+    /* The row's menu, pinned to its top right with the dots on the card's edge line. */
+    table[data-stacked] > tbody > tr > td[data-cell-corner] {
       position: absolute;
       top: 0.25rem;
-      right: 0.25rem;
-      padding: 0;
+      right: -0.75rem;
     }
-    table[data-stacked] tr:has(> td[data-cell-corner]) > td[data-cell-lead] {
-      padding-right: 3.5rem;
+    table[data-stacked] > tbody > tr:first-child > td[data-cell-corner] {
+      top: -0.375rem;
+    }
+    table[data-stacked] > tbody > tr:has(> td[data-cell-corner]) > :is(td[data-cell-lead], td:first-child) {
+      padding-right: 2.25rem;
+    }
+
+    /* In a card without padding of its own, the table keeps the card's usual margins. */
+    [data-card][data-flush] > div:has(> table[data-stacked]) {
+      padding-inline: 1rem;
+      padding-block: 0.75rem;
+    }
+  }
+  /* From `lg` a table inside a padded card runs to the card's edges, so its first column lines up
+     with the card's title instead of standing a step to the right of it. */
+  @media (min-width: 1024px) {
+    [data-card]:not([data-flush], details) > div:has(> table),
+    details[data-card] > div > div:has(> table) {
+      margin-inline: -1.25rem;
+    }
+    :is([data-card]:not(details), details[data-card] > div) > div > table > * > tr > :is(th, td)[class]:first-child {
+      padding-left: 1.25rem;
+    }
+    :is([data-card]:not(details), details[data-card] > div) > div > table > * > tr > :is(th, td)[class]:last-child {
+      padding-right: 1.25rem;
+    }
+  }
+  /* A table right under a sentence about it. */
+  [data-card] > p + div:has(> table) {
+    margin-top: 0.75rem;
+  }
+
+  /*
+   * Facts (`FactList`) on a phone: short ones two abreast, each under its label, a long one across
+   * (28 Dec 2026, open request 48). One a line, a machine's nine facts were a screen of mostly
+   * empty rows. A short one with no neighbour takes the line, so there is no hole. Anything in the
+   * list that is not a `Fact` (a setting with its button) keeps a line of its own.
+   */
+  @media (max-width: 639.98px) {
+    dl[data-facts] {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1rem;
+    }
+    dl[data-facts] > * {
+      flex: 1 1 100%;
+      min-width: 0;
+    }
+    dl[data-facts] > [data-fact="short"] {
+      flex-basis: calc(50% - 0.5rem);
+    }
+    /* Rows with a button keep their hairlines: each is a thing to do, not a fact to scan. */
+    dl[data-facts] > :not([data-fact]) + :not([data-fact]) {
+      border-top: 1px solid rgb(var(--edge-soft));
+      padding-top: 0.75rem;
     }
   }
 }

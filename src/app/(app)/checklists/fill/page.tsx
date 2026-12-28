@@ -10,9 +10,14 @@ import { typeLabel } from "@/lib/machine-options";
 
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ChevronRightIcon } from "@/components/ui/icons";
+import { SearchField } from "@/components/ui/search-field";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 
 export const dynamic = "force-dynamic";
+
+/** A list this long gets a search box; a shorter one is quicker to read. */
+const SEARCH_FROM = 8;
 
 type Machine = { id: string; name: string; type: string | null; location: string | null };
 
@@ -26,7 +31,7 @@ type Machine = { id: string; name: string; type: string | null; location: string
 export default async function FillChecklistPage({
   searchParams,
 }: {
-  searchParams: Promise<{ template?: string }>;
+  searchParams: Promise<{ template?: string; q?: string }>;
 }) {
   const profile = await requireRole(["owner", "manager", "mechanic", "workshop", "operator"]);
   const locale = profile.lang;
@@ -55,7 +60,11 @@ export default async function FillChecklistPage({
   // A business's checklist is filled in on that business's machines (a partner reaches several).
   else if (template?.farm_id) q = q.eq("farm_id", template.farm_id);
   const all = (must(await q, "checklist-fill:machines") ?? []) as Machine[];
-  const machines = template?.machine_type ? all.filter((m) => m.type === template.machine_type) : all;
+  const fitting = template?.machine_type ? all.filter((m) => m.type === template.machine_type) : all;
+  const query = (sp.q ?? "").trim().toLocaleLowerCase();
+  const machines = query
+    ? fitting.filter((m) => [m.name, m.location, m.type ? typeLabel(m.type, locale) : null].some((v) => v?.toLocaleLowerCase().includes(query)))
+    : fitting;
   const suffix = template ? `?template=${template.id}` : "";
 
   return (
@@ -65,7 +74,19 @@ export default async function FillChecklistPage({
         lead={t("checklists.fillLead", locale)}
         back={{ href: "/checklists", label: t("checklists.title", locale) }}
       />
-      {machines.length === 0 ? (
+      {fitting.length > SEARCH_FROM ? (
+        <SearchField
+          label={t("checklists.fillSearch", locale)}
+          clearLabel={t("common.clearSearch", locale)}
+          defaultValue={sp.q}
+          keep={{ template: template?.id }}
+        />
+      ) : null}
+      {fitting.length > 0 && machines.length === 0 ? (
+        <Card>
+          <EmptyState title={t("checklists.fillNoMatch", locale)} />
+        </Card>
+      ) : machines.length === 0 ? (
         <Card>
           <EmptyState
             title={t("checklists.fillNone", locale)}
@@ -73,21 +94,26 @@ export default async function FillChecklistPage({
           />
         </Card>
       ) : (
-        <ul className="flex flex-col gap-2">
-          {machines.map((m) => (
-            <li key={m.id}>
-              <Link
-                href={`/machines/${m.id}/checklists/new${suffix}`}
-                className="focus-ring flex min-h-[56px] flex-col justify-center rounded-xl border border-sand-200 bg-surface px-4 py-3 hover:border-brand-300 hover:bg-brand-tint/40"
-              >
-                <span className="font-medium text-sand-900">{m.name}</span>
-                <span className="text-xs text-sand-500">
-                  {[m.type ? typeLabel(m.type, locale) : null, m.location].filter(Boolean).join(" · ")}
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <Card flush>
+          <ul className="divide-y divide-sand-200">
+            {machines.map((m) => (
+              <li key={m.id}>
+                <Link
+                  href={`/machines/${m.id}/checklists/new${suffix}`}
+                  className="focus-ring flex min-h-[60px] items-center gap-3 px-4 py-3 hover:bg-surface-hover sm:px-5"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-medium text-ink">{m.name}</span>
+                    <span className="block text-sm text-ink-muted">
+                      {[m.type ? typeLabel(m.type, locale) : null, m.location].filter(Boolean).join(" · ")}
+                    </span>
+                  </span>
+                  <ChevronRightIcon className="shrink-0 text-base text-ink-subtle" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
       )}
     </PageContainer>
   );

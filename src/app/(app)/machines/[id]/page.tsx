@@ -56,7 +56,7 @@ import { OfflineForm } from "@/components/offline/offline-form";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Stat, StatGrid } from "@/components/ui/stat";
 import { Fact, FactList } from "@/components/ui/facts";
-import { BackLink, PageContainer } from "@/components/ui/page-header";
+import { PageContainer } from "@/components/ui/page-header";
 import { backHref } from "@/components/ui/back-href";
 import { readTab } from "@/components/ui/tabs-url";
 import { cn } from "@/components/ui/cn";
@@ -1020,8 +1020,6 @@ export default async function MachineDetailPage({
 
   return (
     <PageContainer size="wide">
-      <BackLink href={backHref(sp.from, "/machines")} label={t("machines.title", locale)} />
-
       {/*
         The machine's banner, after the AutoVault vehicle page: its photo, state and the
         figures people check first as chips, and the things they come here to do. The
@@ -1029,15 +1027,14 @@ export default async function MachineDetailPage({
       */}
       <MachineHero
         title={machine.name}
-        subtitle={[
-          typeLabel(machine.type, locale),
-          machine.make ? `${machine.make} ${machine.model ?? ""}`.trim() : null,
-          machine.reg_no,
+        back={{ href: backHref(sp.from, "/machines"), label: t("machines.title", locale) }}
+        lines={[
+          [typeLabel(machine.type, locale), machine.make ? `${machine.make} ${machine.model ?? ""}`.trim() : null, machine.year ? String(machine.year) : null]
+            .filter(Boolean).join(" · "),
+          [machine.reg_no, machine.location].filter(Boolean).join(" · ") || null,
           // What a parts shop came for. Otherwise it is only under Papers, off a phone's screen.
-          machine.serial_no ? `${t("machines.serialNo", locale)} ${machine.serial_no}` : null,
-          machine.year ? String(machine.year) : null,
-          machine.location,
-        ].filter(Boolean).join(" · ")}
+          machine.serial_no ? `${t("machines.serialNo", locale)}: ${machine.serial_no}` : null,
+        ]}
         photo={
           primaryPhotoUrl ? (
             <Photo src={primaryPhotoUrl} alt={machine.name} size="detail" priority className="h-20 w-20 sm:h-24 sm:w-24" />
@@ -1151,7 +1148,7 @@ export default async function MachineDetailPage({
               ) : null}
               {canFill ? (
                 <Link href={`/machines/${machine.id}/checklists/new`} className={menuItemClass()}>
-                  {t("checklists.newChecklist", locale)}
+                  {t("checklists.fillTitle", locale)}
                 </Link>
               ) : null}
               {canReportFault ? (
@@ -1275,17 +1272,6 @@ export default async function MachineDetailPage({
               content: (
                 // Two cards, each the full width: in two columns the kit was left alone in half.
                 <div className="flex flex-col gap-4">
-              {/* Where the next step usually is, one tap away (founder, 12 Dec 2026: "smart buttons
-                  for if someone gets lost", e.g. from a service list to taking stock). */}
-              <GoToLinks label={t("goTo.label", locale)} links={[
-                ...(canKit ? [
-                  { href: "/parts?view=needed", label: t("goTo.partsNeeded", locale) },
-                  { href: "/parts?view=shelf", label: t("goTo.partsShelf", locale) },
-                  { href: "/parts/count", label: t("stock.countTitle", locale) },
-                ] : []),
-                { href: `/jobcards?machine=${machine.id}`, label: t("goTo.jobCardsThis", locale) },
-                { href: `/machines/${machine.id}/checklists/new`, label: t("goTo.fillChecklist", locale) },
-              ]} />
               {/* Service plan */}
               <Card>
                 <CardHeader
@@ -1650,6 +1636,17 @@ export default async function MachineDetailPage({
                 ) : null}
               </Card>
 
+              {/* Where the next step usually is, one tap away (founder, 12 Dec 2026: "smart buttons
+                  for if someone gets lost", e.g. from a service list to taking stock). */}
+              <GoToLinks label={t("goTo.label", locale)} links={[
+                ...(canKit ? [
+                  { href: "/parts?view=needed", label: t("goTo.partsNeeded", locale) },
+                  { href: "/parts?view=shelf", label: t("goTo.partsShelf", locale) },
+                  { href: "/parts/count", label: t("stock.countTitle", locale) },
+                ] : []),
+                { href: `/jobcards?machine=${machine.id}`, label: t("goTo.jobCardsThis", locale) },
+                { href: `/machines/${machine.id}/checklists/new`, label: t("goTo.fillChecklist", locale) },
+              ]} />
                 </div>
               ),
             },
@@ -2228,7 +2225,7 @@ export default async function MachineDetailPage({
                 <CardHeader
                   action={canFill ? (
                     <Link href={`/machines/${machine.id}/checklists/new`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
-                      <PlusIcon className="text-base" />{t("checklists.newChecklist", locale)}
+                      <PlusIcon className="text-base" />{t("checklists.fillTitle", locale)}
                     </Link>
                   ) : undefined}
                 >

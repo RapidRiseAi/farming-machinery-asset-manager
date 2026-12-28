@@ -255,38 +255,36 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         {data.costPerMachine.length === 0 ? (
           <p className="px-4 pb-4 text-sm text-sand-500">{t("reports.noCosts", locale)}</p>
         ) : (
-          <div className="px-3 pb-3 lg:px-0 lg:pb-0">
-            <Table stacked>
-              <Thead>
-                <Tr>
-                  <Th>{t("reports.machine", locale)}</Th>
-                  <Th className="text-right">{t("reports.parts", locale)}</Th>
-                  <Th className="text-right">{t("reports.labour", locale)}</Th>
-                  <Th className="text-right">{t("reports.other", locale)}</Th>
-                  <Th className="text-right">{t("reports.spend", locale)}</Th>
-                  <Th className="text-right">{t("reports.tco", locale)}</Th>
-                  <Th className="text-right">{t("reports.perHour", locale)}</Th>
-                  <Th className="text-right">{t("reports.perKm", locale)}</Th>
+          <Table stacked>
+            <Thead>
+              <Tr>
+                <Th>{t("reports.machine", locale)}</Th>
+                <Th className="text-right">{t("reports.parts", locale)}</Th>
+                <Th className="text-right">{t("reports.labour", locale)}</Th>
+                <Th className="text-right">{t("reports.other", locale)}</Th>
+                <Th className="text-right">{t("reports.spend", locale)}</Th>
+                <Th className="text-right">{t("reports.tco", locale)}</Th>
+                <Th className="text-right">{t("reports.perHour", locale)}</Th>
+                <Th className="text-right">{t("reports.perKm", locale)}</Th>
+              </Tr>
+            </Thead>
+            <Tbody>
+              {data.costPerMachine.map((r) => (
+                <Tr key={r.machineId}>
+                  <Td label={t("reports.machine", locale)} className="font-medium">
+                    <Link href={`/machines/${r.machineId}`} className="focus-ring rounded text-brand-ink hover:underline">{r.name}</Link>
+                  </Td>
+                  <Td label={t("reports.parts", locale)} className="text-right tabular-nums">{rands(r.parts)}</Td>
+                  <Td label={t("reports.labour", locale)} className="text-right tabular-nums">{rands(r.labour)}</Td>
+                  <Td label={t("reports.other", locale)} className="text-right tabular-nums">{rands(r.other)}</Td>
+                  <Td label={t("reports.spend", locale)} className="text-right tabular-nums">{rands(r.total)}</Td>
+                  <Td label={t("reports.tco", locale)} className="text-right font-medium tabular-nums">{r.equipment ? t("reports.equipmentNoTco", locale) : rands(r.tco)}</Td>
+                  <Td label={t("reports.perHour", locale)} className="text-right tabular-nums">{r.perHour != null ? rands(r.perHour) : "-"}</Td>
+                  <Td label={t("reports.perKm", locale)} className="text-right tabular-nums">{r.perKm != null ? rands(r.perKm) : "-"}</Td>
                 </Tr>
-              </Thead>
-              <Tbody>
-                {data.costPerMachine.map((r) => (
-                  <Tr key={r.machineId}>
-                    <Td label={t("reports.machine", locale)} className="font-medium">
-                      <Link href={`/machines/${r.machineId}`} className="focus-ring rounded text-brand-ink hover:underline">{r.name}</Link>
-                    </Td>
-                    <Td label={t("reports.parts", locale)} className="text-right tabular-nums">{rands(r.parts)}</Td>
-                    <Td label={t("reports.labour", locale)} className="text-right tabular-nums">{rands(r.labour)}</Td>
-                    <Td label={t("reports.other", locale)} className="text-right tabular-nums">{rands(r.other)}</Td>
-                    <Td label={t("reports.spend", locale)} className="text-right tabular-nums">{rands(r.total)}</Td>
-                    <Td label={t("reports.tco", locale)} className="text-right font-medium tabular-nums">{r.equipment ? t("reports.equipmentNoTco", locale) : rands(r.tco)}</Td>
-                    <Td label={t("reports.perHour", locale)} className="text-right tabular-nums">{r.perHour != null ? rands(r.perHour) : "-"}</Td>
-                    <Td label={t("reports.perKm", locale)} className="text-right tabular-nums">{r.perKm != null ? rands(r.perKm) : "-"}</Td>
-                  </Tr>
-                ))}
-              </Tbody>
-            </Table>
-          </div>
+              ))}
+            </Tbody>
+          </Table>
         )}
       </Card>
 
@@ -329,44 +327,42 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         {data.budgets.length === 0 ? (
           <p className="px-4 pb-4 text-sm text-sand-500">{t("budget.reportNone", locale)}</p>
         ) : (
-          <div className="px-3 pb-3 lg:px-0 lg:pb-0">
-            <Table stacked>
-              <Thead>
-                <Tr>
-                  <Th>{t("budget.scope", locale)}</Th>
-                  <Th>{t("budget.category", locale)}</Th>
-                  <Th>{t("budget.periodCol", locale)}</Th>
-                  <Th className="text-right">{t("budget.budget", locale)}</Th>
-                  <Th className="text-right">{t("budget.actual", locale)}</Th>
-                  <Th className="text-right">{t("budget.variance", locale)}</Th>
+          <Table stacked>
+            <Thead>
+              <Tr>
+                <Th>{t("budget.scope", locale)}</Th>
+                <Th>{t("budget.category", locale)}</Th>
+                <Th>{t("budget.periodCol", locale)}</Th>
+                <Th className="text-right">{t("budget.budget", locale)}</Th>
+                <Th className="text-right">{t("budget.actual", locale)}</Th>
+                <Th className="text-right">{t("budget.variance", locale)}</Th>
+              </Tr>
+            </Thead>
+            <Tbody>
+              {data.budgets.map((b) => (
+                <Tr key={b.id}>
+                  <Td label={t("budget.scope", locale)} className="font-medium">
+                    {b.machineId ? (
+                      <Link href={`/machines/${b.machineId}`} className="focus-ring rounded text-brand-ink hover:underline">{b.scope}</Link>
+                    ) : (
+                      t("budget.wholeFarm", locale)
+                    )}
+                  </Td>
+                  <Td label={t("budget.category", locale)}>{budgetCategoryLabel(b.category, locale)}</Td>
+                  <Td label={t("budget.periodCol", locale)} className="text-xs text-sand-500">
+                    {budgetPeriodLabel(b.periodType, locale)} · {dateRange(b.periodStart, b.periodEnd)}
+                  </Td>
+                  <Td label={t("budget.budget", locale)} className="text-right tabular-nums">{rands(b.amount)}</Td>
+                  <Td label={t("budget.actual", locale)} className="text-right tabular-nums">{rands(b.actual)}</Td>
+                  <Td label={t("budget.variance", locale)} className="text-right">
+                    <Badge tone={budgetTone(b.status)}>
+                      {b.variance > 0 ? `+${rands(b.variance)}` : rands(-b.variance)}{b.pct != null ? ` · ${num(b.pct, 0)}%` : ""}
+                    </Badge>
+                  </Td>
                 </Tr>
-              </Thead>
-              <Tbody>
-                {data.budgets.map((b) => (
-                  <Tr key={b.id}>
-                    <Td label={t("budget.scope", locale)} className="font-medium">
-                      {b.machineId ? (
-                        <Link href={`/machines/${b.machineId}`} className="focus-ring rounded text-brand-ink hover:underline">{b.scope}</Link>
-                      ) : (
-                        t("budget.wholeFarm", locale)
-                      )}
-                    </Td>
-                    <Td label={t("budget.category", locale)}>{budgetCategoryLabel(b.category, locale)}</Td>
-                    <Td label={t("budget.periodCol", locale)} className="text-xs text-sand-500">
-                      {budgetPeriodLabel(b.periodType, locale)} · {dateRange(b.periodStart, b.periodEnd)}
-                    </Td>
-                    <Td label={t("budget.budget", locale)} className="text-right tabular-nums">{rands(b.amount)}</Td>
-                    <Td label={t("budget.actual", locale)} className="text-right tabular-nums">{rands(b.actual)}</Td>
-                    <Td label={t("budget.variance", locale)} className="text-right">
-                      <Badge tone={budgetTone(b.status)}>
-                        {b.variance > 0 ? `+${rands(b.variance)}` : rands(-b.variance)}{b.pct != null ? ` · ${num(b.pct, 0)}%` : ""}
-                      </Badge>
-                    </Td>
-                  </Tr>
-                ))}
-              </Tbody>
-            </Table>
-          </div>
+              ))}
+            </Tbody>
+          </Table>
         )}
       </Card>
 
@@ -458,34 +454,32 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         {data.fuel.perMachine.length === 0 ? (
           <p className="px-4 pb-4 pt-3 text-sm text-sand-500">{t("fuel.noDraws", locale)}</p>
         ) : (
-          <div className="mt-3 px-3 pb-3 lg:px-0 lg:pb-0">
-            <Table stacked>
-              <Thead>
-                <Tr>
-                  <Th>{t("reports.machine", locale)}</Th>
-                  <Th className="text-right">{t("reports.fuelLitres", locale)}</Th>
-                  {costsVisible ? <Th className="text-right">{t("reports.fuelSpend", locale)}</Th> : null}
-                  <Th className="text-right">{t("reports.fuelConsumption", locale)}</Th>
+          <Table stacked>
+            <Thead>
+              <Tr>
+                <Th>{t("reports.machine", locale)}</Th>
+                <Th className="text-right">{t("reports.fuelLitres", locale)}</Th>
+                {costsVisible ? <Th className="text-right">{t("reports.fuelSpend", locale)}</Th> : null}
+                <Th className="text-right">{t("reports.fuelConsumption", locale)}</Th>
+              </Tr>
+            </Thead>
+            <Tbody>
+              {data.fuel.perMachine.map((r) => (
+                <Tr key={r.machineId}>
+                  <Td label={t("reports.machine", locale)} className="font-medium">
+                    <Link href={`/machines/${r.machineId}`} className="focus-ring rounded text-brand-ink hover:underline">{r.name}</Link>
+                  </Td>
+                  <Td label={t("reports.fuelLitres", locale)} className="text-right tabular-nums">{num(r.litres, 0)}</Td>
+                  {costsVisible ? <Td label={t("reports.fuelSpend", locale)} className="text-right tabular-nums">{rands(r.spend)}</Td> : null}
+                  <Td label={t("reports.fuelConsumption", locale)} className="text-right tabular-nums">
+                    {r.consumption != null
+                      ? `${num(r.consumption, 2)} ${r.meterType === "km" ? t("fuel.perKm", locale) : t("fuel.perHr", locale)}`
+                      : "-"}
+                  </Td>
                 </Tr>
-              </Thead>
-              <Tbody>
-                {data.fuel.perMachine.map((r) => (
-                  <Tr key={r.machineId}>
-                    <Td label={t("reports.machine", locale)} className="font-medium">
-                      <Link href={`/machines/${r.machineId}`} className="focus-ring rounded text-brand-ink hover:underline">{r.name}</Link>
-                    </Td>
-                    <Td label={t("reports.fuelLitres", locale)} className="text-right tabular-nums">{num(r.litres, 0)}</Td>
-                    {costsVisible ? <Td label={t("reports.fuelSpend", locale)} className="text-right tabular-nums">{rands(r.spend)}</Td> : null}
-                    <Td label={t("reports.fuelConsumption", locale)} className="text-right tabular-nums">
-                      {r.consumption != null
-                        ? `${num(r.consumption, 2)} ${r.meterType === "km" ? t("fuel.perKm", locale) : t("fuel.perHr", locale)}`
-                        : "-"}
-                    </Td>
-                  </Tr>
-                ))}
-              </Tbody>
-            </Table>
-          </div>
+              ))}
+            </Tbody>
+          </Table>
         )}
       </Card>
 
@@ -524,36 +518,34 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       {data.utilisation.perMachine.length === 0 ? (
         <p className="px-4 pb-4 pt-2 text-sm text-sand-500">{t("util.none", locale)}</p>
       ) : (
-        <div className="mt-2 px-3 pb-3 lg:px-0 lg:pb-0">
-          <Table stacked>
-            <Thead>
-              <Tr>
-                <Th>{t("reports.machine", locale)}</Th>
-                <Th className="text-right">{t("util.used", locale)}</Th>
-                <Th className="text-right">{t("util.utilisation", locale)}</Th>
-                <Th className="text-right">{t("util.idle", locale)}</Th>
-                <Th className="text-right">{t("util.downtime", locale)}</Th>
-              </Tr>
-            </Thead>
-            <Tbody>
-              {data.utilisation.perMachine.map((r) => {
-                const unit = r.meterType === "km" ? t("machine.kmShort", locale) : t("machine.hrs", locale);
-                const fmt = (v: number) => num(v, r.meterType === "km" ? 0 : 1);
-                return (
-                  <Tr key={r.machineId}>
-                    <Td label={t("reports.machine", locale)} className="font-medium">
-                      <Link href={`/machines/${r.machineId}`} className="focus-ring rounded text-brand-ink hover:underline">{r.name}</Link>
-                    </Td>
-                    <Td label={t("util.used", locale)} className="text-right tabular-nums">{r.used != null ? `${fmt(r.used)} ${unit}` : "-"}</Td>
-                    <Td label={t("util.utilisation", locale)} className="text-right tabular-nums">{r.pct != null ? `${num(r.pct, 0)}%` : "-"}</Td>
-                    <Td label={t("util.idle", locale)} className="text-right tabular-nums">{r.idle != null ? `${fmt(r.idle)} ${unit}` : "-"}</Td>
-                    <Td label={t("util.downtime", locale)} className="text-right tabular-nums">{num(r.downtimeDays, 1)} {t("machine.daysShort", locale)}</Td>
-                  </Tr>
-                );
-              })}
-            </Tbody>
-          </Table>
-        </div>
+        <Table stacked>
+          <Thead>
+            <Tr>
+              <Th>{t("reports.machine", locale)}</Th>
+              <Th className="text-right">{t("util.used", locale)}</Th>
+              <Th className="text-right">{t("util.utilisation", locale)}</Th>
+              <Th className="text-right">{t("util.idle", locale)}</Th>
+              <Th className="text-right">{t("util.downtime", locale)}</Th>
+            </Tr>
+          </Thead>
+          <Tbody>
+            {data.utilisation.perMachine.map((r) => {
+              const unit = r.meterType === "km" ? t("machine.kmShort", locale) : t("machine.hrs", locale);
+              const fmt = (v: number) => num(v, r.meterType === "km" ? 0 : 1);
+              return (
+                <Tr key={r.machineId}>
+                  <Td label={t("reports.machine", locale)} className="font-medium">
+                    <Link href={`/machines/${r.machineId}`} className="focus-ring rounded text-brand-ink hover:underline">{r.name}</Link>
+                  </Td>
+                  <Td label={t("util.used", locale)} className="text-right tabular-nums">{r.used != null ? `${fmt(r.used)} ${unit}` : "-"}</Td>
+                  <Td label={t("util.utilisation", locale)} className="text-right tabular-nums">{r.pct != null ? `${num(r.pct, 0)}%` : "-"}</Td>
+                  <Td label={t("util.idle", locale)} className="text-right tabular-nums">{r.idle != null ? `${fmt(r.idle)} ${unit}` : "-"}</Td>
+                  <Td label={t("util.downtime", locale)} className="text-right tabular-nums">{num(r.downtimeDays, 1)} {t("machine.daysShort", locale)}</Td>
+                </Tr>
+              );
+            })}
+          </Tbody>
+        </Table>
       )}
     </Card>
   );

@@ -136,7 +136,7 @@ export default async function NotificationsPage({
         infoKey="notifications"
         locale={locale}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <>
             {unreadCount > 0 ? (
               <form action={markAllRead}>
                 <SubmitButton variant="secondary" size="sm">
@@ -148,7 +148,7 @@ export default async function NotificationsPage({
               <SettingsIcon aria-hidden />
               {t("notifications.alertSettings", locale)}
             </Link>
-          </div>
+          </>
         }
       />
 

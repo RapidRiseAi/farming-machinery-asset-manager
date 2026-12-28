@@ -335,13 +335,6 @@ export default async function PartsPage({ searchParams }: { searchParams: Promis
           </Link>,
           quickAdd("tile"),
         ] : []}
-        goTo={showStore ? (
-          <GoToLinks label={t("goTo.label", locale)} links={[
-            { href: "/orders", label: t("po.nav", locale) },
-            { href: "/suppliers", label: t("supplier.navLabel", locale) },
-            { href: "/jobcards", label: t("nav.jobcards", locale) },
-          ]} />
-        ) : undefined}
       />
 
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
@@ -369,6 +362,13 @@ export default async function PartsPage({ searchParams }: { searchParams: Promis
           ]}
         />
       ) : catalogue}
+      {showStore ? (
+        <GoToLinks label={t("goTo.label", locale)} links={[
+          { href: "/orders", label: t("po.nav", locale) },
+          { href: "/suppliers", label: t("supplier.navLabel", locale) },
+          { href: "/jobcards", label: t("nav.jobcards", locale) },
+        ]} />
+      ) : null}
     </PageContainer>
   );
 }

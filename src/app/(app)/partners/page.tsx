@@ -103,8 +103,12 @@ type SP = {
   buttons. Hand-built rather than `buttonVariants`, whose `flex-row` and `px-3` cannot be
   overridden through `cn` (it does not de-duplicate conflicting utilities).
 */
-const CONTACT_CLASS =
-  "inline-flex min-h-[48px] min-w-0 select-none flex-col items-center justify-center gap-0.5 rounded-lg border border-sand-300 bg-surface px-1.5 py-1 text-xs font-medium text-sand-800 shadow-xs transition-colors focus-ring hover:bg-sand-50 active:bg-sand-100 sm:min-h-[36px] sm:flex-row sm:gap-1.5 sm:px-3 sm:text-sm";
+const CONTACT_CLASS = buttonVariants({ variant: "ghost", size: "sm", className: "min-w-0 max-sm:px-2" });
+
+/** One column of rows on a phone (a frame round each inside the card was a box in a box), two framed columns on a laptop. */
+const PARTNER_LIST = "flex flex-col divide-y divide-sand-200 sm:grid sm:grid-cols-2 sm:gap-3 sm:divide-y-0";
+const PARTNER_ROW =
+  "flex min-w-0 flex-col gap-3 py-4 max-sm:first:pt-0 max-sm:last:pb-0 sm:rounded-xl sm:border sm:border-sand-200 sm:p-4";
 
 /** Provider-free quick-contact buttons (tel / wa.me / mailto). */
 function ContactButtons({ p, locale }: { p: Partner; locale: Lang }) {
@@ -115,23 +119,23 @@ function ContactButtons({ p, locale }: { p: Partner; locale: Lang }) {
     return <p className="text-xs text-sand-500">{t("contact.none", locale)}</p>;
   }
   return (
-    <div className="grid auto-cols-fr grid-flow-col gap-2 sm:flex sm:flex-wrap">
+    <div className="flex gap-2 max-sm:[&>*]:flex-auto sm:flex-wrap">
       {tel ? (
         <a href={tel} className={CONTACT_CLASS}>
           <PhoneIcon className="shrink-0 text-base" />
-          <span className="max-w-full truncate">{t("contact.call", locale)}</span>
+          <span className="truncate">{t("contact.call", locale)}</span>
         </a>
       ) : null}
       {wa ? (
         <a href={wa} target="_blank" rel="noopener noreferrer" className={CONTACT_CLASS}>
           <ChatIcon className="shrink-0 text-base" />
-          <span className="max-w-full truncate">{t("contact.whatsapp", locale)}</span>
+          <span className="truncate">{t("contact.whatsapp", locale)}</span>
         </a>
       ) : null}
       {mail ? (
         <a href={mail} className={CONTACT_CLASS}>
           <MailIcon className="shrink-0 text-base" />
-          <span className="max-w-full truncate">{t("contact.email", locale)}</span>
+          <span className="truncate">{t("contact.email", locale)}</span>
         </a>
       ) : null}
     </div>
@@ -438,19 +442,18 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
   ) : null;
 
   const suggestedList = (
-    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <ul className={PARTNER_LIST}>
       {suggested.map((p) => {
         const alreadyYours = yourKeys.has(partnerMatchKey(p.name, p.phone));
         return (
-          <li key={p.id} className="flex min-w-0 flex-col gap-3 rounded-xl border border-sand-200 p-3.5">
+          <li key={p.id} className={PARTNER_ROW}>
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="min-w-0 break-words font-semibold text-sand-900">{p.name}</span>
-                  <Badge tone="info">{t(`partnerKind.${p.kind}`, locale)}</Badge>
-                  {p.workshop_id ? <Badge tone="brand">{t("partners.fleetwisePartner", locale)}</Badge> : null}
-                </div>
-                {p.area ? <p className="mt-0.5 text-xs text-sand-500">{p.area}</p> : null}
+                <p className="break-words font-semibold text-ink">{p.name}</p>
+                <p className="mt-0.5 text-sm text-ink-muted">
+                  {[t(`partnerKind.${p.kind}`, locale), p.area].filter(Boolean).join(" · ")}
+                </p>
+                {p.workshop_id ? <Badge tone="brand" className="mt-1.5">{t("partners.fleetwisePartner", locale)}</Badge> : null}
               </div>
               {/* The RR-curated global catalogue, editable by rr_admin only. Same
                   treatment as a farm's own row, so both look like one product. */}
@@ -544,10 +547,10 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
         locale={locale}
         actions={
           giveAccess || addPartner ? (
-            <div className="flex flex-wrap gap-2">
+            <>
               {giveAccess}
               {addPartner}
-            </div>
+            </>
           ) : null
         }
       />
@@ -605,9 +608,9 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
         <Card>
           <CardHeader><CardTitle>{t("partners.requestsTitle", locale)}</CardTitle></CardHeader>
           <p className="mb-3 text-sm text-sand-600">{t("partners.requestsHint", locale)}</p>
-          <ul className="flex flex-col gap-3">
+          <ul className="flex flex-col divide-y divide-sand-200">
             {requests.map((r) => (
-              <li key={r.workshop_id} className="flex flex-col gap-2 rounded-xl border border-sand-200 p-3">
+              <li key={r.workshop_id} className="flex flex-col gap-2 py-4 first:pt-0 last:pb-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="min-w-0 break-words font-medium text-sand-900">{r.shop!.trading_name || r.shop!.name}</span>
                   <Badge tone="neutral">{t(`partnerKind.${r.shop!.kind}`, locale)}</Badge>
@@ -664,7 +667,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
             hint={canManageDirectory ? t("partners.yoursEmptyHint", locale) : undefined}
           />
         ) : (
-          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <ul className={PARTNER_LIST}>
             {yours.map((p) => {
               const access = p.workshop_id ? accessByWorkshop.get(p.workshop_id) : undefined;
               const invite = inviteByPartner.get(p.id);
@@ -675,18 +678,19 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
               const connected = !!p.workshop_id && (canInvite && viewingFarmId ? !!access : true);
               const linkLabel = invite && !invite.redeemed_at ? t("partners.newLink", locale) : t("partners.invite", locale);
               return (
-                <li key={p.id} className="flex min-w-0 flex-col gap-3 rounded-xl border border-sand-200 p-3.5">
+                <li key={p.id} className={PARTNER_ROW}>
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="min-w-0 break-words font-semibold text-sand-900">{p.name}</span>
-                        <Badge tone="neutral">{t(`partnerKind.${p.kind}`, locale)}</Badge>
-                        {connected ? (
-                          <Badge tone="ok">{t("partners.connected", locale)}</Badge>
-                        ) : null}
-                        {access?.approved ? <Badge tone="brand">{t("partners.fleetwisePartner", locale)}</Badge> : null}
-                      </div>
-                      {p.area ? <p className="mt-0.5 text-xs text-sand-500">{p.area}</p> : null}
+                      <p className="break-words font-semibold text-ink">{p.name}</p>
+                      <p className="mt-0.5 text-sm text-ink-muted">
+                        {[t(`partnerKind.${p.kind}`, locale), p.area].filter(Boolean).join(" · ")}
+                      </p>
+                      {connected || access?.approved ? (
+                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          {connected ? <Badge tone="ok">{t("partners.connected", locale)}</Badge> : null}
+                          {access?.approved ? <Badge tone="brand">{t("partners.fleetwisePartner", locale)}</Badge> : null}
+                        </div>
+                      ) : null}
                       {access ? <PartnerAccessSummary access={access} locale={locale} className="mt-1 text-sm text-sand-600" /> : null}
                       {access ? <PartnerAccessEnd access={access} locale={locale} className="text-sm text-sand-600" /> : null}
                       {invite ? (
@@ -898,16 +902,12 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
         >
           {suggestedList}
         </Disclosure>
-      ) : (
+      ) : suggested.length > 0 ? (
         <Card>
           <CardHeader><CardTitle>{t("partners.suggested", locale)}</CardTitle></CardHeader>
-          {suggested.length === 0 ? (
-            <EmptyState title={t("partners.suggestedEmpty", locale)} />
-          ) : (
-            suggestedList
-          )}
+          {suggestedList}
         </Card>
-      )}
+      ) : null}
     </PageContainer>
   );
 }

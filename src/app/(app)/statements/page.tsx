@@ -177,23 +177,26 @@ export default async function StatementsPage({
         infoKey="statements"
         locale={locale}
         actions={selected ? (
-          <div className="flex flex-wrap gap-2">
-            <DownloadLink href={pdfHref} className={buttonVariants({ variant: "secondary", size: "sm" })} labels={downloadLabels(locale)}>
+          <>
+            {/* The last step of the monthly-account workflow. Without it a customer who
+                pays off a statement could be emailed six invoices and no statement. First on a phone,
+                where the first button takes the whole row; the two files share the next one. */}
+            <div className="sm:order-last [&>*]:w-full sm:[&>*]:w-auto">
+              <SendStatement
+                party={selected.key}
+                from={from}
+                to={to}
+                defaultEmail={recipientEmail}
+                locale={locale}
+              />
+            </div>
+            <DownloadLink href={pdfHref} className={buttonVariants({ variant: "secondary" })} labels={downloadLabels(locale)}>
               <DownloadIcon className="text-lg" /> {t("statement.pdf", locale)}
             </DownloadLink>
-            <DownloadLink href={csvHref} className={buttonVariants({ variant: "ghost", size: "sm" })} labels={downloadLabels(locale)}>
-              {t("statement.csv", locale)}
+            <DownloadLink href={csvHref} className={buttonVariants({ variant: "secondary" })} labels={downloadLabels(locale)}>
+              <DownloadIcon className="text-lg" /> {t("statement.csv", locale)}
             </DownloadLink>
-            {/* The last step of the monthly-account workflow. Without it a customer who
-                pays off a statement could be emailed six invoices and no statement. */}
-            <SendStatement
-              party={selected.key}
-              from={from}
-              to={to}
-              defaultEmail={recipientEmail}
-              locale={locale}
-            />
-          </div>
+          </>
         ) : undefined}
       />
 
@@ -267,7 +270,7 @@ export default async function StatementsPage({
                       {lines.map((l, i) => (
                         <Tr key={`${l.kind}-${l.document_id ?? i}`}>
                           <Td label={t("statement.date", locale)} className="whitespace-nowrap text-sand-600">{shortDate(l.entry_date, locale)}</Td>
-                          <Td label={t("statement.what", locale)}>
+                          <Td lead label={t("statement.what", locale)}>
                             <span className="text-sand-900">{statementLabel(l, locale)}</span>
                             {l.reference ? (
                               l.document_id ? (

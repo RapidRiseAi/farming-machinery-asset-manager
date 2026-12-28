@@ -160,7 +160,7 @@ export default async function AdminFarmsPage({
         title="Businesses"
         meta={farms.length > 0 ? `${num(customers)} farm${customers === 1 ? "" : "s"}${tests > 0 ? `, plus ${num(tests)} test` : ""}` : undefined}
         lead="Every business on FLEETWISE. Open one to change its plan or status, or to help it in support mode."
-        actions={<div className="flex flex-wrap gap-2">{onboard}{newFarm}</div>}
+        actions={<>{onboard}{newFarm}</>}
       />
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
       <Flash tone="success" message={sp.created ? t("admin.farmCreated", locale) : undefined} />
@@ -170,7 +170,7 @@ export default async function AdminFarmsPage({
         <EmptyState title="No businesses yet" hint="Create the first one with New business." />
       ) : (
         <Card flush>
-          <Table>
+          <Table stacked>
             <Thead>
               <Tr>
                 <Th>Business</Th><Th>Plan</Th><Th>Status</Th>
@@ -200,23 +200,23 @@ export default async function AdminFarmsPage({
                 const why = health ? health.reasons.map((r) => t(`adminHealth.reason.${r}`, locale)) : [];
                 return (
                   <Tr key={f.id}>
-                    <Td className="font-medium">
+                    <Td label="Business" className="font-medium">
                       <Link href={`/admin/farms/${f.id}`} className="focus-ring rounded text-brand-ink hover:underline">{f.name}</Link>
                       {f.is_test ? <Badge className="ml-2" title="A test business: left out of the totals">Test</Badge> : null}
                     </Td>
-                    <Td className="text-sand-600">{planLabel(f.plan)}</Td>
-                    <Td><StatusBadge tone={look.tone} shape={look.shape} label={statusWord(f.status)} /></Td>
-                    <Td className="text-right tnum">{num(machinesBy.get(f.id) ?? 0)}</Td>
-                    <Td className="text-right tnum">{num(activeUsersBy.get(f.id) ?? 0)}</Td>
-                    <Td className="text-right tnum">{num(jobsThisMonthBy.get(f.id) ?? 0)}</Td>
-                    <Td className="text-right tnum">
+                    <Td label="Plan" className="text-sand-600">{planLabel(f.plan)}</Td>
+                    <Td label="Status"><StatusBadge tone={look.tone} shape={look.shape} label={statusWord(f.status)} /></Td>
+                    <Td label="Machines" className="text-right tnum">{num(machinesBy.get(f.id) ?? 0)}</Td>
+                    <Td label="Active users" className="text-right tnum">{num(activeUsersBy.get(f.id) ?? 0)}</Td>
+                    <Td label="Jobs (mo)" className="text-right tnum">{num(jobsThisMonthBy.get(f.id) ?? 0)}</Td>
+                    <Td label="Signed in (7 days)" className="text-right tnum">
                       {signInsBy.get(f.id) ? `${num(signInsBy.get(f.id)!.signed_in_7d)} of ${num(signInsBy.get(f.id)!.people)}` : "-"}
                     </Td>
-                    <Td className={`text-right tnum ${stale ? "font-medium text-status-overdue" : "text-sand-600"}`}>
+                    <Td label="Last seen" className={`text-right tnum ${stale ? "font-medium text-status-overdue" : "text-sand-600"}`}>
                       {last ? <DateText value={last} locale="en" format="relative" /> : "-"}
                       {stale ? <span className="block text-xs">Quiet for 2 weeks</span> : null}
                     </Td>
-                    <Td title={why.join("; ") || undefined}>
+                    <Td label={t("adminHealth.title", locale)} title={why.join("; ") || undefined}>
                       {health ? (
                         <>
                           <Badge tone={HEALTH_TONE[health.level]}>{`${t(`adminHealth.level.${health.level}`, locale)} ${health.score}`}</Badge>

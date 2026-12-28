@@ -3,8 +3,8 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { must } from "@/lib/supabase/must";
 import { t } from "@/lib/i18n";
+import { meterReading } from "@/lib/format";
 import { isChecklistFieldType, type ChecklistFieldType, ownCopiesReplaceStarters, usableBy } from "@/lib/checklists";
-import { Card } from "@/components/ui/card";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { withTab } from "@/components/ui/tabs-url";
 import { ChecklistForm, type FormTemplate } from "@/components/checklists/checklist-form";
@@ -74,24 +74,23 @@ export default async function NewMachineChecklistPage({
   }));
 
   return (
-    <PageContainer>
+    <PageContainer size="narrow">
       <PageHeader
         back={{ href: withTab(`/machines/${machine.id}`, "history"), label: machine.name }}
-        title={t("checklists.newChecklist", locale)}
-        lead={t("checklists.fillHint", locale)}
+        title={t("checklists.fillTitle", locale)}
+        meta={machine.name}
       />
-      <Card>
-        <ChecklistForm
-          machineId={machine.id}
-          farmId={machine.farm_id}
-          meterType={machine.meter_type}
-          currentReading={machine.current_reading}
-          templates={templates}
-          initialTemplateId={sp.template}
-          locale={locale}
-          canCreateTemplates={["owner", "manager", "mechanic", "rr_admin"].includes(profile.role)}
-        />
-      </Card>
+      <ChecklistForm
+        machineId={machine.id}
+        farmId={machine.farm_id}
+        meterType={machine.meter_type}
+        lastReading={machine.current_reading != null ? meterReading(machine.current_reading, machine.meter_type, locale) : null}
+        backHref={profile.role === "operator" ? "/driver" : `/machines/${machine.id}`}
+        templates={templates}
+        initialTemplateId={sp.template}
+        locale={locale}
+        canCreateTemplates={["owner", "manager", "mechanic", "rr_admin"].includes(profile.role)}
+      />
     </PageContainer>
   );
 }

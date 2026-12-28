@@ -12,7 +12,7 @@ import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { PageContainer, PageHeader, BackLink } from "@/components/ui/page-header";
+import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui/table";
 import { updateSettings } from "../../settings/actions";
@@ -61,44 +61,41 @@ export default async function DriverHoursPage() {
 
   return (
     <PageContainer>
-      <BackLink href="/trips" label={t("trips.back", locale)} />
-      <PageHeader title={t("hours.title", locale)} lead={t("hours.lead", locale)} />
+      <PageHeader title={t("hours.title", locale)} lead={t("hours.lead", locale)} back={{ href: "/trips", label: t("trips.back", locale) }} />
 
       {hours.length === 0 ? (
         <EmptyState title={t("hours.emptyTitle", locale)} hint={t("hours.emptyHint", locale)} />
       ) : (
         <Card flush>
-          <div className="overflow-x-auto">
-            <Table>
-              <Thead>
-                <Tr>
-                  <Th>{t("trips.driver", locale)}</Th>
-                  <Th>{t("hours.day", locale)}</Th>
-                  <Th>{t("hours.week", locale)}</Th>
-                  <Th>{t("hours.rest", locale)}</Th>
-                  <Th>{t("hours.state", locale)}</Th>
+          <Table stacked>
+            <Thead>
+              <Tr>
+                <Th>{t("trips.driver", locale)}</Th>
+                <Th>{t("hours.day", locale)}</Th>
+                <Th>{t("hours.week", locale)}</Th>
+                <Th>{t("hours.rest", locale)}</Th>
+                <Th>{t("hours.state", locale)}</Th>
+              </Tr>
+            </Thead>
+            <Tbody>
+              {hours.map((h) => (
+                <Tr key={h.driverId}>
+                  <Td label={t("trips.driver", locale)}>{nameOf.get(h.driverId) ?? "-"}</Td>
+                  <Td label={t("hours.day", locale)} className="tnum">{num(h.day)}</Td>
+                  <Td label={t("hours.week", locale)} className="tnum">{num(h.week)}</Td>
+                  <Td label={t("hours.rest", locale)} className="tnum">{h.shortestRest == null ? "-" : num(h.shortestRest)}</Td>
+                  <Td label={t("hours.state", locale)}>
+                    <span className="flex flex-wrap gap-1">
+                      {h.overDay ? <Badge tone="danger">{t("hours.overDay", locale)}</Badge> : null}
+                      {h.overWeek ? <Badge tone="danger">{t("hours.overWeek", locale)}</Badge> : null}
+                      {h.shortRest ? <Badge tone="warning">{t("hours.shortRest", locale)}</Badge> : null}
+                      {!h.overDay && !h.overWeek && !h.shortRest ? <Badge tone="ok">{t("hours.ok", locale)}</Badge> : null}
+                    </span>
+                  </Td>
                 </Tr>
-              </Thead>
-              <Tbody>
-                {hours.map((h) => (
-                  <Tr key={h.driverId}>
-                    <Td>{nameOf.get(h.driverId) ?? "-"}</Td>
-                    <Td className="tnum">{num(h.day)}</Td>
-                    <Td className="tnum">{num(h.week)}</Td>
-                    <Td className="tnum">{h.shortestRest == null ? "-" : num(h.shortestRest)}</Td>
-                    <Td>
-                      <span className="flex flex-wrap gap-1">
-                        {h.overDay ? <Badge tone="danger">{t("hours.overDay", locale)}</Badge> : null}
-                        {h.overWeek ? <Badge tone="danger">{t("hours.overWeek", locale)}</Badge> : null}
-                        {h.shortRest ? <Badge tone="warning">{t("hours.shortRest", locale)}</Badge> : null}
-                        {!h.overDay && !h.overWeek && !h.shortRest ? <Badge tone="ok">{t("hours.ok", locale)}</Badge> : null}
-                      </span>
-                    </Td>
-                  </Tr>
-                ))}
-              </Tbody>
-            </Table>
-          </div>
+              ))}
+            </Tbody>
+          </Table>
         </Card>
       )}
 

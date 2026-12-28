@@ -28,7 +28,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { SignaturePad } from "@/components/trips/signature-pad";
 import { RouteLine } from "@/components/trips/route-line";
 import { buttonVariants } from "@/components/ui/button";
-import { ArrowUpRightIcon, PinIcon, ChevronLeftIcon } from "@/components/ui/icons";
+import { ArrowUpRightIcon, PinIcon } from "@/components/ui/icons";
 import {
   addTripExpense,
   addTripJob,
@@ -156,12 +156,9 @@ export default async function TripPage({
 
   return (
     <PageContainer>
-      <p>
-        <Link href={mapOn ? `/map/trips/${trip.id}` : "/trips"} className={buttonVariants({ variant: "ghost", size: "sm", className: "-ml-2" })}>
-          <ChevronLeftIcon aria-hidden /> {t(mapOn ? "road.backToMap" : "trips.back", locale)}
-        </Link>
-      </p>
-      <PageHeader title={label} badge={<Badge tone={TRIP_STATUS_TONE[trip.status] ?? "neutral"}>{t(`trips.statusName.${trip.status}`, locale)}</Badge>} />
+      <PageHeader
+        back={{ href: mapOn ? `/map/trips/${trip.id}` : "/trips", label: t(mapOn ? "road.backToMap" : "trips.back", locale) }}
+        title={label} badge={<Badge tone={TRIP_STATUS_TONE[trip.status] ?? "neutral"}>{t(`trips.statusName.${trip.status}`, locale)}</Badge>} />
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
       <Flash tone="success" message={sp.saved === "route" ? t("routes.savedFlash", locale) : undefined} />
       {!tripsOn ? (

@@ -136,33 +136,31 @@ export default async function FuelPage({
             canExport={historyRole === "owner" || historyRole === "manager"}
             shown={HISTORY_ROWS}
           >
-            <div className="overflow-x-auto">
-              <Table>
-                <Thead>
-                  <Tr>
-                    <Th>{t("fuel.date", locale)}</Th>
-                    <Th>{t("savedRecords.what", locale)}</Th>
-                    <Th>{t("fuel.tank", locale)}</Th>
-                    <Th>{t("fuel.litres", locale)}</Th>
-                  </Tr>
-                </Thead>
-                <Tbody>
-                  {[
-                    ...draws.map((d) => ({ key: `i${d.id}`, date: d.date, what: machineLabel.get(d.machine_id ?? "") ?? t("savedRecords.fuelDraw", locale), tank: d.tank_id, litres: d.litres })),
-                    ...drops.map((d) => ({ key: `d${d.id}`, date: d.date, what: [t("savedRecords.fuelDelivery", locale), d.supplier, d.invoice_no].filter(Boolean).join(" · "), tank: d.tank_id, litres: d.litres })),
-                  ]
-                    .sort((a, b) => b.date.localeCompare(a.date))
-                    .map((row) => (
-                      <Tr key={row.key}>
-                        <Td>{shortDate(row.date, locale)}</Td>
-                        <Td>{row.what}</Td>
-                        <Td>{tankLabel.get(row.tank) ?? "-"}</Td>
-                        <Td className="tnum">{litres(row.litres)}</Td>
-                      </Tr>
-                    ))}
-                </Tbody>
-              </Table>
-            </div>
+            <Table stacked>
+              <Thead>
+                <Tr>
+                  <Th>{t("fuel.date", locale)}</Th>
+                  <Th>{t("savedRecords.what", locale)}</Th>
+                  <Th>{t("fuel.tank", locale)}</Th>
+                  <Th>{t("fuel.litres", locale)}</Th>
+                </Tr>
+              </Thead>
+              <Tbody>
+                {[
+                  ...draws.map((d) => ({ key: `i${d.id}`, date: d.date, what: machineLabel.get(d.machine_id ?? "") ?? t("savedRecords.fuelDraw", locale), tank: d.tank_id, litres: d.litres })),
+                  ...drops.map((d) => ({ key: `d${d.id}`, date: d.date, what: [t("savedRecords.fuelDelivery", locale), d.supplier, d.invoice_no].filter(Boolean).join(" · "), tank: d.tank_id, litres: d.litres })),
+                ]
+                  .sort((a, b) => b.date.localeCompare(a.date))
+                  .map((row) => (
+                    <Tr key={row.key}>
+                      <Td label={t("fuel.date", locale)}>{shortDate(row.date, locale)}</Td>
+                      <Td label={t("savedRecords.what", locale)}>{row.what}</Td>
+                      <Td label={t("fuel.tank", locale)}>{tankLabel.get(row.tank) ?? "-"}</Td>
+                      <Td label={t("fuel.litres", locale)} className="tnum">{litres(row.litres)}</Td>
+                    </Tr>
+                  ))}
+              </Tbody>
+            </Table>
           </SavedRecords>
         ) : null}
       </PageContainer>
@@ -572,13 +570,6 @@ export default async function FuelPage({
           tiles
           primary={drawDialog ?? fillDialog}
           record={[drawDialog ? fillDialog : null, moveDialog, dipDialog]}
-          setup={[addTankDialog(false)]}
-          goTo={canManage ? (
-            <GoToLinks label={t("goTo.label", locale)} links={[
-              { href: "/fuel/cards", label: t("fuelCards.title", locale) },
-              { href: "/machines", label: t("nav.machines", locale) },
-            ]} />
-          ) : undefined}
         />
       ) : null}
 
@@ -613,7 +604,7 @@ export default async function FuelPage({
               <h2 id="fuel-tanks" className="section-mark text-lg font-bold tracking-tight text-ink">
                 {t("fuel.reconciliation", locale)}
               </h2>
-
+              {addTankDialog(false)}
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -876,6 +867,12 @@ export default async function FuelPage({
           ]}
         />
       )}
+      {canManage && tanks.length > 0 ? (
+        <GoToLinks label={t("goTo.label", locale)} links={[
+          { href: "/fuel/cards", label: t("fuelCards.title", locale) },
+          { href: "/machines", label: t("nav.machines", locale) },
+        ]} />
+      ) : null}
     </PageContainer>
   );
 }

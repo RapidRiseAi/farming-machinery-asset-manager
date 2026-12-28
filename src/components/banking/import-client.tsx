@@ -182,7 +182,7 @@ export function BankImportClient({ locale }: { locale: Lang }) {
             </p>
           </div>
 
-          <Table>
+          <Table stacked>
             <Thead>
               <Tr>
                 <Th>{t("bank.colRow", locale)}</Th>
@@ -196,13 +196,13 @@ export function BankImportClient({ locale }: { locale: Lang }) {
             <Tbody>
               {result.rows.slice(0, PREVIEW_ROWS).map((r) => (
                 <Tr key={r.line}>
-                  <Td className="tabular-nums text-sand-500">{r.line}</Td>
-                  <Td className="whitespace-nowrap">
+                  <Td label={t("bank.colRow", locale)} className="tabular-nums text-sand-500">{r.line}</Td>
+                  <Td label={t("bank.col.date", locale)} className="whitespace-nowrap">
                     {r.row ? shortDate(r.row.txn_date, locale) : r.cells.date || "-"}
                   </Td>
-                  <Td className="text-sand-600">{r.cells.description || "-"}</Td>
-                  <Td className="font-mono text-xs text-sand-500">{r.cells.reference || "-"}</Td>
-                  <Td className="tabular-nums">
+                  <Td label={t("bank.col.description", locale)} className="text-sand-600">{r.cells.description || "-"}</Td>
+                  <Td label={t("bank.col.reference", locale)} className="font-mono text-xs text-sand-500">{r.cells.reference || "-"}</Td>
+                  <Td label={t("bank.col.amount", locale)} className="tabular-nums">
                     {r.row ? (
                       <span className={r.row.amount_cents > 0 ? "text-status-ok" : "text-status-overdue"}>
                         {rands(r.row.amount_cents)}
@@ -211,7 +211,7 @@ export function BankImportClient({ locale }: { locale: Lang }) {
                       "-"
                     )}
                   </Td>
-                  <Td>
+                  <Td label={t("bank.colResult", locale)}>
                     {r.valid ? (
                       <Badge tone="ok">{t("bank.willImport", locale)}</Badge>
                     ) : (

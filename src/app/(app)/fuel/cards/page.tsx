@@ -7,13 +7,14 @@ import { rands } from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
 import { mustAll } from "@/lib/supabase/must";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
+import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
 import { EmptyState } from "@/components/ui/empty-state";
 import { UpgradeNotice } from "@/components/entitlement/upgrade-notice";
 import { Field } from "@/components/ui/field";
 import { Flash } from "@/components/ui/flash";
 import { Input } from "@/components/ui/input";
-import { PageContainer, PageHeader, BackLink } from "@/components/ui/page-header";
+import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Stat, StatGrid } from "@/components/ui/stat";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui/table";
@@ -76,10 +77,30 @@ export default async function FuelCardsPage({
   const added = sp.added != null ? Number.parseInt(sp.added, 10) : null;
   const skipped = sp.skipped != null ? Number.parseInt(sp.skipped, 10) : 0;
 
+  const bringIn = (
+    <DialogForm trigger={t("fuelCards.bringIn", locale)} triggerVariant="primary" title={t("fuelCards.bringIn", locale)}
+      description={t("fuelCards.bringInHint", locale)} closeLabel={t("ui.close", locale)} size="md">
+      <form action={importStatement}>
+        <DialogFields columns={1}>
+          <Field label={t("fuelCards.file", locale)} htmlFor="fc_file">
+            <Input id="fc_file" name="file" type="file" accept=".csv,text/csv" required />
+          </Field>
+        </DialogFields>
+        <DialogActions cancelLabel={t("common.cancel", locale)}>
+          <SubmitButton>{t("fuelCards.import", locale)}</SubmitButton>
+        </DialogActions>
+      </form>
+    </DialogForm>
+  );
+
   return (
     <PageContainer size="wide">
-      <BackLink href="/fuel" label={t("fuelCards.back", locale)} />
-      <PageHeader title={t("fuelCards.title", locale)} lead={t("fuelCards.lead", locale)} />
+      <PageHeader
+        title={t("fuelCards.title", locale)}
+        lead={t("fuelCards.lead", locale)}
+        back={{ href: "/fuel", label: t("fuelCards.back", locale) }}
+        actions={bringIn}
+      />
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
       <Flash
         inline
@@ -88,19 +109,6 @@ export default async function FuelCardsPage({
           ? t("fuelCards.imported", locale).replace("{added}", String(added)).replace("{skipped}", String(Number.isFinite(skipped) ? skipped : 0))
           : undefined}
       />
-
-      <Card>
-        <CardHeader><CardTitle as="h3">{t("fuelCards.bringIn", locale)}</CardTitle></CardHeader>
-        <p className="mb-3 text-sm text-sand-600">{t("fuelCards.bringInHint", locale)}</p>
-        <form action={importStatement} className="flex flex-wrap items-end gap-3">
-          <div className="min-w-0 flex-1 basis-64">
-            <Field label={t("fuelCards.file", locale)} htmlFor="fc_file">
-              <Input id="fc_file" name="file" type="file" accept=".csv,text/csv" required />
-            </Field>
-          </div>
-          <SubmitButton>{t("fuelCards.import", locale)}</SubmitButton>
-        </form>
-      </Card>
 
       {fills.length === 0 ? (
         <EmptyState title={t("fuelCards.emptyTitle", locale)} hint={t("fuelCards.emptyHint", locale)} />
@@ -112,48 +120,46 @@ export default async function FuelCardsPage({
             <Stat label={t("fuelCards.statCheck", locale)} value={num(toCheck.length)} tone={toCheck.length > 0 ? "overdue" : "default"} size="md" />
           </StatGrid>
           <Card flush>
-            <div className="overflow-x-auto">
-              <Table>
-                <Thead>
-                  <Tr>
-                    <Th>{t("fuelCards.date", locale)}</Th>
-                    <Th>{t("fuelCards.vehicle", locale)}</Th>
-                    <Th>{t("fuelCards.litres", locale)}</Th>
-                    <Th>{t("fuelCards.amount", locale)}</Th>
-                    <Th>{t("fuelCards.where", locale)}</Th>
-                    <Th>{t("fuelCards.check", locale)}</Th>
+            <Table stacked>
+              <Thead>
+                <Tr>
+                  <Th>{t("fuelCards.date", locale)}</Th>
+                  <Th>{t("fuelCards.vehicle", locale)}</Th>
+                  <Th>{t("fuelCards.litres", locale)}</Th>
+                  <Th>{t("fuelCards.amount", locale)}</Th>
+                  <Th>{t("fuelCards.where", locale)}</Th>
+                  <Th>{t("fuelCards.check", locale)}</Th>
+                </Tr>
+              </Thead>
+              <Tbody>
+                {fills.map((f) => (
+                  <Tr key={f.id}>
+                    <Td label={t("fuelCards.date", locale)}>{shortDate(f.occurred_at, locale)}</Td>
+                    <Td lead label={t("fuelCards.vehicle", locale)}>{f.machine_id ? (names.get(f.machine_id) ?? "-") : (f.vehicle_ref ?? "-")}</Td>
+                    <Td label={t("fuelCards.litres", locale)} className="tnum">{num(Number(f.litres))}</Td>
+                    <Td label={t("fuelCards.amount", locale)} className="tnum">{rands(Number(f.amount_cents))}</Td>
+                    <Td label={t("fuelCards.where", locale)}>{f.merchant ?? "-"}</Td>
+                    <Td label={t("fuelCards.check", locale)} wide={f.flags.length > 0}>
+                      {f.flags.length === 0 ? (
+                        <Badge tone="ok">{t("fuelCards.fine", locale)}</Badge>
+                      ) : (
+                        <span className="flex flex-wrap items-center gap-1">
+                          {f.flags.map((flag) => (
+                            <Badge key={flag} tone={f.checked_at ? "neutral" : "warning"}>{t(`fuelCards.flag.${flag}`, locale)}</Badge>
+                          ))}
+                          {f.checked_at ? null : (
+                            <form action={markFillChecked}>
+                              <input type="hidden" name="id" value={f.id} />
+                              <SubmitButton variant="ghost" size="sm">{t("fuelCards.markChecked", locale)}</SubmitButton>
+                            </form>
+                          )}
+                        </span>
+                      )}
+                    </Td>
                   </Tr>
-                </Thead>
-                <Tbody>
-                  {fills.map((f) => (
-                    <Tr key={f.id}>
-                      <Td>{shortDate(f.occurred_at, locale)}</Td>
-                      <Td>{f.machine_id ? (names.get(f.machine_id) ?? "-") : (f.vehicle_ref ?? "-")}</Td>
-                      <Td className="tnum">{num(Number(f.litres))}</Td>
-                      <Td className="tnum">{rands(Number(f.amount_cents))}</Td>
-                      <Td>{f.merchant ?? "-"}</Td>
-                      <Td>
-                        {f.flags.length === 0 ? (
-                          <Badge tone="ok">{t("fuelCards.fine", locale)}</Badge>
-                        ) : (
-                          <span className="flex flex-wrap items-center gap-1">
-                            {f.flags.map((flag) => (
-                              <Badge key={flag} tone={f.checked_at ? "neutral" : "warning"}>{t(`fuelCards.flag.${flag}`, locale)}</Badge>
-                            ))}
-                            {f.checked_at ? null : (
-                              <form action={markFillChecked}>
-                                <input type="hidden" name="id" value={f.id} />
-                                <SubmitButton variant="ghost" size="sm">{t("fuelCards.markChecked", locale)}</SubmitButton>
-                              </form>
-                            )}
-                          </span>
-                        )}
-                      </Td>
-                    </Tr>
-                  ))}
-                </Tbody>
-              </Table>
-            </div>
+                ))}
+              </Tbody>
+            </Table>
           </Card>
         </>
       )}

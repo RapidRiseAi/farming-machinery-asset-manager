@@ -11,12 +11,13 @@ import { typeLabel } from "@/lib/machine-options";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
+import { RowHead } from "@/components/ui/row-head";
 import { Flash } from "@/components/ui/flash";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { buttonVariants } from "@/components/ui/button";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { menuItemClass } from "@/components/ui/menu-item";
-import { CheckIcon, ChecklistIcon, CopyIcon, EditIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
+import { ChevronRightIcon, CheckIcon, ChecklistIcon, CopyIcon, EditIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { acceptPartnerChecklist, deleteChecklistTemplate, duplicateChecklistTemplate } from "./actions";
 import { num, relativeDate } from "@/lib/format";
@@ -226,9 +227,9 @@ export default async function ChecklistsPage({ searchParams }: { searchParams: P
                       {machineName(r)} · {relativeDate(r.completed_at ?? r.created_at, locale)}
                     </span>
                   </span>
-                  <Badge tone={r.status === "draft" ? "warning" : "ok"}>
-                    {r.status === "draft" ? t("checklists.statusDraft", locale) : t("checklists.statusCompleted", locale)}
-                  </Badge>
+                  {/* Nearly every one is finished, so only a draft says what it is. */}
+                  {r.status === "draft" ? <Badge tone="warning">{t("checklists.statusDraft", locale)}</Badge> : null}
+                  <ChevronRightIcon className="shrink-0 text-base text-ink-subtle" />
                 </Link>
               </li>
             ))}
@@ -266,99 +267,72 @@ export default async function ChecklistsPage({ searchParams }: { searchParams: P
               )
             ) : tpl.workshop_id ? (
               <Badge tone="info">{t("checklists.madeBy", locale).replace("{partner}", partnerName)}</Badge>
-            ) : (
-              <Badge tone="neutral">{t("checklists.scopeFarm", locale)}</Badge>
-            );
+            ) : null;
+            // The everyday buttons are in sight (12 Dec 2026: on a computer the founder could not find how to change a
+            // checklist, it sat behind the "..." alone), so the menu holds only what is rare.
+            const menu = editable ? (
+              <ActionMenu title={tpl.name} label={t("common.actions", locale)} closeLabel={closeLabel}>
+                {isPartner ? null : (
+                  <form action={duplicateChecklistTemplate}>
+                    <input type="hidden" name="id" value={tpl.id} />
+                    <SubmitButton look="menuItem" leftIcon={<CopyIcon />}>
+                      {t("checklists.duplicate", locale)}
+                    </SubmitButton>
+                  </form>
+                )}
+                <ConfirmDialog
+                  action={deleteChecklistTemplate}
+                  triggerLook="menuItem"
+                  triggerIcon={<TrashIcon />}
+                  triggerLabel={t("common.delete", locale)}
+                  title={t("confirm.deleteChecklistTemplateTitle", locale).replace("{template}", tpl.name)}
+                  intro={t("confirm.deleteChecklistTemplateIntro", locale)}
+                  consequencesTitle={t("confirm.whatHappens", locale)}
+                  consequences={[
+                    t("confirm.deleteChecklistTemplateEffect1", locale),
+                    t("confirm.deleteChecklistTemplateEffect2", locale),
+                  ]}
+                  footnote={t("confirm.softDeleteNote", locale)}
+                  confirmLabel={t("confirm.deleteChecklistTemplateYes", locale)}
+                  cancelLabel={t("confirm.keepIt", locale)}
+                  closeLabel={closeLabel}
+                >
+                  <input type="hidden" name="id" value={tpl.id} />
+                </ConfirmDialog>
+              </ActionMenu>
+            ) : undefined;
             return (
               <Card key={tpl.id}>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <TemplateSummary
-                      tpl={tpl}
-                      locale={locale}
-                      badge={badge}
-                      href={editable ? `/checklists/${tpl.id}/edit` : undefined}
-                      business={isPartner ? one(tpl.farms) : null}
-                    />
-                    {/* The everyday buttons in sight (12 Dec 2026: on a computer the founder could not
-                        find how to edit a template, it sat behind the "..." alone). */}
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {canFill && fieldCount > 0 ? (
-                        <Link
-                          href={`/checklists/fill?template=${tpl.id}`}
-                          className={buttonVariants({ variant: "secondary", size: "sm" })}
-                        >
-                          <ChecklistIcon />
-                          {t("checklists.fillIn", locale)}
-                        </Link>
-                      ) : null}
-                      {editable ? (
-                        <Link href={`/checklists/${tpl.id}/edit`} className={buttonVariants({ variant: "ghost", size: "sm" })} data-template-edit="">
-                          <EditIcon />
-                          {t("checklists.editTemplate", locale)}
-                        </Link>
-                      ) : copyable ? (
-                        <form action={duplicateChecklistTemplate}>
-                          <input type="hidden" name="id" value={tpl.id} />
-                          <SubmitButton variant="ghost" size="sm" leftIcon={<CopyIcon />}>
-                            {t("checklists.copyToEdit", locale)}
-                          </SubmitButton>
-                        </form>
-                      ) : null}
-                    </div>
-                  </div>
-                  {/* Every action on this template behind one button, titled with it.
-                      These were three loose buttons, one of them 32px tall. */}
+                <TemplateSummary
+                  tpl={tpl}
+                  locale={locale}
+                  badge={badge}
+                  menu={menu}
+                  href={editable ? `/checklists/${tpl.id}/edit` : undefined}
+                  business={isPartner ? one(tpl.farms) : null}
+                />
+                <div className="mt-3 grid grid-cols-2 gap-2 sm:flex">
+                  {canFill && fieldCount > 0 ? (
+                    <Link
+                      href={`/checklists/fill?template=${tpl.id}`}
+                      className={buttonVariants({ variant: "secondary", size: "sm" })}
+                    >
+                      <ChecklistIcon />
+                      {t("checklists.fillIn", locale)}
+                    </Link>
+                  ) : null}
                   {editable ? (
-                    <ActionMenu
-                      title={tpl.name}
-                      label={t("common.actions", locale)}
-                      closeLabel={closeLabel}
-                    >
-                      <Link href={`/checklists/${tpl.id}/edit`} className={menuItemClass()}>
-                        {t("common.edit", locale)}
-                      </Link>
-                      {isPartner ? null : (
-                        <form action={duplicateChecklistTemplate}>
-                          <input type="hidden" name="id" value={tpl.id} />
-                          <SubmitButton look="menuItem" leftIcon={<CopyIcon />}>
-                            {t("checklists.duplicate", locale)}
-                          </SubmitButton>
-                        </form>
-                      )}
-                      <ConfirmDialog
-                        action={deleteChecklistTemplate}
-                        triggerLook="menuItem"
-                        triggerIcon={<TrashIcon />}
-                        triggerLabel={t("common.delete", locale)}
-                        title={t("confirm.deleteChecklistTemplateTitle", locale).replace("{template}", tpl.name)}
-                        intro={t("confirm.deleteChecklistTemplateIntro", locale)}
-                        consequencesTitle={t("confirm.whatHappens", locale)}
-                        consequences={[
-                          t("confirm.deleteChecklistTemplateEffect1", locale),
-                          t("confirm.deleteChecklistTemplateEffect2", locale),
-                        ]}
-                        footnote={t("confirm.softDeleteNote", locale)}
-                        confirmLabel={t("confirm.deleteChecklistTemplateYes", locale)}
-                        cancelLabel={t("confirm.keepIt", locale)}
-                        closeLabel={closeLabel}
-                      >
-                        <input type="hidden" name="id" value={tpl.id} />
-                      </ConfirmDialog>
-                    </ActionMenu>
+                    <Link href={`/checklists/${tpl.id}/edit`} className={buttonVariants({ variant: "ghost", size: "sm" })} data-template-edit="">
+                      <EditIcon />
+                      {t("checklists.editTemplate", locale)}
+                    </Link>
                   ) : copyable ? (
-                    <ActionMenu
-                      title={tpl.name}
-                      label={t("common.actions", locale)}
-                      closeLabel={closeLabel}
-                    >
-                      <form action={duplicateChecklistTemplate}>
-                        <input type="hidden" name="id" value={tpl.id} />
-                        <SubmitButton look="menuItem" leftIcon={<CopyIcon />}>
-                          {t("checklists.copyToFarm", locale)}
-                        </SubmitButton>
-                      </form>
-                    </ActionMenu>
+                    <form action={duplicateChecklistTemplate}>
+                      <input type="hidden" name="id" value={tpl.id} />
+                      <SubmitButton variant="ghost" size="sm" fullWidth leftIcon={<CopyIcon />}>
+                        {t("checklists.copyToEdit", locale)}
+                      </SubmitButton>
+                    </form>
                   ) : null}
                 </div>
               </Card>
@@ -375,37 +349,45 @@ function TemplateSummary({
   tpl,
   locale,
   badge,
+  menu,
   href,
   business,
 }: {
   tpl: TemplateRow;
   locale: Lang;
-  badge: ReactNode;
+  badge?: ReactNode;
+  menu?: ReactNode;
   href?: string;
   business?: string | null;
 }) {
   const fieldCount = (tpl.checklist_template_fields ?? []).length;
   return (
-    <>
-      <div className="flex flex-wrap items-center gap-2">
-        <h3 className="min-w-0 break-words font-semibold text-sand-900">
-          {href ? (
-            <Link href={href} className="focus-ring rounded hover:underline">
-              {tpl.name}
-            </Link>
-          ) : (
-            tpl.name
-          )}
-        </h3>
-        {badge}
-        {tpl.machine_type ? <Badge tone="neutral">{typeLabel(tpl.machine_type, locale)}</Badge> : null}
-      </div>
-      {business ? <p className="mt-1 text-sm font-medium text-ink">{t("checklists.forBusiness", locale).replace("{business}", business)}</p> : null}
-      {tpl.description ? <p className="mt-1 text-sm text-sand-600">{tpl.description}</p> : null}
-      <p className="mt-1 text-xs text-sand-500">
+    <RowHead
+      menu={menu}
+      badges={
+        badge || tpl.machine_type ? (
+          <>
+            {badge}
+            {tpl.machine_type ? <Badge tone="neutral">{typeLabel(tpl.machine_type, locale)}</Badge> : null}
+          </>
+        ) : undefined
+      }
+    >
+      <h3 className="break-words font-semibold text-ink">
+        {href ? (
+          <Link href={href} className="focus-ring rounded hover:underline">
+            {tpl.name}
+          </Link>
+        ) : (
+          tpl.name
+        )}
+      </h3>
+      {business ? <p className="mt-0.5 text-sm font-medium text-ink">{t("checklists.forBusiness", locale).replace("{business}", business)}</p> : null}
+      {tpl.description ? <p className="mt-0.5 text-sm text-ink-muted">{tpl.description}</p> : null}
+      <p className="mt-1 text-xs text-ink-muted">
         {t("checklists.fieldCount", locale).replace("{n}", num(fieldCount))} · {t("checklists.updated", locale)}{" "}
         {relativeDate(tpl.updated_at, locale)}
       </p>
-    </>
+    </RowHead>
   );
 }

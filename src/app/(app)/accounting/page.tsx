@@ -207,7 +207,7 @@ export default async function AccountingPage({
                   {accounts.map((a) => (
                     <Tr key={a.key}>
                       <Td label={t("accounting.colAccountCode", locale)} className="tabular-nums text-sand-500">{a.code}</Td>
-                      <Td label={t("accounting.colAccount", locale)}>{accountName(a.key, locale)}</Td>
+                      <Td lead label={t("accounting.colAccount", locale)}>{accountName(a.key, locale)}</Td>
                       <Td label={t("accounting.colDebit", locale)} className="text-right tabular-nums">{a.debit ? rands(a.debit) : "-"}</Td>
                       <Td label={t("accounting.colCredit", locale)} className="text-right tabular-nums">{a.credit ? rands(a.credit) : "-"}</Td>
                     </Tr>
@@ -262,7 +262,7 @@ export default async function AccountingPage({
               {chart.map((a) => (
                 <Tr key={a.key}>
                   <Td label={t("accounting.colAccountCode", locale)} className="tabular-nums text-sand-500">{a.code}</Td>
-                  <Td label={t("accounting.colAccount", locale)}>{accountName(a.key, locale)}</Td>
+                  <Td lead label={t("accounting.colAccount", locale)}>{accountName(a.key, locale)}</Td>
                   <Td label={t("accounting.colAccountType", locale)}>
                     <Badge tone="neutral">{t(`accounting.kind.${a.kind}`, locale)}</Badge>
                   </Td>

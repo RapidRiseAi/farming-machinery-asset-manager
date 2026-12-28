@@ -128,38 +128,36 @@ export default async function TripsPage({ searchParams }: { searchParams: Promis
           })}
         </ul>
         <Card flush className="hidden lg:block">
-          <div className="overflow-x-auto">
-            <Table>
-              <Thead>
-                <Tr>
-                  <Th>{t("trips.number", locale)}</Th>
-                  <Th>{t("trips.vehicle", locale)}</Th>
-                  <Th>{t("trips.driver", locale)}</Th>
-                  <Th>{t("trips.route", locale)}</Th>
-                  <Th>{t("trips.when", locale)}</Th>
-                  <Th>{t("trips.distance", locale)}</Th>
-                  <Th>{t("trips.status", locale)}</Th>
-                </Tr>
-              </Thead>
-              <Tbody>
-                {rows.map((x) => {
-                  const km = tripDistance(x);
-                  const when = x.started_at ?? x.planned_start ?? x.created_at;
-                  return (
-                    <Tr key={x.id}>
-                      <Td><Link href={`/trips/${x.id}`} className="font-medium underline">{x.number}</Link></Td>
-                      <Td>{vehicleName.get(x.machine_id) ?? "-"}</Td>
-                      <Td>{x.driver_id ? (personName.get(x.driver_id) ?? "-") : "-"}</Td>
-                      <Td>{routeText(x) || "-"}</Td>
-                      <Td>{shortDate(when, locale)}</Td>
-                      <Td className="tnum">{km == null ? "-" : num(km)}</Td>
-                      <Td><Badge tone={TRIP_STATUS_TONE[x.status] ?? "neutral"}>{t(`trips.statusName.${x.status}`, locale)}</Badge></Td>
-                    </Tr>
-                  );
-                })}
-              </Tbody>
-            </Table>
-          </div>
+          <Table stacked>
+            <Thead>
+              <Tr>
+                <Th>{t("trips.number", locale)}</Th>
+                <Th>{t("trips.vehicle", locale)}</Th>
+                <Th>{t("trips.driver", locale)}</Th>
+                <Th>{t("trips.route", locale)}</Th>
+                <Th>{t("trips.when", locale)}</Th>
+                <Th>{t("trips.distance", locale)}</Th>
+                <Th>{t("trips.status", locale)}</Th>
+              </Tr>
+            </Thead>
+            <Tbody>
+              {rows.map((x) => {
+                const km = tripDistance(x);
+                const when = x.started_at ?? x.planned_start ?? x.created_at;
+                return (
+                  <Tr key={x.id}>
+                    <Td label={t("trips.number", locale)}><Link href={`/trips/${x.id}`} className="font-medium underline">{x.number}</Link></Td>
+                    <Td label={t("trips.vehicle", locale)}>{vehicleName.get(x.machine_id) ?? "-"}</Td>
+                    <Td label={t("trips.driver", locale)}>{x.driver_id ? (personName.get(x.driver_id) ?? "-") : "-"}</Td>
+                    <Td label={t("trips.route", locale)}>{routeText(x) || "-"}</Td>
+                    <Td label={t("trips.when", locale)}>{shortDate(when, locale)}</Td>
+                    <Td label={t("trips.distance", locale)} className="tnum">{km == null ? "-" : num(km)}</Td>
+                    <Td label={t("trips.status", locale)}><Badge tone={TRIP_STATUS_TONE[x.status] ?? "neutral"}>{t(`trips.statusName.${x.status}`, locale)}</Badge></Td>
+                  </Tr>
+                );
+              })}
+            </Tbody>
+          </Table>
         </Card>
       </>
     );
@@ -173,11 +171,11 @@ export default async function TripsPage({ searchParams }: { searchParams: Promis
         // three buttons over two lines made the reports look like the thing to do first).
         actions={
           planRoute ? (
-            <span className="flex flex-wrap items-center gap-2">
+            <>
               {/* Planning a route on its own, beside the trip it may become (26 Dec 2026). */}
               <Link href="/routes" className={buttonVariants({ variant: "secondary" })}>{t("nav.planRoute", locale)}</Link>
               {newTrip}
-            </span>
+            </>
           ) : newTrip
         }
         menu={

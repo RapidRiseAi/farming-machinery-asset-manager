@@ -14,6 +14,7 @@ import {
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Stat, StatGrid } from "@/components/ui/stat";
 import { Badge } from "@/components/ui/badge";
+import { cn } from "@/components/ui/cn";
 import { AllClear } from "@/components/ui/empty-state";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { PeriodChips } from "@/components/books/period-chips";
@@ -285,6 +286,8 @@ export default async function MoneyPage({
   );
 }
 
+const owedOrDash = (cents: number) => (cents > 0 ? rands(cents) : "-");
+
 /** Both ageing tables are the same shape, so they are the same component. */
 function AgeingTable({
   rows,
@@ -311,10 +314,11 @@ function AgeingTable({
           {rows.map((r) => (
             <Tr key={r.label}>
               <Td label={nameHeader} className="text-sand-900">{r.label}</Td>
-              <Td label={t("money.bucketCurrent", locale)} className="text-right tabular-nums text-sand-700">{rands(r.current_cents)}</Td>
-              <Td label={t("money.bucket30", locale)} className="text-right tabular-nums text-sand-700">{rands(r.d30_cents)}</Td>
-              <Td label={t("money.bucket60", locale)} className="text-right tabular-nums text-status-warn">{rands(r.d60_cents)}</Td>
-              <Td label={t("money.bucket90", locale)} className="text-right tabular-nums text-status-overdue">{rands(r.d90_cents)}</Td>
+              {/* A bucket with nothing in it is a dash, left out on a phone: "R0,00" in red read as money that is late. */}
+              <Td label={t("money.bucketCurrent", locale)} className="text-right tabular-nums text-sand-700">{owedOrDash(r.current_cents)}</Td>
+              <Td label={t("money.bucket30", locale)} className="text-right tabular-nums text-sand-700">{owedOrDash(r.d30_cents)}</Td>
+              <Td label={t("money.bucket60", locale)} className={cn("text-right tabular-nums", r.d60_cents > 0 ? "text-status-warn" : "text-sand-700")}>{owedOrDash(r.d60_cents)}</Td>
+              <Td label={t("money.bucket90", locale)} className={cn("text-right tabular-nums", r.d90_cents > 0 ? "text-status-overdue" : "text-sand-700")}>{owedOrDash(r.d90_cents)}</Td>
               <Td label={t("money.bucketTotal", locale)} className="text-right font-medium tabular-nums text-sand-900">{rands(r.total_cents)}</Td>
             </Tr>
           ))}

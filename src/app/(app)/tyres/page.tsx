@@ -32,6 +32,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Checkbox } from "@/components/ui/checkbox";
 import { GetStarted } from "@/components/ui/empty-state";
+import { RowHead } from "@/components/ui/row-head";
 import { ActionMenu } from "@/components/ui/action-menu";
 import {
   DialogActions,
@@ -138,8 +139,11 @@ export default async function TyresPage({
       .filter(Boolean)
       .join(" · ");
 
-  /** One tyre, wherever it is listed. */
-  const tyreRow = (r: TyreLifeRow) => {
+  /**
+   * One tyre. Under its machine's own card the machine's name and "Fitted" say nothing new, so there it is the position
+   * and the tread; off a machine it is where the tyre is kept.
+   */
+  const tyreRow = (r: TyreLifeRow, onItsMachine: boolean) => {
     const verdict = treadVerdict(r);
     const look = treadLook(verdict);
     const used = treadUsedPct(r);
@@ -147,6 +151,12 @@ export default async function TyresPage({
     const where = whereKey(r);
     let whereText = t(where.key, locale);
     for (const [k, v] of Object.entries(where.vars)) whereText = whereText.replace(`{${k}}`, v);
+    // "In the store" is the badge's own word for a tyre that has never been fitted, so it is not said twice.
+    const place = [
+      onItsMachine ? r.position_label : r.status === "in_stock" ? null : whereText,
+      r.axle ? enumLabel("tyreAxle", r.axle, locale) : null,
+      r.serial_no,
+    ].filter(Boolean).join(" · ");
     const name = tyreName(r);
     // The meter's last known figure as a HINT, not a prefill: a prefilled reading
     // gets saved unread, and a stale one would put the wrong distance on the tyre.
@@ -161,24 +171,16 @@ export default async function TyresPage({
 
     return (
       <li key={r.tyre_id} className="p-4 sm:p-5">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0">
-            <p className="font-semibold text-ink">
-              {[r.brand, r.pattern].filter(Boolean).join(" ") || t("tyres.title", locale)}
-              {r.size ? <span className="font-normal text-sand-600"> · {r.size}</span> : null}
-            </p>
-            <p className="mt-0.5 text-sm text-sand-600">
-              {whereText}
-              {r.axle ? ` · ${enumLabel("tyreAxle", r.axle, locale)}` : ""}
-              {r.serial_no ? ` · ${r.serial_no}` : ""}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Badge tone={statusLook(r.status).tone}>{t(statusLook(r.status).labelKey, locale)}</Badge>
-            <Badge tone={look.tone}>{t(look.labelKey, locale)}</Badge>
-
-            {/* Every action this tyre has, behind one button, titled with the tyre. */}
-            {canManage ? (
+        <RowHead
+          badges={
+            <>
+              {onItsMachine ? null : <Badge tone={statusLook(r.status).tone}>{t(statusLook(r.status).labelKey, locale)}</Badge>}
+              <Badge tone={look.tone}>{t(look.labelKey, locale)}</Badge>
+            </>
+          }
+          menu={
+            // Every action this tyre has, behind one button, titled with the tyre.
+            canManage ? (
               <ActionMenu title={name} label={t("common.actions", locale)} closeLabel={closeLabel}>
                 <DialogForm
                   triggerLook="menuItem"
@@ -319,9 +321,15 @@ export default async function TyresPage({
                   </DialogForm>
                 ) : null}
               </ActionMenu>
-            ) : null}
-          </div>
-        </div>
+            ) : undefined
+          }
+        >
+          <p className="font-semibold text-ink">
+            {[r.brand, r.pattern].filter(Boolean).join(" ") || t("tyres.title", locale)}
+            {r.size ? <span className="font-normal text-ink-muted"> · {r.size}</span> : null}
+          </p>
+          {place ? <p className="mt-0.5 text-sm text-ink-muted">{place}</p> : null}
+        </RowHead>
 
         {/* Tread: the number, the baseline it is measured against, and a bar. A bar with
             no baseline would be a decoration, so it is only drawn when both are known. */}
@@ -494,7 +502,7 @@ export default async function TyresPage({
                   </Link>
                 </CardTitle>
               </div>
-              <ul className="divide-y divide-sand-200">{m.tyres.map(tyreRow)}</ul>
+              <ul className="divide-y divide-sand-200">{m.tyres.map((r) => tyreRow(r, true))}</ul>
             </Card>
           ))}
 
@@ -503,7 +511,7 @@ export default async function TyresPage({
               <div className="p-4 pb-0 sm:p-5 sm:pb-0">
                 <CardTitle>{t("tyres.storeTitle", locale)}</CardTitle>
               </div>
-              <ul className="divide-y divide-sand-200">{unfitted.map(tyreRow)}</ul>
+              <ul className="divide-y divide-sand-200">{unfitted.map((r) => tyreRow(r, false))}</ul>
             </Card>
           ) : null}
         </>

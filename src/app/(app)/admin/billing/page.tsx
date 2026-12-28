@@ -324,84 +324,82 @@ export default async function AdminBillingPage({
             {t("adminBilling.cronNone", locale)}
           </p>
         ) : (
-          <div className="mt-3">
-            <Table>
-              <Thead>
-                <Tr>
-                  <Th>{t("adminBilling.cronColRoute", locale)}</Th>
-                  <Th>{t("adminBilling.cronColLast", locale)}</Th>
-                  <Th className="text-right">{t("adminBilling.cronColRuns", locale)}</Th>
-                  <Th>{t("adminBilling.cronColState", locale)}</Th>
-                </Tr>
-              </Thead>
-              <Tbody>
-                {cron.map((c) => {
-                  const hours = Number(c.hours_since ?? 0);
-                  // A daily job that last started more than 36 hours ago has missed one.
-                  // Not 24: Vercel fires a daily cron within its hour, so a run at 03:05
-                  // followed by one at 03:55 is 50 minutes of ordinary drift, and a
-                  // threshold that cried wolf on that would be switched off inside a week.
-                  const late = hours > 36;
-                  const hung = c.last_finished_at === null && hours > 1;
-                  return (
-                    <Tr key={c.route}>
-                      <Td className="font-medium text-sand-900">{c.route}</Td>
-                      <Td className="whitespace-nowrap text-sand-700">
-                        {c.last_started_at ? dateTime(c.last_started_at, locale) : "-"}
-                        <span className="block text-xs text-sand-500">
-                          {t("adminBilling.cronHoursAgo", locale).replace(
-                            "{hours}",
-                            String(Math.round(hours)),
+          <Table stacked>
+            <Thead>
+              <Tr>
+                <Th>{t("adminBilling.cronColRoute", locale)}</Th>
+                <Th>{t("adminBilling.cronColLast", locale)}</Th>
+                <Th className="text-right">{t("adminBilling.cronColRuns", locale)}</Th>
+                <Th>{t("adminBilling.cronColState", locale)}</Th>
+              </Tr>
+            </Thead>
+            <Tbody>
+              {cron.map((c) => {
+                const hours = Number(c.hours_since ?? 0);
+                // A daily job that last started more than 36 hours ago has missed one.
+                // Not 24: Vercel fires a daily cron within its hour, so a run at 03:05
+                // followed by one at 03:55 is 50 minutes of ordinary drift, and a
+                // threshold that cried wolf on that would be switched off inside a week.
+                const late = hours > 36;
+                const hung = c.last_finished_at === null && hours > 1;
+                return (
+                  <Tr key={c.route}>
+                    <Td label={t("adminBilling.cronColRoute", locale)} className="font-medium text-sand-900">{c.route}</Td>
+                    <Td label={t("adminBilling.cronColLast", locale)} className="whitespace-nowrap text-sand-700">
+                      {c.last_started_at ? dateTime(c.last_started_at, locale) : "-"}
+                      <span className="block text-xs text-sand-500">
+                        {t("adminBilling.cronHoursAgo", locale).replace(
+                          "{hours}",
+                          String(Math.round(hours)),
+                        )}
+                      </span>
+                    </Td>
+                    <Td label={t("adminBilling.cronColRuns", locale)} className="text-right tabular-nums">
+                      {c.runs_7d}
+                      {c.failures_7d > 0 ? (
+                        <span className="block text-xs text-status-bad">
+                          {t("adminBilling.cronFailures", locale).replace(
+                            "{n}",
+                            String(c.failures_7d),
                           )}
                         </span>
-                      </Td>
-                      <Td className="text-right tabular-nums">
-                        {c.runs_7d}
-                        {c.failures_7d > 0 ? (
-                          <span className="block text-xs text-status-bad">
-                            {t("adminBilling.cronFailures", locale).replace(
-                              "{n}",
-                              String(c.failures_7d),
-                            )}
-                          </span>
-                        ) : null}
-                      </Td>
-                      <Td>
-                        {/* Three different sentences, because they need three different
-                            responses: a job that has stopped, a job that hangs, and a job
-                            whose last pass reported an error. */}
-                        {hung ? (
-                          <StatusBadge
-                            label={t("adminBilling.cronHung", locale)}
-                            tone="warning"
-                            shape="triangle"
-                          />
-                        ) : late ? (
-                          <StatusBadge
-                            label={t("adminBilling.cronLate", locale)}
-                            tone="danger"
-                            shape="square"
-                          />
-                        ) : c.last_ok === false ? (
-                          <StatusBadge
-                            label={t("adminBilling.cronFailed", locale)}
-                            tone="danger"
-                            shape="square"
-                          />
-                        ) : (
-                          <StatusBadge
-                            label={t("adminBilling.cronOk", locale)}
-                            tone="ok"
-                            shape="check"
-                          />
-                        )}
-                      </Td>
-                    </Tr>
-                  );
-                })}
-              </Tbody>
-            </Table>
-          </div>
+                      ) : null}
+                    </Td>
+                    <Td label={t("adminBilling.cronColState", locale)}>
+                      {/* Three different sentences, because they need three different
+                          responses: a job that has stopped, a job that hangs, and a job
+                          whose last pass reported an error. */}
+                      {hung ? (
+                        <StatusBadge
+                          label={t("adminBilling.cronHung", locale)}
+                          tone="warning"
+                          shape="triangle"
+                        />
+                      ) : late ? (
+                        <StatusBadge
+                          label={t("adminBilling.cronLate", locale)}
+                          tone="danger"
+                          shape="square"
+                        />
+                      ) : c.last_ok === false ? (
+                        <StatusBadge
+                          label={t("adminBilling.cronFailed", locale)}
+                          tone="danger"
+                          shape="square"
+                        />
+                      ) : (
+                        <StatusBadge
+                          label={t("adminBilling.cronOk", locale)}
+                          tone="ok"
+                          shape="check"
+                        />
+                      )}
+                    </Td>
+                  </Tr>
+                );
+              })}
+            </Tbody>
+          </Table>
         )}
       </Card>
 
@@ -654,7 +652,7 @@ export default async function AdminBillingPage({
         ) : null}
         {prices.length > 0 ? (
           <div className="mt-3">
-            <Table>
+            <Table stacked>
               <Thead>
                 <Tr>
                   <Th>{t("adminBilling.colVersion", locale)}</Th>
@@ -670,19 +668,19 @@ export default async function AdminBillingPage({
               <Tbody>
                 {prices.map((p) => (
                   <Tr key={p.id}>
-                    <Td className="font-medium text-sand-900">{p.version_label}</Td>
-                    <Td className="text-sand-600">{t(`plan.${p.plan}`, locale)}</Td>
-                    <Td className="text-sand-600">{t(`billingPeriod.${p.billing_period}`, locale)}</Td>
-                    <Td className="text-right tabular-nums">
+                    <Td label={t("adminBilling.colVersion", locale)} className="font-medium text-sand-900">{p.version_label}</Td>
+                    <Td label={t("adminBilling.colPlan", locale)} className="text-sand-600">{t(`plan.${p.plan}`, locale)}</Td>
+                    <Td label={t("adminBilling.colPeriod", locale)} className="text-sand-600">{t(`billingPeriod.${p.billing_period}`, locale)}</Td>
+                    <Td label={t("adminBilling.colPerVehicle", locale)} className="text-right tabular-nums">
                       {p.per_vehicle_monthly_incl_cents == null
                         ? t("adminBilling.priceOnApplication", locale)
                         : rands(p.per_vehicle_monthly_incl_cents)}
                     </Td>
-                    <Td className="text-right tabular-nums">{p.months_charged}</Td>
-                    <Td className="text-right tabular-nums">
+                    <Td label={t("adminBilling.colMonths", locale)} className="text-right tabular-nums">{p.months_charged}</Td>
+                    <Td label={t("adminBilling.colMinSlots", locale)} className="text-right tabular-nums">
                       {(p.min_billed_slots ?? 0) > 0 ? p.min_billed_slots : "-"}
                     </Td>
-                    <Td>
+                    <Td label={t("adminBilling.colPriceStatus", locale)}>
                       {/* Its own enum (`billing_price_status`). This used to look the value up
                           in the INVOICE statuses and then print the raw value on both
                           branches of the comparison, so "active"/"retired" always reached
@@ -691,7 +689,7 @@ export default async function AdminBillingPage({
                         {enumLabel("billingPriceStatus", p.status, locale)}
                       </Badge>
                     </Td>
-                    <Td className="whitespace-nowrap text-sand-600">
+                    <Td label={t("adminBilling.colWindow", locale)} className="whitespace-nowrap text-sand-600">
                       {p.effective_from ? shortDate(p.effective_from, locale) : "-"}
                       {p.effective_to ? ` - ${shortDate(p.effective_to, locale)}` : ""}
                     </Td>
@@ -743,97 +741,95 @@ export default async function AdminBillingPage({
             />
           </div>
         ) : (
-          <div className="mt-3">
-            <Table>
-              <Thead>
-                <Tr>
-                  <Th>{t("adminBilling.colFarm", locale)}</Th>
-                  <Th>{t("adminBilling.colCommercial", locale)}</Th>
-                  <Th>{t("adminBilling.colEffective", locale)}</Th>
-                  <Th>{t("adminBilling.colPeriod", locale)}</Th>
-                  <Th>{t("adminBilling.colStatus", locale)}</Th>
-                  <Th className="text-right">{t("adminBilling.colVehicles", locale)}</Th>
-                  <Th>{t("adminBilling.colNext", locale)}</Th>
-                  <Th className="text-right">{t("adminBilling.colFailures", locale)}</Th>
-                  <Th>{t("adminBilling.colLastFailure", locale)}</Th>
-                  <Th>{t("adminBilling.colAction", locale)}</Th>
-                </Tr>
-              </Thead>
-              <Tbody>
-                {rows.map((r) => {
-                  const look = billingLook(SUBSCRIPTION_LOOK, r.sub.status);
-                  return (
-                    <Tr key={r.sub.id}>
-                      <Td className="font-medium text-sand-900">
-                        {r.farm?.name ?? "-"}
-                        {r.farm?.is_test ? <Badge className="ml-2" title="A test business: left out of the totals">Test</Badge> : null}
-                      </Td>
-                      <Td className="text-sand-600">{t(`plan.${r.sub.plan}`, locale)}</Td>
-                      <Td>
-                        {r.diverged ? (
-                          <>
-                            <span className="block font-medium text-status-overdue">
-                              {t(`plan.${r.effectivePlan}`, locale)}
-                            </span>
+          <Table stacked>
+            <Thead>
+              <Tr>
+                <Th>{t("adminBilling.colFarm", locale)}</Th>
+                <Th>{t("adminBilling.colCommercial", locale)}</Th>
+                <Th>{t("adminBilling.colEffective", locale)}</Th>
+                <Th>{t("adminBilling.colPeriod", locale)}</Th>
+                <Th>{t("adminBilling.colStatus", locale)}</Th>
+                <Th className="text-right">{t("adminBilling.colVehicles", locale)}</Th>
+                <Th>{t("adminBilling.colNext", locale)}</Th>
+                <Th className="text-right">{t("adminBilling.colFailures", locale)}</Th>
+                <Th>{t("adminBilling.colLastFailure", locale)}</Th>
+                <Th>{t("adminBilling.colAction", locale)}</Th>
+              </Tr>
+            </Thead>
+            <Tbody>
+              {rows.map((r) => {
+                const look = billingLook(SUBSCRIPTION_LOOK, r.sub.status);
+                return (
+                  <Tr key={r.sub.id}>
+                    <Td label={t("adminBilling.colFarm", locale)} className="font-medium text-sand-900">
+                      {r.farm?.name ?? "-"}
+                      {r.farm?.is_test ? <Badge className="ml-2" title="A test business: left out of the totals">Test</Badge> : null}
+                    </Td>
+                    <Td label={t("adminBilling.colCommercial", locale)} className="text-sand-600">{t(`plan.${r.sub.plan}`, locale)}</Td>
+                    <Td label={t("adminBilling.colEffective", locale)}>
+                      {r.diverged ? (
+                        <>
+                          <span className="block font-medium text-status-overdue">
+                            {t(`plan.${r.effectivePlan}`, locale)}
+                          </span>
+                          <span className="block text-xs text-sand-500">
+                            {t("adminBilling.divergedNote", locale)}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-sand-500">{t("adminBilling.sameAsBought", locale)}</span>
+                      )}
+                    </Td>
+                    <Td label={t("adminBilling.colPeriod", locale)} className="text-sand-600">
+                      {t(`billingPeriod.${r.sub.billing_period}`, locale)}
+                    </Td>
+                    <Td label={t("adminBilling.colStatus", locale)}>
+                      <StatusBadge
+                        label={enumLabel("billingSubStatus", r.sub.status, locale)}
+                        tone={look.tone}
+                        shape={look.shape}
+                      />
+                    </Td>
+                    <Td label={t("adminBilling.colVehicles", locale)} className="text-right tabular-nums">{r.farm?.asset_count ?? 0}</Td>
+                    <Td label={t("adminBilling.colNext", locale)} className="whitespace-nowrap text-sand-600">
+                      {r.sub.next_billing_on ? shortDate(r.sub.next_billing_on, locale) : "-"}
+                    </Td>
+                    <Td label={t("adminBilling.colFailures", locale)}
+                      className={`text-right tabular-nums ${
+                        r.sub.failed_attempt_count > 0 ? "text-status-overdue" : "text-sand-600"
+                      }`}
+                    >
+                      {r.sub.failed_attempt_count}
+                    </Td>
+                    <Td label={t("adminBilling.colLastFailure", locale)} className="text-sand-600">
+                      {r.sub.last_failure_at ? (
+                        <>
+                          <span className="block whitespace-nowrap">
+                            {shortDate(r.sub.last_failure_at, locale)}
+                          </span>
+                          {r.sub.last_failure_code ? (
                             <span className="block text-xs text-sand-500">
-                              {t("adminBilling.divergedNote", locale)}
+                              {r.sub.last_failure_code}
                             </span>
-                          </>
-                        ) : (
-                          <span className="text-sand-500">{t("adminBilling.sameAsBought", locale)}</span>
-                        )}
-                      </Td>
-                      <Td className="text-sand-600">
-                        {t(`billingPeriod.${r.sub.billing_period}`, locale)}
-                      </Td>
-                      <Td>
-                        <StatusBadge
-                          label={enumLabel("billingSubStatus", r.sub.status, locale)}
-                          tone={look.tone}
-                          shape={look.shape}
-                        />
-                      </Td>
-                      <Td className="text-right tabular-nums">{r.farm?.asset_count ?? 0}</Td>
-                      <Td className="whitespace-nowrap text-sand-600">
-                        {r.sub.next_billing_on ? shortDate(r.sub.next_billing_on, locale) : "-"}
-                      </Td>
-                      <Td
-                        className={`text-right tabular-nums ${
-                          r.sub.failed_attempt_count > 0 ? "text-status-overdue" : "text-sand-600"
-                        }`}
+                          ) : null}
+                        </>
+                      ) : (
+                        "-"
+                      )}
+                    </Td>
+                    <Td label={t("adminBilling.colAction", locale)}>
+                      <Link
+                        href={`/admin/billing?farm=${r.sub.farm_id}`}
+                        className={buttonVariants({ variant: "secondary", size: "sm" })}
                       >
-                        {r.sub.failed_attempt_count}
-                      </Td>
-                      <Td className="text-sand-600">
-                        {r.sub.last_failure_at ? (
-                          <>
-                            <span className="block whitespace-nowrap">
-                              {shortDate(r.sub.last_failure_at, locale)}
-                            </span>
-                            {r.sub.last_failure_code ? (
-                              <span className="block text-xs text-sand-500">
-                                {r.sub.last_failure_code}
-                              </span>
-                            ) : null}
-                          </>
-                        ) : (
-                          "-"
-                        )}
-                      </Td>
-                      <Td>
-                        <Link
-                          href={`/admin/billing?farm=${r.sub.farm_id}`}
-                          className={buttonVariants({ variant: "secondary", size: "sm" })}
-                        >
-                          {t("adminBilling.open", locale)}
-                        </Link>
-                      </Td>
-                    </Tr>
-                  );
-                })}
-              </Tbody>
-            </Table>
-          </div>
+                        {t("adminBilling.open", locale)}
+                      </Link>
+                    </Td>
+                  </Tr>
+                );
+              })}
+            </Tbody>
+          </Table>
         )}
       </Card>
 
@@ -1103,41 +1099,39 @@ export default async function AdminBillingPage({
             {invoices.length === 0 ? (
               <p className="p-4 text-sm text-sand-500 sm:p-5">{t("adminBilling.noInvoices", locale)}</p>
             ) : (
-              <div className="mt-3">
-                <Table>
-                  <Thead>
-                    <Tr>
-                      <Th>{t("adminBilling.colRef", locale)}</Th>
-                      <Th>{t("adminBilling.colIssued", locale)}</Th>
-                      <Th className="text-right">{t("adminBilling.colTotal", locale)}</Th>
-                      <Th className="text-right">{t("adminBilling.colPaidAmount", locale)}</Th>
-                      <Th>{t("adminBilling.colStatus", locale)}</Th>
-                    </Tr>
-                  </Thead>
-                  <Tbody>
-                    {invoices.map((inv) => {
-                      const look = billingLook(INVOICE_LOOK, inv.status);
-                      return (
-                        <Tr key={inv.id}>
-                          <Td className="font-medium text-sand-900">{inv.invoice_ref}</Td>
-                          <Td className="whitespace-nowrap text-sand-600">
-                            {inv.issued_on ? shortDate(inv.issued_on, locale) : "-"}
-                          </Td>
-                          <Td className="text-right tabular-nums">{rands(inv.total_incl_cents)}</Td>
-                          <Td className="text-right tabular-nums">{rands(inv.amount_paid_cents)}</Td>
-                          <Td>
-                            <StatusBadge
-                              label={enumLabel("billingInvoiceStatus", inv.status, locale)}
-                              tone={look.tone}
-                              shape={look.shape}
-                            />
-                          </Td>
-                        </Tr>
-                      );
-                    })}
-                  </Tbody>
-                </Table>
-              </div>
+              <Table stacked>
+                <Thead>
+                  <Tr>
+                    <Th>{t("adminBilling.colRef", locale)}</Th>
+                    <Th>{t("adminBilling.colIssued", locale)}</Th>
+                    <Th className="text-right">{t("adminBilling.colTotal", locale)}</Th>
+                    <Th className="text-right">{t("adminBilling.colPaidAmount", locale)}</Th>
+                    <Th>{t("adminBilling.colStatus", locale)}</Th>
+                  </Tr>
+                </Thead>
+                <Tbody>
+                  {invoices.map((inv) => {
+                    const look = billingLook(INVOICE_LOOK, inv.status);
+                    return (
+                      <Tr key={inv.id}>
+                        <Td label={t("adminBilling.colRef", locale)} className="font-medium text-sand-900">{inv.invoice_ref}</Td>
+                        <Td label={t("adminBilling.colIssued", locale)} className="whitespace-nowrap text-sand-600">
+                          {inv.issued_on ? shortDate(inv.issued_on, locale) : "-"}
+                        </Td>
+                        <Td label={t("adminBilling.colTotal", locale)} className="text-right tabular-nums">{rands(inv.total_incl_cents)}</Td>
+                        <Td label={t("adminBilling.colPaidAmount", locale)} className="text-right tabular-nums">{rands(inv.amount_paid_cents)}</Td>
+                        <Td label={t("adminBilling.colStatus", locale)}>
+                          <StatusBadge
+                            label={enumLabel("billingInvoiceStatus", inv.status, locale)}
+                            tone={look.tone}
+                            shape={look.shape}
+                          />
+                        </Td>
+                      </Tr>
+                    );
+                  })}
+                </Tbody>
+              </Table>
             )}
 
             {offer.kind === "offer" ? (
@@ -1190,47 +1184,45 @@ export default async function AdminBillingPage({
             {attempts.length === 0 ? (
               <p className="p-4 text-sm text-sand-500 sm:p-5">{t("adminBilling.noAttempts", locale)}</p>
             ) : (
-              <div className="mt-3">
-                <Table>
-                  <Thead>
-                    <Tr>
-                      <Th>{t("adminBilling.colWhen", locale)}</Th>
-                      <Th>{t("adminBilling.colKind", locale)}</Th>
-                      <Th className="text-right">{t("adminBilling.colAmount", locale)}</Th>
-                      <Th>{t("adminBilling.colOutcome", locale)}</Th>
-                      <Th>{t("adminBilling.colReference", locale)}</Th>
-                      <Th>{t("adminBilling.colResponse", locale)}</Th>
-                    </Tr>
-                  </Thead>
-                  <Tbody>
-                    {attempts.map((a) => {
-                      const look = billingLook(ATTEMPT_LOOK, a.status);
-                      return (
-                        <Tr key={a.id}>
-                          <Td className="whitespace-nowrap text-sand-600">
-                            {dateTime(a.requested_at, locale)}
-                          </Td>
-                          <Td className="text-sand-600">
-                            {enumLabel("billingAttemptKind", a.kind, locale)}
-                          </Td>
-                          <Td className="text-right tabular-nums">{rands(a.amount_incl_cents)}</Td>
-                          <Td>
-                            <StatusBadge
-                              label={enumLabel("billingAttemptStatus", a.status, locale)}
-                              tone={look.tone}
-                              shape={look.shape}
-                            />
-                          </Td>
-                          <Td className="text-sand-600">{a.attempt_ref}</Td>
-                          <Td className="text-sand-600">
-                            {a.gateway_response ?? a.failure_reason ?? "-"}
-                          </Td>
-                        </Tr>
-                      );
-                    })}
-                  </Tbody>
-                </Table>
-              </div>
+              <Table stacked>
+                <Thead>
+                  <Tr>
+                    <Th>{t("adminBilling.colWhen", locale)}</Th>
+                    <Th>{t("adminBilling.colKind", locale)}</Th>
+                    <Th className="text-right">{t("adminBilling.colAmount", locale)}</Th>
+                    <Th>{t("adminBilling.colOutcome", locale)}</Th>
+                    <Th>{t("adminBilling.colReference", locale)}</Th>
+                    <Th>{t("adminBilling.colResponse", locale)}</Th>
+                  </Tr>
+                </Thead>
+                <Tbody>
+                  {attempts.map((a) => {
+                    const look = billingLook(ATTEMPT_LOOK, a.status);
+                    return (
+                      <Tr key={a.id}>
+                        <Td label={t("adminBilling.colWhen", locale)} className="whitespace-nowrap text-sand-600">
+                          {dateTime(a.requested_at, locale)}
+                        </Td>
+                        <Td label={t("adminBilling.colKind", locale)} className="text-sand-600">
+                          {enumLabel("billingAttemptKind", a.kind, locale)}
+                        </Td>
+                        <Td label={t("adminBilling.colAmount", locale)} className="text-right tabular-nums">{rands(a.amount_incl_cents)}</Td>
+                        <Td label={t("adminBilling.colOutcome", locale)}>
+                          <StatusBadge
+                            label={enumLabel("billingAttemptStatus", a.status, locale)}
+                            tone={look.tone}
+                            shape={look.shape}
+                          />
+                        </Td>
+                        <Td label={t("adminBilling.colReference", locale)} className="text-sand-600">{a.attempt_ref}</Td>
+                        <Td label={t("adminBilling.colResponse", locale)} className="text-sand-600">
+                          {a.gateway_response ?? a.failure_reason ?? "-"}
+                        </Td>
+                      </Tr>
+                    );
+                  })}
+                </Tbody>
+              </Table>
             )}
 
             {needsReconcile.length > 0 ? (
@@ -1404,56 +1396,54 @@ export default async function AdminBillingPage({
             {payments.length === 0 ? (
               <p className="p-4 text-sm text-sand-500 sm:p-5">{t("adminBilling.noPayments", locale)}</p>
             ) : (
-              <div className="mt-3">
-                <Table>
-                  <Thead>
-                    <Tr>
-                      <Th>{t("adminBilling.colWhen", locale)}</Th>
-                      <Th className="text-right">{t("adminBilling.colAmount", locale)}</Th>
-                      <Th>{t("adminBilling.colChannel", locale)}</Th>
-                      <Th>{t("adminBilling.colReference", locale)}</Th>
-                      <Th className="sr-only">{t("adminBilling.colActions", locale)}</Th>
+              <Table stacked>
+                <Thead>
+                  <Tr>
+                    <Th>{t("adminBilling.colWhen", locale)}</Th>
+                    <Th className="text-right">{t("adminBilling.colAmount", locale)}</Th>
+                    <Th>{t("adminBilling.colChannel", locale)}</Th>
+                    <Th>{t("adminBilling.colReference", locale)}</Th>
+                    <Th className="sr-only">{t("adminBilling.colActions", locale)}</Th>
+                  </Tr>
+                </Thead>
+                <Tbody>
+                  {payments.map((p) => (
+                    <Tr key={p.id}>
+                      <Td label={t("adminBilling.colWhen", locale)} className="whitespace-nowrap text-sand-600">
+                        {dateTime(p.paid_at, locale)}
+                      </Td>
+                      <Td label={t("adminBilling.colAmount", locale)} className="text-right tabular-nums">{rands(p.amount_incl_cents)}</Td>
+                      <Td label={t("adminBilling.colChannel", locale)} className="text-sand-600">{p.channel ?? "-"}</Td>
+                      <Td label={t("adminBilling.colReference", locale)} className="text-sand-600">{p.provider_reference ?? "-"}</Td>
+                      <Td label={t("adminBilling.colActions", locale)}>
+                        {p.provider === "manual" && p.amount_incl_cents > 0 ? (
+                          <DialogForm
+                            trigger={t("adminBilling.reverseOpen", locale)}
+                            triggerVariant="ghost"
+                            triggerSize="sm"
+                            title={t("adminBilling.reverseTitle", locale)}
+                            description={t("adminBilling.reverseLead", locale)}
+                            closeLabel={t("ui.close", locale)}
+                          >
+                            <form action={adminReversePayment}>
+                              <input type="hidden" name="farm_id" value={selected.sub.farm_id} />
+                              <input type="hidden" name="payment_id" value={p.id} />
+                              <DialogFields columns={1}>
+                                <Field label={t("adminBilling.reverseReason", locale)} htmlFor={`reverse-${p.id}`}>
+                                  <Input id={`reverse-${p.id}`} name="reason" required maxLength={500} />
+                                </Field>
+                              </DialogFields>
+                              <DialogActions cancelLabel={t("common.cancel", locale)}>
+                                <SubmitButton variant="danger">{t("adminBilling.reverseSave", locale)}</SubmitButton>
+                              </DialogActions>
+                            </form>
+                          </DialogForm>
+                        ) : null}
+                      </Td>
                     </Tr>
-                  </Thead>
-                  <Tbody>
-                    {payments.map((p) => (
-                      <Tr key={p.id}>
-                        <Td className="whitespace-nowrap text-sand-600">
-                          {dateTime(p.paid_at, locale)}
-                        </Td>
-                        <Td className="text-right tabular-nums">{rands(p.amount_incl_cents)}</Td>
-                        <Td className="text-sand-600">{p.channel ?? "-"}</Td>
-                        <Td className="text-sand-600">{p.provider_reference ?? "-"}</Td>
-                        <Td>
-                          {p.provider === "manual" && p.amount_incl_cents > 0 ? (
-                            <DialogForm
-                              trigger={t("adminBilling.reverseOpen", locale)}
-                              triggerVariant="ghost"
-                              triggerSize="sm"
-                              title={t("adminBilling.reverseTitle", locale)}
-                              description={t("adminBilling.reverseLead", locale)}
-                              closeLabel={t("ui.close", locale)}
-                            >
-                              <form action={adminReversePayment}>
-                                <input type="hidden" name="farm_id" value={selected.sub.farm_id} />
-                                <input type="hidden" name="payment_id" value={p.id} />
-                                <DialogFields columns={1}>
-                                  <Field label={t("adminBilling.reverseReason", locale)} htmlFor={`reverse-${p.id}`}>
-                                    <Input id={`reverse-${p.id}`} name="reason" required maxLength={500} />
-                                  </Field>
-                                </DialogFields>
-                                <DialogActions cancelLabel={t("common.cancel", locale)}>
-                                  <SubmitButton variant="danger">{t("adminBilling.reverseSave", locale)}</SubmitButton>
-                                </DialogActions>
-                              </form>
-                            </DialogForm>
-                          ) : null}
-                        </Td>
-                      </Tr>
-                    ))}
-                  </Tbody>
-                </Table>
-              </div>
+                  ))}
+                </Tbody>
+              </Table>
             )}
             <p className="flex items-start gap-2 px-4 py-3 text-xs text-sand-500 sm:px-5">
               <span className="mt-0.5 shrink-0 text-sm" aria-hidden>

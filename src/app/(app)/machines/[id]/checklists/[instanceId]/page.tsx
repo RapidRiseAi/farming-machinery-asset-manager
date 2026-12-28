@@ -98,7 +98,7 @@ export default async function ChecklistInstancePage({ params }: { params: Promis
           instance.meter_reading != null ? meterReading(instance.meter_reading, machine.meter_type, locale) : null,
         ].filter(Boolean).join(" · ")}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <>
           {/* The filled checklist as a PDF (12 Dec 2026), for the file or the auditor. */}
           <DownloadLink href={`/machines/${machine.id}/checklists/${instance.id}/pdf`} className={buttonVariants({ variant: "secondary", className: "gap-1.5" })} labels={downloadLabels(locale)}>
             <DownloadIcon className="text-base" />
@@ -121,7 +121,7 @@ export default async function ChecklistInstancePage({ params }: { params: Promis
             <input type="hidden" name="machine_id" value={machine.id} />
           </ConfirmDialog>
           ) : null}
-          </div>
+          </>
         }
       />
 
@@ -136,7 +136,7 @@ export default async function ChecklistInstancePage({ params }: { params: Promis
               if (ft === "section_break") {
                 return (
                   <li key={v.id} className="pt-3 first:pt-0">
-                    <p className="text-sm font-semibold uppercase tracking-wide text-sand-600">{v.label}</p>
+                    <h3 className="font-semibold text-ink">{v.label}</h3>
                   </li>
                 );
               }

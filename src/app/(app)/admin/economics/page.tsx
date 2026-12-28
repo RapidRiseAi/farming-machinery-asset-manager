@@ -58,36 +58,34 @@ export default async function AdminEconomicsPage({ searchParams }: { searchParam
         {e.rows.length === 0 ? (
           <p className="p-4 text-sm text-sand-600 sm:p-5">{t("adminEconomics.none", locale)}</p>
         ) : (
-          <div className="overflow-x-auto p-4 sm:p-5">
-            <Table>
-              <Thead>
-                <Tr>
-                  <Th>{t("adminEconomics.colCustomer", locale)}</Th>
-                  <Th className="text-right">{t("adminEconomics.colMrr", locale)}</Th>
-                  <Th className="text-right">{t("adminEconomics.colBilled", locale)}</Th>
-                  <Th className="text-right">{t("adminEconomics.colPaid", locale)}</Th>
-                  <Th className="text-right">{t("adminEconomics.colCost", locale)}</Th>
-                  <Th className="text-right">{t("adminEconomics.colMargin", locale)}</Th>
+          <Table stacked>
+            <Thead>
+              <Tr>
+                <Th>{t("adminEconomics.colCustomer", locale)}</Th>
+                <Th className="text-right">{t("adminEconomics.colMrr", locale)}</Th>
+                <Th className="text-right">{t("adminEconomics.colBilled", locale)}</Th>
+                <Th className="text-right">{t("adminEconomics.colPaid", locale)}</Th>
+                <Th className="text-right">{t("adminEconomics.colCost", locale)}</Th>
+                <Th className="text-right">{t("adminEconomics.colMargin", locale)}</Th>
+              </Tr>
+            </Thead>
+            <Tbody>
+              {e.rows.map((r) => (
+                <Tr key={r.farmId}>
+                  <Td label={t("adminEconomics.colCustomer", locale)} className="font-medium">
+                    <Link href={`/admin/farms/${r.farmId}`} className="focus-ring rounded hover:underline">{r.name}</Link>
+                    {r.isTest ? <Badge className="ml-2">Test</Badge> : null}
+                    {r.status ? <span className="block text-xs font-normal text-sand-500">{enumLabel("billingSubStatus", r.status, locale)}</span> : null}
+                  </Td>
+                  <Td label={t("adminEconomics.colMrr", locale)} className="text-right tabular-nums">{rands(r.mrrCents)}</Td>
+                  <Td label={t("adminEconomics.colBilled", locale)} className="text-right tabular-nums">{rands(r.billedThisMonthCents)}</Td>
+                  <Td label={t("adminEconomics.colPaid", locale)} className="text-right tabular-nums">{rands(r.paidThisMonthCents)}</Td>
+                  <Td label={t("adminEconomics.colCost", locale)} className="text-right tabular-nums">{rands(r.directCostCents)}</Td>
+                  <Td label={t("adminEconomics.colMargin", locale)} className={`text-right tabular-nums font-medium ${r.marginCents < 0 ? "text-status-overdue" : ""}`}>{rands(r.marginCents)}</Td>
                 </Tr>
-              </Thead>
-              <Tbody>
-                {e.rows.map((r) => (
-                  <Tr key={r.farmId}>
-                    <Td className="font-medium">
-                      <Link href={`/admin/farms/${r.farmId}`} className="focus-ring rounded hover:underline">{r.name}</Link>
-                      {r.isTest ? <Badge className="ml-2">Test</Badge> : null}
-                      {r.status ? <span className="block text-xs font-normal text-sand-500">{enumLabel("billingSubStatus", r.status, locale)}</span> : null}
-                    </Td>
-                    <Td className="text-right tabular-nums">{rands(r.mrrCents)}</Td>
-                    <Td className="text-right tabular-nums">{rands(r.billedThisMonthCents)}</Td>
-                    <Td className="text-right tabular-nums">{rands(r.paidThisMonthCents)}</Td>
-                    <Td className="text-right tabular-nums">{rands(r.directCostCents)}</Td>
-                    <Td className={`text-right tabular-nums font-medium ${r.marginCents < 0 ? "text-status-overdue" : ""}`}>{rands(r.marginCents)}</Td>
-                  </Tr>
-                ))}
-              </Tbody>
-            </Table>
-          </div>
+              ))}
+            </Tbody>
+          </Table>
         )}
       </Card>
       <p className="text-xs text-sand-500">{t("adminEconomics.note", locale)}</p>

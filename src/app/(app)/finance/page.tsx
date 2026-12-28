@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { checkEntitlement, currentFarmId, homePathFor, requireProfile } from "@/lib/auth";
@@ -22,10 +21,10 @@ import {
 } from "@/lib/asset-finance";
 import { canViewFarmFinance, readCommitments, readFinanceBook } from "@/lib/asset-finance-read";
 
+import { GoToLinks } from "@/components/ui/action-bar";
 import { Card, CardTitle } from "@/components/ui/card";
-import { Stat } from "@/components/ui/stat";
+import { Stat, StatGrid } from "@/components/ui/stat";
 import { Flash } from "@/components/ui/flash";
-import { Badge } from "@/components/ui/badge";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { GetStarted } from "@/components/ui/empty-state";
 import { DialogActions, DialogForm } from "@/components/ui/dialog-form";
@@ -156,10 +155,10 @@ export default async function FinancePage({
         lead={L("lead")}
         actions={
           empty ? undefined : (
-            <div className="flex flex-wrap gap-2">
+            <>
               {addAgreement}
               {addContract}
-            </div>
+            </>
           )
         }
       />
@@ -176,19 +175,17 @@ export default async function FinancePage({
         />
       ) : (
         <>
-          {/* One tile a row on a phone: an amount is one unbreakable token (CLAUDE.md). */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Stat size="md" label={L("statOwed")} value={rands(owed)} valueClassName="text-xl" />
-            <Stat size="md" label={L("statDue30")} value={rands(due30)} valueClassName="text-xl" />
+          <StatGrid columns={4}>
+            <Stat size="md" label={L("statOwed")} value={rands(owed)} />
+            <Stat size="md" label={L("statDue30")} value={rands(due30)} />
             <Stat
               size="md"
               label={L("statOverdue")}
               value={overdueCount > 0 ? rands(overdueCents) : rands(0)}
               tone={overdueCount > 0 ? "overdue" : "default"}
-              valueClassName="text-xl"
             />
-            <Stat size="md" label={L("statContractDates")} value={String(contractDates)} valueClassName="text-xl" />
-          </div>
+            <Stat size="md" label={L("statContractDates")} value={String(contractDates)} />
+          </StatGrid>
 
           <Card>
             <CardTitle>{L("upcomingTitle")}</CardTitle>
@@ -198,24 +195,13 @@ export default async function FinancePage({
             ) : (
               <ul className="mt-3 flex flex-col divide-y divide-sand-100">
                 {upcoming.map((c) => (
-                  <li key={`${c.kind}-${c.item_id ?? c.source_id}-${c.on_date}`} className="flex items-start justify-between gap-2 py-2">
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-ink">
-                        {shortDate(c.on_date, locale)}
-                        {" · "}
-                        {c.party ?? ""}
-                      </p>
-                      <p className="text-xs text-sand-600">
-                        {commitmentKindLabel(c.kind, locale)}
-                        {c.machine_name ? ` · ${c.machine_name}` : ""}
-                        {c.reference ? ` · ${c.reference}` : ""}
-                      </p>
-                    </div>
-                    {c.amount_cents != null ? (
-                      <span className="shrink-0 text-sm font-medium tabular-nums text-ink">{rands(commitmentGross(c))}</span>
-                    ) : (
-                      <Badge tone="warning">{L("dateOnly")}</Badge>
-                    )}
+                  <li key={`${c.kind}-${c.item_id ?? c.source_id}-${c.on_date}`} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 py-2.5 text-sm">
+                    <p className="min-w-0 break-words font-semibold text-ink">{c.party ?? commitmentKindLabel(c.kind, locale)}</p>
+                    {/* A contract's end or its notice date has no amount: the line under says what falls on that day. */}
+                    <span className="text-right font-semibold tabular-nums text-ink">{c.amount_cents != null ? rands(commitmentGross(c)) : null}</span>
+                    <p className="col-span-2 text-ink-muted">
+                      {[shortDate(c.on_date, locale), c.party ? commitmentKindLabel(c.kind, locale) : null, c.machine_name, c.reference].filter(Boolean).join(" · ")}
+                    </p>
                   </li>
                 ))}
               </ul>
@@ -227,12 +213,15 @@ export default async function FinancePage({
             <p className="mt-1 text-xs text-sand-500">{L("cashflowHint")}</p>
             <ul className="mt-3 flex flex-col divide-y divide-sand-100 text-sm">
               {months.map((m) => (
-                <li key={m.month} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-2">
+                <li key={m.month} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 py-2 sm:grid-cols-[10rem_minmax(0,1fr)_auto]">
                   <span className="font-medium text-ink">{longMonthYear(`${m.month}-01`, locale)}</span>
-                  <span className="text-xs text-sand-500">
-                    {L("cashflowSplit").replace("{finance}", rands(m.financeCents)).replace("{contracts}", rands(m.contractCents))}
+                  <span className="text-right font-semibold tabular-nums text-ink sm:order-last">{rands(m.totalCents)}</span>
+                  {/* The split, only in a month that has both. */}
+                  <span className="text-xs text-ink-muted max-sm:col-span-2 max-sm:empty:hidden">
+                    {m.financeCents > 0 && m.contractCents > 0
+                      ? L("cashflowSplit").replace("{finance}", rands(m.financeCents)).replace("{contracts}", rands(m.contractCents))
+                      : null}
                   </span>
-                  <span className="w-full text-right font-semibold tabular-nums text-ink sm:w-auto">{rands(m.totalCents)}</span>
                 </li>
               ))}
             </ul>
@@ -325,11 +314,7 @@ export default async function FinancePage({
             )}
           </Card>
 
-          <p className="text-xs text-sand-500">
-            <Link href="/calendar" className={buttonVariants({ variant: "secondary", size: "sm" })}>
-              {L("calendarLink")}
-            </Link>
-          </p>
+          <GoToLinks label={t("goTo.label", locale)} links={[{ href: "/calendar", label: L("calendarLink") }]} />
         </>
       )}
     </PageContainer>

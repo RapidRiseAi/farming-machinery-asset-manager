@@ -229,11 +229,11 @@ export default async function InboxPage({
                   key={r.id}
                   className={`rounded-xl border p-4 ${isQuote ? "border-sand-200 bg-surface" : "border-callout-warn-edge bg-callout-warn-bg/40"}`}
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         {unreadWrIds.has(r.id) ? (
-                          <span className="h-2 w-2 shrink-0 rounded-full bg-brand-500" aria-label={t("notifications.unread", locale)} />
+                          <span className="h-2 w-2 shrink-0 rounded-full bg-brand-500" role="img" aria-label={t("notifications.unread", locale)} />
                         ) : null}
                         <Link href={`/work/${r.id}`} className="focus-ring truncate rounded text-base font-semibold text-sand-900 hover:underline">
                           {nameById.get(r.machine_id) ?? "-"}
@@ -259,20 +259,22 @@ export default async function InboxPage({
                         </p>
                       ) : null}
                     </div>
-                    <div className="shrink-0 text-right">
-                      {/* A bill says what they billed: "Quoted" on an invoice was wrong on
-                          the one screen that commits money. */}
-                      <p className="text-xs text-sand-500">{t(isQuote ? "inbox.amountQuoted" : "inbox.amountBilled", locale)}</p>
-                      <p className="text-xl font-bold tabular-nums text-sand-950">
-                        {amount != null ? rands(amount) : "-"}
+                    {/* What it costs: one line across a phone, a column at the right on a laptop. */}
+                    <div className="flex items-end justify-between gap-3 border-t border-sand-200 pt-3 sm:block sm:shrink-0 sm:border-0 sm:pt-0 sm:text-right">
+                      <p className="text-xs text-ink-muted">
+                        {/* A bill says what they billed: "Quoted" on an invoice was wrong on the one screen that
+                            commits money. */}
+                        {t(isQuote ? "inbox.amountQuoted" : "inbox.amountBilled", locale)}
+                        <span className="block">{t("inbox.sentWhen", locale).replace("{when}", relativeDate(r.updated_at, locale))}</span>
                       </p>
-                      <p className="mt-0.5 text-xs text-sand-400">
-                        {t("inbox.sentWhen", locale).replace("{when}", relativeDate(r.updated_at, locale))}
+                      <p className="text-xl font-bold tabular-nums text-ink">
+                        {amount != null ? rands(amount) : "-"}
                       </p>
                     </div>
                   </div>
 
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {/* The answer first and full width on a phone, then the two ways to say something else. */}
+                  <div className="mt-3 flex flex-wrap items-center gap-2 max-sm:[&>*]:flex-1 max-sm:[&>*:first-child]:basis-full">
                     {/*
                       Audit bug 5: both of these commit the farm to real money and used to
                       fire straight from a `size="sm"` submit. The server action, its `id`

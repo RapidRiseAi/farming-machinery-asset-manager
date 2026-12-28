@@ -16,6 +16,8 @@ import { Badge } from "@/components/ui/badge";
 import { Flash } from "@/components/ui/flash";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { ActionMenu } from "@/components/ui/action-menu";
+import { ChevronRightIcon } from "@/components/ui/icons";
+import { RowHead } from "@/components/ui/row-head";
 import { menuItemClass } from "@/components/ui/menu-item";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
 import { TextareaField } from "@/components/ui/field";
@@ -74,20 +76,50 @@ export default async function ConflictsPage({ searchParams }: { searchParams: Pr
   const closeLabel = t("ui.close", locale);
   const cancelLabel = t("common.cancel", locale);
 
+  const flagMenu = (f: FlagRow, title: string) => (
+    <ActionMenu title={title} label={t("common.actions", locale)} closeLabel={closeLabel}>
+      <Link href={flagHref(f)} className={menuItemClass()}>{t("flags.openRecord", locale)}</Link>
+      {f.status === "open" && deciderOf.get(f.farm_id) ? (
+        <DialogForm
+          trigger={t("flags.markChecked", locale)}
+          triggerLook="menuItem"
+          title={t("flags.checkTitle", locale)}
+          description={t("flags.checkHelp", locale)}
+          closeLabel={closeLabel}
+          size="md"
+        >
+          <form action={checkRecordFlag}>
+            <input type="hidden" name="flag_id" value={f.id} />
+            <DialogFields columns={1}>
+              <TextareaField name="note" label={t("flags.noteLabel", locale)} maxLength={500} rows={3} />
+            </DialogFields>
+            <DialogActions cancelLabel={cancelLabel}>
+              <SubmitButton variant="primary">{t("flags.saveCheck", locale)}</SubmitButton>
+            </DialogActions>
+          </form>
+        </DialogForm>
+      ) : null}
+    </ActionMenu>
+  );
+
   const flagRow = (f: FlagRow) => {
     const title = flagTitle(f, locale);
     const madeOffline = Date.parse(f.created_at) - Date.parse(f.made_at) > 60_000;
     return (
-      <li key={f.id} className="flex items-start gap-3 rounded-xl border border-sand-200 bg-surface p-3">
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="flex flex-wrap items-center gap-2">
-            <span className="font-medium text-sand-900">{title}</span>
-            {f.status === "open" ? (
+      <li key={f.id} className="py-4 first:pt-0 last:pb-0">
+        <RowHead
+          badges={
+            f.status === "open" ? (
               <Badge tone="warning">{t("flags.open", locale)}</Badge>
             ) : (
               <Badge tone="ok">{t("flags.checked", locale)}</Badge>
-            )}
-          </span>
+            )
+          }
+          menu={flagMenu(f, title)}
+        >
+          <p className="font-semibold text-ink">{title}</p>
+        </RowHead>
+        <div className="mt-2 flex flex-col gap-1">
           <span className="text-sm text-sand-700">{flagSentence(f, locale, who)}</span>
           {f.status === "open" ? <span className="text-sm text-sand-600">{flagHint(f, locale)}</span> : null}
           {f.status === "checked" && f.checked_by ? (
@@ -105,29 +137,6 @@ export default async function ConflictsPage({ searchParams }: { searchParams: Pr
               : dateTime(f.status === "open" ? f.created_at : (f.checked_at ?? f.created_at), locale)}
           </span>
         </div>
-        <ActionMenu title={title} label={t("common.actions", locale)} closeLabel={closeLabel}>
-          <Link href={flagHref(f)} className={menuItemClass()}>{t("flags.openRecord", locale)}</Link>
-          {f.status === "open" && deciderOf.get(f.farm_id) ? (
-            <DialogForm
-              trigger={t("flags.markChecked", locale)}
-              triggerLook="menuItem"
-              title={t("flags.checkTitle", locale)}
-              description={t("flags.checkHelp", locale)}
-              closeLabel={closeLabel}
-              size="md"
-            >
-              <form action={checkRecordFlag}>
-                <input type="hidden" name="flag_id" value={f.id} />
-                <DialogFields columns={1}>
-                  <TextareaField name="note" label={t("flags.noteLabel", locale)} maxLength={500} rows={3} />
-                </DialogFields>
-                <DialogActions cancelLabel={cancelLabel}>
-                  <SubmitButton variant="primary">{t("flags.saveCheck", locale)}</SubmitButton>
-                </DialogActions>
-              </form>
-            </DialogForm>
-          ) : null}
-        </ActionMenu>
       </li>
     );
   };
@@ -136,10 +145,11 @@ export default async function ConflictsPage({ searchParams }: { searchParams: Pr
     <li key={c.id}>
       <Link
         href={`/conflicts/${c.id}`}
-        className="focus-ring flex min-h-[56px] flex-col gap-1 rounded-xl border border-sand-200 bg-surface p-3 hover:bg-surface-sunken"
+        className="focus-ring -mx-2 flex min-h-[56px] items-center gap-3 rounded-xl px-2 py-3 hover:bg-surface-hover"
       >
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="flex flex-wrap items-center gap-2">
-          <span className="font-medium text-sand-900">{conflictTitle(c, locale)}</span>
+          <span className="font-semibold text-ink">{conflictTitle(c, locale)}</span>
           {c.status === "open" ? (
             <Badge tone="warning">{t("conflicts.needsDecision", locale)}</Badge>
           ) : (
@@ -155,6 +165,8 @@ export default async function ConflictsPage({ searchParams }: { searchParams: Pr
                 .replace("{theirs}", who(c.theirs_by))}
         </span>
         <span className="text-xs text-sand-500">{dateTime(c.status === "open" ? c.created_at : (c.resolved_at ?? c.created_at), locale)}</span>
+        </span>
+        <ChevronRightIcon className="shrink-0 text-base text-ink-subtle" />
       </Link>
     </li>
   );
@@ -172,7 +184,7 @@ export default async function ConflictsPage({ searchParams }: { searchParams: Pr
         {openFlags.length === 0 ? (
           <p className="text-sm text-sand-600">{t("flags.none", locale)}</p>
         ) : (
-          <ul className="flex flex-col gap-3">{openFlags.map(flagRow)}</ul>
+          <ul className="flex flex-col divide-y divide-sand-200">{openFlags.map(flagRow)}</ul>
         )}
       </Card>
       <Card>
@@ -182,7 +194,7 @@ export default async function ConflictsPage({ searchParams }: { searchParams: Pr
         {open.length === 0 ? (
           <p className="text-sm text-sand-600">{t("conflicts.none", locale)}</p>
         ) : (
-          <ul className="flex flex-col gap-3">{open.map(row)}</ul>
+          <ul className="flex flex-col divide-y divide-sand-200">{open.map(row)}</ul>
         )}
       </Card>
       {checkedFlags.length > 0 ? (
@@ -190,7 +202,7 @@ export default async function ConflictsPage({ searchParams }: { searchParams: Pr
           <CardHeader>
             <CardTitle>{t("flags.checkedTitle", locale)}</CardTitle>
           </CardHeader>
-          <ul className="flex flex-col gap-3">{checkedFlags.map(flagRow)}</ul>
+          <ul className="flex flex-col divide-y divide-sand-200">{checkedFlags.map(flagRow)}</ul>
         </Card>
       ) : null}
       {decided.length > 0 ? (
@@ -198,7 +210,7 @@ export default async function ConflictsPage({ searchParams }: { searchParams: Pr
           <CardHeader>
             <CardTitle>{t("conflicts.decidedTitle", locale)}</CardTitle>
           </CardHeader>
-          <ul className="flex flex-col gap-3">{decided.map(row)}</ul>
+          <ul className="flex flex-col divide-y divide-sand-200">{decided.map(row)}</ul>
         </Card>
       ) : null}
     </PageContainer>

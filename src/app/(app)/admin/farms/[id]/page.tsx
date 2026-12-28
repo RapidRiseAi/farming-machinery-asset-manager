@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
+import { RowHead } from "@/components/ui/row-head";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Flash } from "@/components/ui/flash";
 import { ActionMenu } from "@/components/ui/action-menu";
@@ -382,7 +383,7 @@ export default async function ClientPage({
                 <Th>{t("adminHome.lastSignIn", locale)}</Th>
                 <Th>{t("adminHome.whatsapp", locale)}</Th>
                 <Th>{t("adminHome.access", locale)}</Th>
-                <Th />
+                <Th><span className="sr-only">{t("common.actions", locale)}</span></Th>
               </Tr>
             </Thead>
             <Tbody>
@@ -405,7 +406,7 @@ export default async function ClientPage({
                   <Td label={t("adminHome.access", locale)}>
                     {p.active ? <Badge tone="ok">{t("adminHome.active", locale)}</Badge> : <Badge tone="danger">{t("adminHome.switchedOff", locale)}</Badge>}
                   </Td>
-                  <Td className="text-right">
+                  <Td corner className="text-right">
                     <ActionMenu title={p.name} label={t("common.actions", locale)} closeLabel={closeLabel}>
                       {p.email && p.active ? (
                         <ConfirmDialog
@@ -520,20 +521,23 @@ export default async function ClientPage({
               const due = dueState(tk.next_due, now);
               return (
                 <li key={tk.id}>
-                  <Link href={`/admin/support/${tk.id}`} className="focus-ring flex flex-wrap items-start justify-between gap-2 px-4 py-3 hover:bg-surface-hover">
-                    <span className="min-w-0">
+                  <Link href={`/admin/support/${tk.id}`} className="focus-ring block px-4 py-3 hover:bg-surface-hover sm:px-5">
+                    <RowHead
+                      badges={
+                        <>
+                          {due === "overdue" || due === "today" ? (
+                            <Badge tone={due === "overdue" ? "danger" : "warning"}>{t(`support.due.${due}`, locale)}</Badge>
+                          ) : null}
+                          <StaffStatusBadge status={tk.status} locale={locale} />
+                        </>
+                      }
+                    >
                       <span className="block break-words font-medium text-ink">{tk.subject}</span>
                       <span className="block text-xs text-sand-600">
                         {t(`support.kind.${tk.kind}`, locale)} · {dateTime(tk.opened_at, locale)}
                         {tk.asked_by_name ? ` · ${tk.asked_by_name}` : ""}
                       </span>
-                    </span>
-                    <span className="flex flex-wrap items-center gap-1.5">
-                      {due === "overdue" || due === "today" ? (
-                        <Badge tone={due === "overdue" ? "danger" : "warning"}>{t(`support.due.${due}`, locale)}</Badge>
-                      ) : null}
-                      <StaffStatusBadge status={tk.status} locale={locale} />
-                    </span>
+                    </RowHead>
                   </Link>
                 </li>
               );

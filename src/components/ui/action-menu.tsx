@@ -101,12 +101,11 @@ export function ActionMenu({
       ) : (
         <Button
           type="button"
-          variant={trigger ? "secondary" : "ghost"}
+          variant={trigger ? "secondary" : "icon"}
           size="sm"
           aria-label={trigger ? undefined : label}
           aria-haspopup="dialog"
           onClick={() => setOpen(true)}
-          className={trigger ? undefined : "px-2"}
         >
           {trigger ?? <MoreIcon />}
         </Button>

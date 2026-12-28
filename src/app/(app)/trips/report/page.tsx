@@ -20,7 +20,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PageContainer, PageHeader, BackLink } from "@/components/ui/page-header";
+import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui/table";
 import { updateSettings } from "../../settings/actions";
 
@@ -43,8 +43,7 @@ export default async function TripReportPage() {
   if (!(await farmAllows(farmId, "trips", profile))) {
     return (
       <PageContainer>
-        <BackLink href="/trips" label={t("trips.back", locale)} />
-        <PageHeader title={t("tripReport.title", locale)} />
+        <PageHeader title={t("tripReport.title", locale)} back={{ href: "/trips", label: t("trips.back", locale) }} />
         <UpgradeNotice
           feature="trips"
           requiredPlan={minPlanFor("trips")}
@@ -111,8 +110,11 @@ export default async function TripReportPage() {
 
   return (
     <PageContainer>
-      <BackLink href="/trips" label={t("trips.back", locale)} />
-      <PageHeader title={t("tripReport.title", locale)} lead={t("tripReport.lead", locale).replace("{days}", String(WINDOW_DAYS))} />
+      <PageHeader
+        title={t("tripReport.title", locale)}
+        lead={t("tripReport.lead", locale).replace("{days}", String(WINDOW_DAYS))}
+        back={{ href: "/trips", label: t("trips.back", locale) }}
+      />
       {report.withoutReadings + report.zeroKm + report.cancelled + report.unfinished > 0 ? (
         <ul className="flex flex-col gap-1 text-sm text-sand-600">
           {report.withoutReadings > 0 ? <li>{t("tripReport.withoutReadings", locale).replace("{n}", String(report.withoutReadings))}</li> : null}
@@ -131,41 +133,39 @@ export default async function TripReportPage() {
         <EmptyState title={t("tripReport.emptyTitle", locale)} hint={t("tripReport.emptyHint", locale)} />
       ) : (
         <Card flush>
-          <div className="overflow-x-auto">
-            <Table>
-              <Thead>
-                <Tr>
-                  <Th>{t("trips.vehicle", locale)}</Th>
-                  <Th>{t("tripReport.count", locale)}</Th>
-                  <Th>{t("trips.distance", locale)}</Th>
-                  <Th>{t("trips.income", locale)}</Th>
-                  <Th>{t("trips.expenses", locale)}</Th>
-                  <Th>{t("tripReport.result", locale)}</Th>
-                  <Th>{t("tripReport.perKm", locale)}</Th>
+          <Table stacked>
+            <Thead>
+              <Tr>
+                <Th>{t("trips.vehicle", locale)}</Th>
+                <Th>{t("tripReport.count", locale)}</Th>
+                <Th>{t("trips.distance", locale)}</Th>
+                <Th>{t("trips.income", locale)}</Th>
+                <Th>{t("trips.expenses", locale)}</Th>
+                <Th>{t("tripReport.result", locale)}</Th>
+                <Th>{t("tripReport.perKm", locale)}</Th>
+              </Tr>
+            </Thead>
+            <Tbody>
+              {report.vehicles.map((r) => (
+                <Tr key={r.machineId}>
+                  <Td label={t("trips.vehicle", locale)}>{names.get(r.machineId) ?? "-"}</Td>
+                  <Td label={t("tripReport.count", locale)} className="tnum">
+                    {num(r.trips)}
+                    {r.tripsWithoutIncome > 0 ? (
+                      <span className="block text-xs text-sand-500">
+                        {t("tripReport.withoutIncome", locale).replace("{n}", String(r.tripsWithoutIncome))}
+                      </span>
+                    ) : null}
+                  </Td>
+                  <Td label={t("trips.distance", locale)} className="tnum">{r.tripsWithKm === 0 ? "-" : num(r.km)}</Td>
+                  <Td label={t("trips.income", locale)} className="tnum">{rands(r.incomeCents)}</Td>
+                  <Td label={t("trips.expenses", locale)} className="tnum">{rands(r.expenseCents)}</Td>
+                  <Td label={t("tripReport.result", locale)} className="tnum">{rands(r.incomeCents - r.expenseCents)}</Td>
+                  <Td label={t("tripReport.perKm", locale)} className="tnum">{r.perKmCents == null ? "-" : rands(r.perKmCents)}</Td>
                 </Tr>
-              </Thead>
-              <Tbody>
-                {report.vehicles.map((r) => (
-                  <Tr key={r.machineId}>
-                    <Td>{names.get(r.machineId) ?? "-"}</Td>
-                    <Td className="tnum">
-                      {num(r.trips)}
-                      {r.tripsWithoutIncome > 0 ? (
-                        <span className="block text-xs text-sand-500">
-                          {t("tripReport.withoutIncome", locale).replace("{n}", String(r.tripsWithoutIncome))}
-                        </span>
-                      ) : null}
-                    </Td>
-                    <Td className="tnum">{r.tripsWithKm === 0 ? "-" : num(r.km)}</Td>
-                    <Td className="tnum">{rands(r.incomeCents)}</Td>
-                    <Td className="tnum">{rands(r.expenseCents)}</Td>
-                    <Td className="tnum">{rands(r.incomeCents - r.expenseCents)}</Td>
-                    <Td className="tnum">{r.perKmCents == null ? "-" : rands(r.perKmCents)}</Td>
-                  </Tr>
-                ))}
-              </Tbody>
-            </Table>
-          </div>
+              ))}
+            </Tbody>
+          </Table>
         </Card>
       )}
 
@@ -180,32 +180,30 @@ export default async function TripReportPage() {
                 : t("routes.reportSome", locale).replace("{n}", String(outside.length)).replace("{total}", String(checked.length)).replace("{pct}", String(tolerance))}
           </p>
           {outside.length > 0 ? (
-            <div className="overflow-x-auto">
-              <Table>
-                <Thead>
-                  <Tr>
-                    <Th>{t("routes.reportTrip", locale)}</Th>
-                    <Th>{t("trips.vehicle", locale)}</Th>
-                    <Th>{t("routes.planned", locale)}</Th>
-                    <Th>{t("routes.odometer", locale)}</Th>
-                    <Th>{t("routes.difference", locale)}</Th>
+            <Table stacked>
+              <Thead>
+                <Tr>
+                  <Th>{t("routes.reportTrip", locale)}</Th>
+                  <Th>{t("trips.vehicle", locale)}</Th>
+                  <Th>{t("routes.planned", locale)}</Th>
+                  <Th>{t("routes.odometer", locale)}</Th>
+                  <Th>{t("routes.difference", locale)}</Th>
+                </Tr>
+              </Thead>
+              <Tbody>
+                {outside.map(({ trip, check }) => (
+                  <Tr key={trip.id}>
+                    <Td label={t("routes.reportTrip", locale)}><Link href={`/trips/${trip.id}`} className="underline">{t("trips.titleOne", locale).replace("{n}", String(trip.number))}</Link></Td>
+                    <Td label={t("trips.vehicle", locale)}>{names.get(trip.machine_id) ?? "-"}</Td>
+                    <Td label={t("routes.planned", locale)} className="tnum">{num(check.plannedKm ?? 0)} km</Td>
+                    <Td label={t("routes.odometer", locale)} className="tnum">{num(check.actualKm ?? 0)} km</Td>
+                    <Td label={t("routes.difference", locale)}>
+                      <Badge tone="warning">{`${(check.diffPct ?? 0) > 0 ? "+" : "-"}${num(Math.round(Math.abs(check.diffPct ?? 0)))}%`}</Badge>
+                    </Td>
                   </Tr>
-                </Thead>
-                <Tbody>
-                  {outside.map(({ trip, check }) => (
-                    <Tr key={trip.id}>
-                      <Td><Link href={`/trips/${trip.id}`} className="underline">{t("trips.titleOne", locale).replace("{n}", String(trip.number))}</Link></Td>
-                      <Td>{names.get(trip.machine_id) ?? "-"}</Td>
-                      <Td className="tnum">{num(check.plannedKm ?? 0)} km</Td>
-                      <Td className="tnum">{num(check.actualKm ?? 0)} km</Td>
-                      <Td>
-                        <Badge tone="warning">{`${(check.diffPct ?? 0) > 0 ? "+" : "-"}${num(Math.round(Math.abs(check.diffPct ?? 0)))}%`}</Badge>
-                      </Td>
-                    </Tr>
-                  ))}
-                </Tbody>
-              </Table>
-            </div>
+                ))}
+              </Tbody>
+            </Table>
           ) : null}
           <form action={updateSettings} className="mt-4 flex flex-wrap items-end gap-3">
             <input type="hidden" name={OWNED_FIELD} value="route_km_tolerance_pct" />

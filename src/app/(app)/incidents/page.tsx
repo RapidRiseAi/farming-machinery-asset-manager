@@ -26,6 +26,7 @@ import {
 import { Card, CardTitle } from "@/components/ui/card";
 import { Stat, StatGrid } from "@/components/ui/stat";
 import { Field } from "@/components/ui/field";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
@@ -34,6 +35,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { GetStarted } from "@/components/ui/empty-state";
+import { RowFacts, RowHead } from "@/components/ui/row-head";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { menuItemClass } from "@/components/ui/menu-item";
 import {
@@ -292,10 +294,7 @@ export default async function IncidentsPage({
                     </DialogSection>
 
                     <DialogSection title={t("incidents.sectionInjuries", locale)}>
-                      <label className="flex items-start gap-3 sm:col-span-2">
-                        <input type="checkbox" name="injuries" className="mt-1 size-5" />
-                        <span className="text-sm text-sand-800">{t("incidents.fieldInjuries", locale)}</span>
-                      </label>
+                      <Checkbox name="injuries" label={t("incidents.fieldInjuries", locale)} className="sm:col-span-2" />
                       <div className="sm:col-span-2">
                         <Field label={t("incidents.fieldInjuryNotes", locale)} htmlFor="in-injnotes">
                           <Input id="in-injnotes" name="injury_notes" maxLength={300} />
@@ -325,7 +324,7 @@ export default async function IncidentsPage({
                     </DialogSection>
                   </DialogFields>
                   <DialogActions cancelLabel={cancelLabel}>
-                    <SubmitButton variant="primary">{t("incidents.add", locale)}</SubmitButton>
+                    <SubmitButton variant="primary">{t("common.save", locale)}</SubmitButton>
                   </DialogActions>
                 </form>
               </DialogForm>
@@ -406,31 +405,17 @@ export default async function IncidentsPage({
             {incidents.map((r) => {
               const look = incidentLook(r.status);
               const waiting = daysWaiting(r);
+              const claimSaid = claimOpen(r.status) || r.status === "claim_settled";
               const rowName = machineLabel(r.machine_id);
               const prefix = `u${r.id.slice(0, 8)}`;
               return (
                 <li key={r.id} className="p-4 sm:p-5">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <Link
-                        href={`/machines/${r.machine_id}`}
-                        className="focus-ring rounded font-semibold text-brand-ink hover:underline"
-                      >
-                        {rowName}
-                      </Link>
-                      <p className="mt-0.5 text-sm text-sand-700">
-                        {enumLabel("incidentKind", r.kind, locale)}
-                        <span className="text-sand-500"> · {shortDate(r.occurred_at, locale)}</span>
-                        {r.location ? <span className="text-sand-500"> · {r.location}</span> : null}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <Badge tone={look.tone}>{t(look.labelKey, locale)}</Badge>
-
-                      {/* Open the repair, update the claim, remove the record: one button.
-                          The menu is titled with the vehicle, so a claim is never updated
-                          against the wrong bakkie by scrolling past its heading. */}
-                      {r.job_card_id || canManage ? (
+                  <RowHead
+                    badges={<Badge tone={look.tone}>{t(look.labelKey, locale)}</Badge>}
+                    menu={
+                      // Open the repair, update the claim, remove the record: one button. The menu is titled with the
+                      // vehicle, so a claim is never updated against the wrong bakkie by scrolling past its heading.
+                      r.job_card_id || canManage ? (
                         <ActionMenu
                           title={rowName}
                           label={t("common.actions", locale)}
@@ -519,31 +504,23 @@ export default async function IncidentsPage({
                             </ConfirmDialog>
                           ) : null}
                         </ActionMenu>
-                      ) : null}
-                    </div>
-                  </div>
+                      ) : undefined
+                    }
+                  >
+                    <Link
+                      href={`/machines/${r.machine_id}`}
+                      className="focus-ring rounded font-semibold text-brand-ink hover:underline"
+                    >
+                      {rowName}
+                    </Link>
+                    <p className="mt-0.5 text-sm text-ink-muted">
+                      {[enumLabel("incidentKind", r.kind, locale), shortDate(r.occurred_at, locale), r.location].filter(Boolean).join(" · ")}
+                    </p>
+                  </RowHead>
 
                   {r.description ? (
                     <p className="mt-2 text-sm leading-relaxed text-sand-700">{r.description}</p>
                   ) : null}
-
-                  <p className="mt-1.5 text-xs text-sand-500">
-                    {driverText(r) ? (
-                      <>
-                        {t("incidents.driver", locale)}:{" "}
-                        <span className="font-medium text-sand-700">{driverText(r)}</span>
-                      </>
-                    ) : null}
-                    {r.saps_case_number ? (
-                      <>
-                        {driverText(r) ? " · " : ""}
-                        {t("incidents.sapsCase", locale).replace("{ref}", r.saps_case_number)}
-                      </>
-                    ) : null}
-                    {r.third_party_name ? (
-                      <> · {t("incidents.thirdParty", locale).replace("{name}", r.third_party_name)}</>
-                    ) : null}
-                  </p>
 
                   {r.injuries ? (
                     <p className="mt-1.5 rounded-lg border border-callout-danger-edge bg-callout-danger-bg px-3 py-1.5 text-sm font-medium text-callout-danger-ink">
@@ -552,59 +529,33 @@ export default async function IncidentsPage({
                     </p>
                   ) : null}
 
-                  {/* The insurer and the claim reference. Captured since the first version,
-                      put in the nightly reminder, and until a click-through caught it,
-                      rendered nowhere: a farmer who opened this screen to ring their broker
-                      had the days and the amount and not the number the broker asks for. */}
-                  {r.insurer || r.claim_number ? (
-                    <p className="mt-1.5 text-sm text-sand-700">
-                      {r.insurer ? <span className="font-medium">{r.insurer}</span> : null}
-                      {r.insurer && r.claim_number ? " · " : null}
-                      {r.claim_number ? (
-                        <span className="tabular-nums">
-                          {t("incidents.claimRef", locale).replace("{ref}", r.claim_number)}
-                        </span>
-                      ) : null}
-                    </p>
-                  ) : null}
-
-                  {/* The claim line. A lodged claim says how many days it has been waiting,
-                      because that is the sentence that gets somebody to ring the broker -
-                      and it is the same figure the nightly reminder puts in its message. */}
-                  {claimOpen(r.status) || r.status === "claim_settled" ? (
-                    <p className="mt-1.5 text-sm text-sand-700">
-                      {r.status === "claim_settled" && r.settled_incl_cents != null && r.settled_on
-                        ? t("incidents.settledFor", locale)
-                            .replace("{amount}", rands(r.settled_incl_cents))
-                            .replace("{date}", shortDate(r.settled_on, locale))
-                        : waiting != null
-                          ? t("incidents.lodgedAgo", locale).replace("{n}", String(waiting))
-                          : r.claim_lodged_on
-                            ? t("incidents.lodgedOn", locale).replace(
-                                "{date}",
-                                shortDate(r.claim_lodged_on, locale),
-                              )
-                            : ""}
-                      {r.claimed_incl_cents != null ? (
-                        <span className="text-sand-500">
-                          {" · "}
-                          {t("incidents.claimed", locale).replace(
-                            "{amount}",
-                            rands(r.claimed_incl_cents),
-                          )}
-                        </span>
-                      ) : null}
-                      {r.excess_incl_cents != null ? (
-                        <span className="text-sand-500">
-                          {" · "}
-                          {t("incidents.excess", locale).replace(
-                            "{amount}",
-                            rands(r.excess_incl_cents),
-                          )}
-                        </span>
-                      ) : null}
-                    </p>
-                  ) : null}
+                  {/* Who drove, the police case, the insurer and the claim, each under its own name. The claim number is
+                      what the broker asks for, and the days waiting are the same figure the nightly reminder sends. */}
+                  <RowFacts
+                    items={[
+                      { label: t("incidents.driver", locale), value: driverText(r) },
+                      { label: t("incidents.fieldSaps", locale), value: r.saps_case_number },
+                      { label: t("incidents.sectionThirdParty", locale), value: r.third_party_name },
+                      { label: t("incidents.fieldInsurer", locale), value: r.insurer },
+                      { label: t("incidents.fieldClaimNumber", locale), value: r.claim_number },
+                      { label: t("incidents.factClaimed", locale), value: claimSaid && r.claimed_incl_cents != null ? rands(r.claimed_incl_cents) : null },
+                      { label: t("incidents.factExcess", locale), value: claimSaid && r.excess_incl_cents != null ? rands(r.excess_incl_cents) : null },
+                      {
+                        label: t("incidents.sectionClaim", locale),
+                        value: !claimSaid
+                          ? null
+                          : r.status === "claim_settled" && r.settled_incl_cents != null && r.settled_on
+                            ? t("incidents.settledFor", locale)
+                                .replace("{amount}", rands(r.settled_incl_cents))
+                                .replace("{date}", shortDate(r.settled_on, locale))
+                            : waiting != null
+                              ? t("incidents.lodgedAgo", locale).replace("{n}", String(waiting))
+                              : r.claim_lodged_on
+                                ? t("incidents.lodgedOn", locale).replace("{date}", shortDate(r.claim_lodged_on, locale))
+                                : null,
+                      },
+                    ]}
+                  />
                 </li>
               );
             })}

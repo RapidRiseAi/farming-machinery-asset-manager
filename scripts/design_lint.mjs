@@ -355,26 +355,19 @@ for (const f of files) {
    * value with nothing saying which figure it is, and the failure is invisible on a
    * desktop, which is where it would be written.
    *
-   * Counted rather than matched per cell, because an actions column legitimately has no
-   * label and its header is an empty `<Th />`. So the rule is: no more unlabelled cells
-   * than there are empty headers. Measured across the ten converted pages, every one of
-   * them sits exactly at that bound, which is what makes it safe to enforce rather than
-   * a checker that cries wolf.
+   * Counted rather than matched per cell. A cell that legitimately has no label says so: the
+   * row's own headline (`lead`), its menu in the corner (`corner`), a message across the whole
+   * row (`colSpan`). Since 28 Dec 2026 a heading is never empty either (axe:
+   * empty-table-header): an actions column is named for a screen reader and hidden from the eye.
    */
   if (/\.tsx$/.test(rel(f)) && /<Table stacked/.test(src)) {
     const tds = (src.match(/<Td[\s>]/g) || []).length;
     // A `<Td lead>` is the card's headline (7 Dec 2026): the name the card is ABOUT, so it
     // carries no label by design and counts as labelled.
-    const labelled = (src.match(/<Td (?:label=|lead[\s>])/g) || []).length;
-    const emptyHeaders = (src.match(/<Th ?\/>/g) || []).length;
+    const labelled = (src.match(/<Td (?:label=|(?:lead|corner)[\s>]|colSpan=)/g) || []).length;
     const bare = tds - labelled;
-    if (bare > emptyHeaders)
-      add(
-        "stacked-table-labels",
-        f,
-        0,
-        `${bare} <Td> without a label but only ${emptyHeaders} empty <Th />; a stacked cell needs its column name`,
-      );
+    if (bare > 0) add("stacked-table-labels", f, 0, `${bare} <Td> without a label; a stacked cell needs its column name`);
+    if (/<Th ?\/>|<Th[^>]*><\/Th>/.test(src)) add("stacked-table-labels", f, 0, "an empty <Th />; name the column (sr-only when it is not shown)");
   }
 
   // 9, theme colours must be tokens, checked across config files below too.

@@ -277,7 +277,7 @@ export default async function VatPage({
                               <Badge tone="danger" className="ml-2">{t("docStatus.written_off", locale)}</Badge>
                             ) : null}
                           </Td>
-                          <Td label={t("vat.colCustomer", locale)} className="text-sand-700">{d.bill_to_name}</Td>
+                          <Td lead label={t("vat.colCustomer", locale)} className="text-sand-700">{d.bill_to_name}</Td>
                           <Td label={t("vat.colExVat", locale)} className="text-right tabular-nums text-sand-800">{rands(net)}</Td>
                           <Td label={t("vat.colVat", locale)} className="text-right tabular-nums text-sand-800">{rands(sign * d.vat_cents)}</Td>
                         </Tr>
@@ -321,7 +321,7 @@ export default async function VatPage({
                     {expenses.map((e) => (
                       <Tr key={e.id}>
                         <Td label={t("vat.colDate", locale)} className="whitespace-nowrap text-sand-600">{shortDate(e.expense_date, locale)}</Td>
-                        <Td label={t("expenses.colSupplier", locale)} className="text-sand-900">
+                        <Td lead label={t("expenses.colSupplier", locale)} className="text-sand-900">
                           {e.supplier_name}
                           <span className="block text-xs text-sand-500">{t(`expenseCategory.${e.category}`, locale)}</span>
                           {claimNeedsProof(e) ? (

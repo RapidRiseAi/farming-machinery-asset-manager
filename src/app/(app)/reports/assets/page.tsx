@@ -12,7 +12,7 @@ import { policyLabel, readBookValues, registerTotals } from "@/lib/depreciation"
 import { setDepreciationPolicy } from "./actions";
 
 import { Card, CardTitle } from "@/components/ui/card";
-import { Stat } from "@/components/ui/stat";
+import { Stat, StatGrid } from "@/components/ui/stat";
 import { Table, Thead, Tbody, Tr, Th, Td } from "@/components/ui/table";
 import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
@@ -225,26 +225,17 @@ export default async function AssetRegisterPage({
         </form>
       </Card>
 
-      {/*
-        One column on a phone, three from `sm`.
-
-        These are whole-fleet figures, so they carry the longest money strings in the
-        product: a farm with one combine shows R5 000 000,00. `rands` joins the thousands
-        with U+00A0, a NO-BREAK space, which is the right character (nobody wants "R1" on
-        one line and "500 000" on the next) and which makes the value a single unbreakable
-        token about 200px wide at `text-3xl`. Three of those cannot share 360px, so Chrome
-        widened the layout viewport to 442px and ZOOMED THE WHOLE PAGE OUT rather than
-        scrolling. Measured, with every other screen sitting at 360. Nothing overflowed,
-        which is exactly why no scrollbar ever gave it away.
-      */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Stat label={t("depreciation.statCost", locale)} value={rands(totals.cost)} />
-        <Stat label={t("depreciation.statBook", locale)} value={rands(totals.book)} tone="brand" />
+      {/* Whole-fleet figures, the longest money strings in the product: two abreast on a phone at the
+          smaller size (Stat lets a figure break as a last resort, so it can never widen the page). */}
+      <StatGrid columns={3}>
+        <Stat size="md" label={t("depreciation.statCost", locale)} value={rands(totals.cost)} />
+        <Stat size="md" label={t("depreciation.statBook", locale)} value={rands(totals.book)} tone="brand" />
         <Stat
+          size="md"
           label={t("depreciation.statWrittenOff", locale)}
           value={rands(totals.depreciated)}
         />
-      </div>
+      </StatGrid>
 
       {/* The register's own to-do list. A machine with a price and no policy is carried at
           cost, which quietly overstates the whole register, so it is counted and named
@@ -267,59 +258,57 @@ export default async function AssetRegisterPage({
           </div>
           {/* A table here, unlike the other new screens: this one is read at a desk beside
               an insurance schedule, printed, and its columns are compared down the page. */}
-          <div className="relative overflow-x-auto">
-            <Table stacked>
-              <Thead>
-                <Tr>
-                  <Th>{t("depreciation.colMachine", locale)}</Th>
-                  <Th>{t("depreciation.colPolicy", locale)}</Th>
-                  <Th className="text-right">{t("depreciation.colCost", locale)}</Th>
-                  <Th className="text-right">{t("depreciation.colWrittenOff", locale)}</Th>
-                  <Th className="text-right">{t("depreciation.colBook", locale)}</Th>
-                </Tr>
-              </Thead>
-              <Tbody>
-                {rows.map((r) => {
-                  const policy = policyLabel(r);
-                  let policyText = t(policy.key, locale);
-                  for (const [k, v] of Object.entries(policy.vars)) {
-                    policyText = policyText.replace(`{${k}}`, v);
-                  }
-                  return (
-                    <Tr key={r.machine_id}>
-                      <Td label={t("depreciation.colMachine", locale)}>
-                        <Link
-                          href={`/machines/${r.machine_id}`}
-                          className="focus-ring rounded font-medium text-brand-ink hover:underline"
-                        >
-                          {machineName(r)}
-                        </Link>
-                        <span className="block text-xs text-sand-500">
-                          {enumLabel("machineType", r.type, locale)}
-                          {r.purchase_date ? ` · ${shortDate(r.purchase_date, locale)}` : ""}
-                        </span>
-                      </Td>
-                      <Td label={t("depreciation.colPolicy", locale)} className="text-sm text-sand-700">
-                        <span className="flex flex-wrap items-center justify-end gap-x-2 lg:justify-start">
-                          <span>{policyText}</span>
-                          {canSetPolicy ? policyDialog(r) : null}
-                        </span>
-                      </Td>
-                      <Td label={t("depreciation.colCost", locale)} className="text-right tabular-nums">
-                        {r.purchase_price_cents != null ? rands(r.purchase_price_cents) : "-"}
-                      </Td>
-                      <Td label={t("depreciation.colWrittenOff", locale)} className="text-right tabular-nums text-sand-600">
-                        {r.depreciated_cents != null ? rands(r.depreciated_cents) : "-"}
-                      </Td>
-                      <Td label={t("depreciation.colBook", locale)} className="text-right font-semibold tabular-nums">
-                        {r.book_value_cents != null ? rands(r.book_value_cents) : "-"}
-                      </Td>
-                    </Tr>
-                  );
-                })}
-              </Tbody>
-            </Table>
-          </div>
+          <Table stacked>
+            <Thead>
+              <Tr>
+                <Th>{t("depreciation.colMachine", locale)}</Th>
+                <Th>{t("depreciation.colPolicy", locale)}</Th>
+                <Th className="text-right">{t("depreciation.colCost", locale)}</Th>
+                <Th className="text-right">{t("depreciation.colWrittenOff", locale)}</Th>
+                <Th className="text-right">{t("depreciation.colBook", locale)}</Th>
+              </Tr>
+            </Thead>
+            <Tbody>
+              {rows.map((r) => {
+                const policy = policyLabel(r);
+                let policyText = t(policy.key, locale);
+                for (const [k, v] of Object.entries(policy.vars)) {
+                  policyText = policyText.replace(`{${k}}`, v);
+                }
+                return (
+                  <Tr key={r.machine_id}>
+                    <Td label={t("depreciation.colMachine", locale)}>
+                      <Link
+                        href={`/machines/${r.machine_id}`}
+                        className="focus-ring rounded font-medium text-brand-ink hover:underline"
+                      >
+                        {machineName(r)}
+                      </Link>
+                      <span className="block text-xs text-sand-500">
+                        {enumLabel("machineType", r.type, locale)}
+                        {r.purchase_date ? ` · ${shortDate(r.purchase_date, locale)}` : ""}
+                      </span>
+                    </Td>
+                    <Td label={t("depreciation.colPolicy", locale)} className="text-sm text-sand-700">
+                      <span className="flex flex-wrap items-center justify-end gap-x-2 lg:justify-start">
+                        <span>{policyText}</span>
+                        {canSetPolicy ? policyDialog(r) : null}
+                      </span>
+                    </Td>
+                    <Td label={t("depreciation.colCost", locale)} className="text-right tabular-nums">
+                      {r.purchase_price_cents != null ? rands(r.purchase_price_cents) : "-"}
+                    </Td>
+                    <Td label={t("depreciation.colWrittenOff", locale)} className="text-right tabular-nums text-sand-600">
+                      {r.depreciated_cents != null ? rands(r.depreciated_cents) : "-"}
+                    </Td>
+                    <Td label={t("depreciation.colBook", locale)} className="text-right font-semibold tabular-nums">
+                      {r.book_value_cents != null ? rands(r.book_value_cents) : "-"}
+                    </Td>
+                  </Tr>
+                );
+              })}
+            </Tbody>
+          </Table>
         </Card>
       )}
 

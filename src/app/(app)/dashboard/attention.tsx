@@ -9,6 +9,7 @@ import { ActionMenu } from "@/components/ui/action-menu";
 import { menuItemClass } from "@/components/ui/menu-item";
 import { AllClear } from "@/components/ui/empty-state";
 import { ChevronRightIcon } from "@/components/ui/icons";
+import { ShowMore } from "@/components/ui/show-more";
 import { ExpiryStatus, FineStatus, ServiceStatus, UrgencyStatus } from "@/components/ui/status";
 
 /**
@@ -33,6 +34,8 @@ export type Attend = {
   ctaLabel: string;
   ctaHref: string;
 };
+/** How many rows a phone shows before "Show more" (components/ui/show-more.tsx keeps the same number). */
+const ATTENTION_FIRST = 5;
 export type AttendGroup = { machineId: string; items: Attend[] };
 
 const URGENCY_RANK: Record<string, number> = { stopped: 0, limping: 3, can_work: 5 };
@@ -127,7 +130,12 @@ export function AttentionList({ groups, locale }: { groups: AttendGroup[]; local
     : s.kind === "expiry" ? <ExpiryStatus value={s.value} locale={locale} />
     : <FineStatus value={s.value} locale={locale} />;
   return (
-    <ul className="-mx-4 flex h-full min-h-0 flex-col divide-y divide-sand-100 overflow-y-auto">
+    <ShowMore
+      label={t("dashboard.attentionMore", locale).replace("{n}", String(groups.length - ATTENTION_FIRST))}
+      more={groups.length > ATTENTION_FIRST}
+      className="-mx-4 flex h-full min-h-0 flex-col divide-y divide-sand-200 overflow-y-auto"
+      region={t("dash.w.attention.title", locale)}
+    >
       {groups.map((g) => {
         const [top, ...rest] = g.items;
         return (
@@ -147,7 +155,8 @@ export function AttentionList({ groups, locale }: { groups: AttendGroup[]; local
                 ) : null}
               </span>
               <span className={buttonVariants({ variant: "secondary", size: "sm", className: "hidden shrink-0 xl:inline-flex" })}>{top.ctaLabel}</span>
-              <ChevronRightIcon className="shrink-0 text-lg text-sand-400 xl:hidden" />
+              {/* One mark at the row's end: the arrow, or the menu when there is more than one thing to do. */}
+              {rest.length === 0 ? <ChevronRightIcon className="shrink-0 text-lg text-sand-400 xl:hidden" /> : null}
             </Link>
             {rest.length > 0 ? (
               <div className="flex shrink-0 items-center pr-2">
@@ -167,6 +176,6 @@ export function AttentionList({ groups, locale }: { groups: AttendGroup[]; local
           </li>
         );
       })}
-    </ul>
+    </ShowMore>
   );
 }

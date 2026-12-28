@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { currentFarmId, requireProfile } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { t } from "@/lib/i18n";
@@ -9,7 +8,6 @@ import { errorMessage } from "@/lib/errors";
 import { ReportStolenPhone } from "@/components/account/report-stolen-phone";
 import { WhatsAppSettings, type LinkStatus, type WhatsAppPolicy } from "./whatsapp-settings";
 import { TeamLimitCard } from "./team-limit";
-import { buttonVariants } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
 
@@ -26,8 +24,7 @@ export default async function WhatsAppPage({ searchParams }: { searchParams: Pro
   ]);
   const policy = (policyData ?? null) as WhatsAppPolicy | null;
   return <PageContainer size="narrow">
-    <PageHeader title={t("whatsapp.title", profile.lang)} lead={t("whatsapp.description", profile.lang)} />
-    <Link href="/account#alerts" className={buttonVariants({ variant: "secondary", size: "sm" })}>{t("whatsapp.back", profile.lang)}</Link>
+    <PageHeader title={t("whatsapp.title", profile.lang)} lead={t("whatsapp.description", profile.lang)} back={{ href: "/account#alerts", label: t("whatsapp.back", profile.lang) }} />
     <Flash tone="success" message={sp.stolen ? t("account.stolenDone", profile.lang) : undefined} />
     <Flash tone="error" message={errorMessage(sp.error, profile.lang)} />
     <WhatsAppSettings locale={profile.lang} status={status as LinkStatus | null}

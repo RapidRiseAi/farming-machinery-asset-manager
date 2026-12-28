@@ -214,11 +214,11 @@ export function ChatRoomClient({id,user,locale}:{id:string;user:string;locale:La
         {room?<p className="truncate text-xs text-ink-muted">{group?room.members.map(m=>m.id===user?t("chat.you",locale):m.name).join(", "):t("chat.direct",locale)}</p>:null}
       </div>
       {room?<div className="flex shrink-0 items-center">
-        <DialogForm trigger={<SearchIcon className="text-lg"/>} triggerLabel={t("chat.search",locale)} triggerVariant="ghost" triggerSize="sm" triggerClassName="rounded-full"
+        <DialogForm trigger={<SearchIcon/>} triggerLabel={t("chat.search",locale)} triggerVariant="icon"
           title={t("chat.search",locale)} closeLabel={t("ui.close",locale)}>
           <div className="flex flex-col gap-3 p-4"><label>{t("chat.search",locale)}<Input value={search} onChange={e=>setSearch(e.target.value)} maxLength={120}/></label><Button onClick={()=>{setMessages([]);setFiles([]);setFilter(search);}}>{t("chat.search",locale)}</Button></div>
         </DialogForm>
-        {isAdmin?<DialogForm trigger={<SettingsIcon className="text-lg"/>} triggerLabel={t("chat.manage",locale)} triggerVariant="ghost" triggerSize="sm" triggerClassName="rounded-full"
+        {isAdmin?<DialogForm trigger={<SettingsIcon/>} triggerLabel={t("chat.manage",locale)} triggerVariant="icon"
           title={t("chat.manage",locale)} closeLabel={t("ui.close",locale)}><Manage room={room} locale={locale} onChange={refresh}/></DialogForm>:null}
       </div>:null}
     </TopBarSlot>
@@ -233,11 +233,11 @@ export function ChatRoomClient({id,user,locale}:{id:string;user:string;locale:La
         {room?<p className="truncate text-xs text-ink-muted">{group?room.members.map(m=>m.id===user?t("chat.you",locale):m.name).join(", "):t("chat.direct",locale)}</p>:null}
       </div>
       {room?<div className="flex shrink-0 items-center">
-        <DialogForm trigger={<SearchIcon className="text-lg"/>} triggerLabel={t("chat.search",locale)} triggerVariant="ghost" triggerSize="sm" triggerClassName="rounded-full"
+        <DialogForm trigger={<SearchIcon/>} triggerLabel={t("chat.search",locale)} triggerVariant="icon"
           title={t("chat.search",locale)} closeLabel={t("ui.close",locale)}>
           <div className="flex flex-col gap-3 p-4"><label>{t("chat.search",locale)}<Input value={search} onChange={e=>setSearch(e.target.value)} maxLength={120}/></label><Button onClick={()=>{setMessages([]);setFiles([]);setFilter(search);}}>{t("chat.search",locale)}</Button></div>
         </DialogForm>
-        {isAdmin?<DialogForm trigger={<SettingsIcon className="text-lg"/>} triggerLabel={t("chat.manage",locale)} triggerVariant="ghost" triggerSize="sm" triggerClassName="rounded-full"
+        {isAdmin?<DialogForm trigger={<SettingsIcon/>} triggerLabel={t("chat.manage",locale)} triggerVariant="icon"
           title={t("chat.manage",locale)} closeLabel={t("ui.close",locale)}><Manage room={room} locale={locale} onChange={refresh}/></DialogForm>:null}
       </div>:null}
     </header>
@@ -276,15 +276,15 @@ export function ChatRoomClient({id,user,locale}:{id:string;user:string;locale:La
                 {/* In a group, who is talking: their initials at the start of each run of messages
                     and their name on its first bubble. A direct chat has only one other person. */}
                 {!mine&&group?(row.startsRun?<ChatAvatar id={message.sender_id} name={name} index={order.get(message.sender_id)}/>:<span aria-hidden className="w-8 shrink-0"/>):null}
-                {/* Edit is out of the way until wanted, as WhatsApp's message menu: faint on a
-                    phone, on hover with a mouse. */}
+                {/* Edit is out of the way until wanted, as WhatsApp's message menu: a small arrow in the
+                    bubble's corner on a phone, on hover with a mouse. */}
                 <div className={cn("relative min-w-0 max-w-[85%] rounded-2xl px-3.5 pb-1.5 pt-2 shadow-xs sm:max-w-[70%]",mine&&room.can_write&&!deleted&&"pr-8",
                   mine?"bg-brand-600 text-white":"bg-surface text-ink ring-1 ring-sand-200",
                   row.startsRun&&(mine?"rounded-tr-md":"rounded-tl-md"))}>
                   {/* Edit sits inside the bubble's corner, as WhatsApp's message menu: never a loose
                       arrow beside it (16 Dec 2026). */}
-                  {mine&&room.can_write&&!deleted?<div className="absolute right-0.5 top-0.5"><DialogForm trigger={<ChevronDownIcon/>} triggerLabel={t("chat.edit",locale)} triggerVariant="ghost" triggerSize="sm"
-                    triggerClassName="!min-h-0 size-7 rounded-full !p-0 text-white/70 hover:bg-white/15 hover:text-white focus-visible:text-white focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+                  {mine&&room.can_write&&!deleted?<div className="absolute -right-1 -top-1"><DialogForm trigger={<ChevronDownIcon className="text-base"/>} triggerLabel={t("chat.edit",locale)} triggerVariant="iconOnFill"
+                    triggerClassName="focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
                     title={t("chat.edit",locale)} closeLabel={t("ui.close",locale)}><EditMessage message={message} room={id} locale={locale} onChange={refresh}/></DialogForm></div>:null}
                   {mine?<span className="sr-only">{t("chat.you",locale)}: </span>:group&&row.startsRun?<p className={cn("mb-0.5 text-xs font-bold",personTone(message.sender_id,order.get(message.sender_id)).name)}>{name}</p>:<span className="sr-only">{name}: </span>}
                   <p className={cn("whitespace-pre-wrap break-words [overflow-wrap:anywhere]",deleted&&"italic opacity-75")}>{deleted?t("chat.deleted",locale):message.body}</p>

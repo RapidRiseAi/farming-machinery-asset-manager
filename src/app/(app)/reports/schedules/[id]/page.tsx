@@ -269,7 +269,6 @@ export default async function ReportSchedulePage({
       title={schedule.name}
       label={t("common.actions", locale)}
       closeLabel={t("ui.close", locale)}
-      trigger={t("common.actions", locale)}
     >
       <DialogForm
         triggerLook="menuItem"
@@ -314,12 +313,8 @@ export default async function ReportSchedulePage({
         meta={`${t(`reportSchedules.family.${schedule.report_key}`, locale)} · ${t(`reportSchedules.format.${schedule.output_format}`, locale)} · ${t(`cadence.${schedule.cadence}`, locale)}`}
         badge={statusBadge}
         back={{ href: "/reports/schedules", label: t("reportSchedules.title", locale) }}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {sendNow}
-            {moreMenu}
-          </div>
-        }
+        actions={sendNow}
+        menu={moreMenu}
       />
 
       <Flash tone="error" message={errorMessage(sp.error, locale)} />

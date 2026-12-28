@@ -125,7 +125,7 @@ export default async function ImportsPage({ searchParams }: { searchParams: Prom
                         : ""}
                     </span>
                   </span>
-                  <BatchStatus status={b.status} locale={locale} />
+                  <span className="self-start sm:self-auto"><BatchStatus status={b.status} locale={locale} /></span>
                 </Link>
               </li>
             ))}

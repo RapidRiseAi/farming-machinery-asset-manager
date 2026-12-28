@@ -48,6 +48,7 @@ export function Disclosure({
   return (
     <details
       open={defaultOpen}
+      data-card={card ? "" : undefined}
       className={cn(
         "group",
         card && "rounded-2xl border border-sand-200 bg-surface shadow-xs",

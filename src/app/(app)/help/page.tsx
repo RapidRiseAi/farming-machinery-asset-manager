@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { RowHead } from "@/components/ui/row-head";
 import { Flash } from "@/components/ui/flash";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Disclosure } from "@/components/ui/disclosure";
@@ -238,23 +239,26 @@ export default async function HelpPage({
               <li key={r.id}>
                 <Link
                   href={`/help/${r.id}`}
-                  className="focus-ring flex flex-wrap items-start justify-between gap-2 p-4 hover:bg-surface-hover sm:p-5"
+                  className="focus-ring block p-4 hover:bg-surface-hover sm:p-5"
                 >
-                  <div className="min-w-0">
+                  <RowHead
+                    badges={
+                      <>
+                        {r.kind !== "help_request" ? <Badge tone="info">{t(`support.kind.${r.kind}`, locale)}</Badge> : null}
+                        {r.answered && (r.status === "open" || r.status === "waiting") ? (
+                          <Badge tone="ok">{t("support.newAnswer", locale)}</Badge>
+                        ) : null}
+                        <CustomerStatusBadge status={r.status} locale={locale} />
+                      </>
+                    }
+                  >
                     <p className="break-words font-medium text-ink">{r.subject}</p>
                     <p className="mt-0.5 text-xs text-sand-600">
                       {t("help.askedOn", locale).replace("{when}", dateTime(r.created_at, locale))}
                       {!r.mine && r.asked_by_name ? ` · ${t("support.askedBy", locale).replace("{name}", r.asked_by_name)}` : ""}
                       {multiFarm && r.farm_name ? ` · ${r.farm_name}` : ""}
                     </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {r.kind !== "help_request" ? <Badge tone="info">{t(`support.kind.${r.kind}`, locale)}</Badge> : null}
-                    {r.answered && (r.status === "open" || r.status === "waiting") ? (
-                      <Badge tone="ok">{t("support.newAnswer", locale)}</Badge>
-                    ) : null}
-                    <CustomerStatusBadge status={r.status} locale={locale} />
-                  </div>
+                  </RowHead>
                 </Link>
               </li>
             ))}

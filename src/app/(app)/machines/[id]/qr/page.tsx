@@ -9,7 +9,7 @@ import { PrintButton } from "@/components/print-button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Disclosure } from "@/components/ui/disclosure";
 import { Flash } from "@/components/ui/flash";
-import { BackLink, PageContainer } from "@/components/ui/page-header";
+import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { reissueQr } from "../qr-actions";
 import { isUuid } from "@/lib/ids";
 
@@ -46,7 +46,7 @@ export default async function MachineQrPage({
 
   return (
     <PageContainer size="narrow">
-      <BackLink href={`/machines/${id}`} label={machine.name} className="-mb-2 -mt-2 print:hidden" />
+      <PageHeader title={t("qr.pageTitle", locale)} meta={machine.name} back={{ href: `/machines/${id}`, label: machine.name }} className="print:hidden" />
 
       {sp.reissued ? (
         <Flash inline tone="success" message={t("qr.reissued", locale)} className="w-full print:hidden" />
@@ -55,7 +55,7 @@ export default async function MachineQrPage({
 
       {/* Print sheet */}
       <div className="w-full rounded-2xl border border-sand-200 bg-surface p-8 text-center shadow-card print:border-2 print:border-sand-900 print:shadow-none">
-        <h1 className="mb-1 text-2xl font-semibold tracking-tight text-ink">{machine.name}</h1>
+        <h2 className="mb-1 text-2xl font-semibold tracking-tight text-ink">{machine.name}</h2>
         <p className="mb-4 text-sm text-sand-500">{t("app.name", locale)}</p>
         <div className="mx-auto w-[260px]" dangerouslySetInnerHTML={{ __html: svg }} />
         <p className="mt-4 text-base font-medium text-sand-800">{t("qr.scanCaption", locale)}</p>

@@ -206,7 +206,7 @@ export function ImportClient({ locale, existing }: { locale: Lang; existing: Exi
           </div>
           {/* Import adds machines and never updates them: say so before anybody presses. */}
           <p className="px-4 pb-3 text-sm text-sand-600">{t("machines.importAddsOnly", locale)}</p>
-          <Table>
+          <Table stacked>
             <Thead>
               <Tr>
                 <Th>{t("machines.rowNo", locale)}</Th>
@@ -218,10 +218,10 @@ export function ImportClient({ locale, existing }: { locale: Lang; existing: Exi
             <Tbody>
               {result.rows.map((r) => (
                 <Tr key={r.line}>
-                  <Td className="tabular-nums text-sand-500">{r.line}</Td>
-                  <Td className="font-medium">{r.cells.name || <span className="text-sand-400">-</span>}</Td>
-                  <Td className="text-sand-600">{r.cells.type || "-"}</Td>
-                  <Td>
+                  <Td label={t("machines.rowNo", locale)} className="tabular-nums text-sand-500">{r.line}</Td>
+                  <Td label={t("machines.name", locale)} className="font-medium">{r.cells.name || <span className="text-sand-400">-</span>}</Td>
+                  <Td label={t("machines.type", locale)} className="text-sand-600">{r.cells.type || "-"}</Td>
+                  <Td label={t("machines.result", locale)}>
                     {r.valid ? (
                       <span className="flex flex-wrap items-center gap-1">
                         <Badge tone="ok">{t("machines.willImport", locale)}</Badge>

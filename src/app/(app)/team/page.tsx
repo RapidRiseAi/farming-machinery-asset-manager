@@ -324,7 +324,7 @@ export default async function TeamPage({
                 <Th>{t("team.name", locale)}</Th>
                 <Th>{t("team.role", locale)}</Th>
                 <Th>{t("team.email", locale)}</Th>
-                {canManage ? <Th /> : null}
+                {canManage ? <Th><span className="sr-only">{t("common.actions", locale)}</span></Th> : null}
               </Tr>
             </Thead>
             <Tbody>

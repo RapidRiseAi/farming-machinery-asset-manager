@@ -197,12 +197,6 @@ export default async function FaultDetail({ params, searchParams }: {
         badge={!resolved && fault.urgency ? <UrgencyStatus value={fault.urgency} locale={locale} /> : <FaultStatus value={fault.status} locale={locale} />}
         menu={menu}
       />
-      {profile.role !== "workshop" ? (
-        <GoToLinks className="mb-4" label={t("goTo.label", locale)} links={[
-          { href: `/machines/${fault.machine_id}`, label: t("faultView.vehicle", locale) },
-          { href: "/faults", label: t("faultView.allFaults", locale) },
-        ]} />
-      ) : null}
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
       <Flash tone="success" message={sp.saved ? t(SAVED[sp.saved] ?? "ui.saved", locale) : undefined} />
 
@@ -273,6 +267,12 @@ export default async function FaultDetail({ params, searchParams }: {
           ) : null}
         </Card>
       </div>
+      {profile.role !== "workshop" ? (
+        <GoToLinks label={t("goTo.label", locale)} links={[
+          { href: `/machines/${fault.machine_id}`, label: t("faultView.vehicle", locale) },
+          { href: "/faults", label: t("faultView.allFaults", locale) },
+        ]} />
+      ) : null}
     </PageContainer>
   );
 }
