@@ -9,7 +9,6 @@ import { PALETTES, STATUS, swatchOf, swatchStyle, type PaletteKey, type Swatch }
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/components/ui/cn";
 import { ChevronRightIcon } from "@/components/ui/icons";
-import { Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui/table";
 
 /**
  * The dashboard's charts. Server components, no client JavaScript: plain HTML and SVG
@@ -56,25 +55,23 @@ const styled = (s: Swatch, extra?: CSSProperties) => ({ ...swatchStyle(s), ...ex
 /** The chart's numbers for a screen reader: the kit's table, visually hidden. */
 function DataTable({ caption, rows, format, locale }: { caption: string; rows: { label: string; value: number }[]; format: ValueFormat; locale: Lang }) {
   return (
-    <div className="sr-only">
-      <Table>
-        <caption>{caption}</caption>
-        <Thead>
-          <Tr>
-            <Th>{t("dash.dataTable", locale)}</Th>
-            <Th>{t("dash.total", locale)}</Th>
-          </Tr>
-        </Thead>
-        <Tbody>
-          {rows.map((r, i) => (
-            <Tr key={i}>
-              <Td>{r.label}</Td>
-              <Td>{formatValue(r.value, format, locale)}</Td>
-            </Tr>
-          ))}
-        </Tbody>
-      </Table>
-    </div>
+    <table className="sr-only">
+      <caption>{caption}</caption>
+      <thead>
+        <tr>
+          <th scope="col">{t("dash.dataTable", locale)}</th>
+          <th scope="col">{t("dash.total", locale)}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r, i) => (
+          <tr key={i}>
+            <th scope="row">{r.label}</th>
+            <td>{formatValue(r.value, format, locale)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 

@@ -220,22 +220,17 @@ export default async function PartsPage({ searchParams }: { searchParams: Promis
             return (
               <li key={p.id} className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
                 <div className="min-w-0">
-                  <p className="break-words text-sm">
-                    <span className="font-mono font-semibold text-ink">{p.part_no}</span>
-                    {p.description ? <span className="text-ink-muted"> · {p.description}</span> : null}
+                  <p className="break-words font-semibold leading-snug text-ink">{p.description || p.part_no}</p>
+                  <p className="mt-0.5 break-words text-xs text-ink-muted">
+                    {[p.description ? p.part_no : null, ...facts].filter(Boolean).join(" · ")}
+                    {p.farm_id == null ? <span className="block">{t("parts.scopeGlobalNote", locale)}</span> : null}
                   </p>
-                  {facts.length || p.farm_id == null ? (
-                    <p className="mt-0.5 text-xs text-ink-muted">
-                      {facts.join(" · ")}
-                      {p.farm_id == null ? <span className="block">{t("parts.scopeGlobalNote", locale)}</span> : null}
-                    </p>
-                  ) : null}
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   {showStore ? (
                     stocked ? (
                       <StatusBadge tone={stockTone(stocked) === "ok" ? "ok" : "warning"} shape={stockTone(stocked) === "ok" ? "dot" : "half"}
-                        label={qtyLabel(Number(stocked.on_hand), stocked.unit, locale)} />
+                        label={qtyLabel(Number(stocked.on_hand), stocked.unit)} />
                     ) : (
                       <span className="text-xs text-ink-subtle">{t("stock.notTracked", locale)}</span>
                     )

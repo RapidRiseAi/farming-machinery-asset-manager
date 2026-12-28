@@ -112,14 +112,14 @@ export default async function MapHistoryPage({ searchParams }: { searchParams: P
                     <li key={d.id}>
                       <Link href={`/map/drives/${d.id}`} className={hubRowClass}>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate font-semibold text-ink">{vehicle.get(d.machine_id) ?? "-"}</span>
-                          <span className="block truncate text-sm text-ink-muted">
+                          <span className="block break-words font-semibold leading-snug text-ink">{vehicle.get(d.machine_id) ?? "-"}</span>
+                          <span className="mt-0.5 line-clamp-2 text-sm text-ink-muted">
                             {[person.get(d.driver_id), t("road.timeRange", locale).replace("{from}", clock(d.started_at, locale)).replace("{to}", clock(d.ended_at, locale)), trip ? t("drive.tripNo", locale).replace("{n}", String(trip)) : null].filter(Boolean).join(" · ")}
                           </span>
                         </span>
                         <span className="shrink-0 text-right">
-                          <span className="block font-semibold tabular-nums text-ink">{km ?? "-"}</span>
-                          {took ? <span className="block text-xs text-ink-muted">{took}</span> : null}
+                          <span className="block font-semibold tabular-nums text-ink">{km ?? took}</span>
+                          {km && took ? <span className="block text-xs text-ink-muted">{took}</span> : null}
                         </span>
                         <ChevronRightIcon aria-hidden className="shrink-0 text-sand-400" />
                       </Link>

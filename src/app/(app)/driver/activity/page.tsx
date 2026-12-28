@@ -12,6 +12,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { DialogForm } from "@/components/ui/dialog-form";
 import { Disclosure } from "@/components/ui/disclosure";
 import { ChevronRightIcon } from "@/components/ui/icons";
+import { LinkRow, ListHeading, RowList } from "@/components/ui/link-row";
 import { RouteRecorder } from "@/components/map/route-recorder";
 import { recorderLabels } from "@/components/map/recorder-labels";
 import { mapsAvailable } from "@/lib/features";
@@ -127,6 +128,7 @@ export default async function ActivityPage({
       title={t(`driving.${kind}`, locale)}
       closeLabel={t("ui.close", locale)}
       triggerVariant={variant}
+      triggerFullWidth
     >
       <ManualDriveForm key={`${profile.id}:${farm}:${session?.id ?? "new"}:${kind}`}
         context={{ farm, kind, session: session?.id ?? null }} user={profile.id} locale={locale}
@@ -142,7 +144,7 @@ export default async function ActivityPage({
     const recorded = r ? Number(r.km) : 0;
     if (recorded > 0) return `${num(Math.round(recorded * 10) / 10)} km`;
     const typed = drivingDistance(s.start_km, s.end_km);
-    return typed != null ? `${typed}` : null;
+    return typed != null ? `${num(typed)} km` : null;
   };
   const durationOf = (s: Session): string | null => {
     const r = routeOf.get(s.id);
@@ -174,7 +176,7 @@ export default async function ActivityPage({
 
       {showRunning ? (
       <section aria-labelledby="driving-now" className="flex flex-col gap-3">
-        <h2 id="driving-now" className="section-mark text-lg font-bold tracking-tight text-ink">{t("driving.active", locale)}</h2>
+        <ListHeading id="driving-now" count={others.length > 0 ? others.length : undefined}>{t("driving.active", locale)}</ListHeading>
         {others.length === 0 ? <p className="text-sm text-ink-muted">{t(ownCard && running.length > 0 ? "driving.noOtherActive" : "driving.noActive", locale)}</p> : null}
         {others.map((s) => {
           const detail = details.find((d) => d.session_id === s.id);
@@ -187,30 +189,28 @@ export default async function ActivityPage({
           const km = kmOf(s);
           return (
             <article key={s.id} className="flex flex-col gap-4 rounded-2xl border border-sand-200 bg-surface p-4 shadow-card">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
+              <Link href={`/driver/activity/${s.id}`} className="focus-ring -m-2 flex items-center justify-between gap-3 rounded-xl p-2 hover:bg-surface-hover">
+                <span className="min-w-0">
                   {/* A live drive says so at a glance (5 Dec 2026): a beating green dot while it
                       hears from the phone, a still amber one once it has gone quiet. */}
-                  <h3 className="flex min-w-0 items-center gap-2 text-lg font-semibold text-ink">
+                  <span className="flex min-w-0 items-center gap-2 text-lg font-semibold text-ink">
                     <span aria-hidden="true" className="relative flex size-2.5 shrink-0">
                       {!stale ? <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-status-ok opacity-60" /> : null}
                       <span className={`relative inline-flex size-2.5 rounded-full ${stale ? "bg-status-due" : "bg-status-ok"}`} />
                     </span>
-                    <span className="truncate">{name(machines, s.machine_id)}</span>
-                  </h3>
-                  <p className="text-sm text-ink-muted">
+                    <span className="min-w-0 break-words">{name(machines, s.machine_id)}</span>
+                  </span>
+                  <span className="mt-0.5 block text-sm text-ink-muted">
                     {name(drivers, s.driver_id)} · {dateTime(s.started_at, locale)}
-                  </p>
-                  <p className="mt-1 text-sm text-ink">
+                  </span>
+                  <span className="mt-1 block text-sm text-ink">
                     {t(last?.kind === "arrive" ? "driving.atLocation" : "driving.onJourney", locale)}
                     {last?.kind === "arrive" && visits.at(-1)?.location ? `: ${visits.at(-1)?.location}` : ""}
                     {km ? ` · ${km}` : ""}
-                  </p>
-                </div>
-                <Link href={`/driver/activity/${s.id}`} className="focus-ring -m-2 inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-lg px-2 text-sm font-medium text-ink-muted hover:text-ink">
-                  {t("drive.open", locale)} <ChevronRightIcon aria-hidden />
-                </Link>
-              </div>
+                  </span>
+                </span>
+                <ChevronRightIcon aria-hidden className="shrink-0 text-lg text-ink-subtle" />
+              </Link>
               {stale ? (
                 <div role="alert" className="rounded-xl border border-callout-warn-edge bg-callout-warn-bg px-3.5 py-3 text-sm text-callout-warn-ink">
                   <p className="font-semibold">{t("drive.stale", locale).replace("{time}", dateTime(heard ?? s.started_at, locale))}</p>
@@ -220,22 +220,18 @@ export default async function ActivityPage({
               {mapOn && s.driver_id === profile.id ? (
                 <RouteRecorder sessionId={s.id} ownerId={profile.id} labels={recorderLabels(locale)} />
               ) : null}
-              <div className="flex flex-wrap gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                 {form(last?.kind === "arrive" ? "depart" : "arrive", s)}
-                {form("end", s, stale ? "primary" : "secondary")}
+                {form("end", s)}
+                {mapOn ? (
+                  <Link href={`/map/drives/${s.id}`} className={buttonVariants({ variant: "secondary", className: tripOf.get(s.id) ? undefined : "max-sm:col-span-2" })}>{t("driving.onMap", locale)}</Link>
+                ) : null}
+                {tripOf.get(s.id) ? (
+                  <Link href={mapOn ? `/map/trips/${tripOf.get(s.id)?.id}` : `/trips/${tripOf.get(s.id)?.id}`} className={buttonVariants({ variant: "secondary", className: mapOn ? undefined : "max-sm:col-span-2" })}>
+                    {t("routes.openTrip", locale).replace("{n}", String(tripOf.get(s.id)?.number ?? ""))}
+                  </Link>
+                ) : null}
               </div>
-              {mapOn || tripOf.get(s.id) ? (
-                <div className="grid grid-cols-2 gap-2">
-                  {mapOn ? (
-                    <Link href={`/map/drives/${s.id}`} className={buttonVariants({ variant: "secondary", fullWidth: true, className: tripOf.get(s.id) ? undefined : "col-span-2" })}>{t("driving.onMap", locale)}</Link>
-                  ) : null}
-                  {tripOf.get(s.id) ? (
-                    <Link href={mapOn ? `/map/trips/${tripOf.get(s.id)?.id}` : `/trips/${tripOf.get(s.id)?.id}`} className={buttonVariants({ variant: "secondary", fullWidth: true, className: mapOn ? undefined : "col-span-2" })}>
-                      {t("routes.openTrip", locale).replace("{n}", String(tripOf.get(s.id)?.number ?? ""))}
-                    </Link>
-                  ) : null}
-                </div>
-              ) : null}
             </article>
           );
         })}
@@ -244,32 +240,25 @@ export default async function ActivityPage({
 
       {past.length > 0 ? (
         <section aria-labelledby="driving-past" className="flex flex-col gap-2">
-          <h2 id="driving-past" className="section-mark text-lg font-bold tracking-tight text-ink">{t("driving.past", locale)}</h2>
-          <ul className="flex flex-col divide-y divide-sand-200 overflow-hidden rounded-2xl border border-sand-200 bg-surface shadow-card">
+          <ListHeading id="driving-past">{t("driving.past", locale)}</ListHeading>
+          <RowList>
             {past.map((s) => {
               const km = kmOf(s);
               const took = durationOf(s);
               const trip = tripOf.get(s.id);
               return (
-                <li key={s.id}>
-                  <Link href={`/driver/activity/${s.id}`} className="focus-ring flex min-h-[64px] items-center gap-3 px-4 py-3 hover:bg-surface-sunken">
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium text-ink">{name(machines, s.machine_id)}</span>
-                      <span className="block truncate text-sm text-ink-muted">
-                        {name(drivers, s.driver_id)} · {dateTime(s.started_at, locale)}
-                        {trip ? ` · ${t("drive.tripNo", locale).replace("{n}", String(trip.number))}` : ""}
-                      </span>
-                    </span>
-                    <span className="shrink-0 text-right">
-                      <span className="block font-semibold tabular-nums text-ink">{km ?? "-"}</span>
-                      {took ? <span className="block text-xs text-ink-muted">{took}</span> : null}
-                    </span>
-                    <ChevronRightIcon className="shrink-0 text-ink-muted" aria-hidden />
-                  </Link>
-                </li>
+                <LinkRow
+                  key={s.id}
+                  href={`/driver/activity/${s.id}`}
+                  title={name(machines, s.machine_id)}
+                  figure={km ?? took ?? undefined}
+                  figureNote={km && took ? took : undefined}
+                  sub={[name(drivers, s.driver_id), trip ? t("drive.tripNo", locale).replace("{n}", String(trip.number)) : null].filter(Boolean).join(" · ")}
+                  meta={dateTime(s.started_at, locale)}
+                />
               );
             })}
-          </ul>
+          </RowList>
         </section>
       ) : null}
 

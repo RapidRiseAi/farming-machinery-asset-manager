@@ -23,8 +23,8 @@ export function VehicleList({ labels }: { labels: { reporting: string; lastKnown
           <button type="button" onClick={() => select(pin.id)} className={hubRowClass} aria-label={`${labels.showOnMap}: ${pin.label}`}>
             <span aria-hidden className="size-3 shrink-0 rounded-full" style={{ background: toneColour(pin.tone) }} />
             <span className="min-w-0 flex-1">
-              <span className="block truncate font-semibold text-ink">{pin.label}</span>
-              <span className="block truncate text-sm text-ink-muted">{pin.detail}</span>
+              <span className="block break-words font-semibold leading-snug text-ink">{pin.label}</span>
+              <span className="mt-0.5 line-clamp-2 text-sm text-ink-muted">{pin.detail}</span>
             </span>
             <ChevronRightIcon aria-hidden className="shrink-0 text-sand-400" />
           </button>

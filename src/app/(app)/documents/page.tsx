@@ -12,12 +12,12 @@ import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Stat, StatGrid } from "@/components/ui/stat";
 import { DocStatus as DocStatusBadge } from "@/components/ui/status";
-import { Badge } from "@/components/ui/badge";
 import { Flash } from "@/components/ui/flash";
 import { AllClear, FilteredEmpty, GetStarted } from "@/components/ui/empty-state";
 import { filterState } from "@/components/ui/filter-state";
 import { buttonVariants } from "@/components/ui/button";
 import { FilterBar, type FilterGroup } from "@/components/ui/filter-bar";
+import { LinkRow, ListHeading, RowList } from "@/components/ui/link-row";
 import { NewDocument } from "@/components/partner/new-document";
 import { UploadDocument } from "@/components/partner/upload-document";
 import { must, mustAll } from "@/lib/supabase/must";
@@ -202,37 +202,24 @@ export default async function DocumentsPage({
     // Who it is for. A client-book customer or a walk-in has no farm, and showed no name at
     // all, so a partner's list read as invoices to nobody.
     const other = isPartner ? (r.farm_id ? farmName.get(r.farm_id) : undefined) ?? r.bill_to_name ?? undefined : shopName.get(r.workshop_id);
-    const due = r.kind === "invoice" ? balanceDueCents(r) : r.total_cents;
+    // An invoice still being paid says what is left of it. A paid one said "R0,00"; it says what it came to.
+    const amount = r.kind === "invoice" && r.status !== "paid" ? balanceDueCents(r) : r.total_cents;
     return (
-      <li>
-        <Link
-          href={`/documents/${r.id}${fromList}`}
-          className="focus-ring flex flex-col gap-1.5 rounded-xl border border-sand-200 bg-surface p-3 hover:border-brand-300 hover:bg-brand-tint/40"
-        >
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={r.kind === "invoice" ? "brand" : "neutral"}>
-              {t(`doc.kind${KIND_KEY[r.kind]}`, locale)}
-            </Badge>
-            <span className="font-mono text-sm font-medium tabular-nums text-sand-700">{shownNumber(r.number, t("doc.unnumberedShort", locale))}</span>
-            <DocStatusBadge value={r.status} locale={locale} />
-            <span className="ml-auto text-base font-semibold tabular-nums text-sand-900">{rands(due)}</span>
-          </div>
-          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm text-sand-600">
-            {other ? <span className="font-medium text-sand-800">{other}</span> : null}
-            {r.machine_id && machineName.get(r.machine_id) ? <span>· {machineName.get(r.machine_id)}</span> : null}
-            {r.subject ? <span className="min-w-0 truncate">· {r.subject}</span> : null}
-          </div>
-          <p className="text-xs text-sand-500">
-            {shortDate(r.issue_date, locale)}
-            {r.kind === "invoice" && r.amount_paid_cents > 0 && r.status !== "paid"
-              ? ` · ${t("doc.paidSoFar", locale)} ${rands(r.amount_paid_cents)}`
-              : null}
-            {r.due_date ? ` · ${t(r.kind === "quote" ? "doc.validUntil" : "doc.dueBy", locale)} ${shortDate(r.due_date, locale)}` : null}
-          </p>
-        </Link>
-      </li>
+      <LinkRow
+        href={`/documents/${r.id}${fromList}`}
+        title={`${t(`doc.kind${KIND_KEY[r.kind]}`, locale)} ${shownNumber(r.number, t("doc.unnumberedShort", locale))}`}
+        figure={rands(amount)}
+        sub={[other, r.machine_id ? machineName.get(r.machine_id) : null, r.subject].filter(Boolean).join(" · ")}
+        badges={<DocStatusBadge value={r.status} locale={locale} />}
+        meta={[
+          shortDate(r.issue_date, locale),
+          r.kind === "invoice" && r.amount_paid_cents > 0 && r.status !== "paid" ? `${t("doc.paidSoFar", locale)} ${rands(r.amount_paid_cents)}` : null,
+          r.due_date && r.status !== "paid" ? `${t(r.kind === "quote" ? "doc.validUntil" : "doc.dueBy", locale)} ${shortDate(r.due_date, locale)}` : null,
+        ].filter(Boolean).join(" · ")}
+      />
     );
   }
+  const docList = (list: Row[]) => <RowList>{list.map((r) => <DocRow key={r.id} r={r} />)}</RowList>;
 
   return (
     <PageContainer size="wide">
@@ -289,29 +276,19 @@ export default async function DocumentsPage({
           )}
         </FilteredEmpty>
       ) : (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-6">
           {needsAttention.length > 0 ? (
-            <Card>
-              <CardHeader>
-                <CardTitle>{t(isPartner ? "doc.needsYouPartner" : "doc.needsYouFarm", locale)}</CardTitle>
-              </CardHeader>
-              <ul className="flex flex-col gap-2">
-                {needsAttention.map((r) => (
-                  <DocRow key={r.id} r={r} />
-                ))}
-              </ul>
-            </Card>
+            <section className="flex flex-col gap-2">
+              <ListHeading count={needsAttention.length}>{t(isPartner ? "doc.needsYouPartner" : "doc.needsYouFarm", locale)}</ListHeading>
+              {docList(needsAttention)}
+            </section>
           ) : null}
-
           {rest.length > 0 ? (
-            <Card>
-              <CardHeader><CardTitle>{t("doc.everythingElse", locale)}</CardTitle></CardHeader>
-              <ul className="flex flex-col gap-2">
-                {rest.map((r) => (
-                  <DocRow key={r.id} r={r} />
-                ))}
-              </ul>
-            </Card>
+            <section className="flex flex-col gap-2">
+              {/* Only when there is something above it to be "else" than (28 Dec 2026). */}
+              {needsAttention.length > 0 ? <ListHeading count={rest.length}>{t("doc.everythingElse", locale)}</ListHeading> : null}
+              {docList(rest)}
+            </section>
           ) : null}
         </div>
       )}

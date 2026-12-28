@@ -92,7 +92,7 @@ export function MachineTimeline({
   return (
     <div id="timeline" className="scroll-mt-24">
       {chips.length > 2 ? (
-        <nav aria-label={t("machine.tlFilterLabel", locale)} className="-mx-1 mb-3 flex flex-wrap gap-1.5">
+        <nav aria-label={t("machine.tlFilterLabel", locale)} className="-mx-4 mb-3 flex snap-x gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:-mx-5 sm:flex-wrap sm:px-5 [&::-webkit-scrollbar]:hidden">
           {chips.map((k) => {
             const active = k === filter;
             return (
@@ -102,7 +102,7 @@ export function MachineTimeline({
                 aria-current={active ? "true" : undefined}
                 scroll={false}
                 className={cn(
-                  "focus-ring inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition",
+                  "focus-ring inline-flex min-h-[44px] shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-sm font-medium transition sm:min-h-9",
                   active
                     ? "border-ink bg-ink text-surface"
                     : "border-sand-200 bg-surface text-sand-700 hover:bg-surface-hover",
@@ -175,7 +175,7 @@ function TimelineRow({ event: e, locale }: { event: TimelineEvent; locale: Lang 
       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
         {/* "Bought" is already the title; every other row says what kind it is. */}
         {e.kind === "origin" ? null : <Badge tone={tone}>{t(`machine.tlKind.${e.kind}`, locale)}</Badge>}
-        {e.sub ? <span className="min-w-0 text-sm text-sand-500">{e.sub}</span> : null}
+        {e.sub ? <span className="min-w-0 break-words text-sm text-ink-muted">{e.sub}</span> : null}
       </div>
     </>
   );

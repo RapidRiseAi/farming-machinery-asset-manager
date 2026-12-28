@@ -68,7 +68,7 @@ export default async function StockCountPage({ searchParams }: { searchParams: P
                     </p>
                     <p className="text-xs text-ink-muted">
                       {r.bin ? `${t("stock.bin", locale)}: ${r.bin} · ` : ""}
-                      {t("stock.countBooks", locale).replace("{qty}", qtyLabel(Number(r.on_hand), r.unit, locale))}
+                      {t("stock.countBooks", locale).replace("{qty}", qtyLabel(Number(r.on_hand), r.unit))}
                     </p>
                   </div>
                   <Field label={t("stock.countCounted", locale)} htmlFor={`count-${r.id}`} className="[&_label]:text-xs">

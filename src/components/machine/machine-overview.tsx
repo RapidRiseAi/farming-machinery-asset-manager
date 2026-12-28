@@ -23,12 +23,14 @@ import { PageHeader, type BackTarget } from "@/components/ui/page-header";
  * one the tabs below explain in full, and each tile links to where.
  */
 export function MachineHero({
-  title, back, lines, photo, status, chips, note, actions,
+  title, back, lines, photo, status, chips, note, actions, menu,
 }: {
   title: string; back: BackTarget;
   /** What it is, a short line each: kind and make, number plate and place, serial number. */
   lines: (string | null)[];
   photo: ReactNode; status: ReactNode; chips: (string | null)[]; note?: string | null; actions: ReactNode;
+  /** Everything else that can be done with it: the "..." beside the title. */
+  menu?: ReactNode;
 }) {
   // The name is the page's title with the round Back beside it, as on every other screen (28 Dec 2026, open request 48):
   // inside the card, beside the photo, a long name broke into three lines and Back needed a pill of its own above.
@@ -43,7 +45,7 @@ export function MachineHero({
   );
   return (
     <>
-      <PageHeader title={title} back={back} />
+      <PageHeader title={title} back={back} menu={menu} />
       <section className="rounded-2xl border border-sand-200 bg-surface p-4 shadow-card sm:p-5">
         <div className="flex min-w-0 items-start gap-4 sm:gap-5">
           <div className="shrink-0 overflow-hidden rounded-2xl bg-brand-tint text-brand-ink ring-1 ring-brand-ink/15">{photo}</div>
@@ -58,8 +60,7 @@ export function MachineHero({
             chips stacked one per line in a narrow column. */}
         <div className="mt-3 flex flex-wrap items-center gap-2 sm:hidden">{state}</div>
         {note ? <p className="mt-3 max-w-prose text-sm text-ink-muted">{note}</p> : null}
-        {/* On a phone the primary action takes its own row, so the others share the next one
-            instead of "More" wrapping onto a line of its own. */}
+        {/* On a phone the primary action takes its own row and the others share the next one. */}
         <div className="mt-4 flex flex-wrap gap-2 border-t border-edge-soft pt-4 max-sm:[&>*]:grow max-sm:[&>button:first-child]:w-full">{actions}</div>
       </section>
     </>
@@ -116,7 +117,7 @@ export function MachineDashboard(p: MachineDashboardProps) {
   return (
     <div className="grid grid-cols-1 gap-4">
       {/* The four things asked first: how far it has gone, when it is due, what it costs, what it burns. */}
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4 max-xl:[&>*:last-child:nth-child(odd)]:col-span-2">
         {p.meter ? (
           <Tile href={p.meter.href}>
             <TileHead icon={<TrendingIcon />} tone="brand" label={p.meter.label} />

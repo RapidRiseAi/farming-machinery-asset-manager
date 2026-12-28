@@ -15,7 +15,9 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Fact, FactList } from "@/components/ui/facts";
-import { SubmitButton } from "@/components/ui/submit-button";
+import { ActionMenu } from "@/components/ui/action-menu";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { TrashIcon } from "@/components/ui/icons";
 import { FleetMap, type MapLine, type MapMarker } from "@/components/map/fleet-map";
 import { RouteRecorder } from "@/components/map/route-recorder";
 import { recorderLabels } from "@/components/map/recorder-labels";
@@ -136,7 +138,9 @@ export async function TripRouteCard({
 
   const pct = (n: number) => num(Math.round(Math.abs(n)));
   const verdict =
-    check.verdict === "ok"
+    open
+      ? null
+      : check.verdict === "ok"
       ? { tone: "ok" as const, text: t("routes.verdict.ok", locale).replace("{pct}", String(tolerance)) }
       : check.verdict === "over" && check.diffPct != null
         ? { tone: "warning" as const, text: t("routes.verdict.over", locale).replace("{pct}", pct(check.diffPct)) }
@@ -149,13 +153,32 @@ export async function TripRouteCard({
       <CardHeader
         action={
           manager && open ? (
-            <Link href={`/trips/${trip.id}/route`} className={buttonVariants({ variant: route ? "secondary" : "primary", size: "sm" })}>
-              {route ? t("routes.change", locale) : t("routes.plan", locale)}
-            </Link>
+            <div className="flex items-center gap-1">
+              <Link href={`/trips/${trip.id}/route`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+                {route ? t("routes.change", locale) : t("routes.plan", locale)}
+              </Link>
+              {route ? (
+                <ActionMenu title={t("routes.title", locale)} label={t("common.actions", locale)} closeLabel={t("ui.close", locale)}>
+                  <ConfirmDialog
+                    action={clearTripRoute}
+                    triggerLook="menuItem"
+                    triggerIcon={<TrashIcon />}
+                    triggerLabel={t("routes.remove", locale)}
+                    title={t("routes.removeTitle", locale)}
+                    intro={t("routes.removeIntro", locale)}
+                    confirmLabel={t("routes.remove", locale)}
+                    cancelLabel={t("confirm.keepIt", locale)}
+                    closeLabel={t("ui.close", locale)}
+                  >
+                    <input type="hidden" name="trip_id" value={trip.id} />
+                  </ConfirmDialog>
+                </ActionMenu>
+              ) : null}
+            </div>
           ) : undefined
         }
       >
-        <CardTitle as="h3">{t("routes.title", locale)}</CardTitle>
+        <CardTitle>{t("routes.title", locale)}</CardTitle>
       </CardHeader>
 
       {lines.length > 0 ? (
@@ -168,14 +191,14 @@ export async function TripRouteCard({
         <p className="mt-2 text-xs text-sand-600">{t("routes.legend", locale)}</p>
       ) : null}
 
-      <FactList>
+      <FactList className="mt-3">
         {route ? (
           <Fact label={t("routes.planned", locale)} value={`${num(route.distance_m / 1000)} km · ${durationText(route.duration_s, locale)}`} />
         ) : null}
         {check.basis === "odometer" && check.actualKm != null ? (
           <Fact label={t("routes.odometer", locale)} value={`${num(check.actualKm)} km`} />
         ) : null}
-        {recordedKm != null ? <Fact label={t("routes.recorded", locale)} value={`${num(recordedKm)} km`}
+        {recordedKm != null && recordedKm >= 0.05 ? <Fact label={t("routes.recorded", locale)} value={`${num(recordedKm)} km`}
           hint={gaps > 0 ? t("routes.gaps", locale).replace("{n}", String(gaps)) : undefined} /> : null}
         {away && away.offKm >= 1 ? (
           <Fact label={t("routes.offRoute", locale)} value={t("routes.offRouteValue", locale).replace("{km}", num(away.offKm))} />
@@ -189,7 +212,7 @@ export async function TripRouteCard({
       ) : null}
 
       {google || waze ? (
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div className="mt-4 flex flex-wrap gap-2 max-sm:[&>*]:flex-1">
           {google ? (
             <a href={google} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "primary" })}>
               {t("routes.google", locale)}
@@ -218,12 +241,6 @@ export async function TripRouteCard({
         </div>
       ) : null}
 
-      {manager && open && route ? (
-        <form action={clearTripRoute} className="mt-3">
-          <input type="hidden" name="trip_id" value={trip.id} />
-          <SubmitButton variant="ghost" size="sm">{t("routes.remove", locale)}</SubmitButton>
-        </form>
-      ) : null}
     </Card>
   );
 }

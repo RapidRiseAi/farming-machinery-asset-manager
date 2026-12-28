@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { t, type Lang } from "@/lib/i18n";
+import { shortDate } from "@/lib/format";
 import { displayValue, fieldInputName, groupDefinitions, type FieldDefinition, type FieldValue } from "@/lib/custom-fields";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Fact, FactList } from "@/components/ui/facts";
@@ -34,6 +35,11 @@ export async function CustomFieldsCard({ supabase, machineId, farmId, canEdit, l
   const shown = definitions.filter((d) => !d.retired_at || byDef.has(d.id));
   const active = definitions.filter((d) => !d.retired_at);
   const current = (d: FieldDefinition) => byDef.get(d.id);
+  // A date reads as every other date does ("14 Sept 2026"), not as it is stored.
+  const valueText = (d: FieldDefinition) => {
+    const v = current(d);
+    return d.field_type === "date" && v?.value_date ? shortDate(v.value_date, locale) : displayValue(d, v, yes, no);
+  };
 
   return (
     <Card>
@@ -77,20 +83,18 @@ export async function CustomFieldsCard({ supabase, machineId, farmId, canEdit, l
         <CardTitle>{t("customFields.cardTitle", locale)}</CardTitle>
       </CardHeader>
       {groupDefinitions(shown).map(({ group, fields }) => (
-        <div key={group ?? "_"} className="mb-3 last:mb-0">
-          {group ? <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-sand-500">{group}</p> : null}
+        <div key={group ?? "_"} className="mb-4 last:mb-0">
+          {group ? <h3 className="mb-1.5 text-sm font-semibold text-ink">{group}</h3> : null}
           <FactList>
             {fields.map((d) => (
               <Fact key={d.id} label={d.retired_at ? `${d.label} (${t("customFields.retiredBadge", locale)})` : d.label}
-                value={displayValue(d, current(d), yes, no) ?? t("customFields.noValue", locale)} />
+                value={valueText(d) ?? t("customFields.noValue", locale)} muted={valueText(d) == null} />
             ))}
           </FactList>
         </div>
       ))}
       {canEdit ? (
-        <p className="mt-2 text-xs text-sand-500">
-          <Link href="/settings/fields" className={buttonVariants({ variant: "secondary", size: "sm" })}>{t("customFields.manage", locale)}</Link>
-        </p>
+        <Link href="/settings/fields" className={buttonVariants({ variant: "ghost", size: "sm", className: "mt-4" })}>{t("customFields.manage", locale)}</Link>
       ) : null}
     </Card>
   );

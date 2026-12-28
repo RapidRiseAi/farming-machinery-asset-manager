@@ -9,6 +9,7 @@ import { rands } from "@/lib/money";
 import { dateTime, enumLabel, num, shortDate } from "@/lib/format";
 import { gigabytes } from "@/lib/storage-allowance";
 import { isUnnumbered } from "@/lib/partner-docs";
+import { countedUnit } from "@/lib/stock";
 import { isNudgeFeature, isNudgeTemplate, isSetupStep, nudgeKindOf, nudgeUrl } from "@/lib/nudges";
 import { conflictTitle } from "@/lib/conflicts";
 import { flagNotification } from "@/lib/record-flags";
@@ -32,6 +33,11 @@ function amount(value: unknown): string {
 /** Decimal gigabytes, as the storage allowance counts (decision 14). */
 function storageGb(raw: unknown): string {
   return `${gigabytes(Number(raw ?? 0))} GB`;
+}
+
+/** "20 L", or just "20" for a part counted in pieces (28 Dec 2026: "need 1 each of" read like a slip). */
+function withUnit(qty: unknown, unit: unknown): string {
+  return `${String(qty ?? "")} ${countedUnit(String(unit ?? ""))}`.trim();
 }
 
 function fill(key: string, locale: Lang, vars: Record<string, string>): string {
@@ -147,17 +153,15 @@ export function formatNotification(
     case "low_stock":
       return fill("notifications.tplLowStock", locale, {
         part: String(p.part_no ?? p.description ?? ""),
-        on_hand: String(p.on_hand ?? ""),
-        unit: String(p.unit ?? ""),
-        reorder_point: String(p.reorder_point ?? ""),
+        on_hand: withUnit(p.on_hand, p.unit),
+        reorder_point: withUnit(p.reorder_point, p.unit),
       });
     case "stock_short":
       return fill("notifications.tplStockShort", locale, {
         part: String(p.part_no ?? p.description ?? ""),
-        committed: String(p.committed ?? ""),
-        on_hand: String(p.on_hand ?? ""),
-        short: String(p.short ?? ""),
-        unit: String(p.unit ?? ""),
+        committed: withUnit(p.committed, p.unit),
+        on_hand: withUnit(p.on_hand, p.unit),
+        short: withUnit(p.short, p.unit),
         days: String(p.days ?? ""),
       });
     case "warranty_expiring":

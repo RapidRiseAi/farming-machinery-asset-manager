@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { errorMessage } from "@/lib/errors";
 import {
   checkEntitlement,
@@ -19,6 +18,7 @@ import {
 import { REPORT_FORMATS, REPORT_KEYS } from "@/lib/report-export";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { LinkRow, RowList } from "@/components/ui/link-row";
 import { Flash } from "@/components/ui/flash";
 import { GetStarted } from "@/components/ui/empty-state";
 import { TextField, SelectField } from "@/components/ui/field";
@@ -26,7 +26,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
-import { ChevronRightIcon, PlusIcon } from "@/components/ui/icons";
+import { PlusIcon } from "@/components/ui/icons";
 import { UpgradeNotice } from "@/components/entitlement/upgrade-notice";
 import { createReportSchedule } from "./actions";
 import { RequestIdInput } from "@/components/ui/request-id-input";
@@ -182,25 +182,17 @@ export default async function ReportSchedulesPage({
         <Card>
           <CardHeader><CardTitle>{t("reportSchedules.dueTitle", locale)}</CardTitle></CardHeader>
           <p className="mb-3 text-sm text-sand-600">{t("reportSchedules.dueBody", locale)}</p>
-          <ul className="flex flex-col gap-2">
+          <RowList bleed>
             {due.map((s) => (
-              <li key={s.id}>
-                <Link
-                  href={`/reports/schedules/${s.id}`}
-                  className="focus-ring flex min-h-[48px] flex-wrap items-center gap-2 rounded-lg border border-sand-200 px-3 py-2.5 hover:bg-sand-50"
-                >
-                  <span className="min-w-0 font-medium text-sand-900">{s.name}</span>
-                  <Badge tone="warning">{t("reportSchedules.dueBadge", locale)}</Badge>
-                  <span className="ml-auto text-sm text-sand-600">
-                    {periodLabel(nextPeriod(s).from, nextPeriod(s).to, locale)}
-                  </span>
-                  {/* A span, not a link: the row is already an anchor and a nested one is
-                      the invalid HTML that threw React #418 on the machines list. */}
-                  <span className="text-sm font-medium text-brand-ink">{t("reportSchedules.dueOpen", locale)} →</span>
-                </Link>
-              </li>
+              <LinkRow
+                key={s.id}
+                href={`/reports/schedules/${s.id}`}
+                title={s.name}
+                badges={<Badge tone="warning">{t("reportSchedules.dueBadge", locale)}</Badge>}
+                meta={periodLabel(nextPeriod(s).from, nextPeriod(s).to, locale)}
+              />
             ))}
-          </ul>
+          </RowList>
         </Card>
       ) : null}
 
@@ -212,36 +204,22 @@ export default async function ReportSchedulesPage({
             hint={t("reportSchedules.emptyBody", locale)}
           />
         ) : (
-          <ul className="flex flex-col gap-2">
+          <RowList bleed>
             {schedules.map((s) => {
               const p = nextPeriod(s);
               return (
-                <li key={s.id} id={`s-${s.id}`}>
-                  <Link
-                    href={`/reports/schedules/${s.id}`}
-                    className="focus-ring flex min-h-[48px] items-center gap-3 rounded-lg border border-sand-200 px-3 py-2.5 hover:bg-sand-50"
-                  >
-                    <span className="flex min-w-0 flex-1 flex-col gap-1">
-                      <span className="flex flex-wrap items-center gap-2">
-                        <span className="min-w-0 font-medium text-sand-900">{s.name}</span>
-                        {!s.active ? <Badge tone="neutral">{t("reportSchedules.paused", locale)}</Badge> : null}
-                        {s.active && !isLive(s) ? <Badge tone="neutral">{t("reportSchedules.finished", locale)}</Badge> : null}
-                      </span>
-                      <span className="text-sm text-sand-600">
-                        {t(`reportSchedules.family.${s.report_key}`, locale)} · {t(`cadence.${s.cadence}`, locale)} · {t(`reportSchedules.format.${s.output_format}`, locale)}
-                      </span>
-                      {s.active ? (
-                        <span className="text-sm text-sand-500">
-                          {`${t("reportSchedules.nextRun", locale)}: ${shortDate(s.next_run_date, locale)} (${periodLabel(p.from, p.to, locale)})`}
-                        </span>
-                      ) : null}
-                    </span>
-                    <ChevronRightIcon className="shrink-0 text-lg text-sand-400" />
-                  </Link>
-                </li>
+                <LinkRow
+                  key={s.id}
+                  id={`s-${s.id}`}
+                  href={`/reports/schedules/${s.id}`}
+                  title={s.name}
+                  sub={`${t(`reportSchedules.family.${s.report_key}`, locale)} · ${t(`cadence.${s.cadence}`, locale)} · ${t(`reportSchedules.format.${s.output_format}`, locale)}`}
+                  badges={!s.active ? <Badge tone="neutral">{t("reportSchedules.paused", locale)}</Badge> : !isLive(s) ? <Badge tone="neutral">{t("reportSchedules.finished", locale)}</Badge> : undefined}
+                  meta={s.active ? `${t("reportSchedules.nextRun", locale)}: ${shortDate(s.next_run_date, locale)} (${periodLabel(p.from, p.to, locale)})` : undefined}
+                />
               );
             })}
-          </ul>
+          </RowList>
         )}
       </Card>
     </PageContainer>

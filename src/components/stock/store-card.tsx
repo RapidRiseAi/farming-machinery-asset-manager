@@ -13,7 +13,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { DialogActions, DialogFields, DialogForm, DialogSection } from "@/components/ui/dialog-form";
-import { ChevronRightIcon, TrashIcon } from "@/components/ui/icons";
+import { TrashIcon } from "@/components/ui/icons";
 import Link from "next/link";
 import { RequestIdInput } from "@/components/ui/request-id-input";
 import {
@@ -93,51 +93,48 @@ export function StoreCard({
             </p>
           ) : null}
 
-          <ul className="flex flex-col divide-y divide-sand-100">
+          <ul className="flex flex-col divide-y divide-edge-soft">
             {rows.map((r) => {
               const tone = stockTone(r);
-              const where = [
+              // Its number, where it lies, when to order again and what it costs: only what somebody filled in.
+              const facts = [
+                r.description ? r.part_no : null,
                 r.bin ? `${t("stock.bin", locale)}: ${r.bin}` : null,
-                r.reorder_point != null
-                  ? `${t("stock.reorderAt", locale)} ${qtyLabel(r.reorder_point, r.unit)}`
-                  : t("stock.noReorderPoint", locale),
+                r.reorder_point != null ? `${t("stock.reorderAt", locale)} ${qtyLabel(r.reorder_point, r.unit)}` : null,
                 r.typical_cost_cents ? rands(r.typical_cost_cents) : null,
-              ].filter(Boolean);
+              ].filter(Boolean).join(" · ");
               return (
-                <li key={r.id} className="flex items-start gap-3 py-3">
-                  <div className="min-w-0 flex-1">
-                    <Link href={`/parts/${r.id}`} className="focus-ring -mx-1 inline-flex min-h-[44px] items-center gap-1 rounded-lg px-1 text-left text-sm font-semibold text-ink hover:bg-sand-50">
-                      <span className="break-words">{r.description || r.part_no}</span>
-                      <ChevronRightIcon aria-hidden className="shrink-0 text-base text-ink-subtle" />
-                    </Link>
-                    <p className="mt-0.5 break-words text-xs text-ink-muted">
-                      {r.description ? <span className="font-mono">{r.part_no}</span> : null}
-                      {r.description && where.length ? " · " : null}
-                      {where.join(" · ")}
-                    </p>
-                  </div>
-
-                  <div className="flex shrink-0 flex-col items-end gap-1">
-                    <span
-                      className={
-                        "rounded-full px-2.5 py-1 text-sm font-semibold tabular-nums " +
-                        (tone === "negative"
-                          ? "bg-callout-danger-bg text-status-overdue"
-                          : tone === "low"
-                            ? "bg-callout-warn-bg text-status-due"
-                            : "bg-brand-tint text-brand-ink")
-                      }
-                    >
-                      {qtyLabel(r.on_hand, r.unit)}
+                <li key={r.id} className="flex items-center gap-1 py-1.5">
+                  {/* The whole line opens the part; its "..." is for taking out, booking in and the rest. */}
+                  <Link href={`/parts/${r.id}`} className="focus-ring -mx-2 flex min-h-[56px] min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-surface-hover">
+                    <span className="min-w-0 flex-1">
+                      <span className="block break-words font-semibold leading-snug text-ink">{r.description || r.part_no}</span>
+                      {facts ? <span className="mt-0.5 block break-words text-xs text-ink-muted">{facts}</span> : null}
                     </span>
-                    {tone === "negative" ? (
-                      <StatusBadge label={t("stock.negative", locale)} tone="danger" shape="square" />
-                    ) : tone === "low" ? (
-                      <StatusBadge label={t("stock.low", locale)} tone="warning" shape="triangle" />
-                    ) : null}
-                  </div>
+                    <span className="flex shrink-0 flex-col items-end gap-1">
+                      <span
+                        className={
+                          "min-w-9 rounded-full px-2.5 py-1 text-center text-sm font-semibold tabular-nums " +
+                          (tone === "negative"
+                            ? "bg-callout-danger-bg text-status-overdue"
+                            : tone === "low"
+                              ? "bg-callout-warn-bg text-status-due"
+                              // None left is not good news in green; it is simply none.
+                              : Number(r.on_hand) === 0 ? "bg-surface-sunken text-ink-muted" : "bg-brand-tint text-brand-ink")
+                        }
+                      >
+                        {qtyLabel(r.on_hand, r.unit)}
+                      </span>
+                      {tone === "negative" ? (
+                        <StatusBadge label={t("stock.negative", locale)} tone="danger" shape="square" />
+                      ) : tone === "low" ? (
+                        <StatusBadge label={t("stock.low", locale)} tone="warning" shape="triangle" />
+                      ) : null}
+                    </span>
+                  </Link>
 
                   {canManage ? (
+                    <span className="-mr-2 shrink-0">
                     <ActionMenu title={partName(r)} label={t("common.actions", locale)} closeLabel={closeLabel}>
                       {/* Issue, to a machine. The cost goes to that vehicle. */}
                       <DialogForm
@@ -254,6 +251,7 @@ export function StoreCard({
                         <input type="hidden" name="stock_item_id" value={r.id} />
                       </ConfirmDialog>
                     </ActionMenu>
+                    </span>
                   ) : null}
                 </li>
               );

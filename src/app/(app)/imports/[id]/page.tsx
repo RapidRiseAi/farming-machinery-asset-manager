@@ -7,6 +7,7 @@ import { must } from "@/lib/supabase/must";
 import { errorMessage } from "@/lib/errors";
 import { isUuid } from "@/lib/ids";
 import { t, type Lang } from "@/lib/i18n";
+import { shortDate } from "@/lib/format";
 import { issueField, sortIssues } from "@/lib/import-staging";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge, StatusBadge } from "@/components/ui/badge";
@@ -17,8 +18,8 @@ import { SelectField, TextField } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { RequestIdInput } from "@/components/ui/request-id-input";
-import { Disclosure } from "@/components/ui/disclosure";
 import { Pager } from "@/components/ui/pager";
+import { RowHead } from "@/components/ui/row-head";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { BatchStatus, type BatchStatusValue } from "../batch-status";
 import { bulkDecideImport, cancelImport, confirmImport, decideImportRow } from "../actions";
@@ -61,6 +62,15 @@ function RowIds({ batch, row }: { batch: string; row: string }) {
       <input type="hidden" name="row_id" value={row} />
     </>
   );
+}
+
+/** Whether what will be written is what was read, however the file wrote its date and thousands ("14/11/26", "44 100"). */
+function readBackSame(raw: Row["raw"], machine: string, date: string, reading: number): boolean {
+  const [y, m, d] = date.split("-").map(Number);
+  const parts = (raw.date ?? "").split(/[^\d]+/).filter(Boolean).map(Number);
+  const sameDate = parts.length === 3 && parts.includes(d) && parts.includes(m) && (parts.includes(y) || parts.includes(y % 100));
+  const sameReading = Number((raw.reading ?? "").replace(/\s/g, "").replace(",", ".")) === reading;
+  return sameDate && sameReading && (raw.asset ?? "").trim().toLowerCase() === machine.trim().toLowerCase();
 }
 
 /**
@@ -195,32 +205,35 @@ export default async function ImportReviewPage({ params, searchParams }: {
           <CardTitle>{t("imports.rowsTitle", locale)}</CardTitle>
         </CardHeader>
         {rows.length === 0 ? <p className="text-sm text-sand-600">{t("imports.noRows", locale)}</p> : null}
-        <ul className="divide-y divide-sand-200">
+        <ul className="divide-y divide-edge-soft">
           {rows.map((r) => {
             const issues = sortIssues(r.issues);
             const doubt = new Set(issues.map(issueField).filter(Boolean));
             const asRead = [r.raw.asset || t("imports.blank", locale), r.raw.date || t("imports.blank", locale),
               `${r.raw.reading || t("imports.blank", locale)}${r.raw.unit ? ` ${r.raw.unit}` : ""}`].join(" · ");
-            const toWrite = r.machine_id && r.reading_date && r.reading !== null
-              ? `${machineName.get(r.machine_id) ?? t("imports.unknownAsset", locale)} · ${r.reading_date} · ${fmt(r.reading)}`
-              : t("imports.notYet", locale);
+            const machine = r.machine_id ? machineName.get(r.machine_id) ?? t("imports.unknownAsset", locale) : null;
+            const toWrite = [
+              r.reading_date ? shortDate(r.reading_date, locale) : null,
+              r.reading !== null ? `${fmt(r.reading)}${r.raw.unit ? ` ${r.raw.unit}` : ""}` : null,
+            ].filter(Boolean).join(" · ");
+            // The same three things read back need saying once.
+            const same = !!machine && r.reading_date !== null && r.reading !== null && readBackSame(r.raw, machine, r.reading_date, r.reading);
             return (
-              <li key={r.id} id={`row-${r.id}`} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-semibold text-sand-900">
+              <li key={r.id} id={`row-${r.id}`} className="flex flex-col gap-2 py-4 first:pt-0 last:pb-0">
+                <RowHead badges={<RowDecision row={r} locale={locale} />}>
+                  <p className="text-xs text-ink-muted">
                     {t("imports.row", locale).replace("{n}", String(r.row_no))}
                     {r.page ? ` · ${t("imports.page", locale).replace("{n}", String(r.page))}` : ""}
-                  </span>
-                  <RowDecision row={r} locale={locale} />
-                </div>
-                <FactList>
-                  <Fact label={t("imports.asRead", locale)} value={<span className="break-words">{asRead}</span>} />
-                  <Fact label={t("imports.toWrite", locale)} value={toWrite} muted={toWrite === t("imports.notYet", locale)} />
-                </FactList>
+                  </p>
+                  <p className="mt-0.5 break-words font-semibold text-ink">{machine ?? (r.raw.asset || t("imports.notYet", locale))}</p>
+                  {toWrite ? <p className="mt-0.5 text-sm tabular-nums text-ink">{toWrite}</p> : null}
+                </RowHead>
+                {same ? null : (
+                  <p className="break-words text-sm text-ink-muted">{t("imports.asRead", locale)}: {asRead}</p>
+                )}
+                {/* The line it came from, to hold against the paper: said quietly, not behind a fold on every row. */}
                 {batch.source === "document" && r.raw.source_text ? (
-                  <Disclosure variant="inline" summary={t("imports.sourceText", locale)}>
-                    <p className="whitespace-pre-wrap break-words text-sm text-sand-700">{r.raw.source_text}</p>
-                  </Disclosure>
+                  <p className="line-clamp-3 whitespace-pre-wrap break-words border-l-2 border-edge-soft pl-3 text-xs text-ink-muted">{r.raw.source_text}</p>
                 ) : null}
                 {issues.length ? (
                   <ul className="flex flex-wrap gap-1.5" aria-label={t("imports.problems", locale)}>
@@ -228,7 +241,7 @@ export default async function ImportReviewPage({ params, searchParams }: {
                   </ul>
                 ) : null}
                 {open ? (
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-2 max-sm:[&>*]:flex-1 max-sm:[&>form>button]:w-full">
                     {r.decision !== "pending" ? (
                       <form action={decideImportRow}>
                         <RowIds batch={id} row={r.id} />
@@ -241,10 +254,10 @@ export default async function ImportReviewPage({ params, searchParams }: {
                           <form action={decideImportRow}>
                             <RowIds batch={id} row={r.id} />
                             <input type="hidden" name="decision" value="accept" />
-                            <SubmitButton size="sm">{t("imports.accept", locale)}</SubmitButton>
+                            <SubmitButton variant="secondary" size="sm">{t("imports.accept", locale)}</SubmitButton>
                           </form>
                         ) : (
-                          <DialogForm trigger={t("imports.check", locale)} triggerSize="sm" title={t("imports.row", locale).replace("{n}", String(r.row_no))}
+                          <DialogForm trigger={t("imports.check", locale)} triggerVariant="secondary" triggerFullWidth triggerSize="sm" title={t("imports.row", locale).replace("{n}", String(r.row_no))}
                             description={t("imports.checkLead", locale)} closeLabel={t("ui.close", locale)} size="md">
                             <form action={decideImportRow}>
                               <RowIds batch={id} row={r.id} />
@@ -272,7 +285,7 @@ export default async function ImportReviewPage({ params, searchParams }: {
                         <form action={decideImportRow}>
                           <RowIds batch={id} row={r.id} />
                           <input type="hidden" name="decision" value="skip" />
-                          <SubmitButton variant="secondary" size="sm">{t("imports.skip", locale)}</SubmitButton>
+                          <SubmitButton variant="ghost" size="sm">{t("imports.skip", locale)}</SubmitButton>
                         </form>
                       </>
                     )}

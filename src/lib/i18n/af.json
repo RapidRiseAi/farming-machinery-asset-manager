@@ -1436,8 +1436,8 @@
     "tplIdeaUpdateReply": "\"{title}\": {status}. {reply}",
     "tplIdeaNew": "{kind}: {title}",
     "tplRecurringRaisedDraft": "{schedule}: 'n konsepfaktuur is gereed om na te gaan en te stuur",
-    "tplLowStock": "Net {on_hand} {unit} van {part} oor. Jy bestel weer by {reorder_point}.",
-    "tplStockShort": "Die volgende {days} dae het {committed} {unit} van {part} nodig en jy het {on_hand}, {short} kort.",
+    "tplLowStock": "Nog net {on_hand} van {part} oor. Jy bestel weer by {reorder_point}.",
+    "tplStockShort": "Die volgende {days} dae het {committed} van {part} nodig en jy het {on_hand}, {short} kort.",
     "tplBillingPaymentFailed": "Jou FLEETWISE-intekeningbetaling het nie deurgegaan nie. Ons sal weer op {date} probeer.",
     "tplBillingPaymentFailedFinal": "Jou FLEETWISE-intekeningbetaling het nie deurgegaan nie en ons het opgehou probeer. Dateer jou kaart op om voort te gaan.",
     "tplBillingGraceEnding": "Jou FLEETWISE-intekening is onbetaald. As dit nie teen {date} betaal is nie, word die toep onderbreek totdat dit betaal is. Niks sal uitgevee word nie.",
@@ -4859,9 +4859,6 @@
     "takeOut": "Neem uit vir 'n voertuig",
     "receiveOne": "Ontvang voorraad",
     "editPlace": "Wysig plek en herbestelpunt",
-    "unit": {
-      "each": "stuks"
-    },
     "takeOutForJob": "Neem uit vir 'n werk",
     "takeOutForJobHint": "'n Onderdeel verlaat die rak. Sê in watter voertuig dit gegaan het, en die koste gaan na daardie voertuig.",
     "whichPart": "Watter onderdeel",
@@ -9162,7 +9159,10 @@
     },
     "historyNotice": "Bewaar as 'n rekord. Jou plan sluit nie meer ritwerk in nie, so hierdie {{trip}} bly leesbaar en in jou uitvoer, maar kan nie verander word nie. 'n {{Trip}} wat reeds aan die gang is, kan steeds voltooi word, en 'n beplande een gekanselleer.",
     "result": "Na uitgawes",
-    "resultUnknown": "Onbekend: geen inkomste ingevoer nie"
+    "resultUnknown": "Onbekend: geen inkomste ingevoer nie",
+    "cancelTitle": "Kanselleer {{trip}} {n}?",
+    "cancelIntro": "Die bestuurder het dit nie meer om te ry nie. Dit bly in die lys as gekanselleer, en dit kan nie weer begin word nie.",
+    "weightShort": "Gewig"
   },
   "hours": {
     "title": "Bestuurdersure",
@@ -9351,7 +9351,9 @@
     "plannedStart": "Begin om",
     "saveTrip": "Stoor die {{trip}}",
     "done": "Klaar",
-    "editPlaces": "Verander van waar en waarheen"
+    "editPlaces": "Verander van waar en waarheen",
+    "removeTitle": "Verwyder die beplande roete?",
+    "removeIntro": "Die {{trip}} bly, met sy plekke en sy vragte. Net die beplande lyn, sy afstand en sy tyd gaan weg. Jy kan dit weer beplan."
   },
   "upload": {
     "err": {

@@ -1,24 +1,20 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireProfile } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { readAll } from "@/lib/supabase/read-all";
 import { mustAll } from "@/lib/supabase/must";
 import { Pager, PAGE_SIZE, pageNumber, pageRange } from "@/components/ui/pager";
-import { rands } from "@/lib/money";
-import { relativeDate } from "@/lib/format";
-import { t, type Lang } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { isUuid } from "@/lib/ids";
-import { WORK_STATUSES, isWorkStatus, workStatusLabel, workKindLabel, workPriorityLabel, workPriorityTone } from "@/lib/work";
+import { WORK_STATUSES, isWorkStatus, workStatusLabel } from "@/lib/work";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
-import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { EmptyState, FilteredEmpty } from "@/components/ui/empty-state";
-import { PartnersIcon, ChevronRightIcon } from "@/components/ui/icons";
-import { WorkStatus } from "@/components/ui/status";
+import { PartnersIcon } from "@/components/ui/icons";
 import { FilterBar } from "@/components/ui/filter-bar";
 import { filterState } from "@/components/ui/filter-state";
 import { Disclosure } from "@/components/ui/disclosure";
+import { ListHeading, RowList } from "@/components/ui/link-row";
+import { WorkRow } from "@/components/work/work-row";
 
 type WorkRequest = {
   id: string; farm_id: string; machine_id: string; workshop_id: string | null; kind: string; status: string;
@@ -143,10 +139,10 @@ export default async function WorkListPage({
 
   const open = rows.filter((r) => r.status !== "closed");
   const closed = rows.filter((r) => r.status === "closed");
-  const list = (items: WorkRequest[]) => (
-    <ul className="divide-y divide-sand-100">
+  const list = (items: WorkRequest[], folded = false) => (
+    <RowList bleed={folded}>
       {items.map((r) => <WorkRow key={r.id} r={r} machine={nameById[r.machine_id] ?? "-"} counterpart={counterpart(r)} locale={locale} />)}
-    </ul>
+    </RowList>
   );
 
   return (
@@ -165,20 +161,20 @@ export default async function WorkListPage({
         </FilteredEmpty>
       ) : sp.status ? (
         <div className="flex flex-col gap-3">
-          <Card flush>{list(rows)}</Card>
+          {list(rows)}
           {sp.status === "closed" ? pager : null}
         </div>
       ) : (
         <div className="flex flex-col gap-6">
           {open.length > 0 ? (
             <section className="flex flex-col gap-2">
-              <h2 className="text-sm font-semibold text-sand-700">{t("workview.groups.active", locale)} <span className="font-normal text-sand-500">{open.length}</span></h2>
-              <Card flush>{list(open)}</Card>
+              <ListHeading count={open.length}>{t("workview.groups.active", locale)}</ListHeading>
+              {list(open)}
             </section>
           ) : null}
           {closed.length > 0 ? (
             <Disclosure summary={t("workview.groups.closed", locale)} meta={hasOlder || page > 1 ? undefined : String(closed.length)} defaultOpen={page > 1}>
-              <div className="-mx-1">{list(closed)}</div>
+              {list(closed, true)}
               {pager}
             </Disclosure>
           ) : null}
@@ -188,28 +184,3 @@ export default async function WorkListPage({
   );
 }
 
-function WorkRow({ r, machine, counterpart, locale }: { r: WorkRequest; machine: string; counterpart: string | null; locale: Lang }) {
-  const amount = r.invoice_amount_cents ?? r.quote_amount_cents;
-  const amountLabel = r.invoice_amount_cents != null ? t("work.invoice", locale) : r.quote_amount_cents != null ? t("work.quote", locale) : null;
-  return (
-    <li>
-      <Link href={`/work/${r.id}`} className="focus-ring flex items-center gap-3 rounded-xl px-4 py-3 hover:bg-sand-50">
-        <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium text-sand-900">{machine}</span>
-          <span className="block truncate text-sm text-sand-500">{workKindLabel(r.kind, locale)}{r.title ? ` · ${r.title}` : ""}</span>
-          <span className="block truncate text-xs text-sand-500">
-            {counterpart ? `${counterpart} · ` : ""}{t("workview.updated", locale).replace("{date}", relativeDate(r.updated_at, locale))}
-          </span>
-        </span>
-        <span className="flex shrink-0 flex-col items-end gap-1">
-          <WorkStatus value={r.status} locale={locale} />
-          {r.priority !== "normal" ? <Badge tone={workPriorityTone(r.priority)}>{workPriorityLabel(r.priority, locale)}</Badge> : null}
-          {amount != null ? (
-            <span className="text-sm font-medium tabular-nums text-sand-900">{rands(amount)}{amountLabel ? <span className="ml-1 text-xs font-normal text-sand-500">{amountLabel}</span> : null}</span>
-          ) : null}
-        </span>
-        <ChevronRightIcon aria-hidden className="shrink-0 text-sand-400" />
-      </Link>
-    </li>
-  );
-}

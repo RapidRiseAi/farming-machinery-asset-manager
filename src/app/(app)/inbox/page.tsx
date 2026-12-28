@@ -12,7 +12,7 @@ import { menuItemClass } from "@/components/ui/menu-item";
 import { telHref, waHref, mailtoHref } from "@/lib/contact";
 import { formatNotification } from "@/lib/notifications/format";
 import { INBOX_ACTION_STATUSES } from "@/lib/inbox";
-import { workKindLabel, workPriorityLabel, workPriorityTone } from "@/lib/work";
+import { workKindLabel } from "@/lib/work";
 import { acceptQuote, approveInvoice, openInboxAlert, markAllInboxRead } from "./actions";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -20,11 +20,10 @@ import { buttonVariants } from "@/components/ui/button";
 import { Flash } from "@/components/ui/flash";
 import { AllClear } from "@/components/ui/empty-state";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { WorkStatus } from "@/components/ui/status";
-import {
-  InboxIcon, WorkIcon, BellIcon, PhoneIcon, ChatIcon, MailIcon, ChevronRightIcon, MachinesIcon, CheckIcon,
-} from "@/components/ui/icons";
+import { InboxIcon, WorkIcon, BellIcon, PhoneIcon, ChatIcon, MailIcon, ChevronRightIcon, CheckIcon } from "@/components/ui/icons";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { RowList } from "@/components/ui/link-row";
+import { WorkRow } from "@/components/work/work-row";
 
 type WorkRequest = {
   id: string; machine_id: string; workshop_id: string | null; kind: string; status: string;
@@ -97,18 +96,10 @@ export default async function InboxPage({
   const quoteValue = outstandingQuotes.reduce((a, r) => a + (r.quote_amount_cents ?? 0), 0);
   const invoiceValue = outstandingInvoices.reduce((a, r) => a + (r.invoice_amount_cents ?? 0), 0);
 
-  // Active work grouped by vehicle (each request shows its contractor). The decisions
-  // above are left out: they used to appear here again, and a third time in the feed.
-  const byMachine = new Map<string, WorkRequest[]>();
-  for (const r of requests) {
-    if (actionIds.has(r.id)) continue;
-    const list = byMachine.get(r.machine_id) ?? [];
-    list.push(r);
-    byMachine.set(r.machine_id, list);
-  }
-  const machineGroups = [...byMachine.entries()]
-    .map(([machineId, list]) => ({ machineId, name: nameById.get(machineId) ?? "-", list }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  // Active work, one vehicle's requests together (each names its contractor). The decisions above are left out: they
+  // used to appear here again, and a third time in the feed.
+  const machineOf = (r: WorkRequest) => nameById.get(r.machine_id) ?? "-";
+  const activeWork = requests.filter((r) => !actionIds.has(r.id)).sort((a, b) => machineOf(a).localeCompare(machineOf(b)));
 
   const unreadCount = notes.filter((n) => n.read_at == null).length;
   // The feed: the five newest unread alerts that are not already a decision card above.
@@ -235,7 +226,7 @@ export default async function InboxPage({
                         {unreadWrIds.has(r.id) ? (
                           <span className="h-2 w-2 shrink-0 rounded-full bg-brand-500" role="img" aria-label={t("notifications.unread", locale)} />
                         ) : null}
-                        <Link href={`/work/${r.id}`} className="focus-ring truncate rounded text-base font-semibold text-sand-900 hover:underline">
+                        <Link href={`/work/${r.id}`} className="focus-ring -my-1 min-w-0 break-words rounded py-1 text-base font-semibold text-ink hover:underline">
                           {nameById.get(r.machine_id) ?? "-"}
                         </Link>
                         <Badge tone={isQuote ? "brand" : "warning"}>
@@ -348,7 +339,7 @@ export default async function InboxPage({
         )}
       </Card>
 
-      {/* Active work grouped by vehicle + contractor */}
+      {/* Active work, one vehicle's requests together, in the same rows as the Work page. */}
       <Card>
         <CardHeader>
           <CardTitle>{t("inbox.activeWork", locale)}</CardTitle>
@@ -358,47 +349,21 @@ export default async function InboxPage({
             {t("inbox.waitingAbove", locale).replace("{n}", String(actionItems.length))}
           </p>
         ) : null}
-        {machineGroups.length === 0 ? (
+        {activeWork.length === 0 ? (
           <AllClear icon={<WorkIcon />} title={t("inbox.noActiveWork", locale)} hint={t("inbox.noActiveWorkHint", locale)} />
         ) : (
-          <div className="flex flex-col gap-4">
-            {machineGroups.map((g) => (
-              <section key={g.machineId} className="flex flex-col gap-2">
-                <div className="flex items-center gap-2">
-                  <MachinesIcon className="text-lg text-sand-400" />
-                  <Link href={`/machines/${g.machineId}`} className="focus-ring rounded text-sm font-semibold text-sand-900 hover:underline">{g.name}</Link>
-                  <span className="text-xs text-sand-400">{g.list.length}</span>
-                </div>
-                <ul className="flex flex-col pl-6">
-                  {g.list.map((r) => {
-                    const ws = r.workshop_id ? wsById.get(r.workshop_id) : undefined;
-                    const amount = amountOf(r);
-                    return (
-                      <li key={r.id}>
-                        {/* The whole row opens the request, and the chevron says so. */}
-                        <Link href={`/work/${r.id}`} className="focus-ring -mx-2 flex min-h-[48px] items-center justify-between gap-3 rounded-lg px-2 hover:bg-sand-50 sm:min-h-[40px]">
-                          <span className="flex min-w-0 items-center gap-2">
-                            {unreadWrIds.has(r.id) ? <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand-500" aria-hidden /> : null}
-                            <span className="truncate text-sm text-sand-700">
-                              {workKindLabel(r.kind, locale)}{r.title ? ` · ${r.title}` : ""}
-                              {ws ? ` · ${ws.name}` : ` · ${t("work.unassigned", locale)}`}
-                            </span>
-                          </span>
-                          <span className="flex shrink-0 items-center gap-2">
-                            {/* Only a priority worth shouting about: "Low" on a row is noise. */}
-                            {r.priority === "high" || r.priority === "urgent" ? <Badge tone={workPriorityTone(r.priority)}>{workPriorityLabel(r.priority, locale)}</Badge> : null}
-                            {amount != null ? <span className="hidden text-xs font-medium tabular-nums text-sand-500 sm:inline">{rands(amount)}</span> : null}
-                            <WorkStatus value={r.status} locale={locale} />
-                            <ChevronRightIcon className="text-base text-sand-400" />
-                          </span>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            ))}
-          </div>
+          <RowList bleed>
+              {activeWork.map((r) => (
+                <WorkRow
+                  key={r.id}
+                  r={r}
+                  machine={nameById.get(r.machine_id) ?? "-"}
+                  counterpart={(r.workshop_id ? wsById.get(r.workshop_id)?.name : null) ?? t("work.unassigned", locale)}
+                  unread={unreadWrIds.has(r.id)}
+                  locale={locale}
+                />
+              ))}
+          </RowList>
         )}
       </Card>
 

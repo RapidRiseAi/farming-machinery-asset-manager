@@ -590,7 +590,7 @@ export function DashboardGrid({
                       </span>
                     ) : null}
                   />
-                  <div data-widget-body className={cn("min-h-0 flex-1", (def?.shape === "series" || def?.shape === "breakdown") && "max-lg:h-44", editing && "pointer-events-none")}>
+                  <div data-widget-body className={cn("min-h-0 flex-1", (def?.shape === "series" || def?.shape === "breakdown") && "max-lg:h-44 max-lg:flex-none", editing && "pointer-events-none")}>
                     {frame?.locked ? (
                       <p className="flex h-full items-center gap-2 text-sm text-sand-600">
                         <LockIcon className="shrink-0 text-base" />

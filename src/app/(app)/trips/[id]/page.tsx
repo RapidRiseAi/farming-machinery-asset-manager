@@ -14,8 +14,10 @@ import { signedUrlsByPath } from "@/lib/signed-urls";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { EXPENSE_KINDS, TRIP_STATUS_TONE, tripDistance, tripFields, tripResultCents } from "@/lib/trips";
+import { ActionMenu } from "@/components/ui/action-menu";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
 import { Fact, FactList } from "@/components/ui/facts";
 import { Field } from "@/components/ui/field";
@@ -28,7 +30,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { SignaturePad } from "@/components/trips/signature-pad";
 import { RouteLine } from "@/components/trips/route-line";
 import { buttonVariants } from "@/components/ui/button";
-import { ArrowUpRightIcon, PinIcon } from "@/components/ui/icons";
+import { ArrowUpRightIcon, CloseIcon, PinIcon } from "@/components/ui/icons";
+import { RowFacts, RowHead } from "@/components/ui/row-head";
 import {
   addTripExpense,
   addTripJob,
@@ -158,7 +161,26 @@ export default async function TripPage({
     <PageContainer>
       <PageHeader
         back={{ href: mapOn ? `/map/trips/${trip.id}` : "/trips", label: t(mapOn ? "road.backToMap" : "trips.back", locale) }}
-        title={label} badge={<Badge tone={TRIP_STATUS_TONE[trip.status] ?? "neutral"}>{t(`trips.statusName.${trip.status}`, locale)}</Badge>} />
+        title={label}
+        badge={<Badge tone={TRIP_STATUS_TONE[trip.status] ?? "neutral"}>{t(`trips.statusName.${trip.status}`, locale)}</Badge>}
+        menu={manager && trip.status === "planned" ? (
+          <ActionMenu title={label} label={t("common.actions", locale)} closeLabel={close}>
+            <ConfirmDialog
+              action={cancelTrip}
+              triggerLook="menuItem"
+              triggerIcon={<CloseIcon />}
+              triggerLabel={t("trips.cancelTrip", locale)}
+              title={t("trips.cancelTitle", locale).replace("{n}", String(trip.number))}
+              intro={t("trips.cancelIntro", locale)}
+              confirmLabel={t("trips.cancelTrip", locale)}
+              cancelLabel={t("confirm.keepIt", locale)}
+              closeLabel={close}
+            >
+              <input type="hidden" name="id" value={trip.id} />
+            </ConfirmDialog>
+          </ActionMenu>
+        ) : undefined}
+      />
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
       <Flash tone="success" message={sp.saved === "route" ? t("routes.savedFlash", locale) : undefined} />
       {!tripsOn ? (
@@ -177,7 +199,7 @@ export default async function TripPage({
           {!trip.origin && !trip.destination ? <Fact label={t("trips.route", locale)} value="-" /> : null}
           {trip.started_at ? <Fact label={t("trips.started", locale)} value={dateTime(trip.started_at, locale)} /> : null}
           {trip.ended_at ? <Fact label={t("trips.ended", locale)} value={dateTime(trip.ended_at, locale)} /> : null}
-          {km != null ? <Fact label={t("trips.distance", locale)} value={num(km)} /> : null}
+          {km != null ? <Fact label={t("trips.distance", locale)} value={`${num(km)} ${t(kmMeter ? "machine.kmShort" : "machine.hrs", locale)}`} /> : null}
           {trip.notes ? <Fact label={t("trips.notes", locale)} value={trip.notes} /> : null}
         </FactList>
 
@@ -235,12 +257,6 @@ export default async function TripPage({
           </Link>
         ) : null}
         </div>
-        {manager && trip.status === "planned" ? (
-          <form action={cancelTrip} className="mt-3">
-            <input type="hidden" name="id" value={trip.id} />
-            <SubmitButton variant="ghost" size="sm">{t("trips.cancelTrip", locale)}</SubmitButton>
-          </form>
-        ) : null}
       </Card>
 
       {mapOn
@@ -296,29 +312,30 @@ export default async function TripPage({
             ) : undefined
           }
         >
-          <CardTitle as="h3">{t("trips.loads", locale)}</CardTitle>
+          <CardTitle>{t("trips.loads", locale)}</CardTitle>
         </CardHeader>
 
         {jobRows.length === 0 ? <p className="text-sm text-sand-500">{t("trips.noLoads", locale)}</p> : null}
-        <ul className="flex flex-col gap-3">
+        <ul className="flex flex-col divide-y divide-edge-soft">
           {jobRows.map((j) => (
-            <li key={j.id} className="rounded-xl border border-sand-200 p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="min-w-0 break-words font-semibold text-sand-900">{j.customer}</span>
-                <Badge tone={j.status === "delivered" ? "ok" : j.status === "failed" ? "danger" : "neutral"}>
-                  {t(`trips.jobStatus.${j.status}`, locale)}
-                </Badge>
-              </div>
-              <p className="mt-1 break-words text-sm text-sand-600">
-                {[
-                  j.reference,
-                  fromTo(j.pickup, j.dropoff),
-                  j.weight_kg != null ? `${num(Number(j.weight_kg))} kg` : null,
-                  j.passengers != null ? t("trips.paxCount", locale).replace("{n}", String(j.passengers)) : null,
-                  j.seal_no ? `${t("trips.seal", locale)} ${j.seal_no}` : null,
-                ].filter(Boolean).join(" · ")}
-              </p>
-              {j.description ? <p className="mt-1 break-words text-sm text-sand-600">{j.description}</p> : null}
+            <li key={j.id} className="py-4 first:pt-1 last:pb-0">
+              <RowHead
+                badges={
+                  <Badge tone={j.status === "delivered" ? "ok" : j.status === "failed" ? "danger" : "neutral"}>
+                    {t(`trips.jobStatus.${j.status}`, locale)}
+                  </Badge>
+                }
+              >
+                <p className="break-words font-semibold text-ink">{j.customer}</p>
+                {fromTo(j.pickup, j.dropoff) ? <p className="mt-0.5 break-words text-sm text-ink-muted">{fromTo(j.pickup, j.dropoff)}</p> : null}
+              </RowHead>
+              <RowFacts items={[
+                { label: t("trips.reference", locale), value: j.reference },
+                { label: t("trips.weightShort", locale), value: j.weight_kg != null ? `${num(Number(j.weight_kg))} kg` : null },
+                { label: t("trips.passengers", locale), value: j.passengers != null ? num(j.passengers) : null },
+                { label: t("trips.seal", locale), value: j.seal_no },
+              ]} />
+              {j.description ? <p className="mt-2 break-words text-sm text-ink-muted">{j.description}</p> : null}
 
               {j.status !== "pending" ? (
                 <div className="mt-2 text-sm text-sand-700">
@@ -338,7 +355,8 @@ export default async function TripPage({
                   </div>
                 </div>
               ) : canDeliver ? (
-                <DialogForm trigger={t("trips.signOff", locale)} triggerVariant="primary" title={t("trips.signOff", locale)} description={j.customer} closeLabel={close} size="md">
+                <div className="mt-3">
+                <DialogForm trigger={t("trips.signOff", locale)} triggerVariant={trip.status === "underway" ? "secondary" : "primary"} triggerFullWidth title={t("trips.signOff", locale)} description={j.customer} closeLabel={close} size="md">
                   <form action={deliverTripJob}>
                     <input type="hidden" name="job_id" value={j.id} />
                     <input type="hidden" name="trip_id" value={trip.id} />
@@ -375,6 +393,7 @@ export default async function TripPage({
                     </DialogActions>
                   </form>
                 </DialogForm>
+                </div>
               ) : null}
             </li>
           ))}
@@ -383,7 +402,7 @@ export default async function TripPage({
 
       {manager ? (
         <Card>
-          <CardHeader><CardTitle as="h3">{t("trips.money", locale)}</CardTitle></CardHeader>
+          <CardHeader><CardTitle>{t("trips.money", locale)}</CardTitle></CardHeader>
           <FactList>
             <Fact label={t("trips.income", locale)} value={incomeRow ? rands(Number(incomeRow.amount_cents)) : "-"} />
             {incomeRow?.invoice_ref ? <Fact label={t("trips.invoiceRef", locale)} value={incomeRow.invoice_ref} /> : null}
@@ -397,14 +416,20 @@ export default async function TripPage({
             ) : null}
           </FactList>
           {expenseRows.length > 0 ? (
-            <ul className="mt-2 text-sm text-sand-600">
+            <ul className="mt-3 flex flex-col divide-y divide-edge-soft border-t border-edge-soft">
               {expenseRows.map((e) => (
-                <li key={e.id}>{t(`trips.expenseKind.${e.kind}`, locale)}: {rands(Number(e.amount_cents))}{e.note ? ` (${e.note})` : ""}</li>
+                <li key={e.id} className="flex items-start justify-between gap-3 py-2.5 text-sm">
+                  <span className="min-w-0">
+                    <span className="block font-medium text-ink">{t(`trips.expenseKind.${e.kind}`, locale)}</span>
+                    {e.note ? <span className="block break-words text-xs text-ink-muted">{e.note}</span> : null}
+                  </span>
+                  <span className="shrink-0 font-medium tabular-nums text-ink">{rands(Number(e.amount_cents))}</span>
+                </li>
               ))}
             </ul>
           ) : null}
           {tripsOn ? (
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-4 flex flex-wrap gap-2 max-sm:[&>*]:flex-1">
             <DialogForm trigger={t("trips.setIncome", locale)} triggerVariant="secondary" title={t("trips.setIncome", locale)} closeLabel={close} size="md">
               <form action={saveTripIncome}>
                 <input type="hidden" name="trip_id" value={trip.id} />

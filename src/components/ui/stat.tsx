@@ -98,6 +98,9 @@ export function Stat({
   valueClassName,
 }: StatProps) {
   const ownSize = valueClassName && HAS_SIZE.test(valueClassName);
+  // A long amount steps down instead of breaking inside itself: "R8 690 000,00" is 13 characters, and at the tile's own
+  // size on a phone its last nought stood on a line of its own (28 Dec 2026).
+  const long = valueKind === "number" && typeof value === "string" && value.length >= 12;
   const inner = (
     <>
       <div className="flex items-center justify-between gap-2">
@@ -112,7 +115,11 @@ export function Stat({
       <div
         className={cn(
           "mt-1.5 min-w-0 [overflow-wrap:anywhere]",
-          ownSize ? "font-semibold leading-none tracking-tight" : VALUE_SIZE[valueKind][size],
+          ownSize
+            ? "font-semibold leading-none tracking-tight"
+            : long
+              ? cn("font-semibold leading-none tracking-tight sm:text-2xl", String(value).length >= 15 ? "text-base" : "text-lg")
+              : VALUE_SIZE[valueKind][size],
           valueKind === "number" && "tabular-nums",
           VALUE_TONE[tone],
           valueClassName,

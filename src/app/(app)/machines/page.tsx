@@ -604,14 +604,19 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
     />
   );
 
-  /** Make, model, reg/year, cost centre. The card leads with the type; the table has a Type column. */
-  const subtitle = (m: MachineRow, withType: boolean) =>
+  /** Make, model, reg/year, cost centre: the table's second line (it has a Type column of its own). */
+  const subtitle = (m: MachineRow) =>
     [
-      withType ? typeLabel(m.type, locale) : null,
       m.make ? `${m.make}${m.model ? " " + m.model : ""}` : null,
       m.reg_no ?? (m.year ? String(m.year) : null),
       m.cost_centre,
     ]
+      .filter(Boolean)
+      .join(" · ");
+
+  /** A phone's row: make and model (or what kind it is, when nobody said), then its plate or year. */
+  const phoneSubtitle = (m: MachineRow) =>
+    [m.make ? `${m.make}${m.model ? " " + m.model : ""}` : typeLabel(m.type, locale), m.reg_no ?? (m.year ? String(m.year) : null)]
       .filter(Boolean)
       .join(" · ");
 
@@ -810,7 +815,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
                   {listThumb(m)}
                   <div className="min-w-0 flex-1">
                     <p className="line-clamp-2 break-words font-semibold leading-snug text-ink">{m.name}</p>
-                    <p className="mt-0.5 truncate text-sm text-ink-muted">{subtitle(m, true)}</p>
+                    <p className="mt-0.5 line-clamp-2 break-words text-sm text-ink-muted">{phoneSubtitle(m)}</p>
                     <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
                       {availabilityBadge(m)}
                       {svcByMachine.get(m.id) ? <ServiceStatus value={svcByMachine.get(m.id)!} locale={locale} /> : null}
@@ -861,7 +866,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
                         <Link href={detailHref(m.id)} className="focus-ring rounded font-semibold text-sand-900 after:absolute after:inset-0 after:content-[''] hover:text-brand-ink hover:underline">
                           {m.name}
                         </Link>
-                        <span className="mt-0.5 block text-xs text-sand-500">{subtitle(m, false)}</span>
+                        <span className="mt-0.5 block text-xs text-sand-500">{subtitle(m)}</span>
                       </Td>
                       <Td className="text-sand-600">{typeLabel(m.type, locale)}</Td>
                       <Td>{readingCell(m)}</Td>

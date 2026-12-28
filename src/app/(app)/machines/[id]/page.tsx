@@ -70,6 +70,8 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { Flash } from "@/components/ui/flash";
 import { GetStarted } from "@/components/ui/empty-state";
 import { ActionMenu } from "@/components/ui/action-menu";
+import { LinkRow, RowList } from "@/components/ui/link-row";
+import { RowFacts, RowHead } from "@/components/ui/row-head";
 import { menuItemClass } from "@/components/ui/menu-item";
 import { DialogActions, DialogFields, DialogForm, DialogSection } from "@/components/ui/dialog-form";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -94,7 +96,7 @@ import { buildTimeline, readTimelineFilter, type TimelineEvent } from "@/lib/mac
 import { MachineDashboard, MachineHero } from "@/components/machine/machine-overview";
 import type { CostPeriod } from "@/components/machine/cost-breakdown";
 import { lastMonths } from "@/lib/dashboard/compute";
-import { ExpiryStatus, FineStatus, WorkStatus, MachineStatus } from "@/components/ui/status";
+import { ExpiryStatus, FineStatus, JobStatus, WorkStatus, MachineStatus } from "@/components/ui/status";
 import { WorkRequestIntakeForm } from "@/app/(app)/work/work-request-intake-form";
 import {
   WORK_KINDS, WORK_PRIORITIES, workKindLabel, workPriorityLabel,
@@ -1076,20 +1078,20 @@ export default async function MachineDetailPage({
                 <SubmitButton variant="secondary">{t("machine.returnToService", locale)}</SubmitButton>
               </form>
             ) : null}
-            {/* Report before More (5 Dec 2026): the menu is the last thing in the row. */}
             {canReportFault ? (
               <Link href={`/faults?report=1&machine=${machine.id}`} className={buttonVariants({ variant: "secondary" })}>
                 {t("faults.report", locale)}
               </Link>
             ) : null}
-            {/* The machine's own actions, in one menu titled with the machine. "View all"
-                opened a one-item menu, while Edit machine was the last card on the fifth
-                tab and a status change meant the 26-field edit form. */}
+          </>
+        }
+        // The machine's own actions, in one menu titled with the machine. "View all" opened a one-item menu, while Edit
+        // machine was the last card on the fifth tab and a status change meant the 26-field edit form.
+        menu={
             <ActionMenu
               title={machine.name}
               label={t("nav.more", locale)}
               closeLabel={closeLabel}
-              trigger={t("nav.more", locale)}
             >
               {canEdit ? editMachineDialog("menuItem") : null}
               {convertDialog}
@@ -1164,7 +1166,6 @@ export default async function MachineDetailPage({
                 {t("machine.machineFile", locale)}
               </DownloadLink>
             </ActionMenu>
-          </>
         }
       />
 
@@ -1274,57 +1275,28 @@ export default async function MachineDetailPage({
                 <div className="flex flex-col gap-4">
               {/* Service plan */}
               <Card>
-                <CardHeader
-                  action={canJob ? (
-                    <NewJobCard {...jobCreation} defaultType="scheduled_service" triggerVariant="secondary" triggerSize="sm" />
-                  ) : undefined}
-                >
+                <CardHeader action={canEdit ? recordServiceDialog ?? undefined : undefined}>
                   <CardTitle>{t("machine.servicePlan", locale)}</CardTitle>
                 </CardHeader>
                 {planLines.length === 0 ? (
                   <p className="text-sm text-sand-500">{t("machine.noServiceLines", locale)}</p>
                 ) : (
-                  <ul className="flex flex-col gap-3">
+                  <ul className="flex flex-col divide-y divide-edge-soft">
                     {planLines.map((l) => {
                       // Worked out, so nobody subtracts 3 500 from 4 000 under an Overdue pill.
                       const due = serviceDueText(l, machine.current_reading, machine.meter_type, locale);
+                      const around = l.status === "overdue" ? null : meterDueAround(l, machine.current_reading, perDay, todayYmd);
                       return (
-                        <li key={l.id} className="rounded-lg border border-sand-200 p-3">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <p className="font-medium text-sand-900">{l.task}</p>
-                              <p className="text-xs text-sand-500">{intervalText(l)}</p>
-                            </div>
-                            <StatusPill status={l.status as "ok" | "due_soon" | "overdue"} label={statusPillLabel(l.status)} />
-                          </div>
-                          {due ? (
-                            <p className={cn("mt-2 text-sm font-medium", dueTone[l.status] ?? "text-sand-800")}>{due}</p>
-                          ) : null}
-                          {(() => {
-                            const around = l.status === "overdue" ? null : meterDueAround(l, machine.current_reading, perDay, todayYmd);
-                            return around ? (
-                              <p className="text-xs text-sand-600">{t("machine.dueAroundUse", locale).replace("{date}", shortDate(around, locale))}</p>
-                            ) : null;
-                          })()}
-                          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-sand-100">
-                            <div className={`h-full rounded-full ${statusBar[l.status] ?? "bg-status-ok"}`} style={{ width: `${Math.round(lineProgress(l) * 100)}%` }} />
-                          </div>
-                          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
-                            <p className="min-w-0 text-xs text-sand-500">
-                              {t("machine.lastDone", locale)}: {lastDoneText(l)}
-                            </p>
-                            {/*
-                              Mark done, edit and delete, behind one labelled trigger on the
-                              line's last row (it was a full-width button on a row of its own).
-                              Mark done sends the task and intervals back unchanged, because
-                              updateServiceLine rewrites them from the form.
-                            */}
-                            {canEdit ? (
+                        <li key={l.id} className="py-4 first:pt-1 last:pb-1">
+                          <RowHead
+                            badges={<StatusPill status={l.status as "ok" | "due_soon" | "overdue"} label={statusPillLabel(l.status)} />}
+                            // Mark done, edit and delete. Mark done sends the task and intervals back unchanged, because
+                            // updateServiceLine rewrites them from the form.
+                            menu={canEdit ? (
                               <ActionMenu
                                 title={l.task}
                                 label={t("common.actions", locale)}
                                 closeLabel={closeLabel}
-                                trigger={t("common.actions", locale)}
                               >
                                 <DialogForm
                                   triggerLook="menuItem"
@@ -1393,8 +1365,19 @@ export default async function MachineDetailPage({
                                   <input type="hidden" name="machine_id" value={machine.id} />
                                 </ConfirmDialog>
                               </ActionMenu>
-                            ) : null}
+                            ) : undefined}
+                          >
+                            <p className="break-words font-semibold text-ink">{l.task}</p>
+                            <p className="mt-0.5 text-sm text-ink-muted">{intervalText(l)}</p>
+                          </RowHead>
+                          {due ? <p className={cn("mt-2 text-sm font-medium", dueTone[l.status] ?? "text-ink")}>{due}</p> : null}
+                          {around ? (
+                            <p className="mt-0.5 text-sm text-ink-muted">{t("machine.dueAroundUse", locale).replace("{date}", shortDate(around, locale))}</p>
+                          ) : null}
+                          <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-sunken">
+                            <div className={`h-full rounded-full ${statusBar[l.status] ?? "bg-status-ok"}`} style={{ width: `${Math.round(lineProgress(l) * 100)}%` }} />
                           </div>
+                          <p className="mt-1.5 text-xs text-ink-muted">{t("machine.lastDone", locale)}: {lastDoneText(l)}</p>
                         </li>
                       );
                     })}
@@ -1403,7 +1386,6 @@ export default async function MachineDetailPage({
                 {canEdit ? (
                   // An empty plan leads with the plan for this machine type.
                   <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-sand-100 pt-3">
-                    {recordServiceDialog}
                     {planLines.length === 0 ? applyTemplateDialog : addLineDialog}
                     {planLines.length === 0 ? addLineDialog : applyTemplateDialog}
                   </div>
@@ -1417,44 +1399,24 @@ export default async function MachineDetailPage({
                 {kits.length === 0 ? (
                   <p className="text-sm text-sand-500">{t("machine.noServiceKit", locale)}</p>
                 ) : (
-                  <ul className="flex flex-col gap-3">
-                    {kits.map((kit) => (
-                      <li key={kit.id} className="rounded-lg border border-sand-200 p-3">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="font-medium text-sand-900">{kit.name}</p>
-                            {kit.notes ? <p className="text-xs text-sand-500">{kit.notes}</p> : null}
-                            {(() => {
-                              const r = kitReady.get(kit.id);
-                              if (!r) return null;
-                              return (
-                                <div className="mt-1.5" data-kit-ready={r.ready ? "yes" : "no"}>
-                                  <StatusBadge tone={r.ready ? "ok" : "warning"} shape={r.ready ? "dot" : "half"}
-                                    label={r.ready ? t("machine.kitReady", locale) : t("machine.kitShort", locale).replace("{n}", String(r.short.length))} />
-                                  {r.short.length ? (
-                                    <ul className="mt-1 text-xs text-sand-600">
-                                      {r.short.map((x, i) => (
-                                        <li key={i}>
-                                          {x.have === null
-                                            ? t("machine.kitNotStocked", locale).replace("{part}", x.label)
-                                            : t("machine.kitShortLine", locale).replace("{part}", x.label)
-                                                .replace("{need}", num(x.need, 0)).replace("{have}", num(x.have, 0))}
-                                        </li>
-                                      ))}
-                                    </ul>
-                                  ) : null}
-                                </div>
-                              );
-                            })()}
-                          </div>
-                          {/* One menu per kit and per part, like every other row on the page
-                              (they were loose red trash buttons and an Edit on a second line). */}
-                          {canKit ? (
+                  <ul className="flex flex-col divide-y divide-edge-soft">
+                    {kits.map((kit) => {
+                      const ready = kitReady.get(kit.id);
+                      return (
+                      <li key={kit.id} className="py-4 first:pt-1 last:pb-1">
+                        <RowHead
+                          badges={ready ? (
+                            <span data-kit-ready={ready.ready ? "yes" : "no"}>
+                              <StatusBadge tone={ready.ready ? "ok" : "warning"} shape={ready.ready ? "dot" : "half"}
+                                label={ready.ready ? t("machine.kitReady", locale) : t("machine.kitShort", locale).replace("{n}", String(ready.short.length))} />
+                            </span>
+                          ) : undefined}
+                          // One menu per kit and per part, like every other row on the page.
+                          menu={canKit ? (
                             <ActionMenu
                               title={kit.name}
                               label={t("common.actions", locale)}
                               closeLabel={closeLabel}
-                              trigger={t("common.actions", locale)}
                             >
                               <DialogForm
                                 triggerLook="menuItem"
@@ -1521,31 +1483,47 @@ export default async function MachineDetailPage({
                                 <input type="hidden" name="machine_id" value={machine.id} />
                               </ConfirmDialog>
                             </ActionMenu>
-                          ) : null}
-                        </div>
+                          ) : undefined}
+                        >
+                          <p className="break-words font-semibold text-ink">{kit.name}</p>
+                          {kit.notes ? <p className="mt-0.5 text-sm text-ink-muted">{kit.notes}</p> : null}
+                        </RowHead>
+                        {ready?.short.length ? (
+                          <ul className="mt-2 flex flex-col gap-0.5 text-sm text-status-due">
+                            {ready.short.map((x, i) => (
+                              <li key={i}>
+                                {x.have === null
+                                  ? t("machine.kitNotStocked", locale).replace("{part}", x.label)
+                                  : t("machine.kitShortLine", locale).replace("{part}", x.label)
+                                      .replace("{need}", num(x.need, 0)).replace("{have}", num(x.have, 0))}
+                              </li>
+                            ))}
+                          </ul>
+                        ) : null}
                         {kit.items.length === 0 ? (
-                          <p className="mt-2 text-xs text-sand-500">{t("machine.noKitItems", locale)}</p>
+                          <p className="mt-2 text-sm text-ink-muted">{t("machine.noKitItems", locale)}</p>
                         ) : (
-                          <ul className="mt-2 flex flex-col divide-y divide-sand-100 text-sm">
+                          <ul className="mt-3 flex flex-col divide-y divide-edge-soft rounded-xl bg-surface-sunken px-3">
                             {kit.items.map((item) => {
-                              const partName = item.part_no ?? item.description ?? "-";
+                              const partName = item.description ?? item.part_no ?? "-";
                               return (
-                                <li key={item.id} className="flex items-center justify-between gap-2 py-1.5">
-                                  <span className="min-w-0 truncate">
-                                    <span className="font-medium text-sand-800">{partName}</span>
-                                    {item.part_no && item.description ? <span className="text-sand-500"> · {item.description}</span> : null}
-                                    <span className="text-sand-500"> · {t("machine.qtyShort", locale)} {num(item.qty ?? 1, 2)}</span>
+                                <li key={item.id} className="flex min-h-[52px] items-center gap-2 py-2">
+                                  <span className="min-w-0 flex-1">
+                                    <span className="block break-words text-sm font-medium text-ink">{partName}</span>
+                                    <span className="block text-xs text-ink-muted">
+                                      {[
+                                        item.description ? item.part_no : null,
+                                        `${t("machine.qtyShort", locale)} ${num(item.qty ?? 1, 2)}`,
+                                        costsVisible && item.unit_cost_cents != null ? rands(item.unit_cost_cents) : null,
+                                      ].filter(Boolean).join(" · ")}
+                                    </span>
                                   </span>
-                                  <span className="flex shrink-0 items-center gap-2">
-                                    {costsVisible ? (
-                                      <span className="tabular-nums text-sand-500">{item.unit_cost_cents != null ? rands(item.unit_cost_cents) : "-"}</span>
-                                    ) : null}
-                                    {canKit ? (
+                                  {canKit ? (
+                                    <span className="-mr-2 shrink-0">
                                       <ActionMenu
                                         title={partName}
                                         label={t("common.actions", locale)}
                                         closeLabel={closeLabel}
-                                        trigger={t("common.edit", locale)}
                                       >
                                         <DialogForm
                                           triggerLook="menuItem"
@@ -1594,15 +1572,16 @@ export default async function MachineDetailPage({
                                           <input type="hidden" name="machine_id" value={machine.id} />
                                         </ConfirmDialog>
                                       </ActionMenu>
-                                    ) : null}
-                                  </span>
+                                    </span>
+                                  ) : null}
                                 </li>
                               );
                             })}
                           </ul>
                         )}
                       </li>
-                    ))}
+                      );
+                    })}
                   </ul>
                 )}
                 {canKit ? (
@@ -1900,7 +1879,7 @@ export default async function MachineDetailPage({
                   <MeterGraph readings={readings} unit={machine.meter_type} title={t("machine.meterHistory", locale)} locale={locale} />
                   {/* A dialog, like every other capture form (5 Dec 2026): three fields sat open
                       on the page at rest. Same offline-capable form and action. */}
-                  {canAddReading ? <div className="mt-3">{logReading("primary")}</div> : null}
+                  {canAddReading ? <div className="mt-3">{logReading("secondary")}</div> : null}
                   {readings.length > 0 ? (
                     <ul className="mt-3 flex flex-col divide-y divide-sand-100 text-sm">
                       {readings.slice(0, 8).map((r) => (
@@ -2111,16 +2090,20 @@ export default async function MachineDetailPage({
                 {fuelDraws.length > 0 ? (
                   <ul className="mt-3 flex flex-col divide-y divide-sand-100 text-sm">
                     {fuelDraws.slice(0, 8).map((d) => (
-                      <li key={d.id} className="flex items-center justify-between gap-2 py-1.5">
-                        <span className="min-w-0 truncate">
-                          <span className="font-medium text-sand-800">{num(d.litres)} {t("fuel.litresShort", locale)}</span>
-                          {d.activity ? <span className="text-sand-500"> · {activityLabel(d.activity, locale)}</span> : null}
-                          {d.meter_reading != null ? <span className="text-sand-500"> · {readingText(d.meter_reading)}</span> : null}
+                      <li key={d.id} className="flex items-start justify-between gap-3 py-2.5">
+                        <span className="min-w-0">
+                          <span className="block font-semibold tabular-nums text-ink">{num(d.litres)} {t("fuel.litresShort", locale)}</span>
+                          <span className="block break-words text-xs text-ink-muted">
+                            {[
+                              shortDate(d.date, locale),
+                              d.activity ? activityLabel(d.activity, locale) : null,
+                              d.meter_reading != null ? readingText(d.meter_reading) : null,
+                            ].filter(Boolean).join(" · ")}
+                          </span>
                         </span>
-                        <span className="flex shrink-0 items-center gap-2 text-xs text-sand-500">
+                        <span className="flex shrink-0 flex-col items-end gap-1 text-sm">
                           {costsVisible && d.cost_cents != null ? <FuelCost cents={d.cost_cents} estimated={d.cost_estimated} locale={locale} /> : null}
                           {d.anomaly_notified_at ? <Badge tone="danger">{t("fuel.flagged", locale)}</Badge> : null}
-                          <span className="tabular-nums">{shortDate(d.date, locale)}</span>
                         </span>
                       </li>
                     ))}
@@ -2201,22 +2184,18 @@ export default async function MachineDetailPage({
                 {jobCards.length === 0 ? (
                   <p className="text-sm text-sand-500">{t("machine.none", locale)}</p>
                 ) : (
-                  <ul className="flex flex-col divide-y divide-sand-100 text-sm">
+                  <RowList bleed>
                     {jobCards.slice(0, 6).map((j) => (
-                      <li key={j.id}>
-                        <Link href={`/jobcards/${j.id}`} className="focus-ring flex min-h-12 items-center justify-between gap-2 rounded-md py-1.5 sm:min-h-0">
-                          <span className="min-w-0 truncate">
-                            <span className="font-medium text-sand-800">{t(`jobType.${j.type}`, locale)}</span>
-                            <span className="text-sand-500"> · {t(`jobStatus.${j.status}`, locale)}</span>
-                          </span>
-                          <span className="flex shrink-0 items-center gap-2 text-xs text-sand-500">
-                            {costsVisible ? <span className="tabular-nums">{rands(j.total_cents)}</span> : null}
-                            <span className="tabular-nums">{shortDate(j.date_out ?? j.created_at, locale)}</span>
-                          </span>
-                        </Link>
-                      </li>
+                      <LinkRow
+                        key={j.id}
+                        href={`/jobcards/${j.id}`}
+                        title={t(`jobType.${j.type}`, locale)}
+                        figure={costsVisible && j.total_cents ? rands(j.total_cents) : undefined}
+                        badges={<JobStatus value={j.status} locale={locale} />}
+                        meta={shortDate(j.date_out ?? j.created_at, locale)}
+                      />
                     ))}
-                  </ul>
+                  </RowList>
                 )}
               </Card>
 
@@ -2234,19 +2213,18 @@ export default async function MachineDetailPage({
                 {checklists.length === 0 ? (
                   <p className="text-sm text-sand-500">{t("machine.noChecklists", locale)}</p>
                 ) : (
-                  <ul className="flex flex-col divide-y divide-sand-100 text-sm">
+                  <RowList bleed>
                     {checklists.slice(0, 6).map((c) => (
-                      <li key={c.id}>
-                        <Link href={`/machines/${machine.id}/checklists/${c.id}`} className="focus-ring flex items-center justify-between gap-2 rounded-md py-1.5">
-                          <span className="min-w-0 truncate text-sand-800">{c.template_name}</span>
-                          <span className="flex shrink-0 items-center gap-2 text-xs text-sand-400">
-                            <Badge tone={c.status === "completed" ? "ok" : "warning"}>{checklistStatusLabel(c.status)}</Badge>
-                            <span className="tabular-nums">{relativeDate(c.completed_at ?? c.created_at, locale)}</span>
-                          </span>
-                        </Link>
-                      </li>
+                      <LinkRow
+                        key={c.id}
+                        href={`/machines/${machine.id}/checklists/${c.id}`}
+                        title={c.template_name}
+                        // Nearly every one is finished, so only a draft says what it is.
+                        badges={c.status !== "completed" ? <Badge tone="warning">{checklistStatusLabel(c.status)}</Badge> : undefined}
+                        meta={relativeDate(c.completed_at ?? c.created_at, locale)}
+                      />
                     ))}
-                  </ul>
+                  </RowList>
                 )}
               </Card>
 
@@ -2254,24 +2232,18 @@ export default async function MachineDetailPage({
               <Card>
                 <CardHeader><CardTitle>{t("work.getSomethingDone", locale)}</CardTitle></CardHeader>
                 {workRequests.length > 0 ? (
-                  <ul className="mb-3 flex flex-col divide-y divide-sand-100 text-sm">
+                  <RowList bleed className={canWorkReq ? "mb-3" : undefined}>
                     {workRequests.slice(0, 6).map((w) => (
-                      <li key={w.id}>
-                        <Link href={`/work/${w.id}`} className="focus-ring flex items-center justify-between gap-2 rounded-md py-1.5">
-                          <span className="min-w-0 truncate">
-                            <span className="font-medium text-sand-800">{w.title || workKindLabel(w.kind, locale)}</span>
-                            {w.workshop_id ? <span className="text-sand-400"> · {workshopNameById.get(w.workshop_id) ?? ""}</span> : null}
-                          </span>
-                          <span className="flex shrink-0 items-center gap-2">
-                            {costsVisible && (w.invoice_amount_cents ?? w.quote_amount_cents) != null ? (
-                              <span className="tabular-nums text-sand-500">{rands(w.invoice_amount_cents ?? w.quote_amount_cents)}</span>
-                            ) : null}
-                            <WorkStatus value={w.status} locale={locale} />
-                          </span>
-                        </Link>
-                      </li>
+                      <LinkRow
+                        key={w.id}
+                        href={`/work/${w.id}`}
+                        title={w.title || workKindLabel(w.kind, locale)}
+                        figure={costsVisible && (w.invoice_amount_cents ?? w.quote_amount_cents) != null ? rands(w.invoice_amount_cents ?? w.quote_amount_cents) : undefined}
+                        sub={w.workshop_id ? workshopNameById.get(w.workshop_id) : undefined}
+                        badges={<WorkStatus value={w.status} locale={locale} />}
+                      />
                     ))}
-                  </ul>
+                  </RowList>
                 ) : (
                   <p className="mb-2 text-sm text-sand-500">{t("work.machineNone", locale)}</p>
                 )}
@@ -2383,12 +2355,14 @@ export default async function MachineDetailPage({
                 ) : (
                   <ul className="flex flex-col divide-y divide-sand-100 text-sm">
                     {usage.slice(0, 12).map((u) => (
-                      <li key={u.id} className="flex items-center justify-between gap-3 py-1.5">
-                        <span className="min-w-0 truncate font-medium text-sand-800">{driverLabel(u)}</span>
-                        <span className="flex shrink-0 items-center gap-2 text-xs text-sand-500">
-                          {u.meter_reading != null ? <span className="tabular-nums">{readingText(u.meter_reading)}</span> : null}
-                          <span>{sourceLabel(u.source)}</span>
-                          <span className="tabular-nums">{shortDate(u.occurred_on, locale)}</span>
+                      <li key={u.id} className="flex items-start justify-between gap-3 py-2.5">
+                        <span className="min-w-0">
+                          <span className="block break-words font-medium text-ink">{driverLabel(u)}</span>
+                          <span className="block text-xs text-ink-muted">{sourceLabel(u.source)}</span>
+                        </span>
+                        <span className="shrink-0 text-right">
+                          {u.meter_reading != null ? <span className="block font-medium tabular-nums text-ink">{readingText(u.meter_reading)}</span> : null}
+                          <span className="block text-xs tabular-nums text-ink-muted">{shortDate(u.occurred_on, locale)}</span>
                         </span>
                       </li>
                     ))}
@@ -2409,31 +2383,22 @@ export default async function MachineDetailPage({
                   {machineFines.length === 0 ? (
                     <p className="text-sm text-sand-400">{t("machine.noFines", locale)}</p>
                   ) : (
-                    <ul className="flex flex-col gap-2">
+                    <ul className="flex flex-col divide-y divide-edge-soft">
                       {machineFines.map((f) => {
                         const ds = nominationDeadlineStatus(f.nomination_deadline, f.status, aartoLeadDays);
+                        const waiting = !!f.nomination_deadline && nominationPending(f.status);
                         return (
-                          <li key={f.id} className="rounded-lg border border-sand-200 p-2.5">
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0">
-                                <p className="truncate text-sm font-medium text-sand-800">
-                                  {f.offence || t("fines.noOffence", locale)}
-                                  {f.notice_number ? <span className="text-sand-400"> · {f.notice_number}</span> : null}
-                                </p>
-                                <p className="text-xs text-sand-500">
-                                  {t("fines.driver", locale)}: {fineDriverLabel(f)}
-                                  {f.offence_date ? <span className="text-sand-500"> · {shortDate(f.offence_date, locale)}</span> : null}
-                                  {costsVisible && f.amount_cents != null ? <span className="tabular-nums"> · {rands(f.amount_cents)}</span> : null}
-                                </p>
-                                {f.nomination_deadline && nominationPending(f.status) ? (
-                                  <p className="text-xs text-sand-500">
-                                    {t("fines.deadline", locale)}: <span className="tabular-nums">{shortDate(f.nomination_deadline, locale)}</span>
-                                    {ds ? <> · <ExpiryStatus value={ds} locale={locale} /></> : null}
-                                  </p>
-                                ) : null}
-                              </div>
-                              <FineStatus value={f.status} locale={locale} />
-                            </div>
+                          <li key={f.id} className="py-3 first:pt-1">
+                            <RowHead badges={<><FineStatus value={f.status} locale={locale} />{waiting && ds ? <ExpiryStatus value={ds} locale={locale} /> : null}</>}>
+                              <p className="break-words font-semibold text-ink">{f.offence || t("fines.noOffence", locale)}</p>
+                              {f.notice_number ? <p className="mt-0.5 break-words text-sm text-ink-muted">{f.notice_number}</p> : null}
+                            </RowHead>
+                            <RowFacts items={[
+                              { label: t("fines.driver", locale), value: fineDriverLabel(f) },
+                              { label: t("fines.offenceDate", locale), value: f.offence_date ? shortDate(f.offence_date, locale) : null },
+                              { label: t("fines.factAmount", locale), value: costsVisible && f.amount_cents != null ? rands(f.amount_cents) : null },
+                              { label: t("fines.deadline", locale), value: waiting ? shortDate(f.nomination_deadline!, locale) : null },
+                            ]} />
                           </li>
                         );
                       })}
@@ -2502,31 +2467,18 @@ export default async function MachineDetailPage({
                   {licences.length === 0 ? (
                     <p className="mt-1 text-sm text-sand-400">{t("compliance.noLicences", locale)}</p>
                   ) : (
-                    <ul className="mt-2 flex flex-col gap-2">
+                    <ul className="flex flex-col divide-y divide-edge-soft">
                       {licences.map((l) => {
                         const s = dateExpiryStatus(l.expiry_date, l.reminder_lead_days);
                         return (
-                          <li key={l.id} className="rounded-lg border border-sand-200 p-3">
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0">
-                                <p className="font-medium text-sand-900">
-                                  {licenceTypeLabel(l.type, locale)}
-                                  {l.number ? <span className="text-sand-500"> · {l.number}</span> : null}
-                                </p>
-                                <p className="text-xs text-sand-500">
-                                  {t("compliance.expires", locale)}: <span className="tabular-nums">{shortDate(l.expiry_date, locale)}</span> · {t("compliance.leadDays", locale)}: {l.reminder_lead_days}
-                                </p>
-                                {l.notes ? <p className="mt-0.5 text-xs text-sand-500">{l.notes}</p> : null}
-                              </div>
-                              <ExpiryStatus value={s} locale={locale} />
-                            </div>
-                            {canEdit ? (
-                              <div className="mt-2 flex">
+                          <li key={l.id} className="py-3">
+                            <RowHead
+                              badges={<ExpiryStatus value={s} locale={locale} />}
+                              menu={canEdit ? (
                                 <ActionMenu
                                   title={licenceTypeLabel(l.type, locale)}
                                   label={t("common.actions", locale)}
                                   closeLabel={closeLabel}
-                                  trigger={t("common.edit", locale)}
                                 >
                                   <DialogForm
                                     triggerLook="menuItem"
@@ -2589,8 +2541,16 @@ export default async function MachineDetailPage({
                                     <input type="hidden" name="machine_id" value={machine.id} />
                                   </ConfirmDialog>
                                 </ActionMenu>
-                              </div>
-                            ) : null}
+                              ) : undefined}
+                            >
+                              <p className="break-words font-semibold text-ink">{licenceTypeLabel(l.type, locale)}</p>
+                              {l.number ? <p className="mt-0.5 break-words text-sm text-ink-muted">{l.number}</p> : null}
+                            </RowHead>
+                            <RowFacts items={[
+                              { label: t("compliance.expires", locale), value: shortDate(l.expiry_date, locale) },
+                              { label: t("compliance.leadDays", locale), value: String(l.reminder_lead_days) },
+                              { label: t("machines.notes", locale), value: l.notes },
+                            ]} />
                           </li>
                         );
                       })}

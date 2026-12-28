@@ -187,29 +187,37 @@ export function FilterBar({
 
   return (
     <div className="flex flex-col gap-2.5">
-      <div className="flex flex-wrap items-center gap-2">
-        {/* A full row on a phone, so the box is not squeezed to "Search na…" beside
-            the Filters button; side by side once there is room. */}
-        {searchNode ? <div className="w-full min-w-0 sm:w-auto sm:min-w-[12rem] sm:flex-1">{searchNode}</div> : null}
+      <div className="flex items-center gap-2">
+        {/* One row on a phone too (28 Dec 2026): beside a search box the button is a square with the filter icon, as a
+            phone app has it, so the box keeps its width and the list starts higher. */}
+        {searchNode ? <div className="min-w-0 flex-1 sm:min-w-[12rem]">{searchNode}</div> : null}
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           className={cn(
-            "focus-ring inline-flex min-h-[48px] shrink-0 items-center gap-2 rounded-lg border px-4 text-sm font-semibold transition-colors sm:min-h-[44px]",
+            "focus-ring relative inline-flex min-h-[48px] shrink-0 items-center justify-center gap-2 rounded-lg border text-sm font-semibold transition-colors sm:min-h-[44px] sm:px-4",
+            searchNode ? "max-sm:w-12" : "max-sm:px-4",
             active.length > 0
               ? "border-brand-600 bg-brand-tint text-brand-ink"
               : "border-sand-300 bg-surface text-sand-700 hover:bg-sand-50",
           )}
         >
-          <FilterIcon className="text-base" />
-          {filtersLabel}
+          <FilterIcon className={searchNode ? "text-xl sm:text-base" : "text-base"} />
+          <span className={searchNode ? "max-sm:sr-only" : undefined}>{filtersLabel}</span>
           {active.length > 0 ? (
-            <span className="inline-flex min-w-[1.4rem] items-center justify-center rounded-full bg-brand-600 px-1.5 py-0.5 text-xs font-bold tabular-nums text-white">
+            <span
+              className={cn(
+                "inline-flex min-w-[1.4rem] items-center justify-center rounded-full bg-brand-600 px-1.5 py-0.5 text-xs font-bold tabular-nums text-white",
+                searchNode ? "max-sm:absolute max-sm:-right-1.5 max-sm:-top-1.5" : undefined,
+              )}
+            >
               {active.length}
             </span>
           ) : null}
-          {open ? <ChevronUpIcon className="text-base" /> : <ChevronDownIcon className="text-base" />}
+          <span aria-hidden className={searchNode ? "max-sm:hidden" : undefined}>
+            {open ? <ChevronUpIcon className="text-base" /> : <ChevronDownIcon className="text-base" />}
+          </span>
         </button>
       </div>
 
