@@ -244,10 +244,10 @@ export default async function DocumentsPage({
         actions={
           isPartner || isFarmSide ? (
             <>
-              {/* The secondary way in sits before the one filled primary, so New stays
-                  rightmost on a wide screen. */}
+              {/* New first on a phone, where the first action takes the whole row (28 Dec 2026: Attach came first
+                  and New sat under it); rightmost on a wide screen, the one filled primary at the end. */}
+              {isPartner ? <div className="sm:order-last [&>*]:w-full sm:[&>*]:w-auto"><NewDocument locale={locale} canBuild={canBuild} /></div> : null}
               <UploadDocument locale={locale} actorId={profile.id} parties={parties} isPartner={isPartner} farmId={farmId} />
-              {isPartner ? <NewDocument locale={locale} canBuild={canBuild} /> : null}
             </>
           ) : undefined
         }
