@@ -43,7 +43,9 @@ export function AssistantSafeSignOutForm({
               for (const key of Object.keys(sessionStorage)) if (key.startsWith("fw-chat:")) sessionStorage.removeItem(key);
             } catch { /* A browser that denies session storage must still be able to sign out. */ }
             try {for(const key of Object.keys(sessionStorage))if(key.startsWith("fw-driving:"))sessionStorage.removeItem(key);}catch{}
-            form.requestSubmit();
+            // A task of its own: with nothing to clear these resolve at once, inside the submit being
+            // held, and the standard ignores requestSubmit there (lib/offline/capture.ts, resubmit).
+            setTimeout(() => form.requestSubmit(), 0);
           })
           .catch(() => {
             clearingRef.current = false;
