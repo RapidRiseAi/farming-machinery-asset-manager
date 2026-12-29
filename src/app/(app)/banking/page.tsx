@@ -5,7 +5,7 @@ import { UpgradeNotice } from "@/components/entitlement/upgrade-notice";
 import { createClient } from "@/lib/supabase/server";
 import { t } from "@/lib/i18n";
 import { rands } from "@/lib/money";
-import { shortDate, relativeDate, num } from "@/lib/format";
+import { shortDate, num, whenText } from "@/lib/format";
 import {
   suggestInvoiceMatches, suggestExpenseMatches,
   type BankLineLike, type InvoiceCandidate, type ExpenseCandidate,
@@ -257,7 +257,7 @@ export default async function BankingPage({
             <p className="text-sm text-sand-500">
               {t("bank.lastImport", locale)
                 .replace("{what}", last.account_label || last.file_name || t("bank.aStatement", locale))
-                .replace("{when}", relativeDate(last.imported_at, locale))
+                .replace("{when}", whenText(last.imported_at, locale))
                 .replace("{added}", String(last.rows_added))
                 .replace("{seen}", String(last.rows_in_file))}
             </p>

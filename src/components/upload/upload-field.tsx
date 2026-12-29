@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { t, type Lang } from "@/lib/i18n";
 import { errorMessage } from "@/lib/errors";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { CameraIcon, DocumentsIcon } from "@/components/ui/icons";
+import { CameraIcon, DocumentsIcon, PictureIcon } from "@/components/ui/icons";
 import { cn } from "@/components/ui/cn";
 import { InfoTip } from "@/components/ui/info-tip";
 import type { UploadTarget, UploadOutcome } from "@/lib/upload/client";
@@ -118,7 +118,7 @@ export function UploadField({
                 off ? "cursor-not-allowed opacity-60" : "cursor-pointer",
               )}
             >
-              {way === "camera" ? <CameraIcon className="text-base" /> : <DocumentsIcon className="text-base" />}
+              {way === "camera" ? <CameraIcon className="shrink-0 text-lg" /> : accept === "photo" ? <PictureIcon className="shrink-0 text-lg" /> : <DocumentsIcon className="shrink-0 text-lg" />}
               {way === "camera" ? t("upload.takePhoto", locale) : t(accept === "photo" ? "upload.choosePhoto" : "upload.chooseFile", locale)}
               <input
                 ref={way === "files" ? inputRef : undefined}

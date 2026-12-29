@@ -1,6 +1,6 @@
 import { t, type Lang } from "@/lib/i18n";
 import { rands } from "@/lib/money";
-import { relativeDate } from "@/lib/format";
+import { whenText } from "@/lib/format";
 import { workKindLabel, workPriorityLabel, workPriorityTone } from "@/lib/work";
 import { Badge } from "@/components/ui/badge";
 import { LinkRow } from "@/components/ui/link-row";
@@ -52,7 +52,7 @@ export function WorkRow({
           {r.priority === "high" || r.priority === "urgent" ? <Badge tone={workPriorityTone(r.priority)}>{workPriorityLabel(r.priority, locale)}</Badge> : null}
         </>
       }
-      meta={[counterpart, t("workview.updated", locale).replace("{date}", relativeDate(r.updated_at, locale))].filter(Boolean).join(" · ")}
+      meta={[counterpart, t("workview.updated", locale).replace("{date}", whenText(r.updated_at, locale))].filter(Boolean).join(" · ")}
     />
   );
 }

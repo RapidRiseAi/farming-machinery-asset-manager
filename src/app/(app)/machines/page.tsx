@@ -9,7 +9,7 @@ import { errorMessage } from "@/lib/errors";
 import { localeOf, t } from "@/lib/i18n";
 import { rands } from "@/lib/money";
 import { costPerMeter } from "@/lib/cost";
-import { meterReading, meterUnit, relativeDate, num, todayLocal } from "@/lib/format";
+import { meterReading, meterUnit, relativeDate, num, todayLocal, whenText } from "@/lib/format";
 import { SETTING_NUMBERS } from "@/lib/settings";
 import {
   MACHINE_TYPES,
@@ -43,6 +43,8 @@ import { MachinesIcon, PlusIcon } from "@/components/ui/icons";
 import { addReading } from "./[id]/reading-actions";
 import { RequestIdInput } from "@/components/ui/request-id-input";
 import { mustAll, soft } from "@/lib/supabase/must";
+import { MachineTypeIcon } from "@/components/ui/machine-icons";
+import { keepWords } from "@/components/ui/keep-words";
 
 type MachineRow = {
   id: string;
@@ -498,7 +500,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
             used to explain amber text that nothing labelled. */}
         <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-sand-500">
           {m.current_reading_date
-            ? t("machines.readWhen", locale).replace("{when}", relativeDate(m.current_reading_date, locale))
+            ? t("machines.readWhen", locale).replace("{when}", whenText(m.current_reading_date, locale))
             : t("machines.neverRead", locale)}
           {/* "Never read" already says it; Stale is for a reading that has grown old. */}
           {isStale(m) && m.current_reading_date ? <Badge tone="warning">{t("machines.stale", locale)}</Badge> : null}
@@ -576,7 +578,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
       alt=""
       size="thumb"
       className="h-14 w-14 shrink-0 rounded-xl ring-1 ring-sand-200"
-      placeholder={<MachinesIcon className="text-2xl text-ink-subtle" />}
+      placeholder={<MachineTypeIcon type={m.type} className="text-2xl text-ink-subtle" />}
     />
   );
 
@@ -587,7 +589,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
       <span className="inline-flex min-w-0 items-center gap-1.5">
         <span className="tabular-nums">
           {m.current_reading != null ? meterReading(m.current_reading, m.meter_type, locale) : t("machines.noReading", locale)}
-          {m.current_reading_date ? `, ${relativeDate(m.current_reading_date, locale)}` : null}
+          {m.current_reading_date ? `, ${whenText(m.current_reading_date, locale)}` : null}
         </span>
         {isStale(m) && m.current_reading_date ? <Badge tone="warning">{t("machines.stale", locale)}</Badge> : null}
       </span>
@@ -600,7 +602,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
       alt=""
       size="thumb"
       className="h-12 w-12 shrink-0 rounded-lg ring-1 ring-edge-soft"
-      placeholder={<MachinesIcon className="text-2xl text-ink-subtle" />}
+      placeholder={<MachineTypeIcon type={m.type} className="text-2xl text-ink-subtle" />}
     />
   );
 
@@ -814,8 +816,8 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
                 <Link href={detailHref(m.id)} className="focus-ring flex min-w-0 flex-1 items-center gap-3 rounded-xl py-3 pl-3">
                   {listThumb(m)}
                   <div className="min-w-0 flex-1">
-                    <p className="line-clamp-2 break-words font-semibold leading-snug text-ink">{m.name}</p>
-                    <p className="mt-0.5 line-clamp-2 break-words text-sm text-ink-muted">{phoneSubtitle(m)}</p>
+                    <p className="line-clamp-2 break-words font-semibold leading-snug text-ink">{keepWords(m.name)}</p>
+                    <p className="mt-0.5 line-clamp-2 break-words text-sm text-ink-muted">{keepWords(phoneSubtitle(m))}</p>
                     <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
                       {availabilityBadge(m)}
                       {svcByMachine.get(m.id) ? <ServiceStatus value={svcByMachine.get(m.id)!} locale={locale} /> : null}
@@ -866,7 +868,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
                         <Link href={detailHref(m.id)} className="focus-ring rounded font-semibold text-sand-900 after:absolute after:inset-0 after:content-[''] hover:text-brand-ink hover:underline">
                           {m.name}
                         </Link>
-                        <span className="mt-0.5 block text-xs text-sand-500">{subtitle(m)}</span>
+                        <span className="mt-0.5 block text-xs text-sand-500">{keepWords(subtitle(m))}</span>
                       </Td>
                       <Td className="text-sand-600">{typeLabel(m.type, locale)}</Td>
                       <Td>{readingCell(m)}</Td>

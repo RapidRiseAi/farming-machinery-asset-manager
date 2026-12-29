@@ -8,7 +8,7 @@ import { canQueueOffline, isOnline, prepareMutation } from "@/lib/offline/captur
 import { enqueue } from "@/lib/offline/queue";
 import { buildFormData } from "@/lib/offline/sync";
 import type { QueuedMutation } from "@/lib/offline/types";
-import { DocumentsIcon, CameraIcon, MicIcon, StopIcon, PinIcon, CheckIcon } from "@/components/ui/icons";
+import { CameraIcon, MicIcon, StopIcon, PinIcon, CheckIcon, PictureIcon } from "@/components/ui/icons";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
@@ -25,6 +25,7 @@ import type { UploadCode } from "@/lib/upload/protocol";
 import { sendCaptureMedia } from "@/lib/offline/media";
 import { errorMessage } from "@/lib/errors";
 import { preferredMimeType } from "@/components/assistant/offline-voice";
+import { chipClass } from "@/components/ui/chip";
 
 /**
  * Longest voice note (decisions 10 and 11): ten minutes, then the recorder stops itself and
@@ -541,7 +542,7 @@ export function FaultCapture({
               type="button"
               aria-pressed={category === c}
               onClick={() => pickChip(c)}
-              className={`focus-ring min-h-[48px] rounded-full border px-3 text-sm ${category === c ? "border-brand-600 bg-brand-tint text-brand-ink" : "border-sand-300 text-sand-700"}`}
+              className={chipClass(category === c, "min-h-[48px]")}
             >
               {t(`faults.common.${c}`, locale)}
             </button>
@@ -590,7 +591,7 @@ export function FaultCapture({
             />
           </label>
           <label className={cn(extraButton, "focus-within:ring-2 focus-within:ring-brand-600", idle)}>
-            <span className="text-xl" aria-hidden><DocumentsIcon /></span>
+            <span className="text-xl" aria-hidden><PictureIcon /></span>
             <span className="min-w-0 break-words">{t("upload.choosePhoto", locale)}</span>
             <input
               ref={galleryInputRef}

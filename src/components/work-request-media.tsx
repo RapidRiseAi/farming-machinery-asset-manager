@@ -10,6 +10,7 @@ import { ReportPending } from "@/components/ui/pending-guard";
 import { fetchWithTimeout } from "@/lib/fetch-timeout";
 import { UploadField } from "@/components/upload/upload-field";
 import { newRequestId, REQUEST_FIELD } from "@/lib/request-id";
+import { chipClass } from "@/components/ui/chip";
 
 /**
  * Uploader for work-request quote / invoice / proof attachments. Recording an invoice
@@ -74,7 +75,7 @@ export function WorkRequestMedia({ workRequestId, farmId, locale = "en", allowed
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-2">
       <ReportPending pending={busy} />
-      <div className="flex flex-wrap gap-1">
+      <div className="flex flex-wrap gap-2">
         {allowedKinds.map((k) => (
           <button
             key={k}
@@ -82,7 +83,7 @@ export function WorkRequestMedia({ workRequestId, farmId, locale = "en", allowed
             onClick={() => setKind(k)}
             aria-pressed={kind === k}
             disabled={busy}
-            className={`focus-ring min-h-[44px] rounded-full px-3 py-1.5 text-sm font-medium ${kind === k ? "bg-brand-600 text-white" : "bg-sand-100 text-sand-700 hover:bg-sand-200"}`}
+            className={chipClass(kind === k, "disabled:opacity-50")}
           >
             {t(`work.kind_${k}`, locale)}
           </button>

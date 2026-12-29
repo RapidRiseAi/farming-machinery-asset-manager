@@ -20,6 +20,7 @@ import {
   ChevronDownIcon, ChevronRightIcon, ChevronUpIcon, CloseIcon, GripIcon, LockIcon, PlusIcon, ResizeIcon, SearchIcon, SettingsIcon,
 } from "@/components/ui/icons";
 import { CATEGORY_LOOK, WidgetBody } from "./widget-body";
+import { chipClass } from "@/components/ui/chip";
 
 /** One grid row on a laptop, and the gap between widgets (gap-4). */
 const ROW_PX = 72;
@@ -810,10 +811,7 @@ function Tray({
             tabIndex={tab}
             aria-pressed={cat === c}
             onClick={() => setCat(c)}
-            className={cn(
-              "focus-ring inline-flex min-h-9 shrink-0 items-center rounded-full border px-3 text-sm font-medium transition",
-              cat === c ? "border-ink bg-ink text-surface" : "border-sand-200 bg-surface text-sand-700 hover:bg-surface-hover",
-            )}
+            className={chipClass(cat === c, "shrink-0")}
           >
             {c === "all" ? t("dash.cat.all", locale) : t(`dash.cat.${c}`, locale)}
           </button>
@@ -892,7 +890,7 @@ function WidgetSettingsForm({
   };
   const chip = (on: boolean) => cn(
     "flex min-h-10 cursor-pointer items-center gap-2 rounded-full border px-3.5 text-sm font-medium transition has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-600",
-    on ? "border-ink bg-ink text-surface" : "border-sand-300 bg-surface text-sand-800 hover:bg-surface-hover",
+    on ? "border-brand-600 bg-brand-tint text-brand-ink" : "border-sand-300 bg-surface text-ink hover:bg-surface-hover",
   );
   const CARD_KEYS = ["accent", "style"];
   const look = CATEGORY_LOOK[def.category];
@@ -1067,10 +1065,7 @@ function ColourPicker({
                 type="button"
                 onClick={() => onChange(auto.key)}
                 aria-pressed={isAuto}
-                className={cn(
-                  "focus-ring inline-flex h-9 items-center gap-2 rounded-full border px-3 text-sm font-semibold",
-                  isAuto ? "border-ink bg-ink text-surface" : "border-sand-300 text-sand-800 hover:bg-surface-hover",
-                )}
+                className={chipClass(isAuto)}
               >
                 {auto.swatch ? dot(auto.swatch, "size-4") : null}
                 {auto.label}

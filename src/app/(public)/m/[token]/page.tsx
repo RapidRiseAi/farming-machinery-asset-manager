@@ -25,6 +25,7 @@ import { submitReading, submitFuel } from "./actions";
 import { freshSent, sentHref } from "./remembered-name";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { RequestIdInput } from "@/components/ui/request-id-input";
+import { MachineTypeIcon } from "@/components/ui/machine-icons";
 
 // Public branded gate; vehicle content requires current farm membership. Always dynamic.
 export const dynamic = "force-dynamic";
@@ -32,6 +33,7 @@ export const dynamic = "force-dynamic";
 type PublicMachine = {
   id: string;
   name: string;
+  type: string;
   meter_type: string;
   current_reading: number | null;
   current_reading_date: string | null;
@@ -83,7 +85,7 @@ async function getMachine(token: string): Promise<MachineLookup> {
     const svc = createServiceClient();
     const { data, error } = await svc
       .from("machines")
-      .select("id, name, meter_type, current_reading, current_reading_date, primary_attachment_id, profile, farms!inner(plan, status, deleted_at)")
+      .select("id, name, type, meter_type, current_reading, current_reading_date, primary_attachment_id, profile, farms!inner(plan, status, deleted_at)")
       .eq("public_token", token)
       .is("deleted_at", null)
       .in("farms.status", ["trial", "active"])
@@ -363,7 +365,7 @@ export default async function PublicMachinePage({
           size="detail"
           priority
           className="h-[88px] w-[88px] shrink-0 rounded-xl ring-1 ring-sand-200"
-          placeholder={<MachinesIcon className="text-3xl" />}
+          placeholder={<MachineTypeIcon type={machine.type} className="text-3xl" />}
         />
         <div className="min-w-0">
           <p className="text-sm font-medium text-sand-700">

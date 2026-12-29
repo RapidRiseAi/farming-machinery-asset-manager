@@ -210,12 +210,6 @@ export default async function AssetRegisterPage({
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
       <Flash tone="success" message={sp.saved ? t("depreciation.saved", locale) : undefined} />
 
-      {/* Said on the page rather than only in the info panel: somebody is about to email
-          this to their accountant. */}
-      <p className="rounded-lg border border-callout-info-edge bg-callout-info-bg px-3.5 py-2.5 text-sm leading-relaxed text-sand-800">
-        {t("depreciation.notTaxNote", locale)}
-      </p>
-
       {/* The date is the first control, because the question is almost never about today. */}
       <Card>
         <form className="flex flex-wrap items-end gap-3">
@@ -310,6 +304,8 @@ export default async function AssetRegisterPage({
         </Card>
       )}
 
+      {/* On the page and not only in the info panel: somebody is about to email this to their accountant. */}
+      {rows.length > 0 ? <p className="text-sm leading-relaxed text-ink-muted">{t("depreciation.notTaxNote", locale)}</p> : null}
     </PageContainer>
   );
 }

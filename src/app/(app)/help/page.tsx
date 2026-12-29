@@ -26,6 +26,7 @@ import { ChatIcon } from "@/components/ui/icons";
 import { ContactCard, CustomerStatusBadge, type SupportContact } from "@/components/support/support-parts";
 
 import { askForHelp } from "./actions";
+import { ListHeading } from "@/components/ui/link-row";
 
 export const dynamic = "force-dynamic";
 
@@ -207,7 +208,7 @@ export default async function HelpPage({
 
       {/* Beside "Talk to a person" on a PC (PageContainer pairs it with that card). */}
       <section data-span="half" className="flex flex-col gap-2" aria-labelledby="help-quick">
-        <h2 id="help-quick" className="section-mark text-lg font-bold tracking-tight text-ink">{t("help.quickTitle", locale)}</h2>
+        <ListHeading id="help-quick">{t("help.quickTitle", locale)}</ListHeading>
         <DisclosureList>
           {answers.map((key) => (
             <Disclosure key={key} summary={t(`pageInfo.${key}Title`, locale)}>
@@ -223,7 +224,7 @@ export default async function HelpPage({
       {/* How the plan, storage, spending, chat, exports, payments and phones behave (task A5),
           in the customer's language; the figures are docs/commercial-source.json's. */}
       <section data-span="half" className="flex flex-col gap-2" aria-labelledby="help-guide">
-        <h2 id="help-guide" className="section-mark text-lg font-bold tracking-tight text-ink">{t("help.guideTitle", locale)}</h2>
+        <ListHeading id="help-guide">{t("help.guideTitle", locale)}</ListHeading>
         <DisclosureList>
           {GUIDE_TOPICS.map((topic) => (
             <Disclosure key={topic} summary={t(`help.guide.${topic}Title`, locale)}>

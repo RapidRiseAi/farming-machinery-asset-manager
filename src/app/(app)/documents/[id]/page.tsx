@@ -45,6 +45,7 @@ import { must, mustAll, soft } from "@/lib/supabase/must";
 import { isUuid } from "@/lib/ids";
 import { RowHead } from "@/components/ui/row-head";
 import { ActionMenu } from "@/components/ui/action-menu";
+import { Checkbox } from "@/components/ui/checkbox";
 
 /**
  * One quote or invoice, as both sides see it (F14c/F14d).
@@ -636,20 +637,18 @@ export default async function DocumentPage({
               <RequestIdInput action="documents:add-line" />
               <input type="hidden" name="document_id" value={doc.id} />
               <TextField name="description" label={t("doc.lineDescription", locale)} required />
-              <div className="grid gap-3 sm:grid-cols-3">
+              {/* Two short boxes a row, on a phone too: this form is used once for every line. */}
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 [&>*]:min-w-0 [&>*]:justify-end">
+                <TextField name="qty" type="number" step="0.01" min="0" label={t("doc.lineQty", locale)} defaultValue="1" />
+                <TextField name="unit_price" inputMode="decimal" label={t("doc.lineUnitRands", locale)} required />
                 <SelectField name="kind" label={t("doc.lineKind", locale)} defaultValue="part">
                   <option value="part">{t("lineKind.part", locale)}</option>
                   <option value="labour">{t("lineKind.labour", locale)}</option>
                   <option value="other">{t("lineKind.other", locale)}</option>
                 </SelectField>
                 <TextField name="part_no" label={t("doc.linePartNo", locale)} />
-                <TextField name="qty" type="number" step="0.01" min="0" label={t("doc.lineQty", locale)} defaultValue="1" />
               </div>
-              <TextField name="unit_price" inputMode="decimal" label={t("doc.lineUnitRands", locale)} required />
-              <label className="flex items-center gap-3 text-sm text-sand-700">
-                <input type="checkbox" name="incl_vat" className="h-5 w-5 rounded border-sand-300 text-brand-ink" />
-                {t("doc.priceInclVat", locale)}
-              </label>
+              <Checkbox name="incl_vat" label={t("doc.priceInclVat", locale)} />
               <SubmitButton variant={needsLines ? "primary" : "secondary"}>{t("doc.addLine", locale)}</SubmitButton>
             </form>
           </Card>

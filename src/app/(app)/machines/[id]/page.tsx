@@ -75,18 +75,11 @@ import { RowFacts, RowHead } from "@/components/ui/row-head";
 import { menuItemClass } from "@/components/ui/menu-item";
 import { DialogActions, DialogFields, DialogForm, DialogSection } from "@/components/ui/dialog-form";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  MachinesIcon,
-  PlusIcon,
-  TrashIcon,
-  CheckIcon,
-  ChevronRightIcon,
-  CloseIcon,
-} from "@/components/ui/icons";
+import { PlusIcon, TrashIcon, CheckIcon, ChevronRightIcon, CloseIcon } from "@/components/ui/icons";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { kitReadiness, type KitReadiness, type ShelfRow } from "@/lib/kit-readiness";
 import { GoToLinks } from "@/components/ui/action-bar";
-import { dateTime, daysAgo, meterReading, meterUnit, num, relativeDate, shortDate, todayLocal, localDay } from "@/lib/format";
+import { dateTime, daysAgo, meterReading, meterUnit, num, relativeDate, shortDate, todayLocal, localDay, whenText } from "@/lib/format";
 import { SETTING_NUMBERS } from "@/lib/settings";
 import { meterDueAround, serviceDueText, usualPerDay, worstServiceLine } from "./service-due";
 import { setMachineStatus } from "./status-actions";
@@ -110,6 +103,7 @@ import { ManualsCard } from "@/components/machines/manuals-card";
 import { isIsoDate, isUuid } from "@/lib/ids";
 import { FuelCost } from "@/components/fuel/fuel-cost";
 import { keepWords } from "@/components/ui/keep-words";
+import { MachineTypeIcon } from "@/components/ui/machine-icons";
 
 type Machine = {
   id: string; farm_id: string; name: string; type: string; make: string | null; model: string | null;
@@ -665,7 +659,7 @@ export default async function MachineDetailPage({
       label: meterLabel(machine.meter_type, locale),
       value: machine.current_reading != null ? readingText(machine.current_reading) : "-",
       note: machine.current_reading_date
-        ? t("machine.lastRead", locale).replace("{when}", relativeDate(machine.current_reading_date, locale))
+        ? t("machine.lastRead", locale).replace("{when}", whenText(machine.current_reading_date, locale))
         : t("machines.neverRead", locale),
       stale: isStale,
       trend: ascReadings.map((r) => r.reading),
@@ -1043,7 +1037,7 @@ export default async function MachineDetailPage({
             <Photo src={primaryPhotoUrl} alt={machine.name} size="detail" priority className="h-20 w-20 sm:h-24 sm:w-24" />
           ) : (
             <span className="flex h-20 w-20 items-center justify-center text-4xl text-ink-subtle sm:h-24 sm:w-24">
-              <MachinesIcon />
+              <MachineTypeIcon type={machine.type} />
             </span>
           )
         }
@@ -1504,7 +1498,7 @@ export default async function MachineDetailPage({
                         {kit.items.length === 0 ? (
                           <p className="mt-2 text-sm text-ink-muted">{t("machine.noKitItems", locale)}</p>
                         ) : (
-                          <ul className="mt-3 flex flex-col divide-y divide-edge-soft border-y border-edge-soft">
+                          <ul className="mt-3 flex flex-col divide-y divide-edge-soft border-t border-edge-soft">
                             {kit.items.map((item) => {
                               const partName = item.description ?? item.part_no ?? "-";
                               return (

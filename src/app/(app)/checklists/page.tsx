@@ -19,8 +19,8 @@ import { ActionMenu } from "@/components/ui/action-menu";
 import { CheckIcon, ChecklistIcon, CopyIcon, EditIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { acceptPartnerChecklist, deleteChecklistTemplate, duplicateChecklistTemplate } from "./actions";
-import { num, relativeDate } from "@/lib/format";
-import { LinkRow, RowList } from "@/components/ui/link-row";
+import { num, relativeDate, whenText } from "@/lib/format";
+import { LinkRow, RowList, ListHeading } from "@/components/ui/link-row";
 
 type Named = { name: string } | { name: string }[] | null;
 
@@ -158,9 +158,9 @@ export default async function ChecklistsPage({ searchParams }: { searchParams: P
       {fromPartners.length > 0 ? (
         <section aria-labelledby="checklists-partners" data-span="full" className="flex flex-col gap-3">
           <div>
-            <h2 id="checklists-partners" className="section-mark text-lg font-bold tracking-tight text-ink">
+            <ListHeading id="checklists-partners">
               {t("checklists.fromPartnersTitle", locale)}
-            </h2>
+            </ListHeading>
             <p className="mt-1 text-sm text-ink-muted">{t("checklists.fromPartnersLead", locale)}</p>
           </div>
           {fromPartners.map((tpl) => (
@@ -211,9 +211,9 @@ export default async function ChecklistsPage({ searchParams }: { searchParams: P
 
       {recent.length > 0 ? (
         <section aria-labelledby="checklists-recent" data-span="full">
-          <h2 id="checklists-recent" className="section-mark text-lg font-bold tracking-tight text-ink">
+          <ListHeading id="checklists-recent">
             {t("checklists.recentTitle", locale)}
-          </h2>
+          </ListHeading>
           <RowList className="mt-3">
             {recent.map((r) => (
               <LinkRow
@@ -229,8 +229,9 @@ export default async function ChecklistsPage({ searchParams }: { searchParams: P
         </section>
       ) : null}
 
+      <section data-span="full" className="flex flex-col gap-3">
       {(canFill && recent.length > 0 && templates.length > 0) || fromPartners.length > 0 ? (
-        <h2 className="section-mark text-lg font-bold tracking-tight text-ink">{t("checklists.templatesTitle", locale)}</h2>
+        <ListHeading>{t("checklists.templatesTitle", locale)}</ListHeading>
       ) : null}
 
       {templates.length === 0 ? (
@@ -332,6 +333,7 @@ export default async function ChecklistsPage({ searchParams }: { searchParams: P
           })}
         </div>
       )}
+      </section>
     </PageContainer>
   );
 }
@@ -378,7 +380,7 @@ function TemplateSummary({
       {tpl.description ? <p className="mt-0.5 text-sm text-ink-muted">{tpl.description}</p> : null}
       <p className="mt-1 text-xs text-ink-muted">
         {t("checklists.fieldCount", locale).replace("{n}", num(fieldCount))} · {t("checklists.updated", locale)}{" "}
-        {relativeDate(tpl.updated_at, locale)}
+        {whenText(tpl.updated_at, locale)}
       </p>
     </RowHead>
   );

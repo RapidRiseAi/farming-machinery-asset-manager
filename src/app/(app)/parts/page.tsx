@@ -32,6 +32,7 @@ import { readTab } from "@/components/ui/tabs-url";
 import { ActionBar, GoToLinks } from "@/components/ui/action-bar";
 import { AddPartsForm } from "@/components/parts/add-parts-form";
 import { qtyLabel, stockTone } from "@/lib/stock";
+import { keepWords } from "@/components/ui/keep-words";
 
 type Part = {
   id: string;
@@ -220,7 +221,7 @@ export default async function PartsPage({ searchParams }: { searchParams: Promis
             return (
               <li key={p.id} className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
                 <div className="min-w-0">
-                  <p className="break-words font-semibold leading-snug text-ink">{p.description || p.part_no}</p>
+                  <p className="break-words font-semibold leading-snug text-ink">{keepWords(p.description || p.part_no)}</p>
                   <p className="mt-0.5 break-words text-xs text-ink-muted">
                     {[p.description ? p.part_no : null, ...facts].filter(Boolean).join(" · ")}
                     {p.farm_id == null ? <span className="block">{t("parts.scopeGlobalNote", locale)}</span> : null}

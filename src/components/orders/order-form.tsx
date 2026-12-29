@@ -78,7 +78,7 @@ export function OrderForm({
           defaultValue={order?.expected_date ?? ""}
         />
 
-        <DialogSection title={t("po.moreDetails", locale)} defaultOpen={Boolean(order?.notes)}>
+        <DialogSection title={t("po.moreDetails", locale)}>
           {/* Percent, not the stored basis points, and without the "%" a display helper
               would add, because this is an input rather than a reading. */}
           <TextField

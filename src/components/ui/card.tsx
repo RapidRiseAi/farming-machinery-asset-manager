@@ -1,4 +1,4 @@
-import type { ElementType, HTMLAttributes, ReactNode } from "react";
+import { Children, isValidElement, type ElementType, type HTMLAttributes, type ReactNode } from "react";
 import { cn } from "./cn";
 
 export type CardProps = HTMLAttributes<HTMLDivElement> & {
@@ -41,10 +41,20 @@ export type CardHeaderProps = HTMLAttributes<HTMLDivElement> & {
 export function CardHeader({ action, className, children, ...props }: CardHeaderProps) {
   return (
     <div className={cn("mb-3 flex flex-wrap items-start justify-between gap-x-3 gap-y-2", className)} {...props}>
-      <div className="min-w-[min(100%,10rem)] flex-1">{children}</div>
+      <div className="flex-1" style={{ minWidth: `min(100%, ${titleRoom(children)}rem)` }}>{children}</div>
       {action ? <div className="max-w-full shrink-0">{action}</div> : null}
     </div>
   );
+}
+
+/**
+ * How much room a title asks for before its action has to move under it. A short one ("Route", "Loads") needs less than
+ * the 10rem: with a fixed 10rem two buttons dropped onto a line of their own beside a five-letter title (29 Dec 2026).
+ */
+function titleRoom(children: ReactNode): number {
+  const only = Children.toArray(children);
+  const words = only.length === 1 && isValidElement<{ children?: ReactNode }>(only[0]) ? only[0].props.children : null;
+  return typeof words === "string" ? Math.min(10, 1 + words.length * 0.62) : 10;
 }
 
 export type CardTitleProps = HTMLAttributes<HTMLHeadingElement> & {

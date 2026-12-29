@@ -11,6 +11,7 @@ import { DialogForm } from "@/components/ui/dialog-form";
 import { ChatIcon, ChevronRightIcon, ComposeIcon, LockIcon, SearchIcon, WorkIcon } from "@/components/ui/icons";
 import { ChatAvatar, chatRequest, PeoplePicker, TaskState, useChatTask } from "./shared";
 import { chatDayKey, chatDayLabel, chatTime } from "./timeline";
+import { segmentClass, segmentedBarClass } from "@/components/ui/segmented";
 
 /**
  * The conversation list, as WhatsApp lays it out (founder, 16 Dec 2026: "clean and follow the same
@@ -63,9 +64,9 @@ export function ChatHome({farm,locale}:{farm:string;locale:Lang}) {
       <DialogForm trigger={<><ComposeIcon className="text-lg"/><span className="hidden sm:inline">{t("chat.new",locale)}</span></>} triggerLabel={t("chat.new",locale)}
         triggerClassName="rounded-full" title={t("chat.new",locale)} closeLabel={t("ui.close",locale)}>
         <div className="flex flex-col gap-4 p-4">
-          <div role="group" aria-label={t("chat.kind",locale)} className="inline-flex w-full rounded-full bg-surface-sunken p-1">
+          <div role="group" aria-label={t("chat.kind",locale)} className={segmentedBarClass()}>
             {(["direct","group"] as const).map(k=><button key={k} type="button" aria-pressed={kind===k} onClick={()=>{setKind(k);if(k==="direct")setPeople(p=>p.slice(0,1));}}
-              className={`focus-ring min-h-[44px] flex-1 rounded-full text-sm font-semibold transition-colors ${kind===k?"bg-surface text-brand-ink shadow-xs":"text-ink-muted"}`}>
+              className={segmentClass(kind===k)}>
               {k==="direct"?t("chat.direct",locale):t("chat.group",locale)}
             </button>)}
           </div>

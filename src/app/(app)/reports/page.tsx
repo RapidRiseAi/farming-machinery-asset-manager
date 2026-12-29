@@ -235,7 +235,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const actions = (
     <div className="flex flex-wrap items-center gap-2 print:hidden">
       {canSchedule ? (
-        <Link href="/reports/schedules" className={buttonVariants({ variant: "ghost", size: "sm" })}>
+        <Link href="/reports/schedules" className={buttonVariants({ variant: "secondary", size: "sm" })}>
           <MailIcon />
           {t("reportSchedules.title", locale)}
         </Link>
@@ -245,6 +245,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   );
 
   const subLabel = "mb-1 text-sm font-semibold text-sand-700";
+  // Nothing spent is a dash: a row of R0,00 hides the one figure that is not nought.
+  const spent = (cents: number) => (cents ? rands(cents) : "-");
 
   // == Costs ============================================================================
   const costsTab = (
@@ -275,9 +277,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                   <Td label={t("reports.machine", locale)} className="font-medium">
                     <Link href={`/machines/${r.machineId}`} className="focus-ring rounded text-brand-ink hover:underline">{r.name}</Link>
                   </Td>
-                  <Td label={t("reports.parts", locale)} className="text-right tabular-nums">{rands(r.parts)}</Td>
-                  <Td label={t("reports.labour", locale)} className="text-right tabular-nums">{rands(r.labour)}</Td>
-                  <Td label={t("reports.other", locale)} className="text-right tabular-nums">{rands(r.other)}</Td>
+                  <Td label={t("reports.parts", locale)} className="text-right tabular-nums">{spent(r.parts)}</Td>
+                  <Td label={t("reports.labour", locale)} className="text-right tabular-nums">{spent(r.labour)}</Td>
+                  <Td label={t("reports.other", locale)} className="text-right tabular-nums">{spent(r.other)}</Td>
                   <Td label={t("reports.spend", locale)} className="text-right tabular-nums">{rands(r.total)}</Td>
                   <Td label={t("reports.tco", locale)} className="text-right font-medium tabular-nums">{r.equipment ? t("reports.equipmentNoTco", locale) : rands(r.tco)}</Td>
                   <Td label={t("reports.perHour", locale)} className="text-right tabular-nums">{r.perHour != null ? rands(r.perHour) : "-"}</Td>

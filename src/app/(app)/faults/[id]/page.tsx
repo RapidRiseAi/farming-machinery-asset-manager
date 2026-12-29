@@ -6,7 +6,7 @@ import { must, soft } from "@/lib/supabase/must";
 import { signedUrlsByPath } from "@/lib/signed-urls";
 import { t } from "@/lib/i18n";
 import { errorMessage } from "@/lib/errors";
-import { relativeDate, shortDate } from "@/lib/format";
+import { relativeDate, shortDate, whenText } from "@/lib/format";
 import { isUuid } from "@/lib/ids";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
@@ -110,7 +110,7 @@ export default async function FaultDetail({ params, searchParams }: {
   const missingMedia = mediaRows.length - photos.length - voices.length;
 
   const reported = fault.reporter_name
-    ? t("faults.reportedByWhen", locale).replace("{name}", fault.reporter_name).replace("{when}", relativeDate(fault.created_at, locale))
+    ? t("faults.reportedByWhen", locale).replace("{name}", fault.reporter_name).replace("{when}", whenText(fault.created_at, locale))
     : relativeDate(fault.created_at, locale);
   const closeLabel = t("ui.close", locale);
 

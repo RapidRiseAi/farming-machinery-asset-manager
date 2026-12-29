@@ -168,6 +168,12 @@ export default async function IncidentsPage({
       <Field label={t("incidents.fieldLodgedOn", locale)} htmlFor={`${prefix}-lodged`}>
         <Input id={`${prefix}-lodged`} name="claim_lodged_on" type="date" defaultValue={row?.claim_lodged_on ?? ""} />
       </Field>
+    </>
+  );
+  const claimMoney = (row: IncidentRow | null, prefix: string) => (
+    <>
+      {/* Said where the amounts are, not in the footer of a form whose amounts are folded away. */}
+      <p className="text-sm text-ink-muted sm:col-span-2">{t("incidents.moneyNote", locale)}</p>
       <Field label={t("incidents.fieldExcess", locale)} htmlFor={`${prefix}-excess`}>
         <Input
           id={`${prefix}-excess`}
@@ -195,6 +201,16 @@ export default async function IncidentsPage({
       <Field label={t("incidents.fieldSettledOn", locale)} htmlFor={`${prefix}-settledon`}>
         <Input id={`${prefix}-settledon`} name="settled_on" type="date" defaultValue={row?.settled_on ?? ""} />
       </Field>
+    </>
+  );
+  const claimNotes = (row: IncidentRow | null, prefix: string) => (
+    <div className="sm:col-span-2">
+      <Field label={t("incidents.fieldClaimNotes", locale)} htmlFor={`${prefix}-notes`}>
+        <Input id={`${prefix}-notes`} name="claim_notes" defaultValue={row?.claim_notes ?? ""} maxLength={300} />
+      </Field>
+    </div>
+  );
+  const repairField = (row: IncidentRow | null, prefix: string) => (
       <Field label={t("incidents.fieldJobCard", locale)} htmlFor={`${prefix}-jc`}>
         <Select id={`${prefix}-jc`} name="job_card_id" defaultValue={row?.job_card_id ?? ""}>
           <option value="">{t("incidents.fieldJobCardNone", locale)}</option>
@@ -205,7 +221,6 @@ export default async function IncidentsPage({
           ))}
         </Select>
       </Field>
-    </>
   );
 
   // Rendered once: in the header when there are records, as the empty state's one
@@ -303,9 +318,6 @@ export default async function IncidentsPage({
                     </DialogSection>
 
                     <DialogSection title={t("incidents.sectionClaim", locale)}>
-                      {/* Said where the amounts are, not in the footer of a form whose
-                          amount fields are still folded away. */}
-                      <p className="text-sm text-sand-600 sm:col-span-2">{t("incidents.moneyNote", locale)}</p>
                       <Field label={t("incidents.fieldStatus", locale)} htmlFor="in-status">
                         <Select id="in-status" name="status" defaultValue="reported">
                           {INCIDENT_STATUSES.map((s) => (
@@ -316,11 +328,9 @@ export default async function IncidentsPage({
                         </Select>
                       </Field>
                       {claimFields(null, "in")}
-                      <div className="sm:col-span-2">
-                        <Field label={t("incidents.fieldClaimNotes", locale)} htmlFor="in-claimnotes">
-                          <Input id="in-claimnotes" name="claim_notes" maxLength={300} />
-                        </Field>
-                      </div>
+                      {repairField(null, "in")}
+                      {claimMoney(null, "in")}
+                      {claimNotes(null, "in")}
                     </DialogSection>
                   </DialogFields>
                   <DialogActions cancelLabel={cancelLabel}>
@@ -452,19 +462,19 @@ export default async function IncidentsPage({
                                       ))}
                                     </Select>
                                   </Field>
-                                  <Field label={t("incidents.fieldSaps", locale)} htmlFor={`saps-${r.id}`}>
-                                    <Input id={`saps-${r.id}`} name="saps_case_number" defaultValue={r.saps_case_number ?? ""} />
-                                  </Field>
 
-                                  {/* Open by default: the claim is what an update is for. */}
-                                  <DialogSection title={t("incidents.sectionClaim", locale)} defaultOpen>
-                                    <p className="text-sm text-sand-600 sm:col-span-2">{t("incidents.moneyNote", locale)}</p>
+                                  {/* One fold for each kind of news, each saying what is known so far: the letter
+                                      with a claim number, the pay-out, the case number (29 Dec 2026). */}
+                                  <DialogSection title={t("incidents.sectionClaim", locale)}>
                                     {claimFields(r, prefix)}
-                                    <div className="sm:col-span-2">
-                                      <Field label={t("incidents.fieldClaimNotes", locale)} htmlFor={`cn-${r.id}`}>
-                                        <Input id={`cn-${r.id}`} name="claim_notes" defaultValue={r.claim_notes ?? ""} maxLength={300} />
-                                      </Field>
-                                    </div>
+                                    {claimNotes(r, prefix)}
+                                  </DialogSection>
+                                  <DialogSection title={t("incidents.sectionMoney", locale)}>{claimMoney(r, prefix)}</DialogSection>
+                                  <DialogSection title={t("incidents.sectionPoliceRepair", locale)}>
+                                    <Field label={t("incidents.fieldSaps", locale)} htmlFor={`saps-${r.id}`}>
+                                      <Input id={`saps-${r.id}`} name="saps_case_number" defaultValue={r.saps_case_number ?? ""} />
+                                    </Field>
+                                    {repairField(r, prefix)}
                                   </DialogSection>
                                 </DialogFields>
 

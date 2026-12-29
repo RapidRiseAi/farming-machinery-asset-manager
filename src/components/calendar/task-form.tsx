@@ -150,7 +150,7 @@ export function TaskFields({
           </Select>
         </Field>
       </div>
-      <DialogSection title={words.taskMore} defaultOpen={!!task?.notes}>
+      <DialogSection title={words.taskMore}>
         <div className="sm:col-span-2">
           <Field label={words.taskNotes} htmlFor={id("notes")}>
             <Textarea id={id("notes")} name="notes" rows={3} maxLength={2000} defaultValue={task?.notes ?? ""} />

@@ -16,11 +16,21 @@ export type InputProps = InputHTMLAttributes<HTMLInputElement> & {
   invalid?: boolean;
 };
 
+/**
+ * A number box opens the phone's number keypad: with a comma when the figure may have one (its `step` says so), without
+ * when it may not. Said here once (29 Dec 2026, open request 48: nine boxes on a machine's page opened the letters).
+ */
+function keypad(props: InputHTMLAttributes<HTMLInputElement>): InputHTMLAttributes<HTMLInputElement>["inputMode"] {
+  if (props.inputMode || props.type !== "number") return props.inputMode;
+  return props.step === "any" || String(props.step ?? "").includes(".") ? "decimal" : "numeric";
+}
+
 /** Text input. Pair with `Field` for a label/hint/error. */
 export function Input({ className, invalid, ...props }: InputProps) {
   return (
     <input
       aria-invalid={invalid || undefined}
+      inputMode={keypad(props)}
       // A file box shows the browser's own button; `fw-file` (globals.css) dresses it as one of ours.
       className={cn(controlBase, props.type === "file" && "fw-file", className)}
       {...props}

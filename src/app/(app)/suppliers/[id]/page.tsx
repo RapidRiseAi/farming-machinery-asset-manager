@@ -24,13 +24,13 @@ import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
-import { cn } from "@/components/ui/cn";
 import { DownloadIcon } from "@/components/ui/icons";
 import { DownloadLink } from "@/components/ui/download-link";
 import { downloadLabels } from "@/lib/interaction-labels";
 import { must, mustAll } from "@/lib/supabase/must";
 import { isUuid } from "@/lib/ids";
 import { SupplierMenu, supplierError, supplierTerms } from "../supplier-menu";
+import { chipClass } from "@/components/ui/chip";
 
 export const dynamic = "force-dynamic";
 
@@ -39,13 +39,7 @@ export const dynamic = "force-dynamic";
  * aria-current), it is not an action: these were filled primary buttons, so the page
  * carried three green buttons and none of them was the thing to do.
  */
-const choiceChip = (on: boolean) =>
-  cn(
-    "focus-ring inline-flex min-h-[48px] items-center rounded-full border px-4 text-sm font-medium transition-colors sm:min-h-[40px]",
-    on
-      ? "border-brand-600 bg-brand-tint text-brand-ink"
-      : "border-sand-300 bg-surface text-sand-700 hover:bg-sand-50",
-  );
+const choiceChip = (on: boolean) => chipClass(on);
 
 
 /**

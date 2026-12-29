@@ -10,7 +10,7 @@ import { moduleOn } from "@/lib/modules";
 import { mapsAvailable } from "@/lib/features";
 import { createClient } from "@/lib/supabase/server";
 import { t } from "@/lib/i18n";
-import { meterReading, relativeDate, shortDate, todayLocal } from "@/lib/format";
+import { meterReading, relativeDate, shortDate, todayLocal, whenText } from "@/lib/format";
 import { signOut } from "../actions";
 import { AssistantSafeSignOutForm } from "@/components/assistant/sign-out-form";
 import { AllClear } from "@/components/ui/empty-state";
@@ -23,7 +23,8 @@ import { ReportFaultDialog } from "@/components/report-fault-dialog";
 import { must, mustAll, soft } from "@/lib/supabase/must";
 import {
   MachinesIcon, FaultsIcon, FuelIcon, JobCardsIcon, SignOutIcon, ChevronRightIcon, CheckIcon, WorkIcon, ChecklistIcon, HistoryIcon, PinIcon, SquareIcon } from "@/components/ui/icons";
-import { LinkRow, RowList } from "@/components/ui/link-row";
+import { LinkRow, RowList, ListHeading } from "@/components/ui/link-row";
+import { MachineTypeIcon } from "@/components/ui/machine-icons";
 
 type MachineRow = {
   id: string;
@@ -49,7 +50,6 @@ type MyFault = {
 const CARD_LIMIT = 6;
 
 /** "Today" reads wrong mid-sentence ("Fixed Today"); a date starts with a digit and is unchanged. */
-const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
 /**
  * The driver's own home.
@@ -253,7 +253,7 @@ export default async function DriverHomePage({
       {myTasks.length > 0 ? (
         <section aria-labelledby="driver-tasks">
           <div className="flex items-center justify-between gap-2">
-            <h2 id="driver-tasks" className="section-mark text-lg font-bold tracking-tight text-ink">{t("driver.tasksTitle", locale)}</h2>
+            <ListHeading id="driver-tasks">{t("driver.tasksTitle", locale)}</ListHeading>
             <Link href="/calendar" className={buttonVariants({ variant: "secondary", size: "sm" })}>
               {t("nav.calendar", locale)}
               <ChevronRightIcon />
@@ -290,7 +290,7 @@ export default async function DriverHomePage({
 
       {machines.length > 0 ? (
         <section id="assigned-machines" aria-labelledby="driver-machines" className="scroll-mt-24">
-          <h2 id="driver-machines" className="section-mark text-lg font-bold tracking-tight text-ink">{t("driver.whichMachine", locale)}</h2>
+          <ListHeading id="driver-machines">{t("driver.whichMachine", locale)}</ListHeading>
           <p className="mt-0.5 text-sm text-sand-500">{t("driver.machinesHint", locale)}</p>
           <ul className="mt-3 flex flex-col gap-3">
             {shown.map((m) => {
@@ -310,7 +310,7 @@ export default async function DriverHomePage({
                       alt=""
                       size="card"
                       className="block aspect-[16/9] w-full"
-                      placeholder={<MachinesIcon className="text-3xl" />}
+                      placeholder={<MachineTypeIcon type={m.type} className="text-3xl" />}
                     />
                   ) : null}
                   <div className="flex items-center gap-3 p-3">
@@ -320,7 +320,7 @@ export default async function DriverHomePage({
                         alt=""
                         size="thumb"
                         className="h-16 w-20 shrink-0 rounded-xl"
-                        placeholder={<MachinesIcon className="text-2xl" />}
+                        placeholder={<MachineTypeIcon type={m.type} className="text-2xl" />}
                       />
                     ) : null}
                     <div className="min-w-0 flex-1">
@@ -330,7 +330,7 @@ export default async function DriverHomePage({
                         <p className="tnum text-sm text-sand-500">
                           {t("driver.lastReading", locale)
                             .replace("{reading}", meterReading(m.current_reading, m.meter_type, locale))
-                            .replace("{when}", lowerFirst(relativeDate(m.current_reading_date, locale)))}
+                            .replace("{when}", whenText(m.current_reading_date, locale))}
                         </p>
                       ) : null}
                     </div>
@@ -384,7 +384,7 @@ export default async function DriverHomePage({
 
       {tiles.length > 0 ? (
         <section aria-labelledby="driver-other">
-          <h2 id="driver-other" className="section-mark text-lg font-bold tracking-tight text-ink">{t("driver.otherThings", locale)}</h2>
+          <ListHeading id="driver-other">{t("driver.otherThings", locale)}</ListHeading>
           <RowList className="mt-3">
             {tiles.map((tile) => (
               <LinkRow
@@ -445,7 +445,7 @@ export default async function DriverHomePage({
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium text-sand-900">{nameById.get(f.machine_id) ?? "-"}</span>
                   <span className="block truncate text-sm text-sand-500">
-                    {t("driver.fixedWhen", locale).replace("{when}", lowerFirst(relativeDate(f.resolved_at ?? f.created_at, locale)))}
+                    {t("driver.fixedWhen", locale).replace("{when}", whenText(f.resolved_at ?? f.created_at, locale))}
                     {f.description ? ` · ${f.description}` : ""}
                   </span>
                 </span>

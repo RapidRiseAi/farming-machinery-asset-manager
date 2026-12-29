@@ -15,6 +15,7 @@ import { Button, type ButtonVariant, type ButtonSize, buttonVariants } from "@/c
 import { PlusIcon } from "@/components/ui/icons";
 import { createJobCard } from "./actions";
 import { createWorkRequest } from "../work/actions";
+import { chipClass } from "@/components/ui/chip";
 
 export type JobMachine = { id: string; name: string; farm_id: string; allowExternal?: boolean };
 export type JobContractor = { id: string; name: string; farm_id: string };
@@ -162,7 +163,7 @@ function IntakeForm({ machines, contractors, isContractor, locale, actorId, defa
               {JOB_TYPES.map((kind) => {
                 const selected = draft.jobType === kind;
                 return (
-                  <label key={kind} className={`focus-within:ring-2 focus-within:ring-brand-500/40 inline-flex min-h-[44px] cursor-pointer items-center rounded-full border px-4 text-sm font-medium transition-colors ${selected ? "border-brand-600 bg-brand-600 text-white" : "border-sand-300 bg-surface text-sand-800 hover:bg-sand-50"}`}>
+                  <label key={kind} className={chipClass(selected, "focus-within:ring-2 focus-within:ring-brand-600")}>
                     <input type="radio" className="sr-only" name={connected ? "job_type" : "type"} value={kind} checked={selected} onChange={() => change({ jobType: kind })} />
                     {t(`jobType.${kind}`, locale)}
                   </label>

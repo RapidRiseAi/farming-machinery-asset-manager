@@ -183,12 +183,11 @@ function ExpenseFields({
           hint={t("expenses.receiptHint", locale)}
           htmlFor="expense_receipt"
         >
-          <input
+          <Input
             id="expense_receipt"
             type="file"
             name="receipt"
             accept="image/*,application/pdf"
-            className="focus-ring block w-full min-w-0 rounded-lg border border-sand-300 bg-surface px-3 py-2.5 text-sm text-sand-700 file:mr-3 file:rounded-md file:border-0 file:bg-sand-100 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-sand-700"
           />
           {/* The camera as a way in too (7 Dec 2026): the box above opens the phone's files,
               and in the FLEETWISE app it cannot open the camera at all. The photo taken here

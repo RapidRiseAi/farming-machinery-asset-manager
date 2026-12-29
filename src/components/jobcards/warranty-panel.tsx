@@ -180,10 +180,7 @@ export async function WarrantyPanel({
           </Field>
           {/* What the dealer answered. Open when it already holds an answer, so an
               update never hides what the person came to change. */}
-          <DialogSection
-            title={t("warranty.sectionOutcome", locale)}
-            defaultOpen={claim?.recovered_ex_vat_cents != null || !!claim?.decided_on}
-          >
+          <DialogSection title={t("warranty.sectionOutcome", locale)}>
             <Field label={t("warranty.fieldRecovered", locale)} htmlFor="wc-recovered">
               <Input
                 id="wc-recovered"

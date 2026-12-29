@@ -8,7 +8,7 @@
  * one the database keeps.
  */
 import { t, type Lang } from "@/lib/i18n";
-import { meterReading, relativeDate, shortDate, daysAgo } from "@/lib/format";
+import { meterReading, relativeDate, shortDate, daysAgo, whenText } from "@/lib/format";
 import { shortMonth } from "@/lib/month-names";
 import { dateExpiryStatus, licenceTypeLabel, warrantyNeedsAttention } from "@/lib/compliance";
 import type { BadgeTone } from "@/components/ui/badge";
@@ -383,7 +383,7 @@ export function computeWidget(type: string, s: WidgetSettings, d: DashData, ctx:
       const next = pending.map((f) => f.nomination_deadline).filter((x): x is string => !!x).sort()[0];
       return {
         kind: "kpi", value: pending.length, format: "count", tone: pending.length > 0 ? "warn" : "ok",
-        sub: next ? t("dash.sub.nextDeadline", locale).replace("{when}", relativeDate(next, locale, now)) : t("dash.sub.noDeadlines", locale),
+        sub: next ? t("dash.sub.nextDeadline", locale).replace("{when}", whenText(next, locale, now)) : t("dash.sub.noDeadlines", locale),
       };
     }
   }

@@ -15,6 +15,7 @@ import { BellIcon, ChevronRightIcon, SettingsIcon } from "@/components/ui/icons"
 import { DateText } from "@/components/ui/date-text";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/components/ui/cn";
+import { keepWords } from "@/components/ui/keep-words";
 
 type Note = {
   id: string; template: string; payload: Record<string, unknown>;
@@ -144,7 +145,7 @@ export default async function NotificationsPage({
                 </SubmitButton>
               </form>
             ) : null}
-            <Link href="/account#alerts" className={buttonVariants({ variant: "ghost", size: "sm" })}>
+            <Link href="/account#alerts" className={buttonVariants({ variant: "secondary", size: "sm" })}>
               <SettingsIcon aria-hidden />
               {t("notifications.alertSettings", locale)}
             </Link>
@@ -187,7 +188,7 @@ export default async function NotificationsPage({
                               unread ? "font-semibold text-ink" : "text-sand-600",
                             )}
                           >
-                            {message(n)}
+                            {keepWords(message(n))}
                           </span>
                           <DateText
                             value={n.created_at}

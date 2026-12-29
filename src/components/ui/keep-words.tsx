@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
-/** A number and its unit, or a short word with a hyphen in it. */
-const PIECE = /\d[\d.,/]*\s(?:kg|g|t|ml|l|L|mm|cm|km|m|kWh|kW|kVA|kPa|W|V|Ah|A|hp|cc|bar|h)(?![\p{L}\d])|\S*\p{L}?\d?-\S*/gu;
+/** A number and its unit, a number plate ("CA 77-301", "ABC 123 GP"), or a short word with a hyphen in it. */
+const PIECE = /\d[\d.,/]*\s(?:kg|g|t|ml|l|L|mm|cm|km|m|kWh|kW|kVA|kPa|W|V|Ah|A|hp|cc|bar|h)(?![\p{L}\d])|\p{Lu}{1,3}\s\d[\d-]*\d(?:\s\p{Lu}{2})?(?![\p{L}\d]|[.,]\d)|\S*\p{L}?\d?-\S*/gu;
 /** Longer than this it has to be allowed to break, or it would push a narrow screen wider. */
 const LONGEST = 14;
 

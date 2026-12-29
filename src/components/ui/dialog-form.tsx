@@ -25,7 +25,8 @@
  * succeeds; when it is refused (?error=), the dialog stays, or reopens after the page
  * remounts, with what was typed and the reason in its action bar.
  * `DialogSection`: `title`, `defaultOpen?`; a collapsed group of optional fields that
- * spans both columns of `DialogFields`. `DialogFields`: `columns?` (1 | 2).
+ * spans both columns of `DialogFields` and says on its row what is filled in inside.
+ * `DialogFields`: `columns?` (1 | 2). `DialogPair`: two short fields side by side on a phone too.
  * `useDialogForm()`: `{ close, titleId }` for anything inside that must close it.
  */
 
@@ -35,6 +36,7 @@ import {
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -49,6 +51,7 @@ import { Disclosure } from "./disclosure";
 import { CloseIcon } from "./icons";
 import { cn } from "./cn";
 import { PendingGuardProvider, usePendingContainer } from "./pending-guard";
+import { heldFields, heldLine } from "./fold-holds";
 
 /**
  * A form that lives in a dialog instead of on the page.
@@ -308,7 +311,7 @@ export function DialogForm({
               */}
               <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-sand-100 bg-surface px-5 py-3.5">
                 <div className="flex min-h-[48px] min-w-0 flex-col justify-center sm:min-h-[40px]">
-                  <h2 id={titleId} className="text-base font-semibold text-sand-900">
+                  <h2 id={titleId} className="min-w-0 break-words text-lg font-semibold leading-snug tracking-tight text-ink">
                     {title}
                   </h2>
                   {description ? (
@@ -502,7 +505,11 @@ function restoreFields(form: HTMLFormElement, fields: Array<[string, string]>) {
       element.value = value;
     }
   }
+  // The folds say what is in them, and that has just changed.
+  form.dispatchEvent(new Event(FIELDS_RESTORED));
 }
+
+const FIELDS_RESTORED = "fw:fields-restored";
 
 /** The text of the page's error banner (a Flash with tone "error"), or "" when there is none. */
 function pageErrorMessage(): string {
@@ -525,8 +532,13 @@ function pageErrorMessage(): string {
  * nothing moves to another screen, which matters because the person filling this in
  * may well have all of it in front of them on an insurer's letter.
  *
- * Open it by default when a row being EDITED already has values in it, so an update
- * never hides data the person came to change.
+ * Closed, it says on its own row what is filled in inside ("John Deere · 6120M · Year 2019"), so
+ * nothing is hidden from a person changing a record and the form still fits a phone
+ * (29 Dec 2026: opening every fold with a value in it made Edit machine five screens long). Open it
+ * by default only when its fields are what the person came for.
+ *
+ * A field inside that the browser refuses opens the fold: it cannot point at a box it does not
+ * show, and the Save did nothing at all.
  */
 export function DialogSection({
   title,
@@ -537,13 +549,51 @@ export function DialogSection({
   defaultOpen?: boolean;
   children: ReactNode;
 }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [holds, setHolds] = useState("");
+  useLayoutEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    const read = () => setHolds(heldLine(heldFields(root), document.documentElement.lang));
+    const show = () => {
+      const fold = root.querySelector("details");
+      if (fold) fold.open = true;
+    };
+    read();
+    const form = root.closest("form");
+    root.addEventListener("toggle", read, true);
+    root.addEventListener("invalid", show, true);
+    form?.addEventListener(FIELDS_RESTORED, read);
+    return () => {
+      root.removeEventListener("toggle", read, true);
+      root.removeEventListener("invalid", show, true);
+      form?.removeEventListener(FIELDS_RESTORED, read);
+    };
+  }, []);
   return (
-    <div className="sm:col-span-2">
-      <Disclosure summary={title} variant="inline" defaultOpen={defaultOpen}>
+    <div ref={ref} className="sm:col-span-2">
+      <Disclosure
+        summary={
+          <>
+            <span className="block">{title}</span>
+            {holds ? <span className="mt-0.5 line-clamp-2 break-words text-xs font-normal text-ink-muted group-open:hidden">{holds}</span> : null}
+          </>
+        }
+        variant="inline"
+        defaultOpen={defaultOpen}
+      >
         <DialogFields className="pt-1">{children}</DialogFields>
       </Disclosure>
     </div>
   );
+}
+
+/**
+ * Two short fields side by side on a phone as well: a rate and a term, a first and a last day. On a wider screen they
+ * are two ordinary cells of `DialogFields`. Not for a field with a long hint under it, which would be four lines tall.
+ */
+export function DialogPair({ children }: { children: ReactNode }) {
+  return <div className="grid grid-cols-2 gap-3 sm:contents [&>*]:min-w-0 max-sm:[&>*]:justify-end">{children}</div>;
 }
 
 /** Grid for the fields inside a dialog form. One column on a phone, two from `sm`. */

@@ -15,6 +15,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { downloadLabels } from "@/lib/interaction-labels";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PinIcon } from "@/components/ui/icons";
+import { ListHeading } from "@/components/ui/link-row";
 
 /**
  * Your farms, side by side (Complete, `multi_site`). See src/lib/sites-overview.ts for
@@ -96,7 +97,7 @@ export default async function SitesPage() {
       ) : null}
 
       <div className="mt-6 flex items-center justify-between gap-3">
-        <h2 className="section-mark text-lg font-bold tracking-tight text-ink">{t("sites.byFarm", locale)}</h2>
+        <ListHeading>{t("sites.byFarm", locale)}</ListHeading>
         <DownloadLink
           href="/sites/export.csv"
           labels={downloadLabels(locale)}

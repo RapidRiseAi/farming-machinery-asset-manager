@@ -64,7 +64,7 @@ export function Disclosure({
           "[&::-webkit-details-marker]:hidden",
           // The inline one (a dialog's More details) is a button with an edge, not green words
           // (28 Dec 2026, open request 46: "actual buttons").
-          card ? "p-4 sm:p-5" : "min-h-[48px] rounded-xl border border-edge-soft bg-surface px-3.5 shadow-xs hover:bg-surface-hover sm:min-h-[40px]",
+          card ? "p-4 sm:p-5" : "min-h-[48px] rounded-xl border border-edge-soft bg-surface px-3.5 py-2 shadow-xs hover:bg-surface-hover sm:min-h-[40px]",
         )}
       >
         <span className={cn("min-w-0", card ? "section-mark font-bold tracking-tight text-ink sm:text-lg" : "text-sm font-semibold text-ink")}>
@@ -88,7 +88,7 @@ export function DisclosureList({ children }: { children: ReactNode }) {
   return (
     <div
       data-card=""
-      className="divide-y divide-edge-soft overflow-hidden rounded-2xl border border-sand-200 bg-surface shadow-xs [&>details]:rounded-none [&>details]:border-x-0 [&>details]:border-b-0 [&>details]:border-edge-soft [&>details]:shadow-none [&>details:first-child]:border-t-0 [&_summary_.section-mark]:text-base [&_summary_.section-mark]:font-semibold"
+      className="divide-y divide-edge-soft overflow-hidden rounded-2xl border border-sand-200 bg-surface shadow-xs [&>details]:rounded-none [&>details]:border-x-0 [&>details]:border-b-0 [&>details]:border-edge-soft [&>details]:shadow-none [&>details:first-child]:border-t-0 [&_summary_.section-mark]:pl-0 [&_summary_.section-mark]:text-base [&_summary_.section-mark]:font-semibold [&_summary_.section-mark]:before:hidden"
     >
       {children}
     </div>

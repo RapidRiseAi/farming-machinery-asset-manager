@@ -601,9 +601,9 @@ export default async function FuelPage({
           {/* == The answer: what is in each tank ============================== */}
           <section aria-labelledby="fuel-tanks" className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id="fuel-tanks" className="section-mark text-lg font-bold tracking-tight text-ink">
+              <ListHeading id="fuel-tanks">
                 {t("fuel.reconciliation", locale)}
-              </h2>
+              </ListHeading>
               {addTankDialog(false)}
             </div>
 

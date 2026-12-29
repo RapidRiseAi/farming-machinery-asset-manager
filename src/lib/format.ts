@@ -211,6 +211,12 @@ export function relativeDate(
   return shortDate(value, locale);
 }
 
+/** The same inside a sentence: "Updated last week", "Thabo, yesterday" (29 Dec 2026: it said "Updated Last week"). */
+export function whenText(value: string | Date | null | undefined, locale: Lang, now = new Date()): string {
+  const when = relativeDate(value, locale, now);
+  return when.charAt(0).toLowerCase() + when.slice(1);
+}
+
 /** "12 Mar 2026", a date a person reads, never the ISO string. */
 export function shortDate(value: string | Date | null | undefined, locale: Lang): string {
   const d = toDate(value);

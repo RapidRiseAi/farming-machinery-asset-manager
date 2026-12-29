@@ -9,6 +9,7 @@ import { parseRandsToCents } from "@/lib/money";
 import { ReportPending } from "@/components/ui/pending-guard";
 import { fetchWithTimeout } from "@/lib/fetch-timeout";
 import { UploadField } from "@/components/upload/upload-field";
+import { chipClass } from "@/components/ui/chip";
 
 /**
  * Uploader for job-card quote / invoice / photo attachments. Recording an invoice with
@@ -111,7 +112,7 @@ export function JobCardMedia({ jobCardId, farmId, actorId, locale = "en", allowe
       <ReportPending pending={busy} />
       {kind === "invoice" ? <p className="text-sm text-sand-600">{t("jobcards.supplierInvoiceHelp", locale)}</p> : null}
       {hasPendingCapture ? <p role="status" className="text-sm text-sand-600">{t("jobcards.mediaRetryHint", locale)}</p> : null}
-      <div className="flex flex-wrap gap-1">
+      <div className="flex flex-wrap gap-2">
         {allowedKinds.map((k) => (
           <button
             key={k}
@@ -119,7 +120,7 @@ export function JobCardMedia({ jobCardId, farmId, actorId, locale = "en", allowe
             onClick={() => setKind(k)}
             aria-pressed={kind === k}
             disabled={busy}
-            className={`focus-ring min-h-[44px] rounded-full px-3 py-1.5 text-sm font-medium ${kind === k ? "bg-brand-600 text-white" : "bg-sand-100 text-sand-700 hover:bg-sand-200"}`}
+            className={chipClass(kind === k, "disabled:opacity-50")}
           >
             {t(`jobcards.kind_${k}`, locale)}
           </button>

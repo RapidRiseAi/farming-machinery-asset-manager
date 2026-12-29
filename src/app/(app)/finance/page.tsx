@@ -39,6 +39,7 @@ import { AgreementFields, ContractFields, type MachineOption } from "@/component
 import { commitmentKindLabel } from "@/components/asset-finance/labels";
 
 import { createContract, createFinanceAgreement } from "./actions";
+import { keepWords } from "@/components/ui/keep-words";
 
 export const dynamic = "force-dynamic";
 
@@ -200,7 +201,7 @@ export default async function FinancePage({
                     {/* A contract's end or its notice date has no amount: the line under says what falls on that day. */}
                     <span className="text-right font-semibold tabular-nums text-ink">{c.amount_cents != null ? rands(commitmentGross(c)) : null}</span>
                     <p className="col-span-2 text-ink-muted">
-                      {[shortDate(c.on_date, locale), c.party ? commitmentKindLabel(c.kind, locale) : null, c.machine_name, c.reference].filter(Boolean).join(" · ")}
+                      {keepWords([shortDate(c.on_date, locale), c.party ? commitmentKindLabel(c.kind, locale) : null, c.machine_name, c.reference].filter(Boolean).join(" · "))}
                     </p>
                   </li>
                 ))}

@@ -36,7 +36,6 @@ export type MachineFieldDefaults = {
 
 export type MachineFieldOperator = { id: string; name: string };
 
-const has = (...values: unknown[]) => values.some((v) => v != null && v !== "");
 const randsInput = (cents: number | null | undefined) => (cents != null ? (cents / 100).toFixed(2) : "");
 
 /**
@@ -47,8 +46,9 @@ const randsInput = (cents: number | null | undefined) => (cents != null ? (cents
  * runs off the meter). Everything else sits in a named, collapsed `DialogSection`, so
  * the add page is four fields and a photo instead of twenty-five, and nothing is
  * removed: the sections are native `<details>`, their fields stay mounted and submit
- * whether or not they are open. When EDITING, a section that already holds a value
- * opens by itself, so an update never hides what the person came to change.
+ * whether or not they are open. When EDITING, a closed section says on its row what it
+ * holds (DialogSection, 29 Dec 2026), so an update never hides what the person came to
+ * change; opening them all by themselves made this form five phone screens long.
  *
  * == The type drives the meter, on create only ===============================
  * A bakkie starts on km, an implement on no meter, the rest on hours, until the person
@@ -153,7 +153,7 @@ export function MachineFieldsForm({
 
         <DialogSection
           title={t("machines.sections.details", locale)}
-          defaultOpen={equipment || (!isNew && has(m.make, m.model, m.year, m.reg_no, m.serial_no))}
+          defaultOpen={equipment && isNew}
         >
           <Field label={t("machines.make", locale)} htmlFor="make" hint={equipment ? t("assets.makeModelHint", locale) : undefined}>
             <Input id="make" name="make" defaultValue={m.make ?? ""} />
@@ -175,10 +175,7 @@ export function MachineFieldsForm({
           </div>
         </DialogSection>
 
-        <DialogSection
-          title={t("machines.sections.placement", locale)}
-          defaultOpen={!isNew && has(m.location, m.cost_centre, m.department, m.assigned_operator_id)}
-        >
+        <DialogSection title={t("machines.sections.placement", locale)}>
           <Field label={t("machines.location", locale)} htmlFor="location">
             <Input id="location" name="location" list="machine-locations" defaultValue={m.location ?? ""} />
           </Field>
@@ -204,13 +201,7 @@ export function MachineFieldsForm({
           </Field>
         </DialogSection>
 
-        <DialogSection
-          title={t("machines.sections.purchase", locale)}
-          defaultOpen={
-            !isNew &&
-            has(m.purchase_date, m.purchase_price_cents, m.supplier, m.warranty_expiry_date, m.warranty_expiry_hours)
-          }
-        >
+        <DialogSection title={t("machines.sections.purchase", locale)}>
           <Field label={t("machines.purchaseDate", locale)} htmlFor="purchase_date">
             <Input id="purchase_date" name="purchase_date" type="date" defaultValue={m.purchase_date ?? ""} />
           </Field>
@@ -234,7 +225,7 @@ export function MachineFieldsForm({
             leases and contracts live in the Finance section of its Costs tab, with a real
             schedule, payments and reminders (20261028110000 onwards). */}
 
-        <DialogSection title={t("machines.sections.notes", locale)} defaultOpen={!isNew && has(m.notes)}>
+        <DialogSection title={t("machines.sections.notes", locale)}>
           <div className="sm:col-span-2">
             <Field label={t("machines.notes", locale)} htmlFor="notes">
               <Textarea id="notes" name="notes" rows={3} defaultValue={m.notes ?? ""} />

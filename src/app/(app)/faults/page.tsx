@@ -6,7 +6,7 @@ import { must, soft } from "@/lib/supabase/must";
 import { signedUrlsByPath } from "@/lib/signed-urls";
 import { t } from "@/lib/i18n";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
-import { relativeDate } from "@/lib/format";
+import { relativeDate, whenText } from "@/lib/format";
 import { resolveFault, reopenFault, acknowledgeFault, startFault, assignFault } from "./actions";
 import { NewJobCard } from "@/app/(app)/jobcards/new-job-card";
 import { Card } from "@/components/ui/card";
@@ -209,7 +209,6 @@ export default async function FaultsPage({
   const stoppedCount = openFaults.filter((f) => f.urgency === "stopped").length;
   const sortedAt = (f: Fault) => f.resolved_at ?? f.created_at;
   // "Sorted Today" reads wrong mid-sentence; a plain date starts with a digit and is unchanged.
-  const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
   const lastResolved = [...resolvedFaults].sort((a, b) => sortedAt(b).localeCompare(sortedAt(a)))[0] ?? null;
 
   return (
@@ -289,7 +288,7 @@ export default async function FaultsPage({
             title={t("faults.nothingBrokenTitle", locale)}
             hint={
               lastResolved
-                ? `${t("faults.nothingBrokenHint", locale)} ${t("faults.lastSorted", locale).replace("{when}", relativeDate(sortedAt(lastResolved), locale))}`
+                ? `${t("faults.nothingBrokenHint", locale)} ${t("faults.lastSorted", locale).replace("{when}", whenText(sortedAt(lastResolved), locale))}`
                 : t("faults.nothingBrokenHint", locale)
             }
           />
@@ -342,7 +341,7 @@ export default async function FaultsPage({
                             <FaultStatus value={f.status} locale={locale} />
                             <span>
                               {f.reporter_name
-                                ? t("faults.reportedByWhen", locale).replace("{name}", f.reporter_name).replace("{when}", relativeDate(f.created_at, locale))
+                                ? t("faults.reportedByWhen", locale).replace("{name}", f.reporter_name).replace("{when}", whenText(f.created_at, locale))
                                 : relativeDate(f.created_at, locale)}
                             </span>
                             {/* Who has it. A fault in a job says where the work is instead of "nobody looking". */}
@@ -496,7 +495,7 @@ export default async function FaultsPage({
                     {f.description ? <p className="mt-0.5 break-words text-sm text-sand-700">{f.description}</p> : null}
                     <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-sand-500">
                       <FaultStatus value={f.status} locale={locale} />
-                      <span>{t("faults.sortedWhen", locale).replace("{when}", lowerFirst(relativeDate(sortedAt(f), locale)))}</span>
+                      <span>{t("faults.sortedWhen", locale).replace("{when}", whenText(sortedAt(f), locale))}</span>
                       {f.assigned_to ? <span>{`${t("faults.assignedTo", locale)} ${userName.get(f.assigned_to) ?? "-"}`}</span> : null}
                     </p>
                   </div>

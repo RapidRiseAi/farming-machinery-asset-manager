@@ -104,10 +104,12 @@ export default async function SettingsPage({
     </option>
   ));
   const heading = (id: string, key: string) => (
-    <h2 id={id} className="section-mark pt-2 text-lg font-bold tracking-tight text-ink sm:text-xl xl:[column-span:all]">
+    <h2 id={id} className="section-mark mt-2 text-lg font-bold tracking-tight text-ink sm:text-xl xl:[column-span:all]">
       {t(key, locale)}
     </h2>
   );
+  // Under a tab that already says it, only for a screen reader.
+  const quietHeading = (id: string, key: string) => <h2 id={id} className="sr-only">{t(key, locale)}</h2>;
   const closeLabel = t("ui.close", locale);
   const cancelLabel = t("common.cancel", locale);
   const notSet = t("settings.notSet", locale);
@@ -292,7 +294,7 @@ export default async function SettingsPage({
           </div>) },
           { key: "alerts", label: t("settings.tabAlerts", locale), content: (<div className="flex flex-col gap-6">
       <section aria-labelledby="settings-alerts" className="flex flex-col gap-4 xl:block xl:columns-2 xl:gap-4 xl:[&>*]:mb-4 xl:[&>*]:break-inside-avoid">
-        {heading("settings-alerts", "settings.sectionAlerts")}
+        {quietHeading("settings-alerts", "settings.sectionAlerts")}
 
         {group({ tab: "alerts",
           title: t("settings.thresholds", locale),
@@ -410,7 +412,7 @@ export default async function SettingsPage({
           </div>) },
           { key: "menus", label: t("settings.tabMenus", locale), content: (<div className="flex flex-col gap-6">
       <section aria-labelledby="settings-menus" className="flex flex-col gap-4">
-        {heading("settings-menus", "settings.sectionMenus")}
+        {quietHeading("settings-menus", "settings.sectionMenus")}
 
         {group({ tab: "menus",
           title: t("settings.modulesTitle", locale),
@@ -458,7 +460,7 @@ export default async function SettingsPage({
           </div>) },
           { key: "workflow", label: t("settings.tabWorkflow", locale), content: (<div className="flex flex-col gap-6">
       <section aria-labelledby="settings-workflow" className="flex flex-col gap-4 xl:block xl:columns-2 xl:gap-4 xl:[&>*]:mb-4 xl:[&>*]:break-inside-avoid">
-        {heading("settings-workflow", "settings.sectionWorkflow")}
+        {quietHeading("settings-workflow", "settings.sectionWorkflow")}
 
         {group({ tab: "workflow",
           title: t("settings.workflow", locale),

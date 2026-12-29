@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
+import { cloneElement, Fragment, isValidElement, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { cn } from "./cn";
 import { Input } from "./input";
 import { Select } from "./select";
@@ -27,8 +27,8 @@ export type FieldProps = {
 
 /**
  * Label + control + hint/error wrapper. Server-compatible. Give the control an
- * `id` matching `htmlFor`; when `error` is set, also set the control's
- * `aria-describedby` to `${htmlFor}-error` for AT users.
+ * `id` matching `htmlFor`; the hint or the error under it is then read out with it
+ * (29 Dec 2026: hints were seen and never heard, on every form).
  */
 export function Field({
   label,
@@ -40,6 +40,11 @@ export function Field({
   className,
   children,
 }: FieldProps) {
+  const saysId = htmlFor && (error || hint) ? `${htmlFor}-${error ? "error" : "hint"}` : undefined;
+  const control =
+    saysId && isValidElement<{ "aria-describedby"?: string }>(children) && children.type !== Fragment && !children.props["aria-describedby"]
+      ? cloneElement(children, { "aria-describedby": saysId })
+      : children;
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
       {label || labelAction ? (
@@ -59,13 +64,13 @@ export function Field({
           {labelAction}
         </div>
       ) : null}
-      {children}
+      {control}
       {error ? (
-        <p id={htmlFor ? `${htmlFor}-error` : undefined} role="alert" className="text-sm text-status-overdue">
+        <p id={saysId} role="alert" className="text-sm text-status-overdue">
           {error}
         </p>
       ) : hint ? (
-        <p className="text-sm text-sand-500">{hint}</p>
+        <p id={saysId} className="text-sm text-sand-500">{hint}</p>
       ) : null}
     </div>
   );

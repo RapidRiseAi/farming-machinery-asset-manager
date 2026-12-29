@@ -144,9 +144,9 @@ function ContactButtons({ p, locale }: { p: Partner; locale: Lang }) {
 }
 
 /** The add / edit form fields (shared markup). */
-function KindSelect({ locale, value }: { locale: Lang; value?: string }) {
+function KindSelect({ id, locale, value }: { id: string; locale: Lang; value?: string }) {
   return (
-    <Select name="kind" defaultValue={value ?? "other"}>
+    <Select id={id} name="kind" defaultValue={value ?? "other"}>
       {KINDS.map((k) => (
         <option key={k} value={k}>
           {t(`partnerKind.${k}`, locale)}
@@ -377,7 +377,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
             <Input id="new_name" name="name" required placeholder={t("partners.namePlaceholder", locale)} />
           </Field>
           <Field label={t("partners.kind", locale)} htmlFor="new_kind">
-            <KindSelect locale={locale} />
+            <KindSelect id="new_kind" locale={locale} />
           </Field>
           <Field label={t("partners.area", locale)} htmlFor="new_area">
             <Input id="new_area" name="area" placeholder={t("partners.areaPlaceholder", locale)} />
@@ -421,7 +421,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
             <Input id="ga_name" name="name" required placeholder={t("partners.namePlaceholder", locale)} />
           </Field>
           <Field label={t("partners.kind", locale)} htmlFor="ga_kind">
-            <KindSelect locale={locale} />
+            <KindSelect id="ga_kind" locale={locale} />
           </Field>
         </DialogFields>
         <p className="mb-1 mt-4 text-sm font-medium text-sand-800">{t("partners.giveAccessSee", locale)}</p>
@@ -468,7 +468,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
                           <Input id={`g_name_${p.id}`} name="name" defaultValue={p.name} required />
                         </Field>
                         <Field label={t("partners.kind", locale)} htmlFor={`g_kind_${p.id}`}>
-                          <KindSelect locale={locale} value={p.kind} />
+                          <KindSelect id={`g_kind_${p.id}`} locale={locale} value={p.kind} />
                         </Field>
                         <Field label={t("partners.area", locale)} htmlFor={`g_area_${p.id}`}>
                           <Input id={`g_area_${p.id}`} name="area" defaultValue={p.area ?? ""} />
@@ -802,7 +802,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
                                   <Input id={`e_name_${p.id}`} name="name" defaultValue={p.name} required />
                                 </Field>
                                 <Field label={t("partners.kind", locale)} htmlFor={`e_kind_${p.id}`}>
-                                  <KindSelect locale={locale} value={p.kind} />
+                                  <KindSelect id={`e_kind_${p.id}`} locale={locale} value={p.kind} />
                                 </Field>
                                 <Field label={t("partners.area", locale)} htmlFor={`e_area_${p.id}`}>
                                   <Input id={`e_area_${p.id}`} name="area" defaultValue={p.area ?? ""} />

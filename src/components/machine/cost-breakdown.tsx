@@ -7,10 +7,10 @@ import { rands } from "@/lib/money";
 import { PALETTES, swatchStyle } from "@/lib/dashboard/palettes";
 import { BreakdownChart } from "@/components/dashboard/charts";
 import { Modal } from "@/components/ui/dialog";
-import { cn } from "@/components/ui/cn";
 import { ChevronRightIcon } from "@/components/ui/icons";
 import type { CSSProperties } from "react";
 import { buttonVariants } from "@/components/ui/button";
+import { chipClass } from "@/components/ui/chip";
 
 export type CostPeriod = {
   key: "month" | "year" | "life";
@@ -53,10 +53,7 @@ export function CostBreakdown({
                 type="button"
                 aria-pressed={p.key === key}
                 onClick={() => setKey(p.key)}
-                className={cn(
-                  "focus-ring inline-flex min-h-10 items-center rounded-full border px-4 text-sm font-semibold transition",
-                  p.key === key ? "border-ink bg-ink text-surface" : "border-sand-300 bg-surface text-sand-800 hover:bg-surface-hover",
-                )}
+                className={chipClass(p.key === key)}
               >
                 {t(`machine.dash.period.${p.key}`, locale)}
               </button>

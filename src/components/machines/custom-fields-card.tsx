@@ -94,7 +94,7 @@ export async function CustomFieldsCard({ supabase, machineId, farmId, canEdit, l
         </div>
       ))}
       {canEdit ? (
-        <Link href="/settings/fields" className={buttonVariants({ variant: "ghost", size: "sm", className: "mt-4" })}>{t("customFields.manage", locale)}</Link>
+        <Link href="/settings/fields" className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-4" })}>{t("customFields.manage", locale)}</Link>
       ) : null}
     </Card>
   );

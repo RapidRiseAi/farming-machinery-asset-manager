@@ -709,25 +709,6 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
       height: calc(100dvh - var(--safe-top) - 8rem);
     }
   }
-  /* The map's own zoom buttons are 29px: a thumb needs 44. */
-  @media (max-width: 1023.98px) {
-    .maplibregl-map .maplibregl-ctrl-group button {
-      width: 44px;
-      height: 44px;
-    }
-  }
-  /* The little window over a marker is white in both themes, so its words are dark in both. */
-  .maplibregl-map .maplibregl-popup-content {
-    color: #1c2a20;
-    border-radius: 0.75rem;
-    padding: 0.75rem 2.25rem 0.75rem 0.875rem;
-  }
-  .maplibregl-map .maplibregl-popup-close-button {
-    width: 2rem;
-    height: 2rem;
-    font-size: 1.25rem;
-    color: #1c2a20;
-  }
   /* Its "where am I" is the round button over the map (map-stage.tsx); MapLibre's own sits under the
      sheet. The map's credits rise above the sheet's rounded edge, where they can be read. */
   .map-hub .maplibregl-ctrl-group:has(.maplibregl-ctrl-geolocate) {
@@ -1056,4 +1037,26 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
    was drawn from what was entered, so the kept-copy note does not apply there (records made offline). */
 html[data-local-record] [data-offline-snapshot] {
   display: none;
+}
+
+/* MapLibre draws these itself, so their class names are nowhere in our source and Tailwind throws away a rule for them
+   inside `@layer components`: they live out here (28 Dec 2026, open request 48). */
+/* The map's own zoom buttons are 29px: a thumb needs 44. */
+@media (max-width: 1023.98px) {
+  .maplibregl-map .maplibregl-ctrl-group button {
+    width: 44px;
+    height: 44px;
+  }
+}
+/* The little window over a marker is white in both themes, so its words are dark in both. */
+.maplibregl-map .maplibregl-popup-content {
+  color: #1c2a20;
+  border-radius: 0.75rem;
+  padding: 0.75rem 2.25rem 0.75rem 0.875rem;
+}
+.maplibregl-map .maplibregl-popup-close-button {
+  width: 2rem;
+  height: 2rem;
+  font-size: 1.25rem;
+  color: #1c2a20;
 }

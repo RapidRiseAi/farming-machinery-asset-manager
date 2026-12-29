@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { t, type Lang } from "@/lib/i18n";
-import { daysAgo, relativeDate } from "@/lib/format";
+import { daysAgo, whenText } from "@/lib/format";
 import { dateExpiryStatus, licenceTypeLabel, warrantyNeedsAttention } from "@/lib/compliance";
 import type { DashData } from "@/lib/dashboard/data";
 import { withTab } from "@/components/ui/tabs-url";
@@ -55,7 +55,7 @@ export function buildAttention(d: DashData, locale: Lang, finesAllowed: boolean)
       key: `f-${f.id}`, rank: URGENCY_RANK[f.urgency ?? ""] ?? 4, sortDate: f.created_at,
       machineId: f.machine_id, machineName: name(f.machine_id),
       detail: capitalise((f.description ?? "").trim()) || t(`urgency.${f.urgency ?? "can_work"}`, locale),
-      meta: t("dashboard.reportedOn", locale).replace("{when}", relativeDate(f.created_at, locale, now)),
+      meta: t("dashboard.reportedOn", locale).replace("{when}", whenText(f.created_at, locale, now)),
       status: { kind: "urgency", value: f.urgency ?? "can_work" },
       ctaLabel: t("faults.makeJobCard", locale), ctaHref: `/faults/${f.id}`,
     });
@@ -74,7 +74,7 @@ export function buildAttention(d: DashData, locale: Lang, finesAllowed: boolean)
     out.push({
       key: `e-${key}`, rank: st === "expired" ? 2 : 4, sortDate: date || "9999-12-31",
       machineId, machineName: name(machineId),
-      detail: `${label} · ${t(st === "expired" ? "dashboard.expiredOn" : "dashboard.expiresOn", locale).replace("{when}", relativeDate(date, locale, now))}`,
+      detail: `${label} · ${t(st === "expired" ? "dashboard.expiredOn" : "dashboard.expiresOn", locale).replace("{when}", whenText(date, locale, now))}`,
       status: { kind: "expiry", value: st },
       ctaLabel: t("dashboard.ctaSeeMachine", locale), ctaHref: withTab(machineHref(machineId), "papers"),
     });
@@ -100,7 +100,7 @@ export function buildAttention(d: DashData, locale: Lang, finesAllowed: boolean)
         key: `n-${f.id}`, rank: daysLeft == null ? 6 : daysLeft <= 7 ? 1 : daysLeft <= 30 ? 4 : 6,
         sortDate: f.nomination_deadline ?? "9999-12-31", machineId: f.machine_id, machineName: name(f.machine_id),
         detail: f.nomination_deadline
-          ? `${label} · ${t("dashboard.nominationDue", locale).replace("{when}", relativeDate(f.nomination_deadline, locale, now))}`
+          ? `${label} · ${t("dashboard.nominationDue", locale).replace("{when}", whenText(f.nomination_deadline, locale, now))}`
           : label,
         status: { kind: "fine", value: f.status },
         ctaLabel: t("dashboard.ctaNominateDriver", locale), ctaHref: `/fines#fine-${f.id}`,

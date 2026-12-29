@@ -33,7 +33,7 @@ export function DeviceLanguageSwitcher({
       action={setDeviceLanguage}
       aria-label={label}
       className={cn(
-        "inline-flex items-center gap-0.5 rounded-xl border border-sand-200 bg-surface p-1",
+        "inline-flex items-center gap-0.5 rounded-xl bg-sand-100 p-1",
         className,
       )}
     >
@@ -48,8 +48,8 @@ export function DeviceLanguageSwitcher({
           className={cn(
             "focus-ring min-h-[48px] rounded-lg px-4 text-sm font-semibold transition-colors",
             current === lng
-              ? "bg-ink text-surface shadow-xs"
-              : "text-sand-600 hover:bg-sand-100 hover:text-sand-900",
+              ? "bg-surface text-ink shadow-xs ring-1 ring-sand-200 dark:bg-sand-200"
+              : "text-ink-muted hover:text-ink",
           )}
         >
           {lng.toUpperCase()}

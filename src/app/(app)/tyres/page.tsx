@@ -43,6 +43,7 @@ import {
 import { PlusIcon } from "@/components/ui/icons";
 
 import { addTyre, fitTyre, recordTyreCheck, removeTyre } from "./actions";
+import { keepWords } from "@/components/ui/keep-words";
 
 export const dynamic = "force-dynamic";
 
@@ -326,7 +327,7 @@ export default async function TyresPage({
           }
         >
           <p className="font-semibold text-ink">{[r.brand, r.pattern].filter(Boolean).join(" ") || t("tyres.title", locale)}</p>
-          {place ? <p className="mt-0.5 text-sm text-ink-muted">{place}</p> : null}
+          {place ? <p className="mt-0.5 text-sm text-ink-muted">{keepWords(place)}</p> : null}
         </RowHead>
 
         {/* Tread: the number, the baseline it is measured against, and a bar. A bar with

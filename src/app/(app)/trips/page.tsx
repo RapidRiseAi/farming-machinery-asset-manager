@@ -172,9 +172,9 @@ export default async function TripsPage({ searchParams }: { searchParams: Promis
         actions={
           planRoute ? (
             <>
+              {newTrip}
               {/* Planning a route on its own, beside the trip it may become (26 Dec 2026). */}
               <Link href="/routes" className={buttonVariants({ variant: "secondary" })}>{t("nav.planRoute", locale)}</Link>
-              {newTrip}
             </>
           ) : newTrip
         }

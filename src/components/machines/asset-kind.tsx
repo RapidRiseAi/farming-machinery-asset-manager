@@ -5,6 +5,7 @@ import { t, type Lang } from "@/lib/i18n";
 import type { AssetView } from "./asset-views";
 import { CheckIcon } from "@/components/ui/icons";
 import { Disclosure } from "@/components/ui/disclosure";
+import { ListHeading } from "@/components/ui/link-row";
 
 /**
  * "Which kind is this?", asked before anything else on the add page, with what each can
@@ -41,9 +42,9 @@ export function AssetKindChooser({
   ];
   return (
     <section aria-labelledby="asset-kind-heading" className="flex flex-col gap-3">
-      <h2 id="asset-kind-heading" className="section-mark text-lg font-bold tracking-tight text-ink">
+      <ListHeading id="asset-kind-heading">
         {t("assets.kindQuestion", locale)}
-      </h2>
+      </ListHeading>
       <div className="grid gap-3 sm:grid-cols-2">
         {kinds.map((k) => {
           const on = k.key === current;

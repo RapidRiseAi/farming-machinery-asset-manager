@@ -4,7 +4,7 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { readAll } from "@/lib/supabase/read-all";
 import { rands } from "@/lib/money";
-import { relativeDate } from "@/lib/format";
+import { relativeDate, whenText } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { ActionMenu } from "@/components/ui/action-menu";
@@ -256,7 +256,7 @@ export default async function InboxPage({
                         {/* A bill says what they billed: "Quoted" on an invoice was wrong on the one screen that
                             commits money. */}
                         {t(isQuote ? "inbox.amountQuoted" : "inbox.amountBilled", locale)}
-                        <span className="block">{t("inbox.sentWhen", locale).replace("{when}", relativeDate(r.updated_at, locale))}</span>
+                        <span className="block">{t("inbox.sentWhen", locale).replace("{when}", whenText(r.updated_at, locale))}</span>
                       </p>
                       <p className="text-xl font-bold tabular-nums text-ink">
                         {amount != null ? rands(amount) : "-"}

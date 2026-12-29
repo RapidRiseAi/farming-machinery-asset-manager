@@ -1,4 +1,4 @@
-import { relativeDate } from "@/lib/format";
+import { whenText } from "@/lib/format";
 import { t, type Lang } from "@/lib/i18n";
 import { POSITION_RECENT_MS } from "@/lib/limits";
 import { positionFreshness } from "@/lib/map-data";
@@ -17,7 +17,7 @@ export function freshnessText(at: string, now: Date, locale: Lang): { recent: bo
       ? t("map.minutesAgo", locale).replace("{n}", String(minutes))
       : minutes < 24 * 60
         ? t("map.hoursAgo", locale).replace("{n}", String(Math.floor(minutes / 60)))
-        : relativeDate(at, locale);
+        : whenText(at, locale);
   return { recent, text: t(recent ? "map.reportedAgo" : "map.lastKnownAgo", locale).replace("{when}", when) };
 }
 

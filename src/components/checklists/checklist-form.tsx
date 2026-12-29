@@ -15,7 +15,7 @@ import { cn } from "@/components/ui/cn";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field } from "@/components/ui/field";
 import { Flash } from "@/components/ui/flash";
-import { CameraIcon, CheckIcon, ComposeIcon, WarningIcon } from "@/components/ui/icons";
+import { CameraIcon, CheckIcon, ComposeIcon, WarningIcon, PictureIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { Photo } from "@/components/ui/photo";
 import { Select } from "@/components/ui/select";
@@ -482,7 +482,7 @@ export function ChecklistForm({
                             ["file", "upload.choosePhoto"],
                           ] as const).map(([from, label]) => (
                             <label key={from} className={buttonVariants({ variant: "secondary", className: "cursor-pointer focus-within:ring-2 focus-within:ring-brand-600" })}>
-                              {from === "camera" ? <CameraIcon className="text-lg" /> : null}
+                              {from === "camera" ? <CameraIcon className="shrink-0 text-xl" /> : <PictureIcon className="shrink-0 text-xl" />}
                               {t(label, locale)}
                               <input
                                 type="file"

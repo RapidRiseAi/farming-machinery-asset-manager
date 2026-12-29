@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { relativeDate } from "@/lib/format";
+import { relativeDate, whenText } from "@/lib/format";
 import { fetchWithTimeout } from "@/lib/fetch-timeout";
 
 export type EmailAttempt = {
@@ -120,7 +120,7 @@ export function EmailDocument({
         <p className="mb-3 text-sm text-sand-600">
           {t("email.lastSent", locale)
             .replace("{to}", lastSent.to_email)
-            .replace("{when}", relativeDate(lastSent.created_at, locale))}
+            .replace("{when}", whenText(lastSent.created_at, locale))}
         </p>
       ) : (
         <p className="mb-3 text-sm text-sand-600">
@@ -173,7 +173,7 @@ export function EmailDocument({
             </p>
           ) : null}
           {state === "error" ? (
-            <p className="text-sm font-medium text-status-bad">{detail}</p>
+            <p className="text-sm font-medium text-status-overdue">{detail}</p>
           ) : null}
         </div>
       )}
@@ -191,7 +191,7 @@ export function EmailDocument({
               {history.map((h) => (
                 <li key={h.id} className="flex flex-wrap items-baseline justify-between gap-2">
                   <span className="text-sand-700">{h.to_email}</span>
-                  <span className={h.status === "sent" ? "text-sand-500" : "text-status-bad"}>
+                  <span className={h.status === "sent" ? "text-sand-500" : "text-status-overdue"}>
                     {h.status === "sent" ? relativeDate(h.created_at, locale) : (h.error ?? t("email.failed", locale))}
                   </span>
                 </li>

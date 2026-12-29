@@ -91,6 +91,7 @@ import {
 import { TextareaField } from "@/components/ui/field";
 import { UploadField } from "@/components/upload/upload-field";
 import { RequestIdInput } from "@/components/ui/request-id-input";
+import { ListHeading } from "@/components/ui/link-row";
 
 export const dynamic = "force-dynamic";
 
@@ -357,7 +358,7 @@ export default async function AdminBillingPage({
                     <Td label={t("adminBilling.cronColRuns", locale)} className="text-right tabular-nums">
                       {c.runs_7d}
                       {c.failures_7d > 0 ? (
-                        <span className="block text-xs text-status-bad">
+                        <span className="block text-xs text-status-overdue">
                           {t("adminBilling.cronFailures", locale).replace(
                             "{n}",
                             String(c.failures_7d),
@@ -845,9 +846,9 @@ export default async function AdminBillingPage({
         <>
           <div className="flex flex-wrap items-center gap-2">
             <div className="min-w-0">
-              <h2 className="section-mark text-lg font-bold tracking-tight text-ink">
+              <ListHeading>
                 {t("adminBilling.detailTitle", locale).replace("{farm}", farmName)}
-              </h2>
+              </ListHeading>
               <p className="text-sm text-sand-600">{t("adminBilling.detailLead", locale)}</p>
             </div>
             <Link

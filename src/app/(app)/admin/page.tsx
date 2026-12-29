@@ -28,6 +28,7 @@ import { Stat, StatGrid } from "@/components/ui/stat";
 import { AllClear } from "@/components/ui/empty-state";
 import { buttonVariants } from "@/components/ui/button";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
+import { ListHeading } from "@/components/ui/link-row";
 
 export const dynamic = "force-dynamic";
 
@@ -248,7 +249,7 @@ export default async function AdminOverviewPage({
       {supportAlertAddress() ? null : <Flash tone="info" clearParams={false} message={t("adminHome.alertEmailOff", locale)} />}
 
       <section className="flex flex-col gap-3" aria-labelledby="overview-support">
-        <h2 id="overview-support" className="section-mark text-lg font-bold tracking-tight text-ink">{t("adminHome.supportTitle", locale)}</h2>
+        <ListHeading id="overview-support">{t("adminHome.supportTitle", locale)}</ListHeading>
         <StatGrid columns={4}>
           <Stat label={t("adminHome.tileNew", locale)} value={num(support.new)} tone={support.new ? "brand" : "default"} href="/admin/support?status=unanswered" />
           <Stat label={t("adminHome.tileDueToday", locale)} value={num(support.due_today)} tone={support.due_today ? "due" : "default"} href="/admin/support" />
@@ -274,7 +275,7 @@ export default async function AdminOverviewPage({
       </section>
 
       <section className="flex flex-col gap-3" aria-labelledby="overview-clients">
-        <h2 id="overview-clients" className="section-mark text-lg font-bold tracking-tight text-ink">{t("adminHome.clientsTitle", locale)}</h2>
+        <ListHeading id="overview-clients">{t("adminHome.clientsTitle", locale)}</ListHeading>
         <StatGrid columns={4}>
           {CLIENT_STATES.map((s) => (
             <Stat
@@ -290,7 +291,7 @@ export default async function AdminOverviewPage({
       </section>
 
       <section className="flex flex-col gap-3" aria-labelledby="overview-business">
-        <h2 id="overview-business" className="section-mark text-lg font-bold tracking-tight text-ink">{t("adminHome.businessTitle", locale)}</h2>
+        <ListHeading id="overview-business">{t("adminHome.businessTitle", locale)}</ListHeading>
         <StatGrid columns={4}>
           <Stat
             label={t("adminHome.tileMrr", locale)}
@@ -325,7 +326,7 @@ export default async function AdminOverviewPage({
       </section>
 
       <section className="flex flex-col gap-3" aria-labelledby="overview-health">
-        <h2 id="overview-health" className="section-mark text-lg font-bold tracking-tight text-ink">{t("adminHome.healthTitle", locale)}</h2>
+        <ListHeading id="overview-health">{t("adminHome.healthTitle", locale)}</ListHeading>
         <StatGrid columns={4}>
           <Stat
             label={t("adminHome.tileCron", locale)}
@@ -402,7 +403,7 @@ export default async function AdminOverviewPage({
 
       {people ? (
         <section className="flex flex-col gap-3" aria-labelledby="overview-people">
-          <h2 id="overview-people" className="section-mark text-lg font-bold tracking-tight text-ink">{t("adminHome.platformPeopleTitle", locale)}</h2>
+          <ListHeading id="overview-people">{t("adminHome.platformPeopleTitle", locale)}</ListHeading>
           <StatGrid columns={4}>
             <Stat label={t("adminHome.tilePeople", locale)} value={num(people.people)} delta={people.new_30d ? t("adminHome.peopleNew", locale).replace("{n}", num(people.new_30d)) : undefined} />
             <Stat label={t("adminHome.tileSignedInToday", locale)} value={num(people.signed_in_1d)} />

@@ -40,10 +40,11 @@ const DashboardIcon = (p: IconProps) => (
 
 export const MachinesIcon = (p: IconProps) => (
   <Svg {...p}>
-    <circle cx="7" cy="17" r="3" />
-    <circle cx="17.5" cy="17.5" r="2.5" />
-    <path d="M10 17h4.5M4 17V7h5l2 4h3V7" />
-    <path d="M14 11V7h3l2 4" />
+    <circle cx="7" cy="15.5" r="4.5" />
+    <circle cx="7" cy="15.5" r="1" />
+    <circle cx="18.5" cy="17.5" r="2.5" />
+    <path d="M4.5 11V4.5h7l1.5 6h5.5a1.5 1.5 0 0 1 1.5 1.5v3" />
+    <path d="M11.5 17H16M16.5 10.5V7" />
   </Svg>
 );
 
@@ -365,6 +366,15 @@ export const CameraIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M3 8.5A1.5 1.5 0 0 1 4.5 7h2.2l1.1-2h8.4l1.1 2h2.2A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z" />
     <circle cx="12" cy="13" r="3.4" />
+  </Svg>
+);
+
+/** A photo that is already there, beside the camera that takes a new one. */
+export const PictureIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="3" y="4.5" width="18" height="15" rx="2" />
+    <circle cx="8.6" cy="9.8" r="1.6" />
+    <path d="m3.6 17.4 5-4.6a1.2 1.2 0 0 1 1.6 0l2.6 2.4 2.6-2.6a1.2 1.2 0 0 1 1.7 0l3.6 3.6" />
   </Svg>
 );
 

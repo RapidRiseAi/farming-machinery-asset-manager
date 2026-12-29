@@ -27,6 +27,7 @@ import {
   PinIcon,
   WorkIcon,
 } from "@/components/ui/icons";
+import { chipClass, chipCountClass } from "@/components/ui/chip";
 
 /** Rows shown before "Show N older". */
 const RECENT_ROWS = 15;
@@ -101,15 +102,10 @@ export function MachineTimeline({
                 href={`/machines/${machineId}?tab=history${k === "all" ? "" : `&tl=${k}`}#timeline`}
                 aria-current={active ? "true" : undefined}
                 scroll={false}
-                className={cn(
-                  "focus-ring inline-flex min-h-[44px] shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-sm font-medium transition sm:min-h-9",
-                  active
-                    ? "border-ink bg-ink text-surface"
-                    : "border-sand-200 bg-surface text-sand-700 hover:bg-surface-hover",
-                )}
+                className={chipClass(active, "shrink-0 snap-start whitespace-nowrap")}
               >
                 {t(`machine.tlFilter.${k}`, locale)}
-                <span className={cn("tabular-nums", active ? "text-white" : "text-sand-500")}>{counts[k]}</span>
+                <span className={chipCountClass(active)}>{counts[k]}</span>
               </Link>
             );
           })}

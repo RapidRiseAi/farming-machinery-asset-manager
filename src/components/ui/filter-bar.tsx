@@ -38,6 +38,7 @@ import { cn } from "./cn";
 import { CloseIcon, ChevronDownIcon, ChevronUpIcon, FilterIcon } from "./icons";
 import { SearchField } from "./search-field";
 import { hrefWithParams, type FilterGroup } from "./filter-state";
+import { chipClass, chipCountClass } from "./chip";
 
 export type { ChipOption, FilterGroup } from "./filter-state";
 
@@ -272,16 +273,11 @@ export function FilterBar({
                       key={o.value || "__all"}
                       href={hrefWith({ [g.paramName]: on && o.value ? "" : o.value })}
                       aria-current={on ? "true" : undefined}
-                      className={cn(
-                        "focus-ring inline-flex min-h-[48px] shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-sm font-medium transition-colors sm:min-h-[40px]",
-                        on
-                          ? "border-ink bg-ink text-surface shadow-xs"
-                          : "border-sand-200 bg-surface text-sand-700 hover:border-sand-300 hover:bg-sand-50",
-                      )}
+                      className={chipClass(on, "shrink-0 snap-start whitespace-nowrap")}
                     >
                       {o.label}
                       {o.count != null ? (
-                        <span className={cn("tabular-nums", on ? "text-white/75" : "text-sand-400")}>
+                        <span className={chipCountClass(on)}>
                           {o.count}
                         </span>
                       ) : null}

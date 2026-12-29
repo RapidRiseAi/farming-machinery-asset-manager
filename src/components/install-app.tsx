@@ -144,7 +144,7 @@ export function InstallApp({ locale, android }: { locale: Lang; android: Android
     ) : (
       // iOS, or a browser that has not offered the prompt (already dismissed, or unsupported).
       <div>
-        <p className="font-semibold text-ink">{platform === "ios" ? t("install.iosTitle", locale) : t("install.otherTitle", locale)}</p>
+        <h2 className="section-mark text-base font-bold tracking-tight text-ink sm:text-lg">{platform === "ios" ? t("install.iosTitle", locale) : t("install.otherTitle", locale)}</h2>
         <ol className="mt-2 flex list-decimal flex-col gap-1.5 pl-5 text-sm text-ink-muted">
           {lines(platform === "ios" ? "install.iosSteps" : "install.otherSteps").map((step) => <li key={step}>{step}</li>)}
         </ol>
