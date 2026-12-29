@@ -12,13 +12,13 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { UpgradeNotice } from "@/components/entitlement/upgrade-notice";
 import { Field } from "@/components/ui/field";
 import { Flash } from "@/components/ui/flash";
-import { Input } from "@/components/ui/input";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Stat, StatGrid } from "@/components/ui/stat";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { importStatement, markFillChecked } from "./actions";
 import { LinkRow, ListHeading, ROW_SURFACE, RowList } from "@/components/ui/link-row";
 import { ShowMore } from "@/components/ui/show-more";
+import { FileInput } from "@/components/ui/file-input";
 
 /** A fuel card statement, checked against the fleet. Owners and managers only. */
 export const dynamic = "force-dynamic";
@@ -87,7 +87,7 @@ export default async function FuelCardsPage({
       <form action={importStatement}>
         <DialogFields columns={1}>
           <Field label={t("fuelCards.file", locale)} htmlFor="fc_file">
-            <Input id="fc_file" name="file" type="file" accept=".csv,text/csv" required />
+            <FileInput id="fc_file" name="file" chooseLabel={t("upload.chooseFile", locale)} accept=".csv,text/csv" required />
           </Field>
         </DialogFields>
         <DialogActions cancelLabel={t("common.cancel", locale)}>

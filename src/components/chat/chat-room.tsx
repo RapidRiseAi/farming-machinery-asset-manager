@@ -112,13 +112,16 @@ function Manage({room,locale,onChange}:{room:ChatRoom;locale:Lang;onChange:()=>P
 }
 function EditMessage({message,room,locale,onChange}:{message:ChatMessage;room:string;locale:Lang;onChange:()=>Promise<void>}) {
   const [body,setBody]=useState(message.body),task=useChatTask(),{close}=useDialogForm();
-  const [saved,setSaved]=useState(false);
+  const [saved,setSaved]=useState(false),[sure,setSure]=useState(false);
   useEffect(()=>{if(saved&&!task.busy){const timer=setTimeout(close,0);return()=>clearTimeout(timer);}},[saved,task.busy,close]);
   return <div className="flex flex-col gap-3 p-4">
     <label>{t("chat.message",locale)}<textarea className={`${controlBase} min-h-[120px] py-3`} maxLength={CHAT_BODY} value={body} onChange={e=>setBody(e.target.value)}/></label>
     <TaskState {...task} locale={locale}/>
     <Button loading={task.busy} onClick={()=>void task.run(async()=>{await chatRequest("",{action:"edit",room,id:message.id,body});setSaved(true);await onChange();})}>{t("common.save",locale)}</Button>
-    <Button variant="danger" loading={task.busy} onClick={()=>void task.run(async()=>{await chatRequest("",{action:"delete",room,id:message.id,body:""});setSaved(true);await onChange();})}>{t("chat.deleteMessage",locale)}</Button>
+    {/* Two taps: it stands under Save, and a deleted message does not come back. */}
+    {sure
+      ?<Button variant="danger" loading={task.busy} onClick={()=>void task.run(async()=>{await chatRequest("",{action:"delete",room,id:message.id,body:""});setSaved(true);await onChange();})}>{t("chat.deleteSure",locale)}</Button>
+      :<Button variant="ghost" disabled={task.busy} onClick={()=>setSure(true)}>{t("chat.deleteMessage",locale)}</Button>}
   </div>;
 }
 export function ChatRoomClient({id,user,locale}:{id:string;user:string;locale:Lang}) {

@@ -1,6 +1,6 @@
 import { t, type Lang } from "@/lib/i18n";
 import { typeLabel } from "@/lib/machine-options";
-import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
+import { DialogActions, DialogFields, DialogForm, DialogSection } from "@/components/ui/dialog-form";
 import { Field } from "@/components/ui/field";
 import { PlusIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
@@ -59,26 +59,6 @@ export function NewTripDialog({
               ))}
             </Select>
           </Field>
-          {trailers.length > 0 ? (
-            <>
-              <Field label={t("trips.trailer", locale)} htmlFor="nt_trailer">
-                <Select id="nt_trailer" name="trailer_id" defaultValue="">
-                  <option value="">{t("trips.noTrailer", locale)}</option>
-                  {trailers.map((m) => (
-                    <option key={m.id} value={m.id}>{m.name}</option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label={t("trips.secondTrailer", locale)} htmlFor="nt_trailer2">
-                <Select id="nt_trailer2" name="second_trailer_id" defaultValue="">
-                  <option value="">{t("trips.noTrailer", locale)}</option>
-                  {trailers.map((m) => (
-                    <option key={m.id} value={m.id}>{m.name}</option>
-                  ))}
-                </Select>
-              </Field>
-            </>
-          ) : null}
           <Field label={t("trips.from", locale)} htmlFor="nt_from">
             <Input id="nt_from" name="origin" maxLength={200} />
           </Field>
@@ -88,11 +68,33 @@ export function NewTripDialog({
           <Field label={t("trips.plannedStart", locale)} htmlFor="nt_when">
             <Input id="nt_when" name="planned_start" type="datetime-local" defaultValue={day ? `${day}T07:00` : undefined} />
           </Field>
-          <div className="sm:col-span-2">
-            <Field label={t("trips.notes", locale)} htmlFor="nt_notes">
-              <Textarea id="nt_notes" name="notes" rows={2} maxLength={2000} />
-            </Field>
-          </div>
+          <DialogSection title={trailers.length > 0 ? t("trips.trailerAndNotes", locale) : t("trips.notes", locale)}>
+            {trailers.length > 0 ? (
+              <>
+                <Field label={t("trips.trailer", locale)} htmlFor="nt_trailer">
+                  <Select id="nt_trailer" name="trailer_id" defaultValue="">
+                    <option value="">{t("trips.noTrailer", locale)}</option>
+                    {trailers.map((m) => (
+                      <option key={m.id} value={m.id}>{m.name}</option>
+                    ))}
+                  </Select>
+                </Field>
+                <Field label={t("trips.secondTrailer", locale)} htmlFor="nt_trailer2">
+                  <Select id="nt_trailer2" name="second_trailer_id" defaultValue="">
+                    <option value="">{t("trips.noTrailer", locale)}</option>
+                    {trailers.map((m) => (
+                      <option key={m.id} value={m.id}>{m.name}</option>
+                    ))}
+                  </Select>
+                </Field>
+              </>
+            ) : null}
+            <div className="sm:col-span-2">
+              <Field label={t("trips.notes", locale)} htmlFor="nt_notes">
+                <Textarea id="nt_notes" name="notes" rows={2} maxLength={2000} />
+              </Field>
+            </div>
+          </DialogSection>
         </DialogFields>
         <DialogActions cancelLabel={t("common.cancel", locale)}>
           <SubmitButton variant="primary">{t("trips.create", locale)}</SubmitButton>

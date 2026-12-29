@@ -24,7 +24,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { CheckIcon, PhoneIcon, ChatIcon, MailIcon, LinkIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ActionMenu } from "@/components/ui/action-menu";
-import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
+import { DialogActions, DialogFields, DialogForm, DialogPair, DialogSection } from "@/components/ui/dialog-form";
 import { CopyButton, CopyField } from "./copy-field";
 import {
   AccessDurationField,
@@ -382,20 +382,24 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
           <Field label={t("partners.area", locale)} htmlFor="new_area">
             <Input id="new_area" name="area" placeholder={t("partners.areaPlaceholder", locale)} />
           </Field>
-          <Field label={t("partners.phone", locale)} htmlFor="new_phone">
-            <Input id="new_phone" name="phone" inputMode="tel" placeholder="082 555 0134" />
-          </Field>
-          <Field label={t("partners.whatsapp", locale)} htmlFor="new_wa">
-            <Input id="new_wa" name="whatsapp" inputMode="tel" placeholder="+27 82 555 0134" />
-          </Field>
-          <Field label={t("partners.email", locale)} htmlFor="new_email">
-            <Input id="new_email" name="email" type="email" inputMode="email" />
-          </Field>
-          <div className="sm:col-span-2">
-            <Field label={t("partners.notes", locale)} htmlFor="new_notes">
-              <Textarea id="new_notes" name="notes" rows={2} />
+          <DialogPair>
+            <Field label={t("partners.phone", locale)} htmlFor="new_phone">
+              <Input id="new_phone" name="phone" inputMode="tel" placeholder="082 555 0134" />
             </Field>
-          </div>
+            <Field label={t("partners.whatsapp", locale)} htmlFor="new_wa">
+              <Input id="new_wa" name="whatsapp" inputMode="tel" placeholder="+27 82 555 0134" />
+            </Field>
+          </DialogPair>
+          <DialogSection title={t("common.moreDetails", locale)}>
+            <Field label={t("partners.email", locale)} htmlFor="new_email">
+              <Input id="new_email" name="email" type="email" inputMode="email" />
+            </Field>
+            <div className="sm:col-span-2">
+              <Field label={t("partners.notes", locale)} htmlFor="new_notes">
+                <Textarea id="new_notes" name="notes" rows={2} />
+              </Field>
+            </div>
+          </DialogSection>
         </DialogFields>
         <DialogActions cancelLabel={cancelLabel}>
           <SubmitButton variant="primary">{t("partners.add", locale)}</SubmitButton>
@@ -719,13 +723,13 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
                             trigger={t("partners.sendLogin", locale)}
                             triggerIcon={<MailIcon className="text-base" />}
                             title={t("partners.sendLogin", locale)}
-                            description={t("partners.sendLoginHint", locale).replace("{name}", () => p.name)}
                             closeLabel={closeLabel}
                             size="md"
                           >
                             <form action={emailPartnerSignIn}>
                               <RequestIdInput action="partners:sign-in-email" />
                               <input type="hidden" name="id" value={p.id} />
+                              <p className="pb-3 text-sm text-ink">{t("partners.sendLoginHint", locale).replace("{name}", () => p.name)}</p>
                               <DialogActions cancelLabel={cancelLabel}>
                                 <SubmitButton variant="primary" leftIcon={<MailIcon className="text-base" />}>
                                   {t("partners.sendLogin", locale)}

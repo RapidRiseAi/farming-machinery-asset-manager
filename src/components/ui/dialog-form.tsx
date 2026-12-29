@@ -52,6 +52,7 @@ import { CloseIcon } from "./icons";
 import { cn } from "./cn";
 import { PendingGuardProvider, usePendingContainer } from "./pending-guard";
 import { heldFields, heldLine } from "./fold-holds";
+import { restoreFields, useFieldsRestored } from "./fields-restored";
 
 /**
  * A form that lives in a dialog instead of on the page.
@@ -309,17 +310,11 @@ export function DialogForm({
                 48px button), while a title with a description still starts at the top.
                 This matches `Modal`'s header in dialog.tsx.
               */}
-              <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-sand-100 bg-surface px-5 py-3.5">
-                <div className="flex min-h-[48px] min-w-0 flex-col justify-center sm:min-h-[40px]">
+              <div className="sticky top-0 z-10 border-b border-sand-100 bg-surface px-5 py-3">
+                <div className="flex items-center justify-between gap-3">
                   <h2 id={titleId} className="min-w-0 break-words text-lg font-semibold leading-snug tracking-tight text-ink">
                     {title}
                   </h2>
-                  {description ? (
-                    <p id={descId} className="mt-0.5 text-sm text-sand-600">
-                      {description}
-                    </p>
-                  ) : null}
-                </div>
                 <button
                   type="button"
                   onClick={close}
@@ -329,6 +324,9 @@ export function DialogForm({
                   <CloseIcon />
                   <span className="text-sm font-medium">{closeLabel}</span>
                 </button>
+                </div>
+                {/* Under the title and Close, not beside Close: four words a line made it six lines tall. */}
+                {description ? <p id={descId} className="pb-1 text-sm text-sand-600">{description}</p> : null}
               </div>
               <div className="px-5 py-4">{children}</div>
             </div>
@@ -434,7 +432,7 @@ export function DialogActions({
           {failure}
         </p>
       ) : null}
-      {note ? <p className="mr-auto text-xs text-sand-500">{note}</p> : null}
+      {note ? <p className="mr-auto text-xs text-sand-500 max-sm:w-full">{note}</p> : null}
       <Button type="button" variant="ghost" onClick={close} disabled={pending}>
         {cancelLabel}
       </Button>
@@ -491,26 +489,6 @@ function clearRetrySnapshot() {
   }
 }
 
-/** Put snapshot values back into a form's own fields (not hidden ones the page renders). */
-function restoreFields(form: HTMLFormElement, fields: Array<[string, string]>) {
-  for (const [name, value] of fields) {
-    for (const element of form.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(`[name="${CSS.escape(name)}"]`)) {
-      if (element instanceof HTMLInputElement) {
-        if (element.type === "hidden" || element.type === "file") continue;
-        if (element.type === "checkbox" || element.type === "radio") {
-          element.checked = element.value === value;
-          continue;
-        }
-      }
-      element.value = value;
-    }
-  }
-  // The folds say what is in them, and that has just changed.
-  form.dispatchEvent(new Event(FIELDS_RESTORED));
-}
-
-const FIELDS_RESTORED = "fw:fields-restored";
-
 /** The text of the page's error banner (a Flash with tone "error"), or "" when there is none. */
 function pageErrorMessage(): string {
   const banner = document.querySelector('main [role="alert"]');
@@ -560,16 +538,16 @@ export function DialogSection({
       if (fold) fold.open = true;
     };
     read();
-    const form = root.closest("form");
     root.addEventListener("toggle", read, true);
     root.addEventListener("invalid", show, true);
-    form?.addEventListener(FIELDS_RESTORED, read);
     return () => {
       root.removeEventListener("toggle", read, true);
       root.removeEventListener("invalid", show, true);
-      form?.removeEventListener(FIELDS_RESTORED, read);
     };
   }, []);
+  useFieldsRestored(ref, () => {
+    if (ref.current) setHolds(heldLine(heldFields(ref.current), document.documentElement.lang));
+  });
   return (
     <div ref={ref} className="sm:col-span-2">
       <Disclosure

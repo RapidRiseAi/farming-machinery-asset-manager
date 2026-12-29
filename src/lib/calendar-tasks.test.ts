@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canChangeTask, isTimeOfDay, readTaskForm, remindValue, shortTime } from "./calendar-tasks";
+import { canChangeTask, isTimeOfDay, readTaskForm, remindValue, shortTime, startRemind } from "./calendar-tasks";
 
 const form = (v: Record<string, string>) => ({ get: (k: string) => (k in v ? v[k] : null) });
 const MACHINE = "0d8f3a52-6f8e-4c1a-9a0b-2f7f4b7c9e11";
@@ -44,4 +44,16 @@ test("who may change a task: managers, whoever added it, whoever it is for", () 
   assert.ok(canChangeTask(task, "b", false));
   assert.ok(canChangeTask(task, "c", true));
   assert.ok(!canChangeTask(task, "c", false));
+});
+
+test("a new task never starts on a reminder that has already gone by", () => {
+  const now = Date.parse("2026-12-29T14:00:00+02:00");
+  assert.equal(startRemind("2027-01-05", "", now), "1440");
+  // Tomorrow with no time: the day before at 07:00 was this morning, so tomorrow at 07:00 instead.
+  assert.equal(startRemind("2026-12-30", "", now), "0");
+  assert.equal(startRemind("2026-12-30", "16:00", now), "1440");
+  assert.equal(startRemind("2026-12-29", "16:00", now), "0");
+  assert.equal(startRemind("2026-12-29", "", now), "");
+  assert.equal(startRemind("2026-12-01", "", now), "");
+  assert.equal(startRemind("", "", now), "1440");
 });

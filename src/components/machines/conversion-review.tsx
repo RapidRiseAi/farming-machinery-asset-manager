@@ -39,9 +39,9 @@ export function ConversionReview({ preview, locale }: { preview: ConversionPrevi
       <FactList>
         <Fact
           label={t("assets.factFullAfter", locale)}
-          value={t("assets.factInUseOf", locale)
-            .replace("{n}", String(preview.full?.after ?? 0))
-            .replace("{of}", preview.full?.purchased != null ? String(preview.full.purchased) : "-")}
+          value={preview.full?.purchased != null
+            ? t("assets.factInUseOf", locale).replace("{n}", String(preview.full.after ?? 0)).replace("{of}", String(preview.full.purchased))
+            : String(preview.full?.after ?? 0)}
         />
         <Fact
           label={t("assets.factEquipmentAfter", locale)}

@@ -28,7 +28,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { TrashIcon, MailIcon, PlusIcon } from "@/components/ui/icons";
 import { Checkbox } from "@/components/ui/checkbox";
-import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
+import { DialogActions, DialogFields, DialogForm, DialogPair, DialogSection } from "@/components/ui/dialog-form";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Fact, FactList } from "@/components/ui/facts";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
@@ -178,27 +178,28 @@ export default async function ReportSchedulePage({
             <option key={k} value={k}>{t(`reportSchedules.family.${k}`, locale)}</option>
           ))}
         </SelectField>
-        <SelectField
-          label={t("reportSchedules.whichFormat", locale)}
-          hint={t("reportSchedules.formatHint", locale)}
-          name="output_format"
-          id={`edit-format-${schedule.id}`}
-          defaultValue={schedule.output_format}
-        >
-          {REPORT_FORMATS.map((f) => (
-            <option key={f} value={f}>{t(`reportSchedules.format.${f}`, locale)}</option>
-          ))}
-        </SelectField>
-        <SelectField
-          label={t("reportSchedules.howOften", locale)}
-          name="cadence"
-          id={`edit-cadence-${schedule.id}`}
-          defaultValue={schedule.cadence}
-        >
-          {REPORT_CADENCES.map((c) => (
-            <option key={c} value={c}>{t(`cadence.${c}`, locale)}</option>
-          ))}
-        </SelectField>
+        <DialogPair>
+          <SelectField
+            label={t("reportSchedules.whichFormat", locale)}
+            name="output_format"
+            id={`edit-format-${schedule.id}`}
+            defaultValue={schedule.output_format}
+          >
+            {REPORT_FORMATS.map((f) => (
+              <option key={f} value={f}>{t(`reportSchedules.format.${f}`, locale)}</option>
+            ))}
+          </SelectField>
+          <SelectField
+            label={t("reportSchedules.howOften", locale)}
+            name="cadence"
+            id={`edit-cadence-${schedule.id}`}
+            defaultValue={schedule.cadence}
+          >
+            {REPORT_CADENCES.map((c) => (
+              <option key={c} value={c}>{t(`cadence.${c}`, locale)}</option>
+            ))}
+          </SelectField>
+        </DialogPair>
         <TextField
           label={t("reportSchedules.nextRun", locale)}
           hint={t("reportSchedules.nextRunHint", locale)}
@@ -207,37 +208,39 @@ export default async function ReportSchedulePage({
           id={`edit-next-${schedule.id}`}
           defaultValue={schedule.next_run_date}
         />
-        <TextField
-          label={t("reportSchedules.endsOn", locale)}
-          hint={t("reportSchedules.endsOnHint", locale)}
-          type="date"
-          name="ends_on"
-          id={`edit-ends-${schedule.id}`}
-          defaultValue={schedule.ends_on ?? ""}
-        />
-        <TextField
-          label={t("reportSchedules.site", locale)}
-          hint={t("reportSchedules.siteHint", locale)}
-          name="site"
-          id={`edit-site-${schedule.id}`}
-          defaultValue={schedule.site ?? ""}
-        />
+        <DialogSection title={t("common.moreDetails", locale)}>
+          <TextField
+            label={t("reportSchedules.endsOn", locale)}
+            hint={t("reportSchedules.endsOnHint", locale)}
+            type="date"
+            name="ends_on"
+            id={`edit-ends-${schedule.id}`}
+            defaultValue={schedule.ends_on ?? ""}
+          />
+          <TextField
+            label={t("reportSchedules.site", locale)}
+            hint={t("reportSchedules.siteHint", locale)}
+            name="site"
+            id={`edit-site-${schedule.id}`}
+            defaultValue={schedule.site ?? ""}
+          />
+          <SelectField
+            label={t("reportSchedules.writtenIn", locale)}
+            hint={t("reportSchedules.writtenInHint", locale)}
+            name="lang"
+            id={`edit-lang-${schedule.id}`}
+            defaultValue={schedule.lang}
+          >
+            <option value="en">English</option>
+            <option value="af">Afrikaans</option>
+          </SelectField>
+          <Checkbox
+            name="include_inactive"
+            defaultChecked={schedule.include_inactive}
+            label={t("reportSchedules.includeInactive", locale)}
+          />
+        </DialogSection>
       </DialogFields>
-      <SelectField
-        label={t("reportSchedules.writtenIn", locale)}
-        hint={t("reportSchedules.writtenInHint", locale)}
-        name="lang"
-        id={`edit-lang-${schedule.id}`}
-        defaultValue={schedule.lang}
-      >
-        <option value="en">English</option>
-        <option value="af">Afrikaans</option>
-      </SelectField>
-      <Checkbox
-        name="include_inactive"
-        defaultChecked={schedule.include_inactive}
-        label={t("reportSchedules.includeInactive", locale)}
-      />
       <DialogActions cancelLabel={t("common.cancel", locale)}>
         <SubmitButton>{t("common.save", locale)}</SubmitButton>
       </DialogActions>

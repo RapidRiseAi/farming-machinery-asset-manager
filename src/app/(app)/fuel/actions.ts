@@ -13,6 +13,7 @@ import { todayLocal } from "@/lib/format";
 import { recordFuelIssue } from "@/lib/domain/fleet-commands";
 import { runOnce } from "@/lib/request-claim";
 import { errorCode, reportUnlessRefused } from "@/lib/action-errors";
+import { withTab } from "@/components/ui/tabs-url";
 
 function bounce(msg: string): never {
   redirect(`/fuel?error=${encodeURIComponent(msg)}`);
@@ -127,7 +128,9 @@ export async function addFuelIssue(formData: FormData) {
       // Return to the originating machine page when asked, else the fuel page.
       const rawBack = String(formData.get("redirect_to") ?? "");
       const back = rawBack.startsWith("/machines/") ? rawBack : "/fuel";
-      const fail = (msg: string): never => redirect(`${back}?error=${encodeURIComponent(msg)}`);
+      // The machine page keeps its fuel under History: go back to the tab the form was on.
+      const land = (query: string) => (back === "/fuel" ? `${back}?${query}` : withTab(`${back}?${query}`, "history"));
+      const fail = (msg: string): never => redirect(land(`error=${encodeURIComponent(msg)}`));
       const tankId = String(formData.get("tank_id") ?? "").trim();
       const machineRaw = String(formData.get("machine_id") ?? "").trim();
       const dateRaw = String(formData.get("date") ?? "").trim();
@@ -148,7 +151,7 @@ export async function addFuelIssue(formData: FormData) {
         .eq("farm_id", farmId)
         .is("deleted_at", null)
         .maybeSingle();
-      if (tankError) redirect(`${back}?error=${errorCode(tankError, "fuel:draw:tank")}`);
+      if (tankError) redirect(land(`error=${errorCode(tankError, "fuel:draw:tank")}`));
       if (!tank) fail("Pick a tank");
 
       // Validate the machine belongs to this farm (or allow farm-level: no machine). The
@@ -158,7 +161,7 @@ export async function addFuelIssue(formData: FormData) {
       if (machineRaw && machineRaw !== FUEL_FARM_LEVEL) {
         const { data: m, error: machineError } = await supabase
           .from("machines").select("id").eq("id", machineRaw).eq("farm_id", farmId).is("deleted_at", null).maybeSingle();
-        if (machineError) redirect(`${back}?error=${errorCode(machineError, "fuel:draw:machine")}`);
+        if (machineError) redirect(land(`error=${errorCode(machineError, "fuel:draw:machine")}`));
         if (!m) fail("Pick a machine");
         machineId = machineRaw;
       }
@@ -172,7 +175,7 @@ export async function addFuelIssue(formData: FormData) {
           { p_farm: farmId, p_user: driverRaw },
         );
         // A failed check is not "that driver is not on the farm".
-        if (memberError) redirect(`${back}?error=${errorCode(memberError, "fuel:draw:driver")}`);
+        if (memberError) redirect(land(`error=${errorCode(memberError, "fuel:draw:driver")}`));
         if (isMember !== true) fail("not-found");
         driverId = driverRaw;
       }
@@ -199,12 +202,12 @@ export async function addFuelIssue(formData: FormData) {
       } catch (e) {
         // Nothing was written (one transaction), so going back is safe. Never the database's
         // words in the URL: a refusal our SQL raises keeps its own, anything else is reported.
-        redirect(`${back}?error=${errorCode(e as Error, "fuel:draw")}`);
+        redirect(land(`error=${errorCode(e as Error, "fuel:draw")}`));
       }
 
       revalidatePath("/fuel");
       if (machineId) revalidatePath(`/machines/${machineId}`);
-      return `${back}?saved=draw`;
+      return land("saved=draw");
     },
     { whileRunning: "/fuel?error=still-saving" },
   );

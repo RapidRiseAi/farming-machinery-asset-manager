@@ -75,20 +75,23 @@ export function WorkRequestMedia({ workRequestId, farmId, locale = "en", allowed
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-2">
       <ReportPending pending={busy} />
-      <div className="flex flex-wrap gap-2">
-        {allowedKinds.map((k) => (
-          <button
-            key={k}
-            type="button"
-            onClick={() => setKind(k)}
-            aria-pressed={kind === k}
-            disabled={busy}
-            className={chipClass(kind === k, "disabled:opacity-50")}
-          >
-            {t(`work.kind_${k}`, locale)}
-          </button>
-        ))}
-      </div>
+      {/* One kind is no choice. */}
+      {allowedKinds.length > 1 ? (
+        <div className="flex flex-wrap gap-2">
+          {allowedKinds.map((k) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setKind(k)}
+              aria-pressed={kind === k}
+              disabled={busy}
+              className={chipClass(kind === k, "disabled:opacity-50")}
+            >
+              {t(`work.kind_${k}`, locale)}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       {showAmount ? (
         <div className="flex flex-col gap-2">

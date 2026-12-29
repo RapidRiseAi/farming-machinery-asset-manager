@@ -21,6 +21,7 @@ import {
   ReceiptIcon, RepeatIcon, RouteIcon, TrashIcon, UserIcon, WarningIcon, WorkIcon, ChecklistIcon,
 } from "@/components/ui/icons";
 import { RequestIdInput } from "@/components/ui/request-id-input";
+import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { MonthGrid } from "./month-grid";
 import { TaskFields, type TaskPerson, type TaskVehicle } from "./task-form";
@@ -76,6 +77,19 @@ const STATE_TINT: Record<CalendarState, string> = {
   ok: "bg-brand-tint text-brand-ink",
 };
 
+/** What "Show" can keep in sight: the kinds a person thinks of together. */
+const SHOW_GROUPS = ["work", "trips", "papers", "money", "tasks"] as const;
+type ShowGroup = (typeof SHOW_GROUPS)[number];
+const GROUP_OF: Record<CalendarKind, ShowGroup> = {
+  service_due: "work", job_card: "work", work_request: "work",
+  trip: "trips",
+  licence: "papers", driver_document: "papers", contract_notice: "papers", contract_end: "papers", warranty_end: "papers", fine_deadline: "papers",
+  finance_instalment: "money", invoice_due: "money",
+  task: "tasks",
+};
+/** Fewer things than this are read faster than they are filtered. */
+const SHOW_FROM = 12;
+
 /** This many late things before "Show all": the day's own work stays in sight above them. */
 const LATE_SHOWN = 4;
 
@@ -89,7 +103,14 @@ const LATE_SHOWN = 4;
  * a refresh, a Back and a shared link open the same day, and a save comes back to it.
  */
 export function CalendarBoard(p: CalendarBoardProps) {
-  const { words: w, today, entries, loaded } = p;
+  const { words: w, today, loaded } = p;
+  const [only, setOnly] = useState<ShowGroup | "">("");
+  const kept = useCallback((e: BoardEntry) => !only || GROUP_OF[e.kind] === only, [only]);
+  const entries = useMemo(() => p.entries.filter(kept), [p.entries, kept]);
+  const late = useMemo(() => p.late.filter(kept), [p.late, kept]);
+  const byMeter = !only || only === "work" ? p.byMeter : [];
+  const groups = useMemo(() => new Set([...p.entries, ...p.late].map((e) => GROUP_OF[e.kind])), [p.entries, p.late]);
+  const canChoose = !!only || (groups.size > 1 && p.entries.length >= SHOW_FROM);
   const router = useRouter();
   const [month, setMonth] = useState(p.month);
   const [day, setDay] = useState<string | null>(p.day);
@@ -106,6 +127,8 @@ export function CalendarBoard(p: CalendarBoardProps) {
     if (p.landed) {
       setMonth(p.month);
       setDay(p.day);
+      // What was just saved must be seen.
+      setOnly("");
     }
   }
 
@@ -164,8 +187,8 @@ export function CalendarBoard(p: CalendarBoardProps) {
   const covered = gridDays(month)[0] >= loaded.from && monthRange(month).to <= loaded.to;
   const inMonth = entries.filter((e) => e.day.startsWith(month) && !e.ahead);
   const isThisMonth = today.startsWith(month);
-  const overdueCount = isThisMonth ? p.late.length + p.byMeter.filter((m) => m.state === "overdue").length : inMonth.filter((e) => e.state === "overdue").length;
-  const soonCount = inMonth.filter((e) => e.state === "due_soon" && !e.done).length + (isThisMonth ? p.byMeter.filter((m) => m.state !== "overdue").length : 0);
+  const overdueCount = isThisMonth ? late.length + byMeter.filter((m) => m.state === "overdue").length : inMonth.filter((e) => e.state === "overdue").length;
+  const soonCount = inMonth.filter((e) => e.state === "due_soon" && !e.done).length + (isThisMonth ? byMeter.filter((m) => m.state !== "overdue").length : 0);
 
   const addDay = day ?? (isThisMonth ? today : `${month}-01`);
   const back = <><input type="hidden" name="day" value={day ?? ""} /><input type="hidden" name="month" value={month} /></>;
@@ -214,10 +237,10 @@ export function CalendarBoard(p: CalendarBoardProps) {
 
   const dueNow = isThisMonth && (day === today || day === null) ? (
     <>
-      {p.late.length > 0 && day === today ? <Late key="late" entries={p.late} w={w} row={row} /> : null}
-      {p.byMeter.length > 0 ? (
+      {late.length > 0 && day === today ? <Late key="late" entries={late} w={w} row={row} /> : null}
+      {byMeter.length > 0 ? (
         <Group title={w.byMeter}>
-          {p.byMeter.map((m) => (
+          {byMeter.map((m) => (
             <li key={m.id}>
               <Line href={m.href} icon={<MachinesIcon />} state={m.state} title={m.title} line={m.line}
                 badge={m.state === "overdue" ? <Badge tone="danger">{w.overdue}</Badge> : null} />
@@ -231,7 +254,7 @@ export function CalendarBoard(p: CalendarBoardProps) {
   const onDay = day ? byDay.get(day) ?? [] : [];
   const listed = day ? [] : [...byDay.keys()].filter((d) => d.startsWith(month)).sort();
   // The whole of this month starts with what is late from the months before it.
-  const older = !day && isThisMonth ? p.late.filter((e) => e.day < `${month}-01`) : [];
+  const older = !day && isThisMonth ? late.filter((e) => e.day < `${month}-01`) : [];
   const nothing = !day && listed.length === 0 && older.length === 0 && !dueNow;
 
   return (
@@ -260,6 +283,15 @@ export function CalendarBoard(p: CalendarBoardProps) {
           <MonthGrid month={month} day={day} today={today} entries={byDay} label={monthName} weekdays={w.daysShort} moreWord={w.more}
             dayName={dayName} onDay={pick} onMonth={turnMonth} />
         </div>
+        {canChoose ? (
+          <label className="mt-3 flex items-center justify-end gap-2 border-t border-edge-soft pt-3 text-sm text-ink-muted">
+            {w.show}
+            <Select value={only} onChange={(e) => setOnly(e.target.value as ShowGroup | "")} className={cn("w-auto min-w-[9rem]", only && "border-brand-600 bg-brand-tint font-semibold")}>
+              <option value="">{w.showEverything}</option>
+              {SHOW_GROUPS.filter((g) => groups.has(g)).map((g) => <option key={g} value={g}>{w.showGroups[g]}</option>)}
+            </Select>
+          </label>
+        ) : null}
       </Card>
 
       <div ref={panel} className="min-w-0 lg:sticky lg:top-6">
@@ -292,7 +324,7 @@ export function CalendarBoard(p: CalendarBoardProps) {
             {nothing ? (
               <div className="flex flex-col items-start gap-3 px-4 py-5 text-sm text-ink-muted">
                 <p>{w.monthEmpty.replace("{month}", w.months[Number(month.slice(5)) - 1])}</p>
-                {p.next && p.month === month ? (
+                {p.next && !only && p.month === month ? (
                   <button type="button" onClick={() => pick(p.next!.day)} className={buttonVariants({ variant: "secondary", size: "sm", className: "h-auto min-h-[44px] whitespace-normal text-left" })}>
                     {w.nextUp.replace("{title}", () => p.next!.title).replace("{date}", shortDay(p.next.day, w))}
                     <ChevronRightIcon className="shrink-0" />

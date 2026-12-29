@@ -15,7 +15,6 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { Stat, StatGrid } from "@/components/ui/stat";
 import { Table, Thead, Tbody, Tr, Th, Td } from "@/components/ui/table";
 import { Field } from "@/components/ui/field";
-import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Flash } from "@/components/ui/flash";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -25,6 +24,7 @@ import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-
 import type { BookValueRow } from "@/lib/depreciation";
 import { isIsoDate } from "@/lib/ids";
 import { EditIcon } from "@/components/ui/icons";
+import { SelectReveals } from "@/components/ui/select-reveals";
 
 export const dynamic = "force-dynamic";
 
@@ -134,56 +134,71 @@ export default async function AssetRegisterPage({
       <form action={setDepreciationPolicy} className="flex flex-col gap-3">
         <input type="hidden" name="machine_id" value={r.machine_id} />
         <DialogFields>
-          <Field label={t("depreciation.fieldMethod", locale)} htmlFor={`dp-method-${r.machine_id}`}>
-            <Select id={`dp-method-${r.machine_id}`} name="method" defaultValue={r.method}>
-              <option value="none">{t("depreciation.methodNone", locale)}</option>
-              <option value="straight_line">{t("depreciation.methodStraight", locale)}</option>
-              <option value="reducing_balance">{t("depreciation.methodReducing", locale)}</option>
-            </Select>
-          </Field>
-          <Field
-            label={t("depreciation.fieldYears", locale)}
-            htmlFor={`dp-years-${r.machine_id}`}
-            hint={t("depreciation.fieldYearsHint", locale)}
+          {/* Each method asks only for its own figures; "do not" asks for none. */}
+          <SelectReveals
+            label={t("depreciation.fieldMethod", locale)}
+            id={`dp-method-${r.machine_id}`}
+            name="method"
+            defaultValue={r.method}
+            fieldClassName="sm:col-span-2"
+            panels={{
+              straight_line: (
+                <Field
+                  label={t("depreciation.fieldYears", locale)}
+                  htmlFor={`dp-years-${r.machine_id}`}
+                  hint={t("depreciation.fieldYearsHint", locale)}
+                >
+                  <Input
+                    id={`dp-years-${r.machine_id}`}
+                    name="years"
+                    inputMode="decimal"
+                    defaultValue={r.life_months != null ? String(r.life_months / 12) : ""}
+                  />
+                </Field>
+              ),
+              reducing_balance: (
+                <Field
+                  label={t("depreciation.fieldRate", locale)}
+                  htmlFor={`dp-rate-${r.machine_id}`}
+                  hint={t("depreciation.fieldRateHint", locale)}
+                >
+                  <Input
+                    id={`dp-rate-${r.machine_id}`}
+                    name="rate"
+                    inputMode="decimal"
+                    defaultValue={r.rate_bps != null ? String(r.rate_bps / 100) : ""}
+                  />
+                </Field>
+              ),
+              "straight_line reducing_balance": (
+                <DialogFields>
+                  <Field
+                    label={t("depreciation.fieldResidual", locale)}
+                    htmlFor={`dp-residual-${r.machine_id}`}
+                    hint={t("depreciation.fieldResidualHint", locale)}
+                  >
+                    <Input
+                      id={`dp-residual-${r.machine_id}`}
+                      name="residual"
+                      inputMode="decimal"
+                      defaultValue={r.residual_value_cents != null ? String(r.residual_value_cents / 100) : ""}
+                    />
+                  </Field>
+                  <Field
+                    label={t("depreciation.fieldStart", locale)}
+                    htmlFor={`dp-start-${r.machine_id}`}
+                    hint={t("depreciation.fieldStartHint", locale)}
+                  >
+                    <Input id={`dp-start-${r.machine_id}`} name="start" type="date" defaultValue={r.start_date ?? ""} />
+                  </Field>
+                </DialogFields>
+              ),
+            }}
           >
-            <Input
-              id={`dp-years-${r.machine_id}`}
-              name="years"
-              inputMode="decimal"
-              defaultValue={r.life_months != null ? String(r.life_months / 12) : ""}
-            />
-          </Field>
-          <Field
-            label={t("depreciation.fieldRate", locale)}
-            htmlFor={`dp-rate-${r.machine_id}`}
-            hint={t("depreciation.fieldRateHint", locale)}
-          >
-            <Input
-              id={`dp-rate-${r.machine_id}`}
-              name="rate"
-              inputMode="decimal"
-              defaultValue={r.rate_bps != null ? String(r.rate_bps / 100) : ""}
-            />
-          </Field>
-          <Field
-            label={t("depreciation.fieldResidual", locale)}
-            htmlFor={`dp-residual-${r.machine_id}`}
-            hint={t("depreciation.fieldResidualHint", locale)}
-          >
-            <Input
-              id={`dp-residual-${r.machine_id}`}
-              name="residual"
-              inputMode="decimal"
-              defaultValue={r.residual_value_cents != null ? String(r.residual_value_cents / 100) : ""}
-            />
-          </Field>
-          <Field
-            label={t("depreciation.fieldStart", locale)}
-            htmlFor={`dp-start-${r.machine_id}`}
-            hint={t("depreciation.fieldStartHint", locale)}
-          >
-            <Input id={`dp-start-${r.machine_id}`} name="start" type="date" defaultValue={r.start_date ?? ""} />
-          </Field>
+            <option value="none">{t("depreciation.methodNone", locale)}</option>
+            <option value="straight_line">{t("depreciation.methodStraight", locale)}</option>
+            <option value="reducing_balance">{t("depreciation.methodReducing", locale)}</option>
+          </SelectReveals>
         </DialogFields>
         <DialogActions cancelLabel={t("depreciation.cancel", locale)}>
           <SubmitButton>{t("depreciation.savePolicy", locale)}</SubmitButton>

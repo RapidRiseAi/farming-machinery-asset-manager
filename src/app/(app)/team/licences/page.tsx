@@ -36,6 +36,7 @@ import { DialogActions, DialogFields, DialogForm, DialogSection } from "@/compon
 import { addDriverCredential, removeDriverCredential, renewDriverCredential } from "./actions";
 import { OTHER_PERSON } from "./credential-person";
 import { RowHead } from "@/components/ui/row-head";
+import { SelectReveals } from "@/components/ui/select-reveals";
 
 export const dynamic = "force-dynamic";
 
@@ -139,31 +140,28 @@ export default async function DriverLicencesPage({
     >
       <form action={addDriverCredential}>
         <DialogFields>
-          <Field
+          {/* The name box only for somebody who is not on the list. */}
+          <SelectReveals
             label={t("credentials.person", locale)}
-            htmlFor="dc-user"
             hint={t("credentials.personHint", locale)}
+            id="dc-user"
+            name="user_id"
+            defaultValue=""
             required
+            panels={{
+              [OTHER_PERSON]: (
+                <Field label={t("credentials.personName", locale)} htmlFor="dc-name">
+                  <Input id="dc-name" name="person_name" maxLength={80} />
+                </Field>
+              ),
+            }}
           >
-            <Select id="dc-user" name="user_id" defaultValue="" required>
-              <option value="" disabled>
-                {t("credentials.choosePerson", locale)}
-              </option>
-              {people.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name?.trim() || p.email || p.id.slice(0, 8)}
-                </option>
-              ))}
-              <option value={OTHER_PERSON}>{t("credentials.personOther", locale)}</option>
-            </Select>
-          </Field>
-          <Field
-            label={t("credentials.personName", locale)}
-            htmlFor="dc-name"
-            hint={t("credentials.personNameHint", locale)}
-          >
-            <Input id="dc-name" name="person_name" maxLength={80} />
-          </Field>
+            <option value="" disabled>{t("credentials.choosePerson", locale)}</option>
+            {people.map((p) => (
+              <option key={p.id} value={p.id}>{p.name?.trim() || p.email || p.id.slice(0, 8)}</option>
+            ))}
+            <option value={OTHER_PERSON}>{t("credentials.personOther", locale)}</option>
+          </SelectReveals>
           <Field label={t("credentials.type", locale)} htmlFor="dc-type">
             <Select id="dc-type" name="type" defaultValue="drivers_licence">
               {CREDENTIAL_TYPES.map((k) => (

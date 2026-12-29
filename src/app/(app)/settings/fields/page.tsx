@@ -8,7 +8,7 @@ import { FIELD_TYPES, groupDefinitions, type FieldDefinition } from "@/lib/custo
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/badge";
 import { Flash } from "@/components/ui/flash";
-import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
+import { DialogActions, DialogFields, DialogForm, DialogSection } from "@/components/ui/dialog-form";
 import { Field, SelectField, TextField } from "@/components/ui/field";
 import { Checkbox } from "@/components/ui/checkbox";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -21,35 +21,41 @@ import { defineField, retireField, updateField } from "./actions";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { RowHead } from "@/components/ui/row-head";
 import { EmptyState } from "@/components/ui/empty-state";
+import { SelectReveals } from "@/components/ui/select-reveals";
+import { Textarea } from "@/components/ui/textarea";
 
 export const dynamic = "force-dynamic";
 
 /** The form fields a definition takes, shared by "new" and "edit" (type is fixed once made). */
 function DefinitionFields({ locale, d }: { locale: Lang; d?: FieldDefinition }) {
+  // A unit belongs to a number and the answers to a choice: each only shows for its own kind.
+  const unit = (
+    <TextField name="unit" label={t("customFields.unit", locale)} hint={t("customFields.unitHint", locale)} maxLength={16} defaultValue={d?.unit ?? undefined} />
+  );
+  const choices = (
+    <Field label={t("customFields.choices", locale)} hint={t("customFields.choicesHint", locale)} htmlFor={`choices-${d?.id ?? "new"}`}>
+      <Textarea id={`choices-${d?.id ?? "new"}`} name="choices" rows={3} defaultValue={d?.choices.join("\n")} />
+    </Field>
+  );
   return (
     <DialogFields columns={1}>
       <TextField name="label" label={t("customFields.label", locale)} required maxLength={60} defaultValue={d?.label} />
-      {d ? null : (
-        <SelectField name="field_type" label={t("customFields.type", locale)} required defaultValue="text">
+      {d ? (
+        d.field_type === "number" ? unit : d.field_type === "choice" ? choices : null
+      ) : (
+        <SelectReveals name="field_type" label={t("customFields.type", locale)} required defaultValue="text" panels={{ number: unit, choice: choices }}>
           {FIELD_TYPES.map((type) => <option key={type} value={type}>{t(`customFields.types.${type}`, locale)}</option>)}
-        </SelectField>
+        </SelectReveals>
       )}
-      {!d || d.field_type === "number" ? (
-        <TextField name="unit" label={t("customFields.unit", locale)} hint={t("customFields.unitHint", locale)} maxLength={16} defaultValue={d?.unit ?? undefined} />
-      ) : null}
-      {!d || d.field_type === "choice" ? (
-        <Field label={t("customFields.choices", locale)} hint={t("customFields.choicesHint", locale)} htmlFor={`choices-${d?.id ?? "new"}`}>
-          <textarea id={`choices-${d?.id ?? "new"}`} name="choices" rows={3} className="rounded-md border border-sand-300 bg-surface px-3 py-2 text-sm"
-            defaultValue={d?.choices.join("\n")} />
-        </Field>
-      ) : null}
-      <TextField name="group_label" label={t("customFields.group", locale)} hint={t("customFields.groupHint", locale)} maxLength={40} defaultValue={d?.group_label ?? undefined} />
-      <SelectField name="visibility" label={t("customFields.visibility", locale)} defaultValue={d?.visibility ?? "everyone"}>
-        <option value="everyone">{t("customFields.visibilityEveryone", locale)}</option>
-        <option value="managers">{t("customFields.visibilityManagers", locale)}</option>
-      </SelectField>
-      <input type="hidden" name="required_shown" value="1" />
-      <Checkbox name="required" value="1" defaultChecked={d?.required} label={t("customFields.required", locale)} />
+      <DialogSection title={t("common.moreDetails", locale)}>
+        <TextField name="group_label" label={t("customFields.group", locale)} hint={t("customFields.groupHint", locale)} maxLength={40} defaultValue={d?.group_label ?? undefined} />
+        <SelectField name="visibility" label={t("customFields.visibility", locale)} defaultValue={d?.visibility ?? "everyone"}>
+          <option value="everyone">{t("customFields.visibilityEveryone", locale)}</option>
+          <option value="managers">{t("customFields.visibilityManagers", locale)}</option>
+        </SelectField>
+        <input type="hidden" name="required_shown" value="1" />
+        <Checkbox name="required" value="1" defaultChecked={d?.required} label={t("customFields.required", locale)} />
+      </DialogSection>
     </DialogFields>
   );
 }

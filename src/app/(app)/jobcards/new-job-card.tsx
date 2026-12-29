@@ -34,16 +34,17 @@ const isCapture = (value: unknown): value is string => typeof value === "string"
 
 export function NewJobCard(props: Props) {
   return (
-    <DialogForm trigger={t("jobcards.startNew", props.locale)} triggerVariant={props.triggerVariant} triggerSize={props.triggerSize} triggerIcon={<PlusIcon />} title={t("jobcards.startNew", props.locale)} closeLabel={t("ui.close", props.locale)} size="md" defaultOpen={!!props.day}>
+    <DialogForm trigger={t("jobcards.startNew", props.locale)} triggerVariant={props.triggerVariant} triggerSize={props.triggerSize} triggerIcon={<PlusIcon />} title={t("jobcards.startNew", props.locale)} description={props.machines.length === 1 ? props.machines[0].name : undefined} closeLabel={t("ui.close", props.locale)} size="md" defaultOpen={!!props.day}>
       <IntakeForm {...props} />
     </DialogForm>
   );
 }
 
 // Mount only when a creation dialog opens. The same asset has several entry points,
-// and closed dialogs must not overwrite another entry point's unfinished draft.
+// and closed dialogs must not overwrite another entry point's unfinished draft. Opened for one machine (its own
+// page), the draft is that machine's: an unfinished one for another must not lock this form (29 Dec 2026).
 function IntakeForm({ machines, contractors, isContractor, locale, actorId, defaultType = "repair", sourceFault, day }: Props) {
-  const key = `fleetwise:job-intake-draft:${actorId}:${sourceFault?.id ?? "general"}`;
+  const key = `fleetwise:job-intake-draft:${actorId}:${sourceFault?.id ?? (machines.length === 1 ? `machine-${machines[0].id}` : "general")}`;
   const uid = useId();
   const initial = JSON.stringify({ capture: "", mode: isContractor ? "external" : "internal", machineId: machines.length === 1 ? machines[0].id : "", jobType: defaultType, contractorId: "", providerName: "", description: sourceFault?.description ?? "" } satisfies IntakeDraft);
   const [draft, setDraft] = useState<IntakeDraft>(() => JSON.parse(initial));
@@ -106,12 +107,17 @@ function IntakeForm({ machines, contractors, isContractor, locale, actorId, defa
       {storageError ? <p role="status" className="text-sm text-status-due">{t("jobcards.workflow.draftStorageUnavailable", locale)}</p> : null}
       <fieldset disabled={!loaded || unavailableDraft} className="min-w-0">
         <DialogFields columns={1}>
-          <Field label={t("jobcards.whichMachineLabel", locale)} htmlFor={`${uid}-machine`} required>
-            <Select id={`${uid}-machine`} name="machine_id" value={draft.machineId} onChange={(event) => change({ machineId: event.target.value, contractorId: "" })} required>
-              <option value="" disabled>{t("jobcards.pickMachine", locale)}</option>
-              {eligibleMachines.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
-            </Select>
-          </Field>
+          {/* Started from one machine or one problem, it is that machine: the title says so. */}
+          {machines.length === 1 && draft.machineId === machines[0].id ? (
+            <input type="hidden" name="machine_id" value={draft.machineId} />
+          ) : (
+            <Field label={t("jobcards.whichMachineLabel", locale)} htmlFor={`${uid}-machine`} required>
+              <Select id={`${uid}-machine`} name="machine_id" value={draft.machineId} onChange={(event) => change({ machineId: event.target.value, contractorId: "" })} required>
+                <option value="" disabled>{t("jobcards.pickMachine", locale)}</option>
+                {eligibleMachines.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+              </Select>
+            </Field>
+          )}
 
           {/* Who does the work decides everything after it, so it is a visible choice,
               not a dropdown. Real radios: arrow keys and screen readers work as usual. */}
@@ -179,7 +185,7 @@ function IntakeForm({ machines, contractors, isContractor, locale, actorId, defa
             </Field>
           )}
 
-          <Field label={t("jobcards.qWrong", locale)} htmlFor={`${uid}-reason`} required>
+          <Field label={t(draft.jobType === "repair" ? "jobcards.qWrong" : "work.descPlaceholder", locale)} htmlFor={`${uid}-reason`} required>
             <Textarea id={`${uid}-reason`} name={connected ? "description" : "reported_problem"} value={draft.description} onChange={(event) => change({ description: event.target.value })} rows={3} required />
           </Field>
         </DialogFields>

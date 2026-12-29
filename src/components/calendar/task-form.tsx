@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { DEFAULT_REMIND, remindValue, shortTime, type CalendarTask } from "@/lib/calendar-tasks";
+import { remindValue, shortTime, startRemind, type CalendarTask } from "@/lib/calendar-tasks";
 import type { CalendarWords } from "@/lib/calendar-words";
 import { shiftDay } from "@/lib/days";
 import { DialogFields, DialogSection } from "@/components/ui/dialog-form";
@@ -12,12 +12,6 @@ import { Textarea } from "@/components/ui/textarea";
 
 export type TaskPerson = { id: string; name: string };
 export type TaskVehicle = { id: string; name: string };
-
-/** What a new task's reminder starts on: the day before, unless that has gone by already. */
-function defaultRemind(day: string, time: string, today: string): string {
-  if (day > today) return DEFAULT_REMIND;
-  return time ? "0" : "";
-}
 
 /**
  * The fields of a calendar task, for Add and Edit (28 Dec 2026, open request 47; on the board since 48). What to do
@@ -62,7 +56,7 @@ export function TaskFields({
 
   const followDay = () => {
     if (remindChosen.current || !remindBox.current) return;
-    remindBox.current.value = defaultRemind(dateBox.current?.value ?? "", timeBox.current?.value ?? "", today);
+    remindBox.current.value = startRemind(dateBox.current?.value ?? "", timeBox.current?.value ?? "");
   };
   const quick = [
     { label: words.today, day: today },
@@ -134,7 +128,7 @@ export function TaskFields({
             ref={remindBox}
             id={id("remind")}
             name="remind_minutes"
-            defaultValue={task ? remindValue(task.remind_minutes) : defaultRemind(day, "", today)}
+            defaultValue={task ? remindValue(task.remind_minutes) : startRemind(day, "")}
             onChange={() => { remindChosen.current = true; }}
           >
             {words.remind.map((o) => (

@@ -320,7 +320,8 @@ export default async function TeamPage({
                       canManage ? (
                         <ActionMenu title={label} label={t("common.actions", locale)} closeLabel={closeLabel}>
                           <Link href={`/driver/activity?driver=${u.id}`} className={menuItemClass()}>{t("team.theirDrives", locale)}</Link>
-                          {!isMe && u.active ? (
+                          {/* Nothing to tick when their role already covers all of it. */}
+                          {!isMe && u.active && USER_PERMISSIONS.some((permission) => !roleHasBaselinePermission(u.role, permission)) ? (
                             <DialogForm
                               triggerLook="menuItem"
                               trigger={t("permissions.menuItem", locale)}

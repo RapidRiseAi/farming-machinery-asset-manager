@@ -73,7 +73,7 @@ import { ActionMenu } from "@/components/ui/action-menu";
 import { LinkRow, RowList } from "@/components/ui/link-row";
 import { RowFacts, RowHead } from "@/components/ui/row-head";
 import { menuItemClass } from "@/components/ui/menu-item";
-import { DialogActions, DialogFields, DialogForm, DialogSection } from "@/components/ui/dialog-form";
+import { DialogActions, DialogFields, DialogForm, DialogSection, DialogPair } from "@/components/ui/dialog-form";
 import { Checkbox } from "@/components/ui/checkbox";
 import { PlusIcon, TrashIcon, CheckIcon, ChevronRightIcon, CloseIcon } from "@/components/ui/icons";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -195,7 +195,7 @@ export default async function MachineDetailPage({
   const canEdit = resourceRole === "owner" || resourceRole === "manager";
   // The database checks the person runs both ends; this only decides whether to offer it.
   const otherSites = canEdit ? (await accessibleFarms(profile)).filter((f) => f.id !== machineBase.farm_id) : [];
-  const canAddReading = resourceRole != null && ["owner", "manager", "mechanic", "operator"].includes(resourceRole);
+  const canAddReading = machineBase.meter_type !== "none" && resourceRole != null && ["owner", "manager", "mechanic", "operator"].includes(resourceRole);
   // The same rule /faults uses to offer this machine in its report dialog.
   const canReportFault = resourceRole != null &&
     (["rr_admin", "owner", "manager", "mechanic"].includes(resourceRole) ||
@@ -948,18 +948,22 @@ export default async function MachineDetailPage({
               <Input id="sl-new-task" name="task" required />
             </Field>
           </div>
-          <Field label={intervalLabel} htmlFor="sl-new-ih">
-            <Input id="sl-new-ih" name="interval_hours" type="number" step="0.1" min={0.1} />
-          </Field>
-          <Field label={t("machine.intervalMonths", locale)} htmlFor="sl-new-im">
-            <Input id="sl-new-im" name="interval_months" type="number" min={1} />
-          </Field>
-          <Field label={t("machine.lastDone", locale)} htmlFor="sl-new-lr">
-            <Input id="sl-new-lr" name="last_done_reading" type="number" step="0.1" min={0} max={machine.current_reading ?? undefined} />
-          </Field>
-          <Field label={t("machine.lastDoneDate", locale)} htmlFor="sl-new-ld">
-            <Input id="sl-new-ld" name="last_done_date" type="date" max={todayYmd} />
-          </Field>
+          <DialogPair>
+            <Field label={intervalLabel} htmlFor="sl-new-ih">
+              <Input id="sl-new-ih" name="interval_hours" type="number" step="0.1" min={0.1} />
+            </Field>
+            <Field label={t("machine.intervalMonths", locale)} htmlFor="sl-new-im">
+              <Input id="sl-new-im" name="interval_months" type="number" min={1} />
+            </Field>
+          </DialogPair>
+          <DialogPair>
+            <Field label={t("machine.lastDone", locale)} htmlFor="sl-new-lr">
+              <Input id="sl-new-lr" name="last_done_reading" type="number" step="0.1" min={0} max={machine.current_reading ?? undefined} />
+            </Field>
+            <Field label={t("machine.lastDoneDate", locale)} htmlFor="sl-new-ld">
+              <Input id="sl-new-ld" name="last_done_date" type="date" max={todayYmd} />
+            </Field>
+          </DialogPair>
         </DialogFields>
         <DialogActions cancelLabel={cancelLabel}>
           <SubmitButton variant="primary">{t("common.add", locale)}</SubmitButton>
@@ -1320,18 +1324,22 @@ export default async function MachineDetailPage({
                                           <Input id={`sl-task-${l.id}`} name="task" defaultValue={l.task} required />
                                         </Field>
                                       </div>
-                                      <Field label={intervalLabel} htmlFor={`sl-ih-${l.id}`}>
-                                        <Input id={`sl-ih-${l.id}`} name="interval_hours" type="number" step="0.1" min={0.1} defaultValue={l.interval_hours ?? ""} />
-                                      </Field>
-                                      <Field label={t("machine.intervalMonths", locale)} htmlFor={`sl-im-${l.id}`}>
-                                        <Input id={`sl-im-${l.id}`} name="interval_months" type="number" min={1} defaultValue={l.interval_months ?? ""} />
-                                      </Field>
-                                      <Field label={t("machine.lastDone", locale)} htmlFor={`sl-lr-${l.id}`}>
-                                        <Input id={`sl-lr-${l.id}`} name="last_done_reading" type="number" step="0.1" min={0} max={machine.current_reading ?? undefined} defaultValue={l.last_done_reading ?? ""} />
-                                      </Field>
-                                      <Field label={t("machine.lastDoneDate", locale)} htmlFor={`sl-ld-${l.id}`}>
-                                        <Input id={`sl-ld-${l.id}`} name="last_done_date" type="date" max={todayYmd} defaultValue={l.last_done_date ?? ""} />
-                                      </Field>
+                                      <DialogPair>
+                                        <Field label={intervalLabel} htmlFor={`sl-ih-${l.id}`}>
+                                          <Input id={`sl-ih-${l.id}`} name="interval_hours" type="number" step="0.1" min={0.1} defaultValue={l.interval_hours ?? ""} />
+                                        </Field>
+                                        <Field label={t("machine.intervalMonths", locale)} htmlFor={`sl-im-${l.id}`}>
+                                          <Input id={`sl-im-${l.id}`} name="interval_months" type="number" min={1} defaultValue={l.interval_months ?? ""} />
+                                        </Field>
+                                      </DialogPair>
+                                      <DialogPair>
+                                        <Field label={t("machine.lastDone", locale)} htmlFor={`sl-lr-${l.id}`}>
+                                          <Input id={`sl-lr-${l.id}`} name="last_done_reading" type="number" step="0.1" min={0} max={machine.current_reading ?? undefined} defaultValue={l.last_done_reading ?? ""} />
+                                        </Field>
+                                        <Field label={t("machine.lastDoneDate", locale)} htmlFor={`sl-ld-${l.id}`}>
+                                          <Input id={`sl-ld-${l.id}`} name="last_done_date" type="date" max={todayYmd} defaultValue={l.last_done_date ?? ""} />
+                                        </Field>
+                                      </DialogPair>
                                     </DialogFields>
                                     <DialogActions cancelLabel={cancelLabel}>
                                       <SubmitButton variant="primary">{t("common.save", locale)}</SubmitButton>
@@ -1429,7 +1437,7 @@ export default async function MachineDetailPage({
                                       <div className="sm:col-span-2">
                                         <Field label={t("machine.kitFromCatalogue", locale)} htmlFor={`ka-cat-${kit.id}`}>
                                           <Select id={`ka-cat-${kit.id}`} name="part_catalogue_id" defaultValue="">
-                                            <option value="">{t("machine.kitFromCatalogue", locale)}</option>
+                                            <option value="">{t("machine.kitChoosePart", locale)}</option>
                                             {catalogue.map((c) => (
                                               <option key={c.id} value={c.id}>{c.part_no}{c.description ? `, ${c.description}` : ""}</option>
                                             ))}
@@ -1437,12 +1445,14 @@ export default async function MachineDetailPage({
                                         </Field>
                                       </div>
                                     ) : null}
-                                    <Field label={t("machine.kitPartNo", locale)} htmlFor={`ka-no-${kit.id}`}>
-                                      <Input id={`ka-no-${kit.id}`} name="part_no" />
-                                    </Field>
-                                    <Field label={t("machine.kitQty", locale)} htmlFor={`ka-qty-${kit.id}`}>
-                                      <Input id={`ka-qty-${kit.id}`} name="qty" type="number" step="0.01" min={0} defaultValue="1" />
-                                    </Field>
+                                    <DialogPair>
+                                      <Field label={t("machine.kitPartNo", locale)} htmlFor={`ka-no-${kit.id}`}>
+                                        <Input id={`ka-no-${kit.id}`} name="part_no" />
+                                      </Field>
+                                      <Field label={t("machine.kitQty", locale)} htmlFor={`ka-qty-${kit.id}`}>
+                                        <Input id={`ka-qty-${kit.id}`} name="qty" type="number" step="0.01" min={0} defaultValue="1" />
+                                      </Field>
+                                    </DialogPair>
                                     <div className="sm:col-span-2">
                                       <Field label={t("machine.kitPartDesc", locale)} htmlFor={`ka-desc-${kit.id}`}>
                                         <Input id={`ka-desc-${kit.id}`} name="description" />
@@ -1911,7 +1921,6 @@ export default async function MachineDetailPage({
                               <Field
                                 label={t("machine.correctReadingLabel", locale)}
                                 htmlFor="reading_id"
-                                hint={t("machine.correctReadingHint", locale)}
                               >
                                 <Select id="reading_id" name="reading_id" required defaultValue="">
                                   <option value="" disabled>
@@ -1953,7 +1962,6 @@ export default async function MachineDetailPage({
                             <Field
                               label={t("machine.meterReplacedReading", locale)}
                               htmlFor="new_reading"
-                              hint={t("machine.meterReplacedHint", locale)}
                             >
                               <Input id="new_reading" name="new_reading" type="number" inputMode="decimal" step="0.1" min={0} required />
                             </Field>

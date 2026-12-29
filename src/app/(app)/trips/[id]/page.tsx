@@ -18,7 +18,7 @@ import { ActionMenu } from "@/components/ui/action-menu";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
+import { DialogActions, DialogFields, DialogForm, DialogPair } from "@/components/ui/dialog-form";
 import { Fact, FactList } from "@/components/ui/facts";
 import { Field } from "@/components/ui/field";
 import { Flash } from "@/components/ui/flash";
@@ -284,14 +284,14 @@ export default async function TripPage({
                       <Input id="j_drop" name="dropoff" maxLength={200} />
                     </Field>
                     {fields.goods ? (
-                      <>
+                      <DialogPair>
                         <Field label={t("trips.weight", locale)} htmlFor="j_weight">
                           <Input id="j_weight" name="weight_kg" inputMode="decimal" />
                         </Field>
                         <Field label={t("trips.seal", locale)} htmlFor="j_seal">
                           <Input id="j_seal" name="seal_no" maxLength={100} />
                         </Field>
-                      </>
+                      </DialogPair>
                     ) : null}
                     {fields.passengers ? (
                       <Field label={t("trips.passengers", locale)} htmlFor="j_pax">

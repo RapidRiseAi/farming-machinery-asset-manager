@@ -414,28 +414,6 @@ export default async function FaultsPage({
                               <SubmitButton look="menuItem">{t("faults.startWork", locale)}</SubmitButton>
                             </form>
                           ) : null}
-                          {/* Sorted takes it off the list, so it asks first (6 Dec 2026: it was one
-                              tap with no way back); a sorted one can be put back from Sorted out. */}
-                          {canResolve && f.status !== "resolved" ? (
-                            <DialogForm
-                              triggerLook="menuItem"
-                              trigger={t("faults.itsSorted", locale)}
-                              title={t("faults.itsSorted", locale)}
-                              description={nameById[f.machine_id] ?? undefined}
-                              closeLabel={t("ui.close", locale)}
-                              size="md"
-                            >
-                              <form action={resolveFault}>
-                                <input type="hidden" name="id" value={f.id} />
-                                <p className="text-sm text-sand-700">{t("faults.sortedConfirm", locale)}</p>
-                                <DialogActions cancelLabel={t("common.cancel", locale)}>
-                                  <SubmitButton variant="primary">{t("faults.itsSorted", locale)}</SubmitButton>
-                                </DialogActions>
-                              </form>
-                            </DialogForm>
-                          ) : null}
-
-
                           {/* The one action with a field of its own, so it gets a dialog
                               rather than a row: a `<Select>` of the whole farm inside a
                               menu row is the clutter this was meant to remove. */}
@@ -462,6 +440,26 @@ export default async function FaultsPage({
                                 </DialogFields>
                                 <DialogActions cancelLabel={t("common.cancel", locale)}>
                                   <SubmitButton variant="primary">{t("faults.assign", locale)}</SubmitButton>
+                                </DialogActions>
+                              </form>
+                            </DialogForm>
+                          ) : null}
+                          {/* Sorted takes it off the list, so it asks first (6 Dec 2026: it was one
+                              tap with no way back); a sorted one can be put back from Sorted out. */}
+                          {canResolve && f.status !== "resolved" ? (
+                            <DialogForm
+                              triggerLook="menuItem"
+                              trigger={t("faults.itsSorted", locale)}
+                              title={t("faults.itsSorted", locale)}
+                              description={nameById[f.machine_id] ?? undefined}
+                              closeLabel={t("ui.close", locale)}
+                              size="md"
+                            >
+                              <form action={resolveFault}>
+                                <input type="hidden" name="id" value={f.id} />
+                                <p className="text-sm text-sand-700">{t("faults.sortedConfirm", locale)}</p>
+                                <DialogActions cancelLabel={t("common.cancel", locale)}>
+                                  <SubmitButton variant="primary">{t("faults.itsSorted", locale)}</SubmitButton>
                                 </DialogActions>
                               </form>
                             </DialogForm>

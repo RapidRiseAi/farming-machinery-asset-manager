@@ -24,7 +24,7 @@ import { GetStarted } from "@/components/ui/empty-state";
 import { TextField, SelectField } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
+import { DialogActions, DialogFields, DialogForm, DialogPair, DialogSection } from "@/components/ui/dialog-form";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { PlusIcon } from "@/components/ui/icons";
 import { UpgradeNotice } from "@/components/entitlement/upgrade-notice";
@@ -103,7 +103,7 @@ export default async function ReportSchedulesPage({
     <DialogForm
       trigger={t("reportSchedules.newAction", locale)}
       triggerIcon={<PlusIcon />}
-      title={t("reportSchedules.addTitle", locale)}
+      title={t("reportSchedules.newAction", locale)}
       description={t("reportSchedules.addBody", locale)}
       closeLabel={t("ui.close", locale)}
       size="lg"
@@ -123,21 +123,22 @@ export default async function ReportSchedulesPage({
               <option key={k} value={k}>{t(`reportSchedules.family.${k}`, locale)}</option>
             ))}
           </SelectField>
-          <SelectField
-            label={t("reportSchedules.whichFormat", locale)}
-            hint={t("reportSchedules.formatHint", locale)}
-            name="output_format"
-            defaultValue="xlsx"
-          >
-            {REPORT_FORMATS.map((f) => (
-              <option key={f} value={f}>{t(`reportSchedules.format.${f}`, locale)}</option>
-            ))}
-          </SelectField>
-          <SelectField label={t("reportSchedules.howOften", locale)} name="cadence" defaultValue="monthly">
-            {REPORT_CADENCES.map((c) => (
-              <option key={c} value={c}>{t(`cadence.${c}`, locale)}</option>
-            ))}
-          </SelectField>
+          <DialogPair>
+            <SelectField
+              label={t("reportSchedules.whichFormat", locale)}
+              name="output_format"
+              defaultValue="xlsx"
+            >
+              {REPORT_FORMATS.map((f) => (
+                <option key={f} value={f}>{t(`reportSchedules.format.${f}`, locale)}</option>
+              ))}
+            </SelectField>
+            <SelectField label={t("reportSchedules.howOften", locale)} name="cadence" defaultValue="monthly">
+              {REPORT_CADENCES.map((c) => (
+                <option key={c} value={c}>{t(`cadence.${c}`, locale)}</option>
+              ))}
+            </SelectField>
+          </DialogPair>
           <TextField
             label={t("reportSchedules.startOn", locale)}
             hint={t("reportSchedules.startOnHint", locale)}
@@ -145,17 +146,19 @@ export default async function ReportSchedulesPage({
             name="next_run_date"
             defaultValue={today}
           />
+          <DialogSection title={t("common.moreDetails", locale)}>
+            <SelectField
+              label={t("reportSchedules.writtenIn", locale)}
+              hint={t("reportSchedules.writtenInHint", locale)}
+              name="lang"
+              defaultValue={profile.language === "af" ? "af" : "en"}
+            >
+              <option value="en">English</option>
+              <option value="af">Afrikaans</option>
+            </SelectField>
+            <Checkbox name="include_inactive" label={t("reportSchedules.includeInactive", locale)} />
+          </DialogSection>
         </DialogFields>
-        <SelectField
-          label={t("reportSchedules.writtenIn", locale)}
-          hint={t("reportSchedules.writtenInHint", locale)}
-          name="lang"
-          defaultValue={profile.language === "af" ? "af" : "en"}
-        >
-          <option value="en">English</option>
-          <option value="af">Afrikaans</option>
-        </SelectField>
-        <Checkbox name="include_inactive" label={t("reportSchedules.includeInactive", locale)} />
         <DialogActions cancelLabel={t("common.cancel", locale)}>
           <SubmitButton>{t("reportSchedules.addAction", locale)}</SubmitButton>
         </DialogActions>

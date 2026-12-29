@@ -94,6 +94,7 @@ export default async function IdeasPage({
               maxBytes={IDEA_SCREENSHOT_MAX_BYTES}
               tooBigLabel={t("ideas.screenshotTooBig", locale)}
               preparingLabel={t("ideas.screenshotPreparing", locale)}
+              chooseLabel={t("upload.chooseFile", locale)}
             />
           </Field>
         </DialogFields>

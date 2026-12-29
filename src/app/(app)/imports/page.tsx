@@ -10,7 +10,6 @@ import { downloadLabels } from "@/lib/interaction-labels";
 import { Flash } from "@/components/ui/flash";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
 import { Field } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { RequestIdInput } from "@/components/ui/request-id-input";
 import { DownloadLink } from "@/components/ui/download-link";
@@ -22,6 +21,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { LinkRow, RowList } from "@/components/ui/link-row";
 import { EmptyState } from "@/components/ui/empty-state";
 import { shortDate } from "@/lib/format";
+import { FileInput } from "@/components/ui/file-input";
 
 export const dynamic = "force-dynamic";
 
@@ -76,7 +76,7 @@ export default async function ImportsPage({ searchParams }: { searchParams: Prom
                 <RequestIdInput action="imports:document" />
                 <DialogFields columns={1}>
                   <Field label={t("imports.documentFile", locale)} hint={t("imports.documentHint", locale)} htmlFor="import_document">
-                    <Input id="import_document" name="file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" required />
+                    <FileInput id="import_document" name="file" chooseLabel={t("upload.chooseFile", locale)} accept="application/pdf,image/jpeg,image/png,image/webp" required />
                   </Field>
                 </DialogFields>
                 <DialogActions cancelLabel={t("common.cancel", locale)}>
@@ -91,7 +91,7 @@ export default async function ImportsPage({ searchParams }: { searchParams: Prom
               <RequestIdInput action="imports:start" />
               <DialogFields columns={1}>
                 <Field label={t("imports.file", locale)} hint={t("imports.fileHint", locale)} htmlFor="import_file">
-                  <Input id="import_file" name="file" type="file" accept=".csv,text/csv" required />
+                  <FileInput id="import_file" name="file" chooseLabel={t("upload.chooseFile", locale)} accept=".csv,text/csv" required />
                 </Field>
                 <DownloadLink href="/api/imports/readings-template.csv" labels={downloadLabels(locale)} className={buttonVariants({ variant: "secondary", size: "sm" })}>
                   {t("imports.template", locale)}

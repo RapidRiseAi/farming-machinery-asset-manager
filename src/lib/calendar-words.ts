@@ -54,6 +54,9 @@ export function calendarWords(locale: Lang) {
     overdue: c("stateOverdue"),
     byMeter: c("byMeterTitle"),
     showAll: c("showAll"),
+    show: c("show"),
+    showEverything: c("showEverything"),
+    showGroups: { work: c("showWork"), trips: c("showTrips"), papers: c("showPapers"), money: c("showMoney"), tasks: c("showTasks") },
     nextOn: c("nextOn"),
     // The task form.
     editTask: c("editTask"),

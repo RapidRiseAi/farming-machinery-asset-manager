@@ -310,7 +310,7 @@ export function PageHeader({
           </div>
 
           {metaRow ? (
-            <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-muted">
+            <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-ink-muted">
               {badge}
               {meta ? <span className="min-w-0 break-words">{meta}</span> : null}
             </div>

@@ -112,20 +112,23 @@ export function JobCardMedia({ jobCardId, farmId, actorId, locale = "en", allowe
       <ReportPending pending={busy} />
       {kind === "invoice" ? <p className="text-sm text-sand-600">{t("jobcards.supplierInvoiceHelp", locale)}</p> : null}
       {hasPendingCapture ? <p role="status" className="text-sm text-sand-600">{t("jobcards.mediaRetryHint", locale)}</p> : null}
-      <div className="flex flex-wrap gap-2">
-        {allowedKinds.map((k) => (
-          <button
-            key={k}
-            type="button"
-            onClick={() => setKind(k)}
-            aria-pressed={kind === k}
-            disabled={busy}
-            className={chipClass(kind === k, "disabled:opacity-50")}
-          >
-            {t(`jobcards.kind_${k}`, locale)}
-          </button>
-        ))}
-      </div>
+      {/* One kind is no choice. */}
+      {allowedKinds.length > 1 ? (
+        <div className="flex flex-wrap gap-2">
+          {allowedKinds.map((k) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setKind(k)}
+              aria-pressed={kind === k}
+              disabled={busy}
+              className={chipClass(kind === k, "disabled:opacity-50")}
+            >
+              {t(`jobcards.kind_${k}`, locale)}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       {kind === "invoice" && canRecordAmount ? (
         <div className="flex flex-col gap-2">
