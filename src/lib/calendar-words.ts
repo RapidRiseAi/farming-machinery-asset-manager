@@ -56,6 +56,8 @@ export function calendarWords(locale: Lang) {
     showAll: c("showAll"),
     show: c("show"),
     showEverything: c("showEverything"),
+    showEverythingAgain: c("showEverythingAgain"),
+    noneShown: c("noneShown"),
     showGroups: { work: c("showWork"), trips: c("showTrips"), papers: c("showPapers"), money: c("showMoney"), tasks: c("showTasks") },
     nextOn: c("nextOn"),
     // The task form.

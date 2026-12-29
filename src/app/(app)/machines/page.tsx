@@ -9,7 +9,7 @@ import { errorMessage } from "@/lib/errors";
 import { localeOf, t } from "@/lib/i18n";
 import { rands } from "@/lib/money";
 import { costPerMeter } from "@/lib/cost";
-import { meterReading, meterUnit, relativeDate, num, todayLocal, whenText } from "@/lib/format";
+import { meterReading, meterUnit, num, todayLocal, whenText, lastReadingLine } from "@/lib/format";
 import { SETTING_NUMBERS } from "@/lib/settings";
 import {
   MACHINE_TYPES,
@@ -516,15 +516,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
   const logReading = (m: MachineRow, where: "card" | "row") => {
     const label = m.meter_type === "km" ? t("machines.logKm", locale) : t("machines.logHours", locale);
     const fieldId = `${where}-${m.id}`;
-    const last =
-      m.current_reading != null
-        ? t("machines.lastReadingHint", locale)
-            .replace("{reading}", meterReading(m.current_reading, m.meter_type, locale))
-            .replace(
-              "{when}",
-              m.current_reading_date ? relativeDate(m.current_reading_date, locale) : t("machines.neverRead", locale),
-            )
-        : undefined;
+    const last = lastReadingLine(m.current_reading, m.meter_type, m.current_reading_date, locale) ?? undefined;
     return (
       <DialogForm
         trigger={label}

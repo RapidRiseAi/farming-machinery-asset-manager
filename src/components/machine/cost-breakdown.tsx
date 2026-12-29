@@ -66,9 +66,10 @@ export function CostBreakdown({
           {items.length === 0 ? (
             <p className="py-6 text-center text-sand-600">{t("machine.dash.noCosts", locale)}</p>
           ) : (
-            <>
-              <div className="h-48">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-6">
+              <div className="h-44 shrink-0">
                 <BreakdownChart
+                  legend={false}
                   data={{ kind: "breakdown", format: "rands", statusColoured: false, items }}
                   chart="donut"
                   colours="fleetwise"
@@ -76,7 +77,7 @@ export function CostBreakdown({
                   locale={locale}
                 />
               </div>
-              <ul className="flex flex-col divide-y divide-sand-100">
+              <ul className="flex min-w-0 flex-1 flex-col divide-y divide-sand-100">
                 {items.map((i, n) => (
                   <li key={i.key} className="flex items-center gap-3 py-2.5">
                     <span aria-hidden="true" className="viz-c viz-bg size-3 shrink-0 rounded-sm"
@@ -89,7 +90,7 @@ export function CostBreakdown({
                   </li>
                 ))}
               </ul>
-            </>
+            </div>
           )}
           <Link href={fullHref} className={buttonVariants({ variant: "secondary", size: "sm", className: "self-start" })}>
             {t("machine.dash.fullCosts", locale)}

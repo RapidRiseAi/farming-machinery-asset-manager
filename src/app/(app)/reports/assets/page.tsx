@@ -201,7 +201,7 @@ export default async function AssetRegisterPage({
           </SelectReveals>
         </DialogFields>
         <DialogActions cancelLabel={t("depreciation.cancel", locale)}>
-          <SubmitButton>{t("depreciation.savePolicy", locale)}</SubmitButton>
+          <SubmitButton>{t("common.save", locale)}</SubmitButton>
         </DialogActions>
       </form>
     </DialogForm>

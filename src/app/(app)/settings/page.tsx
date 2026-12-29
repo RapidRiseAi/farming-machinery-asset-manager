@@ -95,9 +95,8 @@ export default async function SettingsPage({
   // Units live in the VALUE ("25 hours"), not in the label ("... (hours) 25").
   const hoursOf = (v: number) => countLabel(v, "settings.nHoursOne", "settings.nHours", locale);
   const daysOf = (v: number) => countLabel(v, "settings.nDaysOne", "settings.nDays", locale);
-  const inHours = t("settings.inHours", locale);
-  const inDays = t("settings.inDays", locale);
-  const inPercent = t("settings.inPercent", locale);
+  // A box to type in has no unit in it, so there the label carries it.
+  const inUnit = (label: string, unit: "hours" | "km" | "days" | "%") => `${label} (${unit === "%" ? unit : t(`settings.unit.${unit}`, locale)})`;
   const hourOptions = Array.from({ length: 24 }, (_, h) => (
     <option key={h} value={String(h)}>
       {hourOfDay(h, locale)}
@@ -309,17 +308,17 @@ export default async function SettingsPage({
           ),
           fields: (
             <>
-              <Field label={t("settings.dueHours", locale)} hint={inHours} htmlFor="due_soon_hours">
+              <Field label={inUnit(t("settings.dueHours", locale), "hours")} htmlFor="due_soon_hours">
                 <Input id="due_soon_hours" name="due_soon_hours" type="number" inputMode="numeric" min={0} defaultValue={n("due_soon_hours", 25)} />
               </Field>
               {/* A km vehicle has its own window (open request 47): 25 km is twenty minutes for a lorry. */}
-              <Field label={t("settings.dueKm", locale)} hint={t("settings.inKm", locale)} htmlFor="due_soon_km">
+              <Field label={inUnit(t("settings.dueKm", locale), "km")} htmlFor="due_soon_km">
                 <Input id="due_soon_km" name="due_soon_km" type="number" inputMode="numeric" min={0} defaultValue={n("due_soon_km", 1000)} />
               </Field>
-              <Field label={t("settings.dueDays", locale)} hint={inDays} htmlFor="due_soon_days">
+              <Field label={inUnit(t("settings.dueDays", locale), "days")} htmlFor="due_soon_days">
                 <Input id="due_soon_days" name="due_soon_days" type="number" inputMode="numeric" min={0} defaultValue={n("due_soon_days", 14)} />
               </Field>
-              <Field label={t("settings.staleDays", locale)} hint={inDays} htmlFor="stale_reading_days">
+              <Field label={inUnit(t("settings.staleDays", locale), "days")} htmlFor="stale_reading_days">
                 <Input id="stale_reading_days" name="stale_reading_days" type="number" inputMode="numeric" min={0} defaultValue={n("stale_reading_days", 30)} />
               </Field>
             </>
@@ -339,16 +338,16 @@ export default async function SettingsPage({
           ),
           fields: (
             <>
-              <Field label={t("settings.warrantyLeadDays", locale)} hint={inDays} htmlFor="warranty_lead_days">
+              <Field label={inUnit(t("settings.warrantyLeadDays", locale), "days")} htmlFor="warranty_lead_days">
                 <Input id="warranty_lead_days" name="warranty_lead_days" type="number" inputMode="numeric" min={0} defaultValue={n("warranty_lead_days", 30)} />
               </Field>
-              <Field label={t("settings.warrantyHoursLead", locale)} hint={inHours} htmlFor="warranty_hours_lead">
+              <Field label={inUnit(t("settings.warrantyHoursLead", locale), "hours")} htmlFor="warranty_hours_lead">
                 <Input id="warranty_hours_lead" name="warranty_hours_lead" type="number" inputMode="numeric" min={0} defaultValue={n("warranty_hours_lead", 50)} />
               </Field>
-              <Field label={t("settings.licenceLeadDays", locale)} hint={inDays} htmlFor="licence_lead_days">
+              <Field label={inUnit(t("settings.licenceLeadDays", locale), "days")} htmlFor="licence_lead_days">
                 <Input id="licence_lead_days" name="licence_lead_days" type="number" inputMode="numeric" min={0} defaultValue={n("licence_lead_days", 30)} />
               </Field>
-              <Field label={t("settings.aartoLeadDays", locale)} hint={inDays} htmlFor="aarto_nomination_lead_days">
+              <Field label={inUnit(t("settings.aartoLeadDays", locale), "days")} htmlFor="aarto_nomination_lead_days">
                 <Input id="aarto_nomination_lead_days" name="aarto_nomination_lead_days" type="number" inputMode="numeric" min={0} defaultValue={n("aarto_nomination_lead_days", 14)} />
               </Field>
             </>
@@ -369,7 +368,7 @@ export default async function SettingsPage({
           ),
           fields: (
             <>
-              <Field label={t("settings.fuelAnomalyPct", locale)} hint={inPercent} htmlFor="fuel_anomaly_pct">
+              <Field label={inUnit(t("settings.fuelAnomalyPct", locale), "%")} htmlFor="fuel_anomaly_pct">
                 <Input id="fuel_anomaly_pct" name="fuel_anomaly_pct" type="number" inputMode="numeric" min={1} defaultValue={n("fuel_anomaly_pct", 50)} />
               </Field>
               <Field label={t("settings.fuelMinHistory", locale)} htmlFor="fuel_anomaly_min_history">
@@ -505,10 +504,10 @@ export default async function SettingsPage({
           ),
           fields: (
             <>
-              <Field label={t("settings.repairReplacePct", locale)} hint={inPercent} htmlFor="repair_replace_pct">
+              <Field label={inUnit(t("settings.repairReplacePct", locale), "%")} htmlFor="repair_replace_pct">
                 <Input id="repair_replace_pct" name="repair_replace_pct" type="number" inputMode="numeric" min={1} defaultValue={n("repair_replace_pct", 60)} />
               </Field>
-              <Field label={t("settings.utilHoursPerDay", locale)} hint={inHours} htmlFor="utilisation_hours_per_day">
+              <Field label={inUnit(t("settings.utilHoursPerDay", locale), "hours")} htmlFor="utilisation_hours_per_day">
                 <Input id="utilisation_hours_per_day" name="utilisation_hours_per_day" type="number" inputMode="numeric" min={1} defaultValue={n("utilisation_hours_per_day", 10)} />
               </Field>
               <Field label={t("settings.utilKmPerDay", locale)} htmlFor="utilisation_km_per_day">

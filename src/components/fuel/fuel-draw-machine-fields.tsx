@@ -46,12 +46,8 @@ export function FuelDrawMachineFields({
   };
 }) {
   const [machineId, setMachineId] = useState(defaultMachineId);
-  const [meter, setMeter] = useState("");
   const chosen = machines.find((m) => m.id === machineId) ?? null;
   const showMeter = chosen ? chosen.metered : machineId === "";
-  const reading = meter.trim() === "" ? null : Number(meter);
-  const lower =
-    chosen?.lastReading != null && reading != null && Number.isFinite(reading) && reading < chosen.lastReading;
 
   return (
     <>
@@ -75,29 +71,25 @@ export function FuelDrawMachineFields({
         </Select>
       </Field>
       {showMeter ? (
-        <Field
-          label={labels.meter}
-          htmlFor="i_meter"
-          hint={
-            lower ? (
-              <span className="font-medium text-status-due">{labels.meterLower}</span>
-            ) : (
-              (chosen?.lastText ?? undefined)
-            )
-          }
-        >
-          <Input
-            id="i_meter"
-            name="meter_reading"
-            type="number"
-            inputMode="decimal"
-            step="0.1"
-            min={0}
-            value={meter}
-            onChange={(e) => setMeter(e.target.value)}
-          />
-        </Field>
+        <FuelMeterField id="i_meter" label={labels.meter} lowerText={labels.meterLower} lastReading={chosen?.lastReading ?? null} lastText={chosen?.lastText ?? null} />
       ) : null}
     </>
+  );
+}
+
+/**
+ * The meter when the fuel went in. It opens empty with the last reading written under it: filled in with that reading,
+ * a draw saved without looking at the clock said the machine had not moved since, and its consumption came out wrong.
+ */
+export function FuelMeterField({ id, label, lowerText, lastReading, lastText }: {
+  id: string; label: string; lowerText: string; lastReading: number | null; lastText: string | null;
+}) {
+  const [meter, setMeter] = useState("");
+  const reading = meter.trim() === "" ? null : Number(meter);
+  const lower = lastReading != null && reading != null && Number.isFinite(reading) && reading < lastReading;
+  return (
+    <Field label={label} htmlFor={id} hint={lower ? <span className="font-medium text-status-due">{lowerText}</span> : (lastText ?? undefined)}>
+      <Input id={id} name="meter_reading" type="number" inputMode="decimal" step="0.1" min={0} value={meter} onChange={(e) => setMeter(e.target.value)} />
+    </Field>
   );
 }

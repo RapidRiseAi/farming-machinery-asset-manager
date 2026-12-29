@@ -46,6 +46,7 @@ const PROBES = {
   "20261208220000": "select to_regprocedure('app.workshop_link_connected()') is not null and exists (select 1 from pg_trigger where tgname = 'workshop_links_connected' and tgrelid = 'public.workshop_links'::regclass)",
   "20261214090000": "select to_regclass('app.paystack_test_signups') is not null and to_regprocedure('public.paystack_farm_mode(uuid)') is not null and exists (select 1 from pg_trigger where tgname = 'guard_paystack_attempt')",
   // Checks that add up, and "See every vehicle" opening a driver's field captures.
+  "20261229090000": "select coalesce(obj_description('public.chat_list(uuid,integer)'::regprocedure, 'pg_proc') ~ '20261229090000', false)",
   "20261228140000": "select position('nomination_deadline' in pg_get_functiondef('app.farm_calendar(uuid,date,date)'::regprocedure)) > 0",
   "20261228130000": "select exists (select 1 from pg_enum where enumtypid = 'public.calendar_item_kind'::regtype and enumlabel = 'invoice_due')",
   "20261228120000": "select to_regclass('public.calendar_tasks') is not null and to_regprocedure('app.enqueue_calendar_task_reminders()') is not null and position('calendar_tasks' in pg_get_functiondef('app.farm_calendar(uuid,date,date)'::regprocedure)) > 0",

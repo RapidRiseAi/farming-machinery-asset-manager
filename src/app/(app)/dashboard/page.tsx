@@ -23,7 +23,7 @@ import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { MachinesIcon, PlusIcon } from "@/components/ui/icons";
 import { RequestIdInput } from "@/components/ui/request-id-input";
-import { meterReading, shortDate } from "@/lib/format";
+import { lastReadingLine } from "@/lib/format";
 import { weekdayDayMonth } from "@/lib/month-names";
 import { setupSteps } from "@/lib/setup-steps";
 import { SETTING_NUMBERS } from "@/lib/settings";
@@ -132,11 +132,7 @@ export default async function DashboardPage({
     .filter((m) => m.meter_type !== "none")
     .sort((a, b) => (a.current_reading_date ?? "").localeCompare(b.current_reading_date ?? "") || a.name.localeCompare(b.name));
   const lastReadingText = (m: DashMachine) =>
-    m.current_reading != null && m.current_reading_date
-      ? t("dashboard.lastReading", locale)
-          .replace("{reading}", meterReading(m.current_reading, m.meter_type, locale))
-          .replace("{when}", shortDate(m.current_reading_date, locale))
-      : t("dashboard.noReadingYet", locale);
+    lastReadingLine(m.current_reading, m.meter_type, m.current_reading_date, locale) ?? t("dashboard.noReadingYet", locale);
 
   // == Widget bodies ===========================================================
   const contents: Record<string, ReactNode> = {};

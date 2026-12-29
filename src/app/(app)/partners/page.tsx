@@ -461,8 +461,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
                   <DialogForm
                     triggerLook="menuItem"
                     trigger={t("common.edit", locale)}
-                    title={t("common.edit", locale)}
-                    description={p.name}
+                    title={t("common.editThing", locale).replace("{thing}", () => p.name)}
                     closeLabel={closeLabel}
                   >
                     <form action={updatePartner}>
@@ -795,8 +794,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
                           <DialogForm
                             triggerLook="menuItem"
                             trigger={t("common.edit", locale)}
-                            title={t("common.edit", locale)}
-                            description={p.name}
+                            title={t("common.editThing", locale).replace("{thing}", () => p.name)}
                             closeLabel={closeLabel}
                           >
                             <form action={updatePartner}>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { machineTypesFor, METER_TYPES, defaultMeterFor, isEquipmentEligible } from "@/lib/machine-options";
 import { meterUnit } from "@/lib/format";
 import { t, type Lang } from "@/lib/i18n";
@@ -63,6 +63,7 @@ export function MachineFieldsForm({
   departments = [],
   locations = [],
   equipment = false,
+  afterName,
 }: {
   machine?: MachineFieldDefaults;
   operators?: MachineFieldOperator[];
@@ -75,6 +76,8 @@ export function MachineFieldsForm({
    * model asked up front (where known), no fuel tank. The database refuses any other type.
    */
   equipment?: boolean;
+  /** A field the caller adds right under the name. */
+  afterName?: ReactNode;
 }) {
   const isNew = !machine;
   const m = machine ?? {};
@@ -104,6 +107,7 @@ export function MachineFieldsForm({
             <Input id="name" name="name" required maxLength={120} autoComplete="off" defaultValue={m.name ?? ""} />
           </Field>
         </div>
+        {afterName}
         <Field label={t("machines.type", locale)} htmlFor="type">
           <Select id="type" name="type" value={type} onChange={(e) => onType(e.target.value)}>
             {typeOptions.map((ty) => (

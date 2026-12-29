@@ -6,7 +6,9 @@ export const CHAT_BODY = LIMITS.chatBodyChars.value;
 export type ChatPerson = { id: string; name: string; admin?: boolean; /** How far they have read (chat_room, 20261216100000). */ read?: number;
   /** How far has reached their phone (chat_room, 20261216160000). */ delivered?: number };
 export type ChatRoom = { id: string; farm_id: string; title: string; kind: "direct" | "group"; can_write: boolean; members: ChatPerson[] };
-export type ChatSummary = { id: string; title: string; kind: "direct" | "group"; people: string[]; unread: number; updated_at: string };
+/** The newest message this person may read (20261229090000); null in a conversation where nothing was said yet. */
+export type ChatLast = { text: string; deleted: boolean; mine: boolean; by: string | null; file: "photo" | "pdf" | "voice" | null };
+export type ChatSummary = { id: string; title: string; kind: "direct" | "group"; people: string[]; unread: number; updated_at: string; last?: ChatLast | null };
 export type ChatAttachment = { id: string; message_id: string; storage_path: string; media_class: "photo" | "pdf" | "voice"; mime: string; bytes: number };
 export type ChatMessage = { id: string; sender_id: string; sequence: number; body: string; published_at: string; edited_at: string | null; deleted_at: string | null };
 export type Draft = { id: string; body: string };

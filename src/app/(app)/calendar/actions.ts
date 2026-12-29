@@ -19,12 +19,16 @@ import { readRequestId, REQUEST_FIELD } from "@/lib/request-id";
 
 const ANYONE = ["rr_admin", "owner", "manager", "mechanic", "operator"] as const;
 
-/** Where to go back to: a day (the task's own, or the one on screen), else the month that was listed. */
+/**
+ * Where to go back to: a day (the task's own, or the one on screen), else the month that was listed. "Show: tasks" is
+ * kept; any other choice would hide the task that was just saved.
+ */
 function back(formData: FormData, query: string, day?: string | null): string {
   const shown = day ?? String(formData.get("day") ?? "");
   const month = String(formData.get("month") ?? "");
   const at = isDay(shown) ? `d=${shown}` : isMonth(month) ? `m=${month}` : "";
-  return `/calendar?${[at, query].filter(Boolean).join("&")}`;
+  const show = formData.get("show") === "tasks" ? "show=tasks" : "";
+  return `/calendar?${[at, show, query].filter(Boolean).join("&")}`;
 }
 function refresh() {
   revalidatePath("/calendar");

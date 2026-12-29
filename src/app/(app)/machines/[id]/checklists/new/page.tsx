@@ -3,14 +3,14 @@ import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { must } from "@/lib/supabase/must";
 import { t } from "@/lib/i18n";
-import { meterReading } from "@/lib/format";
+import { lastReadingLine } from "@/lib/format";
 import { isChecklistFieldType, type ChecklistFieldType, type FailRule, ownCopiesReplaceStarters, usableBy } from "@/lib/checklists";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { withTab } from "@/components/ui/tabs-url";
 import { ChecklistForm, type FormTemplate } from "@/components/checklists/checklist-form";
 import { isUuid } from "@/lib/ids";
 
-type Machine = { id: string; farm_id: string; name: string; type: string; meter_type: string; current_reading: number | null };
+type Machine = { id: string; farm_id: string; name: string; type: string; meter_type: string; current_reading: number | null; current_reading_date: string | null };
 type FieldRow = { id: string; sort_order: number; field_type: string; label: string; required: boolean; help_text: string | null; config: Record<string, unknown> | null } & FailRule;
 type TplRow = { id: string; farm_id: string | null; workshop_id: string | null; accepted_at: string | null; name: string; description: string | null; machine_type: string | null; checklist_template_fields: FieldRow[] | null };
 
@@ -30,7 +30,7 @@ export default async function NewMachineChecklistPage({
   const supabase = await createClient();
   const m = must(await supabase
     .from("machines")
-    .select("id, farm_id, name, type, meter_type, current_reading")
+    .select("id, farm_id, name, type, meter_type, current_reading, current_reading_date")
     .eq("id", id)
     .maybeSingle(), "checklist-new:machine");
   const machine = m as Machine | null;
@@ -86,7 +86,7 @@ export default async function NewMachineChecklistPage({
         machineId={machine.id}
         farmId={machine.farm_id}
         meterType={machine.meter_type}
-        lastReading={machine.current_reading != null ? meterReading(machine.current_reading, machine.meter_type, locale) : null}
+        lastReading={lastReadingLine(machine.current_reading, machine.meter_type, machine.current_reading_date, locale)}
         backHref={profile.role === "operator" ? "/driver" : `/machines/${machine.id}`}
         templates={templates}
         initialTemplateId={sp.template}

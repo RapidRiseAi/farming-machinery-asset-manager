@@ -47,6 +47,8 @@ import {
 import { PlusIcon, TrashIcon } from "@/components/ui/icons";
 
 import { recordIncident, removeIncident, updateIncident } from "./actions";
+import { Textarea } from "@/components/ui/textarea";
+import { SelectReveals } from "@/components/ui/select-reveals";
 
 export const dynamic = "force-dynamic";
 
@@ -264,24 +266,26 @@ export default async function IncidentsPage({
                     </Field>
                     <div className="sm:col-span-2">
                       <Field label={t("incidents.fieldDescription", locale)} htmlFor="in-desc">
-                        <Input id="in-desc" name="description" maxLength={400} />
+                        <Textarea id="in-desc" name="description" rows={3} maxLength={400} />
                       </Field>
                     </div>
 
                     <DialogSection title={t("incidents.sectionDriver", locale)}>
-                      <Field label={t("incidents.fieldDriver", locale)} htmlFor="in-driver">
-                        <Select id="in-driver" name="driver_user_id" defaultValue="">
-                          <option value="">{t("incidents.fieldDriverNone", locale)}</option>
-                          {people.map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {p.name ?? p.id.slice(0, 8)}
-                            </option>
-                          ))}
-                        </Select>
-                      </Field>
-                      <Field label={t("incidents.fieldDriverName", locale)} htmlFor="in-drivername">
-                        <Input id="in-drivername" name="driver_name" maxLength={80} />
-                      </Field>
+                      <SelectReveals id="in-driver" name="driver_user_id" fieldClassName="sm:col-span-2" label={t("incidents.fieldDriver", locale)} defaultValue="none" panels={{
+                        other: (
+                          <Field label={t("fines.driverName", locale)} htmlFor="in-drivername">
+                            <Input id="in-drivername" name="driver_name" maxLength={80} placeholder={t("fines.driverNamePlaceholder", locale)} />
+                          </Field>
+                        ),
+                      }}>
+                        <option value="none">{t("incidents.fieldDriverNone", locale)}</option>
+                        {people.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name ?? p.id.slice(0, 8)}
+                          </option>
+                        ))}
+                        <option value="other">{t("incidents.fieldDriverOther", locale)}</option>
+                      </SelectReveals>
                     </DialogSection>
 
                     <DialogSection title={t("incidents.sectionSaps", locale)}>

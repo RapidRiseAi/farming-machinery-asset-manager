@@ -545,7 +545,7 @@ export function ChecklistForm({
           <Field
             label={`${t("checklists.meterReading", locale)} (${t(`meterType.${meterType}`, locale)})`}
             htmlFor="cl-meter"
-            hint={lastReading ? t("checklists.lastReading", locale).replace("{reading}", lastReading) : undefined}
+            hint={lastReading ?? undefined}
           >
             <Input id="cl-meter" type="number" inputMode="decimal" value={meterReading} onChange={(e) => setMeterReading(e.target.value)} />
           </Field>

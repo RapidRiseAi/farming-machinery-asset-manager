@@ -39,6 +39,7 @@ import {
   sendReportScheduleNow, toggleReportSchedule, updateReportSchedule,
 } from "../actions";
 import { EmailText } from "@/components/ui/email-text";
+import { readAll } from "@/lib/supabase/read-all";
 
 export const dynamic = "force-dynamic";
 
@@ -122,12 +123,16 @@ export default async function ReportSchedulePage({
       .eq("active", true)
       .is("deleted_at", null)
       .order("name"),
+    // The same sites the reports page offers: the locations its machines have.
+    readAll(() => supabase.from("machines").select("id, location").eq("farm_id", farmId).is("deleted_at", null)),
   ]);
   mustAll(results, "report-schedules:detail");
-  const [{ data: sData }, { data: rData }, { data: runData }, { data: uData }] = results;
+  const [{ data: sData }, { data: rData }, { data: runData }, { data: uData }, { data: placeData }] = results;
 
   const schedule = sData as ReportSchedule | null;
   if (!schedule) notFound();
+  const sites = [...new Set([...((placeData as { location: string | null }[] | null) ?? []).map((m) => (m.location ?? "").trim()), schedule.site ?? ""])]
+    .filter(Boolean).sort((a, b) => a.localeCompare(b));
 
   const recipients = (rData ?? []) as RecipientRow[];
   const runs = (runData ?? []) as ReportScheduleRun[];
@@ -217,13 +222,19 @@ export default async function ReportSchedulePage({
             id={`edit-ends-${schedule.id}`}
             defaultValue={schedule.ends_on ?? ""}
           />
-          <TextField
-            label={t("reportSchedules.site", locale)}
-            hint={t("reportSchedules.siteHint", locale)}
-            name="site"
-            id={`edit-site-${schedule.id}`}
-            defaultValue={schedule.site ?? ""}
-          />
+          {/* A list, not a box to type in: a name typed a letter off counted nothing. No sites, no question. */}
+          {sites.length > 0 ? (
+            <SelectField
+              label={t("reportSchedules.site", locale)}
+              hint={t("reportSchedules.siteHint", locale)}
+              name="site"
+              id={`edit-site-${schedule.id}`}
+              defaultValue={schedule.site ?? ""}
+            >
+              <option value="">{t("reports.allGroups", locale)}</option>
+              {sites.map((site) => <option key={site} value={site}>{site}</option>)}
+            </SelectField>
+          ) : null}
           <SelectField
             label={t("reportSchedules.writtenIn", locale)}
             hint={t("reportSchedules.writtenInHint", locale)}

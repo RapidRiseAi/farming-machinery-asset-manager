@@ -32,12 +32,12 @@ export function heldLine(fields: HeldField[], lang: string): string {
   const said: string[] = [];
   for (const f of fields) {
     const value = oneLine(f.value);
-    // "Amount (R)" beside its amount is "Amount 450 000": the unit is for the empty box.
+    // "Amount (R)" beside its amount is "Amount: 450 000": the unit is for the empty box.
     const label = oneLine(f.label).replace(/\s*\([^)]*\)$/, "");
     if (!value) continue;
     if (f.kind === "tick") said.push(label);
-    else if (f.kind === "number") said.push(`${label} ${figure(value)}`.trim());
-    else if (f.kind === "date") said.push(`${label} ${day(value, lang)}`.trim());
+    else if (f.kind === "number") said.push(label ? `${label}: ${figure(value)}` : figure(value));
+    else if (f.kind === "date") said.push(label ? `${label}: ${day(value, lang)}` : day(value, lang));
     else said.push(value.length > LONGEST ? `${value.slice(0, LONGEST).trimEnd()}...` : value);
   }
   return said.join(" · ");

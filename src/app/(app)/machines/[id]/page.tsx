@@ -79,7 +79,7 @@ import { PlusIcon, TrashIcon, CheckIcon, ChevronRightIcon, CloseIcon } from "@/c
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { kitReadiness, type KitReadiness, type ShelfRow } from "@/lib/kit-readiness";
 import { GoToLinks } from "@/components/ui/action-bar";
-import { dateTime, daysAgo, meterReading, meterUnit, num, relativeDate, shortDate, todayLocal, localDay, whenText } from "@/lib/format";
+import { dateTime, daysAgo, meterReading, meterUnit, num, relativeDate, shortDate, todayLocal, localDay, whenText, lastReadingLine } from "@/lib/format";
 import { SETTING_NUMBERS } from "@/lib/settings";
 import { meterDueAround, serviceDueText, usualPerDay, worstServiceLine } from "./service-due";
 import { setMachineStatus } from "./status-actions";
@@ -104,6 +104,7 @@ import { isIsoDate, isUuid } from "@/lib/ids";
 import { FuelCost } from "@/components/fuel/fuel-cost";
 import { keepWords } from "@/components/ui/keep-words";
 import { MachineTypeIcon } from "@/components/ui/machine-icons";
+import { FuelMeterField } from "@/components/fuel/fuel-draw-machine-fields";
 
 type Machine = {
   id: string; farm_id: string; name: string; type: string; make: string | null; model: string | null;
@@ -612,6 +613,7 @@ export default async function MachineDetailPage({
     if (l.interval_months) parts.push(`${l.interval_months} ${t("machine.mo", locale)}`);
     return `${t("machine.every", locale)} ${parts.join(" / ")}`;
   };
+  const lastDoneAtLabel = `${t("machine.lastDoneAt", locale)} (${meterUnit(machine.meter_type, locale)})`;
   const lastDoneText = (l: PlanLine) =>
     [
       l.last_done_reading != null ? meterReading(l.last_done_reading, machine.meter_type, locale) : null,
@@ -734,17 +736,20 @@ export default async function MachineDetailPage({
         <input type="hidden" name="id" value={machine.id} />
         {/* The Details card lives on Papers, so an edit made there returns to Papers. */}
         {look === "button" ? <input type="hidden" name="return_tab" value="papers" /> : null}
-        {/* Above the fields: MachineFields ends in collapsed optional sections, and a
-            status below them was the one setting nobody found. */}
-        <Field label={t("machines.status", locale)} htmlFor="status">
-          <Select id="status" name="status" defaultValue={machine.status}>
-            {MACHINE_STATUSES.map((s) => (
-              <option key={s} value={s}>{statusLabel(s, locale)}</option>
-            ))}
-          </Select>
-        </Field>
         <MachineFields
           machine={machine}
+          // Right under the name: below the folds it was the one setting nobody found.
+          afterName={
+            <div className="sm:col-span-2">
+              <Field label={t("machines.status", locale)} htmlFor="status">
+                <Select id="status" name="status" defaultValue={machine.status}>
+                  {MACHINE_STATUSES.map((s) => (
+                    <option key={s} value={s}>{statusLabel(s, locale)}</option>
+                  ))}
+                </Select>
+              </Field>
+            </div>
+          }
           financialsLoaded={financials != null}
           operators={operators}
           locale={locale}
@@ -957,7 +962,7 @@ export default async function MachineDetailPage({
             </Field>
           </DialogPair>
           <DialogPair>
-            <Field label={t("machine.lastDone", locale)} htmlFor="sl-new-lr">
+            <Field label={lastDoneAtLabel} htmlFor="sl-new-lr">
               <Input id="sl-new-lr" name="last_done_reading" type="number" step="0.1" min={0} max={machine.current_reading ?? undefined} />
             </Field>
             <Field label={t("machine.lastDoneDate", locale)} htmlFor="sl-new-ld">
@@ -990,11 +995,8 @@ export default async function MachineDetailPage({
                   <Field
                     label={`${t("machine.newReading", locale)} (${meterUnit(machine.meter_type, locale)})`}
                     htmlFor="reading"
-                    hint={machine.current_reading != null
-                      ? t("machine.lastReadingHint", locale)
-                        .replace("{reading}", readingText(machine.current_reading))
-                        .replace("{date}", machine.current_reading_date ? shortDate(machine.current_reading_date, locale) : "-")
-                      : undefined}
+                    required
+                    hint={lastReadingLine(machine.current_reading, machine.meter_type, machine.current_reading_date, locale) ?? undefined}
                   >
                     <Input id="reading" name="reading" type="number" inputMode="decimal" step="0.1" min={readingMin} required />
                   </Field>
@@ -1092,9 +1094,18 @@ export default async function MachineDetailPage({
               label={t("nav.more", locale)}
               closeLabel={closeLabel}
             >
+              {canFill ? (
+                <Link href={`/machines/${machine.id}/checklists/new`} className={menuItemClass()}>
+                  {t("checklists.fillTitle", locale)}
+                </Link>
+              ) : null}
+              {canReportFault ? (
+                // Opens the report dialog on /faults with this machine already chosen.
+                <Link href={`/faults?report=1&machine=${machine.id}`} className={menuItemClass()}>
+                  {t("faults.report", locale)}
+                </Link>
+              ) : null}
               {canEdit ? editMachineDialog("menuItem") : null}
-              {convertDialog}
-              {reviewDialog}
               {canEdit ? (
                 <DialogForm
                   triggerLook="menuItem"
@@ -1147,23 +1158,14 @@ export default async function MachineDetailPage({
                   </form>
                 </DialogForm>
               ) : null}
-              {canFill ? (
-                <Link href={`/machines/${machine.id}/checklists/new`} className={menuItemClass()}>
-                  {t("checklists.fillTitle", locale)}
-                </Link>
-              ) : null}
-              {canReportFault ? (
-                // Opens the report dialog on /faults with this machine already chosen.
-                <Link href={`/faults?report=1&machine=${machine.id}`} className={menuItemClass()}>
-                  {t("faults.report", locale)}
-                </Link>
-              ) : null}
               <Link href={`/machines/${machine.id}/qr`} className={menuItemClass()}>
                 {t("machine.qrSticker", locale)}
               </Link>
               <DownloadLink href={`/machines/${machine.id}/file.pdf`} className={menuItemClass()} labels={downloadLabels(locale)}>
                 {t("machine.machineFile", locale)}
               </DownloadLink>
+              {convertDialog}
+              {reviewDialog}
             </ActionMenu>
         }
       />
@@ -1333,7 +1335,7 @@ export default async function MachineDetailPage({
                                         </Field>
                                       </DialogPair>
                                       <DialogPair>
-                                        <Field label={t("machine.lastDone", locale)} htmlFor={`sl-lr-${l.id}`}>
+                                        <Field label={lastDoneAtLabel} htmlFor={`sl-lr-${l.id}`}>
                                           <Input id={`sl-lr-${l.id}`} name="last_done_reading" type="number" step="0.1" min={0} max={machine.current_reading ?? undefined} defaultValue={l.last_done_reading ?? ""} />
                                         </Field>
                                         <Field label={t("machine.lastDoneDate", locale)} htmlFor={`sl-ld-${l.id}`}>
@@ -1533,8 +1535,7 @@ export default async function MachineDetailPage({
                                         <DialogForm
                                           triggerLook="menuItem"
                                           trigger={t("common.edit", locale)}
-                                          title={t("common.edit", locale)}
-                                          description={partName}
+                                          title={t("common.editThing", locale).replace("{thing}", () => partName)}
                                           closeLabel={closeLabel}
                                           size="md"
                                         >
@@ -1726,7 +1727,7 @@ export default async function MachineDetailPage({
                               <DialogForm
                                 triggerLook="menuItem"
                                 trigger={t("common.edit", locale)}
-                                title={t("common.edit", locale)}
+                                title={t("budget.edit", locale)}
                                 description={rands(bp.budget.amount_cents)}
                                 closeLabel={closeLabel}
                               >
@@ -1909,7 +1910,7 @@ export default async function MachineDetailPage({
                           trigger={t("machine.correctReadingSubmit", locale)}
                           triggerVariant="secondary"
                           triggerSize="sm"
-                          title={t("machine.correctReadingSubmit", locale)}
+                          title={t("machine.correctReadingTitle", locale)}
                           description={t("machine.correctReadingHint", locale)}
                           closeLabel={closeLabel}
                           size="md"
@@ -2009,44 +2010,57 @@ export default async function MachineDetailPage({
                         <input type="hidden" name="machine_id" value={machine.id} />
                         <input type="hidden" name="redirect_to" value={`/machines/${machine.id}`} />
                         <DialogFields>
-                          <Field label={t("fuel.tank", locale)} htmlFor="f_tank">
-                            <Select id="f_tank" name="tank_id" required defaultValue={fuelTanks[0]?.id ?? ""}>
-                              {fuelTanks.map((tk) => (
-                                <option key={tk.id} value={tk.id}>{tk.name}</option>
-                              ))}
-                            </Select>
-                          </Field>
+                          {machine.meter_type !== "none" ? (
+                            <FuelMeterField id="f_meter" label={`${t("fuel.meter", locale)} (${meterUnit(machine.meter_type, locale)})`} lowerText={t("fuel.meterLower", locale)}
+                              lastReading={machine.current_reading}
+                              lastText={lastReadingLine(machine.current_reading, machine.meter_type, machine.current_reading_date, locale)} />
+                          ) : null}
                           <Field label={t("fuel.litres", locale)} htmlFor="f_litres" required>
                             <Input id="f_litres" name="litres" type="number" inputMode="decimal" step="0.1" min={0} required />
                           </Field>
-                          {machine.meter_type !== "none" ? (
-                            <Field label={`${t("fuel.meter", locale)} (${meterUnit(machine.meter_type, locale)})`} htmlFor="f_meter">
-                              <Input id="f_meter" name="meter_reading" type="number" inputMode="decimal" step="0.1" defaultValue={machine.current_reading ?? ""} />
+                          {/* One tank is no question: it is named, not asked for. */}
+                          {fuelTanks.length === 1 ? (
+                            <div className="sm:col-span-2">
+                              <input type="hidden" name="tank_id" value={fuelTanks[0].id} />
+                              <FactList><Fact label={t("fuel.tank", locale)} value={fuelTanks[0].name} /></FactList>
+                            </div>
+                          ) : (
+                            <Field label={t("fuel.tank", locale)} htmlFor="f_tank">
+                              <Select id="f_tank" name="tank_id" required defaultValue={fuelTanks[0]?.id ?? ""}>
+                                {fuelTanks.map((tk) => (
+                                  <option key={tk.id} value={tk.id}>{tk.name}</option>
+                                ))}
+                              </Select>
                             </Field>
-                          ) : null}
+                          )}
                           {costsVisible ? (
                             <Field label={t("fuel.cost", locale)} htmlFor="f_cost" hint={t("fuel.drawCostHint", locale)}>
                               <Input id="f_cost" name="cost" inputMode="decimal" placeholder="R" />
                             </Field>
                           ) : null}
-                          <Field label={t("fuel.activityLabel", locale)} htmlFor="f_activity">
-                            <Select id="f_activity" name="activity" defaultValue="">
-                              <option value="">-</option>
-                              {fuelActivitiesFor(locale).map((a) => (
-                                <option key={a} value={a}>{activityLabel(a, locale)}</option>
-                              ))}
-                            </Select>
-                          </Field>
-                          {operators.length > 0 ? (
-                            <Field label={t("fuel.driver", locale)} htmlFor="f_driver">
-                              <Select id="f_driver" name="driver_user_id" defaultValue={defaultDriver}>
-                                <option value="">{t("machines.noOperator", locale)}</option>
-                                {operators.map((op) => (
-                                  <option key={op.id} value={op.id}>{op.name}</option>
+                          <DialogSection title={t("fuel.moreDetails", locale)}>
+                            <Field label={t("fuel.date", locale)} htmlFor="f_date">
+                              <Input id="f_date" name="date" type="date" defaultValue={todayYmd} max={todayYmd} />
+                            </Field>
+                            {operators.length > 0 ? (
+                              <Field label={t("fuel.driver", locale)} htmlFor="f_driver">
+                                <Select id="f_driver" name="driver_user_id" defaultValue={defaultDriver}>
+                                  <option value="">{t("machines.noOperator", locale)}</option>
+                                  {operators.map((op) => (
+                                    <option key={op.id} value={op.id}>{op.name}</option>
+                                  ))}
+                                </Select>
+                              </Field>
+                            ) : null}
+                            <Field label={t("fuel.activityLabel", locale)} htmlFor="f_activity">
+                              <Select id="f_activity" name="activity" defaultValue="">
+                                <option value="">{t("qr.fuelActivityNone", locale)}</option>
+                                {fuelActivitiesFor(locale).map((a) => (
+                                  <option key={a} value={a}>{activityLabel(a, locale)}</option>
                                 ))}
                               </Select>
                             </Field>
-                          ) : null}
+                          </DialogSection>
                         </DialogFields>
                         <DialogActions cancelLabel={cancelLabel}>
                           <SubmitButton variant="primary">{t("machine.logFuel", locale)}</SubmitButton>
@@ -2268,6 +2282,7 @@ export default async function MachineDetailPage({
                                 </Select>
                               </Field>
                             </div>
+                            <DialogPair>
                             <Field label={t("work.kind", locale)} htmlFor="wr_kind">
                               <Select id="wr_kind" name="kind" defaultValue="repair">
                                 {WORK_KINDS.map((k) => (
@@ -2282,14 +2297,15 @@ export default async function MachineDetailPage({
                                 ))}
                               </Select>
                             </Field>
+                            </DialogPair>
                             <div className="sm:col-span-2">
                               <Field label={t("work.titleField", locale)} htmlFor="wr_title">
                                 <Input id="wr_title" name="title" placeholder={t("work.titlePlaceholder", locale)} />
                               </Field>
                             </div>
                             <div className="sm:col-span-2">
-                              <Field label={t("work.description", locale)} htmlFor="wr_desc">
-                                <Input id="wr_desc" name="description" placeholder={t("work.descPlaceholder", locale)} required />
+                              <Field label={t("work.description", locale)} htmlFor="wr_desc" required>
+                                <Textarea id="wr_desc" name="description" rows={3} placeholder={t("work.descPlaceholder", locale)} required />
                               </Field>
                             </div>
                           </DialogFields>
@@ -2479,8 +2495,7 @@ export default async function MachineDetailPage({
                                   <DialogForm
                                     triggerLook="menuItem"
                                     trigger={t("common.edit", locale)}
-                                    title={t("common.edit", locale)}
-                                    description={licenceTypeLabel(l.type, locale)}
+                                    title={t("common.editThing", locale).replace("{thing}", () => licenceTypeLabel(l.type, locale))}
                                     closeLabel={closeLabel}
                                   >
                                     <form action={updateLicence}>

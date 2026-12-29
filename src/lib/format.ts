@@ -217,6 +217,14 @@ export function whenText(value: string | Date | null | undefined, locale: Lang, 
   return when.charAt(0).toLowerCase() + when.slice(1);
 }
 
+/** "Last: 1 204,5 h, 3 days ago": what a meter said last, said the same way under every box that asks for a new reading. */
+export function lastReadingLine(value: number | null | undefined, meterType: string | null | undefined, on: string | null | undefined, locale: Lang): string | null {
+  if (value == null) return null;
+  return t(on ? "machine.lastReadingHint" : "machine.lastReadingNoDate", locale)
+    .replace("{reading}", meterReading(value, meterType, locale))
+    .replace("{when}", whenText(on, locale));
+}
+
 /** "12 Mar 2026", a date a person reads, never the ISO string. */
 export function shortDate(value: string | Date | null | undefined, locale: Lang): string {
   const d = toDate(value);

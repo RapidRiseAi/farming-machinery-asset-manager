@@ -902,7 +902,7 @@ export default async function DocumentPage({
                           <ConfirmDialog
                             action={removePayment}
                             triggerLook="menuItem"
-                            triggerLabel={t("doc.removePayment", locale)}
+                            triggerLabel={t("doc.removePaymentMenu", locale)}
                             triggerIcon={<TrashIcon />}
                             title={t("doc.removePayment", locale)}
                             intro={rands(p.amount_cents)}

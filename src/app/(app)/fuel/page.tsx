@@ -41,7 +41,7 @@ import { FuelIcon, InTrayIcon, OutTrayIcon, PlusIcon, RulerIcon, SwapIcon } from
 import { cn } from "@/components/ui/cn";
 import type { ReactNode } from "react";
 import { DialogActions, DialogFields, DialogForm, DialogSection } from "@/components/ui/dialog-form";
-import { meterReading, num, shortDate, todayLocal } from "@/lib/format";
+import { meterReading, num, shortDate, todayLocal, lastReadingLine } from "@/lib/format";
 import { RequestIdInput } from "@/components/ui/request-id-input";
 import { FuelCost } from "@/components/fuel/fuel-cost";
 import { MoveDieselFields } from "@/components/fuel/move-diesel-fields";
@@ -237,17 +237,12 @@ export default async function FuelPage({
     const reading = m.current_reading ?? fromDraw?.meter_reading ?? null;
     const on = m.current_reading != null ? m.current_reading_date : (fromDraw?.date ?? null);
     const metered = m.meter_type === "hours" || m.meter_type === "km";
-    const readingText = reading != null ? meterReading(reading, m.meter_type, locale) : null;
     return {
       id: m.id,
       name: m.name,
       lastReading: reading,
       metered,
-      lastText: readingText
-        ? on
-          ? t("fuel.lastReading", locale).replace("{reading}", readingText).replace("{date}", shortDate(on, locale))
-          : t("fuel.lastReadingNoDate", locale).replace("{reading}", readingText)
-        : null,
+      lastText: lastReadingLine(reading, m.meter_type, on, locale),
     };
   });
 
@@ -427,7 +422,7 @@ export default async function FuelPage({
                   ) : null}
                   <Field label={t("fuel.activityLabel", locale)} htmlFor="i_activity">
                     <Select id="i_activity" name="activity" defaultValue="">
-                      <option value="">{t("fuel.activityNone", locale)}</option>
+                      <option value="">{t("qr.fuelActivityNone", locale)}</option>
                       {fuelActivitiesFor(locale).map((a) => (
                         <option key={a} value={a}>{activityLabel(a, locale)}</option>
                       ))}

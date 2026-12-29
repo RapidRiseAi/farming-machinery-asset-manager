@@ -11,7 +11,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Flash } from "@/components/ui/flash";
 import { AllClear } from "@/components/ui/empty-state";
-import { BellIcon, ChevronRightIcon, SettingsIcon } from "@/components/ui/icons";
+import { BellIcon, ChevronRightIcon, SettingsIcon, Spinner } from "@/components/ui/icons";
 import { DateText } from "@/components/ui/date-text";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/components/ui/cn";
@@ -207,6 +207,8 @@ export default async function NotificationsPage({
                             <input type="hidden" name="id" value={n.id} />
                             <SubmitButton
                               look="plain"
+                              spinner={false}
+                              pendingText={<>{body}<Spinner className="mt-0.5 shrink-0 text-lg" /></>}
                               className={cn(row, "focus-ring transition-colors hover:bg-surface-sunken")}
                             >
                               {body}

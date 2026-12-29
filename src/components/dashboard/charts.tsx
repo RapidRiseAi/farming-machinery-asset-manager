@@ -311,11 +311,13 @@ function niceCeiling(max: number): number {
 // == Shares ======================================================================
 
 export function BreakdownChart({
-  data: given, chart, colours, title, locale, sort = "value", overrides = {},
+  data: given, chart, colours, title, locale, sort = "value", overrides = {}, legend = true,
 }: {
   data: BreakdownData; chart: string; colours: string; title: string; locale: Lang; sort?: "value" | "name";
   /** Colours picked per slice (settings `c.<key>`): by the slice's key, or by rank (`r1`, `r2` ...). */
   overrides?: Record<string, string>;
+  /** Off where the page lists the same slices beside the ring. */
+  legend?: boolean;
 }) {
   // "A to Z" reorders the slices; colours follow the slice's place, never its rank.
   const data = sort === "name"
@@ -377,8 +379,8 @@ export function BreakdownChart({
   return (
     // Ring and legend side by side at every width: stacked, a phone-height widget cut the
     // legend (the values) off. The ring is a share of the width, capped.
-    <figure className="flex h-full min-h-0 flex-row items-center gap-3 sm:gap-4" aria-label={title}>
-      <div className="relative aspect-square w-[42%] max-w-44 shrink-0">
+    <figure className={cn("flex h-full min-h-0 flex-row items-center gap-3 sm:gap-4", !legend && "justify-center")} aria-label={title}>
+      <div className={cn("relative aspect-square shrink-0", legend ? "w-[42%] max-w-44" : "h-full")}>
         <svg viewBox="0 0 100 100" className="h-full w-full" aria-hidden="true">
           {slices.map((s) => (
             <path key={s.key} d={s.d} className="viz-c viz-fill stroke-surface" strokeWidth={slices.length > 1 ? 1.5 : 0} style={styled(s.sw)}>
@@ -393,7 +395,7 @@ export function BreakdownChart({
           </span>
         )}
       </div>
-      <ul className="flex min-w-0 flex-1 flex-col gap-1 overflow-y-auto">
+      {legend ? <ul className="flex min-w-0 flex-1 flex-col gap-1 overflow-y-auto">
         {shown.map((it) => (
           <li key={it.key}>
             <RowLink href={it.href}>
@@ -407,7 +409,7 @@ export function BreakdownChart({
             </RowLink>
           </li>
         ))}
-      </ul>
+      </ul> : null}
       <DataTable caption={title} rows={shown} format={data.format} locale={locale} />
     </figure>
   );

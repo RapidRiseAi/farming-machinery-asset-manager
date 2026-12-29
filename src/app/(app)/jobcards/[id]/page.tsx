@@ -17,7 +17,7 @@ import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Flash } from "@/components/ui/flash";
 import { buttonVariants } from "@/components/ui/button";
 import { GoToLinks } from "@/components/ui/action-bar";
-import { SquareIcon, CheckIcon, PlusIcon, DownloadIcon } from "@/components/ui/icons";
+import { CheckIcon, PlusIcon, DownloadIcon } from "@/components/ui/icons";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { JobStatus } from "@/components/ui/status";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -42,6 +42,7 @@ import { DownloadLink } from "@/components/ui/download-link";
 import { downloadLabels } from "@/lib/interaction-labels";
 import { isUuid } from "@/lib/ids";
 import { keepWords } from "@/components/ui/keep-words";
+import { TickCircle } from "@/components/ui/tick-circle";
 
 type JobCard = {
   id: string; farm_id: string; machine_id: string; type: string; status: string;
@@ -451,8 +452,9 @@ export default async function JobCardDetail({ params, searchParams }: {
                     <input type="hidden" name="farm_id" value={jc.farm_id} />
                     <input type="hidden" name="service_plan_line_id" value={line.id} />
                     <input type="hidden" name="on" value={covered.has(line.id) ? "0" : "1"} />
-                    <SubmitButton look="plain" aria-pressed={covered.has(line.id)} className="focus-ring -mx-2 flex min-h-[48px] w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 text-left text-sm text-sand-900 hover:bg-sand-50 sm:min-h-[44px]">
-                      {covered.has(line.id) ? <CheckIcon className="text-lg text-status-ok" /> : <SquareIcon className="text-lg text-sand-400" />}
+                    <SubmitButton look="plain" spinner={false} pendingText={<><TickCircle on={!covered.has(line.id)} /><span>{line.task}</span></>} aria-pressed={covered.has(line.id)}
+                      className="group/tick focus-ring -mx-2 flex min-h-[48px] w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 text-left text-sm text-sand-900 hover:bg-sand-50 sm:min-h-[44px]">
+                      <TickCircle on={covered.has(line.id)} />
                       <span>{line.task}</span>
                     </SubmitButton>
                   </form>

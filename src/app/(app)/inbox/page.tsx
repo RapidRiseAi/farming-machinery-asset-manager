@@ -20,7 +20,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Flash } from "@/components/ui/flash";
 import { AllClear } from "@/components/ui/empty-state";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { InboxIcon, WorkIcon, BellIcon, PhoneIcon, ChatIcon, MailIcon, ChevronRightIcon, CheckIcon } from "@/components/ui/icons";
+import { InboxIcon, WorkIcon, BellIcon, PhoneIcon, ChatIcon, MailIcon, ChevronRightIcon, CheckIcon, Spinner } from "@/components/ui/icons";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { RowList } from "@/components/ui/link-row";
 import { WorkRow } from "@/components/work/work-row";
@@ -398,21 +398,28 @@ export default async function InboxPage({
           <ul className="flex flex-col divide-y divide-sand-100">
             {recent.map((n) => {
               const machineName = n.payload?.machine_id ? nameById.get(String(n.payload.machine_id)) : undefined;
+              const row = (
+                <>
+                  <span className="h-2 w-2 shrink-0 rounded-full bg-brand-500" aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium text-sand-900">
+                      {formatNotification(n.template, n.payload ?? {}, locale, machineName)}
+                    </span>
+                    <span className="block text-xs text-sand-500">{relativeDate(n.created_at, locale)}</span>
+                  </span>
+                </>
+              );
               return (
                 <li key={n.id}>
                   <form action={openInboxAlert}>
                     <input type="hidden" name="id" value={n.id} />
                     <SubmitButton
                       look="plain"
+                      spinner={false}
+                      pendingText={<>{row}<Spinner className="shrink-0 text-base" /></>}
                       className="focus-ring -mx-2 flex min-h-[48px] w-[calc(100%+1rem)] items-center gap-2 rounded-lg px-2 py-2.5 text-left hover:bg-sand-50"
                     >
-                      <span className="h-2 w-2 shrink-0 rounded-full bg-brand-500" aria-hidden />
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-medium text-sand-900">
-                          {formatNotification(n.template, n.payload ?? {}, locale, machineName)}
-                        </span>
-                        <span className="block text-xs text-sand-500">{relativeDate(n.created_at, locale)}</span>
-                      </span>
+                      {row}
                       <ChevronRightIcon className="shrink-0 text-base text-sand-400" />
                     </SubmitButton>
                   </form>

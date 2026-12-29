@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { createTask, deleteTask, toggleTaskDone, updateTask } from "@/app/(app)/calendar/actions";
 import type { BoardEntry } from "@/lib/calendar-board";
@@ -16,13 +16,11 @@ import { Card } from "@/components/ui/card";
 import { cn } from "@/components/ui/cn";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DialogActions, DialogForm } from "@/components/ui/dialog-form";
-import {
-  CalendarIcon, CashIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, DocumentsIcon, JobCardsIcon, MachinesIcon, PlusIcon,
-  ReceiptIcon, RepeatIcon, RouteIcon, TrashIcon, UserIcon, WarningIcon, WorkIcon, ChecklistIcon,
-} from "@/components/ui/icons";
+import { CalendarIcon, CashIcon, ChevronLeftIcon, ChevronRightIcon, DocumentsIcon, JobCardsIcon, MachinesIcon, PlusIcon, ReceiptIcon, RepeatIcon, RouteIcon, TrashIcon, UserIcon, WarningIcon, WorkIcon, ChecklistIcon } from "@/components/ui/icons";
 import { RequestIdInput } from "@/components/ui/request-id-input";
-import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { TickCircle } from "@/components/ui/tick-circle";
+import { GROUP_OF, showGroup } from "@/lib/calendar-groups";
 import { MonthGrid } from "./month-grid";
 import { TaskFields, type TaskPerson, type TaskVehicle } from "./task-form";
 
@@ -77,19 +75,6 @@ const STATE_TINT: Record<CalendarState, string> = {
   ok: "bg-brand-tint text-brand-ink",
 };
 
-/** What "Show" can keep in sight: the kinds a person thinks of together. */
-const SHOW_GROUPS = ["work", "trips", "papers", "money", "tasks"] as const;
-type ShowGroup = (typeof SHOW_GROUPS)[number];
-const GROUP_OF: Record<CalendarKind, ShowGroup> = {
-  service_due: "work", job_card: "work", work_request: "work",
-  trip: "trips",
-  licence: "papers", driver_document: "papers", contract_notice: "papers", contract_end: "papers", warranty_end: "papers", fine_deadline: "papers",
-  finance_instalment: "money", invoice_due: "money",
-  task: "tasks",
-};
-/** Fewer things than this are read faster than they are filtered. */
-const SHOW_FROM = 12;
-
 /** This many late things before "Show all": the day's own work stays in sight above them. */
 const LATE_SHOWN = 4;
 
@@ -104,13 +89,11 @@ const LATE_SHOWN = 4;
  */
 export function CalendarBoard(p: CalendarBoardProps) {
   const { words: w, today, loaded } = p;
-  const [only, setOnly] = useState<ShowGroup | "">("");
+  const only = showGroup(useSearchParams().get("show"));
   const kept = useCallback((e: BoardEntry) => !only || GROUP_OF[e.kind] === only, [only]);
   const entries = useMemo(() => p.entries.filter(kept), [p.entries, kept]);
   const late = useMemo(() => p.late.filter(kept), [p.late, kept]);
   const byMeter = !only || only === "work" ? p.byMeter : [];
-  const groups = useMemo(() => new Set([...p.entries, ...p.late].map((e) => GROUP_OF[e.kind])), [p.entries, p.late]);
-  const canChoose = !!only || (groups.size > 1 && p.entries.length >= SHOW_FROM);
   const router = useRouter();
   const [month, setMonth] = useState(p.month);
   const [day, setDay] = useState<string | null>(p.day);
@@ -127,8 +110,6 @@ export function CalendarBoard(p: CalendarBoardProps) {
     if (p.landed) {
       setMonth(p.month);
       setDay(p.day);
-      // What was just saved must be seen.
-      setOnly("");
     }
   }
 
@@ -142,12 +123,12 @@ export function CalendarBoard(p: CalendarBoardProps) {
     setTurn(toMonth === month ? null : toMonth > month ? "next" : "prev");
     setMonth(toMonth);
     setDay(toDay);
-    const address = toDay ? `/calendar?d=${toDay}` : `/calendar?m=${toMonth}`;
+    const address = `/calendar?${toDay ? `d=${toDay}` : `m=${toMonth}`}${only ? `&show=${only}` : ""}`;
     // The months either side of this one, fetched as it opens, so the next turn has its days already.
     const wanted = [gridDays(shiftMonth(toMonth, -1))[0], gridDays(shiftMonth(toMonth, 1)).at(-1)!];
     if (wanted[0] >= loaded.from && wanted[1] <= loaded.to) window.history.replaceState(null, "", address);
     else startFetching(() => router.replace(address, { scroll: false }));
-  }, [month, loaded.from, loaded.to, router]);
+  }, [month, loaded.from, loaded.to, only, router]);
 
   const pick = (to: string) => {
     reveal.current = true;
@@ -191,7 +172,7 @@ export function CalendarBoard(p: CalendarBoardProps) {
   const soonCount = inMonth.filter((e) => e.state === "due_soon" && !e.done).length + (isThisMonth ? byMeter.filter((m) => m.state !== "overdue").length : 0);
 
   const addDay = day ?? (isThisMonth ? today : `${month}-01`);
-  const back = <><input type="hidden" name="day" value={day ?? ""} /><input type="hidden" name="month" value={month} /></>;
+  const back = <><input type="hidden" name="day" value={day ?? ""} /><input type="hidden" name="month" value={month} />{only ? <input type="hidden" name="show" value={only} /> : null}</>;
   const withDay = (href: string) => `${href}${href.includes("?") ? "&" : "?"}on=${addDay}`;
   const others = [
     p.addJob ? { label: w.addJobKind, icon: <JobCardsIcon />, href: withDay(p.addJob) } : null,
@@ -256,6 +237,13 @@ export function CalendarBoard(p: CalendarBoardProps) {
   // The whole of this month starts with what is late from the months before it.
   const older = !day && isThisMonth ? late.filter((e) => e.day < `${month}-01`) : [];
   const nothing = !day && listed.length === 0 && older.length === 0 && !dueNow;
+  const noneShown = only ? (
+    <div className="flex flex-col items-start gap-3 px-4 py-5 text-sm text-ink-muted">
+      <p>{w.noneShown.replace("{group}", w.showGroups[only])}</p>
+      <button type="button" onClick={() => window.history.replaceState(null, "", `/calendar?${day ? `d=${day}` : `m=${month}`}`)}
+        className={buttonVariants({ variant: "secondary", size: "sm" })}>{w.showEverythingAgain}</button>
+    </div>
+  ) : null;
 
   return (
     <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start xl:gap-6 2xl:grid-cols-[minmax(0,1fr)_25rem]">
@@ -283,15 +271,6 @@ export function CalendarBoard(p: CalendarBoardProps) {
           <MonthGrid month={month} day={day} today={today} entries={byDay} label={monthName} weekdays={w.daysShort} moreWord={w.more}
             dayName={dayName} onDay={pick} onMonth={turnMonth} />
         </div>
-        {canChoose ? (
-          <label className="mt-3 flex items-center justify-end gap-2 border-t border-edge-soft pt-3 text-sm text-ink-muted">
-            {w.show}
-            <Select value={only} onChange={(e) => setOnly(e.target.value as ShowGroup | "")} className={cn("w-auto min-w-[9rem]", only && "border-brand-600 bg-brand-tint font-semibold")}>
-              <option value="">{w.showEverything}</option>
-              {SHOW_GROUPS.filter((g) => groups.has(g)).map((g) => <option key={g} value={g}>{w.showGroups[g]}</option>)}
-            </Select>
-          </label>
-        ) : null}
       </Card>
 
       <div ref={panel} className="min-w-0 lg:sticky lg:top-6">
@@ -311,7 +290,7 @@ export function CalendarBoard(p: CalendarBoardProps) {
           <div className="border-t border-edge-soft">
             {day ? (
               onDay.length > 0 ? <ul className="divide-y divide-edge-soft">{onDay.map((e) => row(e))}</ul>
-                : covered ? <p className="px-4 py-5 text-sm text-ink-muted">{w.dayEmpty}</p>
+                : covered ? (only ? noneShown : <p className="px-4 py-5 text-sm text-ink-muted">{w.dayEmpty}</p>)
                   : <p className="px-4 py-5"><span className="block h-4 w-2/3 animate-pulse rounded bg-sand-100" /></p>
             ) : null}
             {older.length > 0 ? <Late entries={older} w={w} row={row} /> : null}
@@ -321,10 +300,10 @@ export function CalendarBoard(p: CalendarBoardProps) {
                 {(byDay.get(d) ?? []).map((e) => row(e))}
               </Group>
             ))}
-            {nothing ? (
+            {nothing && only ? noneShown : nothing ? (
               <div className="flex flex-col items-start gap-3 px-4 py-5 text-sm text-ink-muted">
                 <p>{w.monthEmpty.replace("{month}", w.months[Number(month.slice(5)) - 1])}</p>
-                {p.next && !only && p.month === month ? (
+                {p.next && p.month === month ? (
                   <button type="button" onClick={() => pick(p.next!.day)} className={buttonVariants({ variant: "secondary", size: "sm", className: "h-auto min-h-[44px] whitespace-normal text-left" })}>
                     {w.nextUp.replace("{title}", () => p.next!.title).replace("{date}", shortDay(p.next.day, w))}
                     <ChevronRightIcon className="shrink-0" />
@@ -417,14 +396,6 @@ function Line({ href, icon, state, title, line, time, badge }: { href: string; i
   );
 }
 
-function Circle({ on }: { on: boolean }) {
-  return (
-    <span aria-hidden className={cn("grid size-6 place-items-center rounded-full border-2 transition-colors", on ? "border-brand-600 bg-brand-600 text-white" : "border-sand-300 bg-surface text-transparent group-hover/tick:border-brand-600")}>
-      <CheckIcon className="text-sm" />
-    </span>
-  );
-}
-
 /** One thing on a day. A task is ticked off where it stands and opens its own form; anything else opens its page. */
 function EntryRow({ e, w, date, mine, nextOn, back, form }: {
   e: BoardEntry; w: CalendarWords; date: string | null; mine: boolean; nextOn: string | null; back: ReactNode; form: ReactNode;
@@ -445,15 +416,15 @@ function EntryRow({ e, w, date, mine, nextOn, back, form }: {
             <input type="hidden" name="id" value={task.id} />
             <input type="hidden" name="done" value={e.done ? "0" : "1"} />
             {back}
-            <SubmitButton look="plain" spinner={false} pendingText={<Circle on={!e.done} />} aria-pressed={e.done}
+            <SubmitButton look="plain" spinner={false} pendingText={<TickCircle on={!e.done} />} aria-pressed={e.done}
               aria-label={(e.done ? w.taskUndo : w.taskTick).replace("{task}", () => task.title)}
               className="group/tick focus-ring ml-2 grid size-12 place-items-center rounded-full hover:bg-sand-100">
-              <Circle on={e.done} />
+              <TickCircle on={e.done} />
             </SubmitButton>
           </form>
         ) : (
           <span aria-hidden className="ml-2 grid size-12 shrink-0 place-items-center">
-            {e.ahead ? <RepeatIcon className="text-xl text-ink-subtle" /> : <Circle on={e.done} />}
+            {e.ahead ? <RepeatIcon className="text-xl text-ink-subtle" /> : <TickCircle on={e.done} />}
           </span>
         )}
         {mine ? (

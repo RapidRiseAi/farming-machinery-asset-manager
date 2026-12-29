@@ -7,6 +7,7 @@ import { meterReading, todayLocal } from "@/lib/format";
 import { firstUpcoming, isDay, isMonth, lookaheadRange, lookbackRange, calendarItemTitle, windowRange, type CalendarItem } from "@/lib/calendar";
 import { boardEntries, type BoardExtras } from "@/lib/calendar-board";
 import { calendarWords } from "@/lib/calendar-words";
+import { groupsToOffer, showGroup } from "@/lib/calendar-groups";
 import { TASK_COLUMNS, type CalendarTask } from "@/lib/calendar-tasks";
 import { shiftDay } from "@/lib/days";
 import { errorMessage } from "@/lib/errors";
@@ -16,6 +17,7 @@ import { Flash } from "@/components/ui/flash";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { withTab } from "@/components/ui/tabs-url";
 import { CalendarBoard, type MeterEntry } from "@/components/calendar/calendar-board";
+import { CalendarShow } from "@/components/calendar/calendar-show";
 
 export const dynamic = "force-dynamic";
 
@@ -55,7 +57,7 @@ const SAVED: Record<string, string> = {
 export default async function CalendarPage({
   searchParams,
 }: {
-  searchParams: Promise<{ m?: string; d?: string; error?: string; saved?: string }>;
+  searchParams: Promise<{ m?: string; d?: string; show?: string; error?: string; saved?: string }>;
 }) {
   const profile = await requireProfile();
   const locale = profile.lang;
@@ -167,14 +169,18 @@ export default async function CalendarPage({
   const addJob = manager || role === "mechanic" ? "/jobcards?new=1" : null;
   const addTrip = (role === "owner" || role === "manager") && tripsAllowed ? (maps ? "/map/trips?new=1" : "/trips?new=1") : null;
 
+  const words = calendarWords(locale);
+  const offered = groupsToOffer(all.map((i) => i.kind), showGroup(sp.show));
+
   return (
     <PageContainer size="wide" className="gap-4 sm:gap-6">
-      <PageHeader title={t("calendar.title", locale)} lead={t("calendar.lead", locale)} infoKey="calendar" locale={locale} />
+      <PageHeader title={t("calendar.title", locale)} lead={t("calendar.lead", locale)} infoKey="calendar" locale={locale}
+        menu={offered.length > 0 ? <CalendarShow label={words.show} everything={words.showEverything} groups={offered.map((key) => ({ key, label: words.showGroups[key] }))} /> : undefined} />
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
       <Flash tone="success" message={sp.saved ? t(SAVED[sp.saved] ?? "calendar.savedTask", locale) : undefined} />
       {farmId && role ? (
         <CalendarBoard
-          words={calendarWords(locale)}
+          words={words}
           today={today}
           month={month}
           day={day}

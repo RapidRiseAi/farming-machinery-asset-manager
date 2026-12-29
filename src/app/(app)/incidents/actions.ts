@@ -78,6 +78,18 @@ function uuidOrNull(raw: string): string | null {
   return v;
 }
 
+/**
+ * Who was driving: a person on the list, a typed name ("other"), or nobody ("none"). A name left in the box after
+ * another answer was picked is not the driver. A blank answer with a name is how the page asked before 29 Dec 2026.
+ */
+function readDriver(formData: FormData) {
+  const answer = String(formData.get("driver_user_id") ?? "").trim();
+  const name = String(formData.get("driver_name") ?? "").trim() || null;
+  if (answer === "none") return { driver_user_id: null, driver_name: null };
+  if (answer === "other" || answer === "") return { driver_user_id: null, driver_name: name };
+  return { driver_user_id: uuidOrNull(answer), driver_name: null };
+}
+
 /** The fields shared by capture and update, read once so the two cannot diverge. */
 function readFields(formData: FormData) {
   const kind = String(formData.get("kind") ?? "").trim();
@@ -101,8 +113,7 @@ function readFields(formData: FormData) {
     status,
     location: String(formData.get("location") ?? "").trim() || null,
     description: String(formData.get("description") ?? "").trim() || null,
-    driver_user_id: uuidOrNull(String(formData.get("driver_user_id") ?? "")),
-    driver_name: String(formData.get("driver_name") ?? "").trim() || null,
+    ...readDriver(formData),
     saps_case_number: String(formData.get("saps_case_number") ?? "").trim() || null,
     saps_station: String(formData.get("saps_station") ?? "").trim() || null,
     third_party_name: String(formData.get("third_party_name") ?? "").trim() || null,

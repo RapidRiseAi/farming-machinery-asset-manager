@@ -41,6 +41,7 @@ import {
   updateWorkRequestStatus, addWorkRequestNote, setWorkRequestQuote,
   setWorkRequestInvoice, convertToJobCard, assignWorkRequestProvider,
 } from "../actions";
+import { Textarea } from "@/components/ui/textarea";
 
 type WorkRequest = {
   id: string; farm_id: string; machine_id: string; workshop_id: string | null;
@@ -261,7 +262,7 @@ export default async function WorkRequestDetailPage({
                 <form action={addWorkRequestNote} className="flex flex-col gap-3">
                   <input type="hidden" name="id" value={wr.id} />
                   <Field label={t("work.addNote", locale)} htmlFor="progress_note">
-                    <Input id="progress_note" name="note" placeholder={t("work.notePlaceholder", locale)} required />
+                    <Textarea id="progress_note" name="note" rows={3} placeholder={t("work.notePlaceholder", locale)} required />
                   </Field>
                   <DialogActions cancelLabel={cancelLabel}><SubmitButton variant="primary">{t("work.addNote", locale)}</SubmitButton></DialogActions>
                 </form>

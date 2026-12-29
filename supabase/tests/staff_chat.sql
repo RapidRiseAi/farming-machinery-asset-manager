@@ -20,6 +20,10 @@ create function pg_temp.login(n integer) returns void language sql as $$
 $$;
 create function pg_temp.assert(ok boolean,reason text) returns void language plpgsql as $$
 begin if ok is distinct from true then raise exception 'CHAT: %',reason; end if; end $$;
+-- The last message the list gives the person who is signed in, for the one group in this suite.
+create function pg_temp.last_line() returns jsonb language sql as $$
+ select r->'last' from jsonb_array_elements(public.chat_list('bc000000-0000-4000-9000-000000000001')) r where r->>'id'='bc200000-0000-4000-9000-000000000001';
+$$;
 create function public._chat_refused(q text) returns boolean language plpgsql as $$
 begin execute q; return false; exception when insufficient_privilege then return true; end $$;
 create function public._chat_invalid(q text, expected text) returns boolean language plpgsql as $$
@@ -60,10 +64,13 @@ select pg_temp.login(2);
 select public.chat_manage('bc200000-0000-4000-9000-000000000001','add','bc100000-0000-4000-9000-000000000004');
 select pg_temp.login(4);
 select pg_temp.assert((select count(*)=0 from public.chat_messages),'new member has no earlier history');
+-- The last message under a conversation (20261229090000): never the one sent before this person joined.
+select pg_temp.assert(pg_temp.last_line()='null'::jsonb,'the list does not give a new member the line sent before joining');
 select pg_temp.login(2);
 select public.chat_send('bc200000-0000-4000-9000-000000000001','bc300000-0000-4000-9000-000000000002','after join');
 select pg_temp.login(4);
 select pg_temp.assert((select count(*)=1 from public.chat_messages),'new member sees later messages');
+select pg_temp.assert((select l->>'text'='after join' and l->>'by'='Person 2' and not (l->>'mine')::boolean and l->>'file' is null from pg_temp.last_line() l),'the list shows the last message, and who sent it');
 -- Delivered ticks (20261216160000): not delivered until the member's FLEETWISE has it, then up to the newest.
 select pg_temp.login(2);
 select pg_temp.assert((select (m->>'delivered')::bigint<(select max(sequence) from public.chat_messages where conversation_id='bc200000-0000-4000-9000-000000000001') from jsonb_array_elements(public.chat_room('bc200000-0000-4000-9000-000000000001')->'members') m where m->>'id'='bc100000-0000-4000-9000-000000000004'),'not delivered before the member''s app has it');
@@ -94,6 +101,7 @@ select pg_temp.assert((select count(*)=1 from public.chat_attachments),'attachme
 select public.chat_send('bc200000-0000-4000-9000-000000000001','bc300000-0000-4000-9000-000000000004','');
 select pg_temp.login(4);
 select pg_temp.assert((select count(*)=1 from public.chat_attachments),'member sees attachment');
+select pg_temp.assert((select l->>'text'='' and l->>'file'='photo' from pg_temp.last_line() l),'a photo without words is said to be a photo');
 -- The optional storage harness applies the actual migration with a deliberately broad
 -- legacy Storage policy. This checks SQL policies, not the hosted Storage server. It runs only
 -- where the chat migration made its Storage policies: CI's storage.objects is a stand-in left by
@@ -122,6 +130,7 @@ do $$ begin
 end $$;
 select pg_temp.login(2);
 select public.chat_edit('bc200000-0000-4000-9000-000000000001','bc300000-0000-4000-9000-000000000004','',true);
+select pg_temp.assert((select (l->>'deleted')::boolean and l->>'text'='' and l->>'file' is null from pg_temp.last_line() l),'a deleted message is said to be deleted, with nothing of it left');
 select pg_temp.assert((select count(*)=0 from public.chat_attachments),'deleted message attachment hidden');
 select pg_temp.assert((select count(*)=1 from public.chat_events where event='deleted'),'deletion has private audit evidence');
 -- A direct pair has one conversation even across different creation request ids.

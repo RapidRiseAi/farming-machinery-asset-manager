@@ -76,7 +76,7 @@ export function buildAttention(d: DashData, locale: Lang, finesAllowed: boolean)
       machineId, machineName: name(machineId),
       detail: `${label} · ${t(st === "expired" ? "dashboard.expiredOn" : "dashboard.expiresOn", locale).replace("{when}", whenText(date, locale, now))}`,
       status: { kind: "expiry", value: st },
-      ctaLabel: t("dashboard.ctaSeeMachine", locale), ctaHref: withTab(machineHref(machineId), "papers"),
+      ctaLabel: t("dashboard.ctaPapers", locale), ctaHref: withTab(machineHref(machineId), "papers"),
     });
   for (const m of active) {
     // Ending soon or just ended; an old ended warranty has nothing left to do.

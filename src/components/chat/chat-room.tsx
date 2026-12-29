@@ -1,17 +1,18 @@
 "use client";
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { t, localeOf, type Lang } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/client";
 import { CHAT_BODY, CHAT_PAGE, draftKey, readDraft, mergeMessages, type Draft, type ChatRoom, type ChatMessage, type ChatAttachment } from "@/lib/chat/protocol";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Input, controlBase } from "@/components/ui/input";
-import { DialogForm, useDialogForm } from "@/components/ui/dialog-form";
+import { Input } from "@/components/ui/input";
+import { DialogActions, DialogFields, DialogForm, useDialogForm } from "@/components/ui/dialog-form";
+import { Field } from "@/components/ui/field";
+import { Textarea } from "@/components/ui/textarea";
 import Link from "next/link";
 import { Photo } from "@/components/ui/photo";
 import { cn } from "@/components/ui/cn";
-import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChatIcon, DocumentsIcon, DoubleCheckIcon, SearchIcon, SettingsIcon, PauseIcon, PlayIcon } from "@/components/ui/icons";
-import { UploadField } from "@/components/upload/upload-field";
+import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChatIcon, DocumentsIcon, DoubleCheckIcon, SearchIcon, SettingsIcon, PauseIcon, PlayIcon, TrashIcon } from "@/components/ui/icons";
 import { ChatAvatar, chatRequest, PeoplePicker, personTone, TaskState, useChatTask } from "./shared";
 import { CHAT_WALLPAPER, MessageBar } from "./message-bar";
 import { TopBarSlot } from "@/components/ui/top-bar-slot";
@@ -92,37 +93,65 @@ function Attachment({file,locale,mine}:{file:ChatAttachment;locale:Lang;mine:boo
   </div>;
 }
 function Manage({room,locale,onChange}:{room:ChatRoom;locale:Lang;onChange:()=>Promise<void>}) {
-  const [title,setTitle]=useState(room.title),[people,setPeople]=useState<string[]>([]),task=useChatTask();
+  const [title,setTitle]=useState(room.title),[people,setPeople]=useState<string[]>([]),[sure,setSure]=useState<string|null>(null),task=useChatTask();
   const change=(operation:string,person?:string)=>task.run(async()=>{
     await chatRequest("",{action:"manage",room:room.id,operation,person,title});await onChange();
   });
-  return <div className="flex flex-col gap-4 p-4">
-    <label>{t("chat.titleLabel",locale)}<Input value={title} maxLength={120} onChange={e=>setTitle(e.target.value)}/></label>
-    <Button variant="secondary" loading={task.busy} onClick={()=>void change("rename")}>{t("chat.rename",locale)}</Button>
-    <p className="text-sm text-sand-600">{t("chat.history",locale)}</p>
-    <PeoplePicker farm={room.farm_id} locale={locale} selected={people} onChange={setPeople}/>
-    <Button loading={task.busy} onClick={()=>void task.run(async()=>{
-      for(const person of people)await chatRequest("",{action:"manage",room:room.id,operation:"add",person});
-      setPeople([]);await onChange();
-    })}>{t("chat.addMembers",locale)}</Button>
-    <ul className="flex flex-col gap-2">{room.members.map(member=><li className="flex flex-wrap items-center justify-between gap-2" key={member.id}>
-      <span className="flex items-center gap-2"><ChatAvatar id={member.id} name={member.name} index={[...room.members].sort((x,y)=>x.id<y.id?-1:1).findIndex(x=>x.id===member.id)}/>{member.name}</span>{!member.admin?<Button variant="danger" size="sm" loading={task.busy} onClick={()=>void change("remove",member.id)}>{t("chat.removeMember",locale)}</Button>:null}
-    </li>)}</ul><TaskState {...task} locale={locale}/>
+  const heading="text-sm font-semibold text-ink";
+  return <div className="flex flex-col gap-6">
+    <form className="flex items-end gap-2" onSubmit={e=>{e.preventDefault();void change("rename");}}>
+      <Field className="min-w-0 flex-1" label={t("chat.titleLabel",locale)} htmlFor="chat-group-name"><Input id="chat-group-name" value={title} maxLength={120} onChange={e=>setTitle(e.target.value)}/></Field>
+      <Button type="submit" variant="secondary" loading={task.busy} disabled={!title.trim()||title.trim()===room.title}>{t("common.save",locale)}</Button>
+    </form>
+    <section className="flex flex-col gap-1">
+      <h3 className={heading}>{t("chat.people",locale).replace("{count}",String(room.members.length))}</h3>
+      <ul className="divide-y divide-edge-soft">{room.members.map(member=><li className="flex min-h-[56px] items-center gap-3 py-1.5" key={member.id}>
+        <ChatAvatar id={member.id} name={member.name} index={[...room.members].sort((x,y)=>x.id<y.id?-1:1).findIndex(x=>x.id===member.id)}/>
+        <span className="min-w-0 flex-1 truncate font-medium text-ink">{member.name}</span>
+        {/* Two taps: somebody taken out loses the conversation at once. */}
+        {member.admin?null:sure===member.id
+          ?<Button variant="danger" size="sm" loading={task.busy} onClick={()=>void change("remove",member.id)}>{t("chat.removeSure",locale)}</Button>
+          :<Button variant="ghost" size="sm" disabled={task.busy} onClick={()=>setSure(member.id)}>{t("common.remove",locale)}</Button>}
+      </li>)}</ul>
+    </section>
+    <section className="flex flex-col gap-3 border-t border-sand-100 pt-4">
+      <h3 className={heading}>{t("chat.addPeople",locale)}</h3>
+      <PeoplePicker farm={room.farm_id} locale={locale} selected={people} onChange={setPeople} exclude={room.members.map(m=>m.id)}/>
+      <p className="text-sm text-ink-muted">{t("chat.history",locale)}</p>
+      <Button className="self-start" loading={task.busy} disabled={!people.length} onClick={()=>void task.run(async()=>{
+        for(const person of people)await chatRequest("",{action:"manage",room:room.id,operation:"add",person});
+        setPeople([]);await onChange();
+      })}>{t("chat.addMembers",locale)}</Button>
+    </section>
+    <TaskState {...task} locale={locale}/>
   </div>;
+}
+/** Find a word in this conversation. It closes as it searches, so the messages it found are what you see. */
+function SearchMessages({search,setSearch,onSearch,locale}:{search:string;setSearch:(value:string)=>void;onSearch:()=>void;locale:Lang}) {
+  const {close}=useDialogForm();
+  return <form onSubmit={e=>{e.preventDefault();onSearch();close();}}>
+    <DialogFields columns={1}>
+      <Field label={t("chat.searchWord",locale)} htmlFor="chat-search"><Input id="chat-search" type="search" enterKeyHint="search" value={search} onChange={e=>setSearch(e.target.value)} maxLength={120}/></Field>
+    </DialogFields>
+    <DialogActions cancelLabel={t("common.cancel",locale)}><Button type="submit" leftIcon={<SearchIcon/>}>{t("chat.search",locale)}</Button></DialogActions>
+  </form>;
 }
 function EditMessage({message,room,locale,onChange}:{message:ChatMessage;room:string;locale:Lang;onChange:()=>Promise<void>}) {
   const [body,setBody]=useState(message.body),task=useChatTask(),{close}=useDialogForm();
   const [saved,setSaved]=useState(false),[sure,setSure]=useState(false);
   useEffect(()=>{if(saved&&!task.busy){const timer=setTimeout(close,0);return()=>clearTimeout(timer);}},[saved,task.busy,close]);
-  return <div className="flex flex-col gap-3 p-4">
-    <label>{t("chat.message",locale)}<textarea className={`${controlBase} min-h-[120px] py-3`} maxLength={CHAT_BODY} value={body} onChange={e=>setBody(e.target.value)}/></label>
-    <TaskState {...task} locale={locale}/>
-    <Button loading={task.busy} onClick={()=>void task.run(async()=>{await chatRequest("",{action:"edit",room,id:message.id,body});setSaved(true);await onChange();})}>{t("common.save",locale)}</Button>
-    {/* Two taps: it stands under Save, and a deleted message does not come back. */}
-    {sure
-      ?<Button variant="danger" loading={task.busy} onClick={()=>void task.run(async()=>{await chatRequest("",{action:"delete",room,id:message.id,body:""});setSaved(true);await onChange();})}>{t("chat.deleteSure",locale)}</Button>
-      :<Button variant="ghost" disabled={task.busy} onClick={()=>setSure(true)}>{t("chat.deleteMessage",locale)}</Button>}
-  </div>;
+  const send=(action:"edit"|"delete",text:string)=>void task.run(async()=>{await chatRequest("",{action,room,id:message.id,body:text});setSaved(true);await onChange();});
+  return <form onSubmit={e=>{e.preventDefault();send("edit",body);}}>
+    <DialogFields columns={1}>
+      <Field label={t("chat.message",locale)} htmlFor="chat-edit"><Textarea id="chat-edit" rows={6} maxLength={CHAT_BODY} value={body} onChange={e=>setBody(e.target.value)}/></Field>
+      <TaskState {...task} locale={locale}/>
+      {/* Two taps: a deleted message does not come back. */}
+      {sure
+        ?<Button className="self-start justify-self-start" variant="danger" loading={task.busy} onClick={()=>send("delete","")}>{t("chat.deleteSure",locale)}</Button>
+        :<Button className="self-start justify-self-start" variant="secondary" leftIcon={<TrashIcon/>} disabled={task.busy} onClick={()=>setSure(true)}>{t("chat.deleteMessage",locale)}</Button>}
+    </DialogFields>
+    <DialogActions cancelLabel={t("common.cancel",locale)}><Button type="submit" loading={task.busy}>{t("common.save",locale)}</Button></DialogActions>
+  </form>;
 }
 export function ChatRoomClient({id,user,locale}:{id:string;user:string;locale:Lang}) {
   const [room,setRoom]=useState<ChatRoom|null>(null),[messages,setMessages]=useState<ChatMessage[]>([]),[files,setFiles]=useState<ChatAttachment[]>([]);
@@ -219,7 +248,7 @@ export function ChatRoomClient({id,user,locale}:{id:string;user:string;locale:La
       {room?<div className="flex shrink-0 items-center">
         <DialogForm trigger={<SearchIcon/>} triggerLabel={t("chat.search",locale)} triggerVariant="icon"
           title={t("chat.search",locale)} closeLabel={t("ui.close",locale)}>
-          <div className="flex flex-col gap-3 p-4"><label>{t("chat.search",locale)}<Input value={search} onChange={e=>setSearch(e.target.value)} maxLength={120}/></label><Button onClick={()=>{setMessages([]);setFiles([]);setFilter(search);}}>{t("chat.search",locale)}</Button></div>
+          <SearchMessages search={search} setSearch={setSearch} locale={locale} onSearch={()=>{if(search.trim()===filter)return;setMessages([]);setFiles([]);setFilter(search.trim());}}/>
         </DialogForm>
         {isAdmin?<DialogForm trigger={<SettingsIcon/>} triggerLabel={t("chat.manage",locale)} triggerVariant="icon"
           title={t("chat.manage",locale)} closeLabel={t("ui.close",locale)}><Manage room={room} locale={locale} onChange={refresh}/></DialogForm>:null}
@@ -238,7 +267,7 @@ export function ChatRoomClient({id,user,locale}:{id:string;user:string;locale:La
       {room?<div className="flex shrink-0 items-center">
         <DialogForm trigger={<SearchIcon/>} triggerLabel={t("chat.search",locale)} triggerVariant="icon"
           title={t("chat.search",locale)} closeLabel={t("ui.close",locale)}>
-          <div className="flex flex-col gap-3 p-4"><label>{t("chat.search",locale)}<Input value={search} onChange={e=>setSearch(e.target.value)} maxLength={120}/></label><Button onClick={()=>{setMessages([]);setFiles([]);setFilter(search);}}>{t("chat.search",locale)}</Button></div>
+          <SearchMessages search={search} setSearch={setSearch} locale={locale} onSearch={()=>{if(search.trim()===filter)return;setMessages([]);setFiles([]);setFilter(search.trim());}}/>
         </DialogForm>
         {isAdmin?<DialogForm trigger={<SettingsIcon/>} triggerLabel={t("chat.manage",locale)} triggerVariant="icon"
           title={t("chat.manage",locale)} closeLabel={t("ui.close",locale)}><Manage room={room} locale={locale} onChange={refresh}/></DialogForm>:null}
@@ -258,7 +287,10 @@ export function ChatRoomClient({id,user,locale}:{id:string;user:string;locale:La
       </div>
     </section>:null}
     {room?<>
-      {filter?<Button variant="secondary" onClick={()=>{setFilter("");setSearch("");}}>{t("chat.clearSearch",locale)}</Button>:null}
+      {filter?<div role="status" className="flex items-center justify-between gap-3 rounded-xl bg-brand-tint px-3.5 py-2 text-sm text-brand-ink">
+        <span className="min-w-0 break-words">{t("chat.showingWith",locale).replace("{word}",()=>filter)}</span>
+        <Button variant="secondary" size="sm" className="shrink-0" onClick={()=>{setFilter("");setSearch("");}}>{t("chat.clearSearch",locale)}</Button>
+      </div>:null}
       {/* The conversation sits on its own sunken ground, so the bubbles read as a conversation
           and not as more cards on the page. */}
       <section aria-label={t("chat.messages",locale)} className={cn("-mx-4 min-w-0 rounded-none px-3 pt-4 sm:mx-0 sm:rounded-3xl sm:px-5",CHAT_WALLPAPER,!(room.can_write&&draft)&&"pb-4")}>

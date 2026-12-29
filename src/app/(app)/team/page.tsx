@@ -357,6 +357,31 @@ export default async function TeamPage({
                             </DialogForm>
                           ) : null}
 
+                          {!isMe && u.active ? (
+                            <ReportStolenPhone locale={locale} back="/team" person={{ id: u.id, name: label }} />
+                          ) : null}
+
+                          {permissionState.role === "owner" && !isMe && u.active ? (
+                            <ConfirmDialog
+                              action={offerOwnership}
+                              triggerLook="menuItem"
+                              triggerLabel={t("handover.menuItem", locale)}
+                              title={t("handover.confirmTitle", locale).replace("{name}", () => label)}
+                              intro={t("handover.confirmIntro", locale)}
+                              consequences={[
+                                t("handover.confirm1", locale),
+                                t("handover.confirm2", locale),
+                                t("handover.confirm3", locale),
+                              ]}
+                              confirmLabel={t("handover.confirmYes", locale)}
+                              cancelLabel={cancelLabel}
+                              closeLabel={closeLabel}
+                              tone="brand"
+                            >
+                              <input type="hidden" name="user_id" value={u.id} />
+                            </ConfirmDialog>
+                          ) : null}
+
                           <DownloadLink href={`/team/export?user=${u.id}`} className={menuItemClass()} labels={downloadLabels(locale)}>
                             <DownloadIcon className="shrink-0 text-base" />
                             {t("privacy.export", locale)}
@@ -415,31 +440,6 @@ export default async function TeamPage({
                               <input type="hidden" name="id" value={u.id} />
                               <input type="hidden" name="back" value="/team" />
                             </ConfirmDialog>
-                          ) : null}
-
-                          {permissionState.role === "owner" && !isMe && u.active ? (
-                            <ConfirmDialog
-                              action={offerOwnership}
-                              triggerLook="menuItem"
-                              triggerLabel={t("handover.menuItem", locale)}
-                              title={t("handover.confirmTitle", locale).replace("{name}", () => label)}
-                              intro={t("handover.confirmIntro", locale)}
-                              consequences={[
-                                t("handover.confirm1", locale),
-                                t("handover.confirm2", locale),
-                                t("handover.confirm3", locale),
-                              ]}
-                              confirmLabel={t("handover.confirmYes", locale)}
-                              cancelLabel={cancelLabel}
-                              closeLabel={closeLabel}
-                              tone="brand"
-                            >
-                              <input type="hidden" name="user_id" value={u.id} />
-                            </ConfirmDialog>
-                          ) : null}
-
-                          {!isMe && u.active ? (
-                            <ReportStolenPhone locale={locale} back="/team" person={{ id: u.id, name: label }} />
                           ) : null}
 
                           {!u.isPrimaryMember ? (

@@ -10,7 +10,7 @@ import { moduleOn } from "@/lib/modules";
 import { mapsAvailable } from "@/lib/features";
 import { createClient } from "@/lib/supabase/server";
 import { t } from "@/lib/i18n";
-import { meterReading, relativeDate, shortDate, todayLocal, whenText } from "@/lib/format";
+import { relativeDate, shortDate, todayLocal, whenText, lastReadingLine } from "@/lib/format";
 import { signOut } from "../actions";
 import { AssistantSafeSignOutForm } from "@/components/assistant/sign-out-form";
 import { AllClear } from "@/components/ui/empty-state";
@@ -21,10 +21,10 @@ import { DateText } from "@/components/ui/date-text";
 import { FaultStatus } from "@/components/ui/status";
 import { ReportFaultDialog } from "@/components/report-fault-dialog";
 import { must, mustAll, soft } from "@/lib/supabase/must";
-import {
-  MachinesIcon, FaultsIcon, FuelIcon, JobCardsIcon, SignOutIcon, ChevronRightIcon, CheckIcon, WorkIcon, ChecklistIcon, HistoryIcon, PinIcon, SquareIcon } from "@/components/ui/icons";
+import { MachinesIcon, FaultsIcon, FuelIcon, JobCardsIcon, SignOutIcon, ChevronRightIcon, CheckIcon, WorkIcon, ChecklistIcon, HistoryIcon, PinIcon } from "@/components/ui/icons";
 import { LinkRow, RowList, ListHeading } from "@/components/ui/link-row";
 import { MachineTypeIcon } from "@/components/ui/machine-icons";
+import { TickCircle } from "@/components/ui/tick-circle";
 
 type MachineRow = {
   id: string;
@@ -268,9 +268,9 @@ export default async function DriverHomePage({
                     <input type="hidden" name="id" value={task.id} />
                     <input type="hidden" name="done" value="1" />
                     <input type="hidden" name="return_to" value="/driver" />
-                    <SubmitButton look="plain" aria-label={t("calendar.taskTick", locale).replace("{task}", task.title)}
-                      className="focus-ring grid size-12 shrink-0 place-items-center rounded-full hover:bg-surface-hover">
-                      <SquareIcon className="text-2xl text-ink-subtle" />
+                    <SubmitButton look="plain" spinner={false} pendingText={<TickCircle on />} aria-label={t("calendar.taskTick", locale).replace("{task}", () => task.title)}
+                      className="group/tick focus-ring grid size-12 shrink-0 place-items-center rounded-full hover:bg-surface-hover">
+                      <TickCircle on={false} />
                     </SubmitButton>
                   </form>
                   <Link href={`/calendar?d=${task.due_date}#task-${task.id}`} className="focus-ring min-w-0 flex-1 rounded py-1.5">
@@ -328,9 +328,7 @@ export default async function DriverHomePage({
                       {m.location ? <p className="truncate text-sm text-sand-500">{m.location}</p> : null}
                       {metered && m.current_reading != null ? (
                         <p className="tnum text-sm text-sand-500">
-                          {t("driver.lastReading", locale)
-                            .replace("{reading}", meterReading(m.current_reading, m.meter_type, locale))
-                            .replace("{when}", whenText(m.current_reading_date, locale))}
+                          {lastReadingLine(m.current_reading, m.meter_type, m.current_reading_date, locale)}
                         </p>
                       ) : null}
                     </div>

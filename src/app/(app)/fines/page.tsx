@@ -38,6 +38,7 @@ import { DialogActions, DialogFields, DialogForm, DialogSection } from "@/compon
 import { ExpiryStatus, FineStatus } from "@/components/ui/status";
 import { PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { isIsoDate } from "@/lib/ids";
+import { SelectReveals } from "@/components/ui/select-reveals";
 
 type MachineRow = { id: string; farm_id: string; name: string; reg_no: string | null; status: string; profile: string | null };
 type OperatorRow = { id: string; name: string };
@@ -268,9 +269,23 @@ export default async function FinesPage({
   // Never the raw URL value: actions used to put Postgres messages there.
   const errMsg = sp.error === "upgrade_required" ? t("fines.upgradeRequired", locale) : errorMessage(sp.error, locale);
 
+  /** Somebody on the list, or a name typed for somebody who is not. */
+  const driverField = (key: string, driver: string, name: string) => (
+    <SelectReveals id={`d-${key}`} name="driver_user_id" label={t("fines.driver", locale)} defaultValue={driver} panels={{
+      "": (
+        <Field label={t("fines.driverName", locale)} htmlFor={`dn-${key}`}>
+          <Input id={`dn-${key}`} name="driver_name" maxLength={80} defaultValue={name} placeholder={t("fines.driverNamePlaceholder", locale)} />
+        </Field>
+      ),
+    }}>
+      <option value="">{t("fines.driverNameOption", locale)}</option>
+      {operators.map((op) => <option key={op.id} value={op.id}>{op.name}</option>)}
+    </SelectReveals>
+  );
+
   /**
-   * Set the status, name the driver, delete: one button per row. The likely next steps are one tap each; "Update" stays
-   * for the rare jump to any other status.
+   * Name the driver (the one with a deadline), the likely next steps in one tap each, any other status, delete: one
+   * button per row.
    */
   const fineMenu = (f: FineRow) =>
     canManage ? (
@@ -279,6 +294,24 @@ export default async function FinesPage({
         label={t("common.actions", locale)}
         closeLabel={t("ui.close", locale)}
       >
+        {nominationPending(f.status) ? (
+          <DialogForm
+            triggerLook="menuItem"
+            trigger={t("fines.identifyDriver", locale)}
+            title={t("fines.identifyDriver", locale)}
+            description={f.notice_number ?? undefined}
+            closeLabel={t("ui.close", locale)}
+            size="md"
+          >
+            <form action={identifyDriver}>
+              <input type="hidden" name="id" value={f.id} />
+              <DialogFields columns={1}>{driverField(f.id, f.driver_user_id ?? "", f.driver_name ?? "")}</DialogFields>
+              <DialogActions cancelLabel={t("common.cancel", locale)}>
+                <SubmitButton variant="primary">{t("common.save", locale)}</SubmitButton>
+              </DialogActions>
+            </form>
+          </DialogForm>
+        ) : null}
         {(NEXT_STATUSES[f.status] ?? []).map((next) => (
           <form key={next} action={updateFineStatus}>
             <input type="hidden" name="id" value={f.id} />
@@ -290,7 +323,7 @@ export default async function FinesPage({
         ))}
         <DialogForm
           triggerLook="menuItem"
-          trigger={t("fines.setStatus", locale)}
+          trigger={t("fines.otherStatus", locale)}
           title={t("fines.setStatus", locale)}
           description={f.notice_number ?? undefined}
           closeLabel={t("ui.close", locale)}
@@ -312,37 +345,6 @@ export default async function FinesPage({
             </DialogActions>
           </form>
         </DialogForm>
-
-        {nominationPending(f.status) ? (
-          <DialogForm
-            triggerLook="menuItem"
-            trigger={t("fines.identifyDriver", locale)}
-            title={t("fines.identifyDriver", locale)}
-            description={f.notice_number ?? undefined}
-            closeLabel={t("ui.close", locale)}
-            size="md"
-          >
-            <form action={identifyDriver}>
-              <input type="hidden" name="id" value={f.id} />
-              <DialogFields>
-                <Field label={t("fines.driver", locale)} htmlFor={`d-${f.id}`}>
-                  <Select id={`d-${f.id}`} name="driver_user_id" defaultValue={f.driver_user_id ?? ""}>
-                    <option value="">{t("fines.driverNameOption", locale)}</option>
-                    {operators.map((op) => (
-                      <option key={op.id} value={op.id}>{op.name}</option>
-                    ))}
-                  </Select>
-                </Field>
-                <Field label={t("fines.driverName", locale)} htmlFor={`dn-${f.id}`}>
-                  <Input id={`dn-${f.id}`} name="driver_name" defaultValue={f.driver_name ?? ""} placeholder={t("fines.driverNamePlaceholder", locale)} />
-                </Field>
-              </DialogFields>
-              <DialogActions cancelLabel={t("common.cancel", locale)}>
-                <SubmitButton variant="primary">{t("common.save", locale)}</SubmitButton>
-              </DialogActions>
-            </form>
-          </DialogForm>
-        ) : null}
 
         <ConfirmDialog
           action={deleteFine}
@@ -539,17 +541,9 @@ export default async function FinesPage({
                     ) : (
                       <p className="rounded-lg bg-sand-50 p-3 text-sm text-sand-600 sm:col-span-2">{t("fines.noSuggestion", locale)}</p>
                     )}
-                    <Field label={t("fines.driver", locale)} htmlFor="driver_user_id">
-                      <Select id="driver_user_id" name="driver_user_id" defaultValue={topSuggestion?.driver_user_id ?? ""}>
-                        <option value="">{t("fines.driverNameOption", locale)}</option>
-                        {operators.map((op) => (
-                          <option key={op.id} value={op.id}>{op.name}</option>
-                        ))}
-                      </Select>
-                    </Field>
-                    <Field label={t("fines.driverName", locale)} htmlFor="driver_name">
-                      <Input id="driver_name" name="driver_name" defaultValue={topSuggestion && !topSuggestion.driver_user_id ? topSuggestion.driver_name ?? "" : ""} placeholder={t("fines.driverNamePlaceholder", locale)} />
-                    </Field>
+                    <div className="sm:col-span-2">
+                      {driverField("new", topSuggestion?.driver_user_id ?? "", topSuggestion && !topSuggestion.driver_user_id ? topSuggestion.driver_name ?? "" : "")}
+                    </div>
                     <Field label={t("fines.noticeNumber", locale)} htmlFor="notice_number">
                       <Input id="notice_number" name="notice_number" placeholder={t("fines.noticeNumberPlaceholder", locale)} />
                     </Field>
