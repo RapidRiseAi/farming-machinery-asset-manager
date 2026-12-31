@@ -7,7 +7,10 @@ import { rands } from "@/lib/money";
 import { FEATURE_MIN_PLAN, MIN_BILLED_SLOTS, NOT_YET_ADVERTISED, isPlan, planAllows, type Feature } from "@/lib/entitlements";
 import { EXTRA_EQUIPMENT_CENTS, SELF_SERVICE_MAX_FULL_SPACES, includedEquipment, renewal } from "@/lib/billing/calculator";
 import { Table, Thead, Tbody, Tr, Th, Td } from "@/components/ui/table";
-import { CheckIcon } from "@/components/ui/icons";
+import { CheckIcon, ChevronDownIcon } from "@/components/ui/icons";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { segmentClass, segmentedBarClass } from "@/components/ui/segmented";
+import { CountStepper } from "@/components/ui/count-stepper";
 
 type PlanOption = {
   plan: string;
@@ -44,6 +47,7 @@ export function PlanPicker({
   featureLabels,
   coreFeatures,
   labels,
+  askHref,
   initial = {},
 }: {
   options: PlanOption[];
@@ -53,6 +57,8 @@ export function PlanPicker({
   featureLabels: Record<string, string>;
   /** What every plan includes. Ungated core capability, so it is a list, not a map. */
   coreFeatures: string[];
+  /** Where to ask about a plan without a price of its own. */
+  askHref: string | null;
   labels: {
     vehicles: string;
     monthly: string;
@@ -61,7 +67,7 @@ export function PlanPicker({
     perYear: string;
     total: string;
     annualNote: string;
-    unavailable: string;
+    askPrice: string;
     /** Names the plan radio group. It used to be given `total`, so a screen reader
      *  announced the four plans as "You will pay". */
     choosePlan: string;
@@ -163,18 +169,14 @@ export function PlanPicker({
 
       {/* Monthly / yearly FIRST, above the plans. It changes every price below it, so a
           visitor who finds it after choosing has to re-read the whole list. */}
-      <div className="flex rounded-xl bg-sand-100 p-1" role="group" aria-label={labels.howOften}>
+      <div className={segmentedBarClass()} role="group" aria-label={labels.howOften}>
         {(["monthly", "annual"] as const).map((p) => (
           <button
             key={p}
             type="button"
             onClick={() => setPeriod(p)}
             aria-pressed={period === p}
-            className={`min-h-12 flex-1 rounded-lg px-4 text-sm transition-colors sm:min-h-10 ${
-              period === p
-                ? "bg-surface font-semibold text-ink shadow-xs ring-1 ring-sand-200"
-                : "font-medium text-ink-muted hover:text-ink"
-            }`}
+            className={segmentClass(period === p)}
           >
             {p === "monthly" ? labels.monthly : labels.annual}
           </button>
@@ -194,6 +196,17 @@ export function PlanPicker({
             o.monthlyCents != null && o.annualCents != null
               ? o.monthlyCents * 12 - o.annualCents
               : 0;
+          // It stood here as a choice nobody could make, with "Talk to us" where the others have a price and no way to do
+          // it (31 Dec 2026).
+          if (price == null) {
+            return (
+              <div key={o.plan} className="rounded-xl border border-edge bg-surface p-4 pl-12">
+                <p className="font-semibold">{o.label}</p>
+                <p className="mt-1 text-sm text-sand-700">{o.blurb}</p>
+                {askHref ? <a href={askHref} className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-3" })}>{labels.askPrice}</a> : null}
+              </div>
+            );
+          }
           return (
             <label
               key={o.plan}
@@ -207,15 +220,13 @@ export function PlanPicker({
                 className="mt-1 size-5"
                 checked={selected}
                 onChange={() => setPlan(o.plan)}
-                disabled={price == null}
               />
-              <span className="flex-1">
-                <span className="flex items-baseline justify-between gap-3">
-                  <span className="font-semibold">{o.label}</span>
-                  <span className="text-sm font-medium">
-                    {price == null
-                      ? labels.unavailable
-                      : `${rands(price)} ${period === "annual" ? labels.perAssetYear : labels.perAssetMonth}`}
+              <span className="min-w-0 flex-1">
+                {/* Under the name on a phone: beside it, "a month" fell to a line of its own. */}
+                <span className="block sm:flex sm:items-baseline sm:justify-between sm:gap-3">
+                  <span className="block font-semibold">{o.label}</span>
+                  <span className="mt-0.5 block text-sm font-medium tabular-nums sm:mt-0">
+                    {`${rands(price)} ${period === "annual" ? labels.perAssetYear : labels.perAssetMonth}`}
                   </span>
                 </span>
                 <span className="mt-1 block text-sm text-sand-700">{o.blurb}</span>
@@ -235,14 +246,10 @@ export function PlanPicker({
           R49, which left the most expensive question on the page unanswered. Collapsed by
           default so the form stays short for somebody who has already decided. */}
       <div>
-        <button
-          type="button"
-          onClick={() => setComparing((c) => !c)}
-          aria-expanded={comparing}
-          className="min-h-12 text-sm font-medium text-brand-ink underline sm:min-h-11"
-        >
+        <Button type="button" variant="secondary" onClick={() => setComparing((c) => !c)} aria-expanded={comparing}>
           {comparing ? labels.compareHide : labels.compareShow}
-        </button>
+          <ChevronDownIcon aria-hidden className={comparing ? "rotate-180 transition-transform" : "transition-transform"} />
+        </Button>
 
         {/* All four plans side by side. It used to list what the SELECTED plan
             includes, so somebody weighing Professional against Complete could not see
@@ -396,11 +403,9 @@ export function PlanPicker({
         <div className="flex items-baseline justify-between gap-3">
           <span className="shrink-0 whitespace-nowrap font-medium text-ink">{labels.total}</span>
           <span className="text-right text-2xl font-semibold tabular-nums">
-            {overLine
+            {overLine || total == null
               ? labels.quoteTotal
-              : total == null
-                ? labels.unavailable
-                : `${rands(total)} ${period === "annual" ? labels.perYear : labels.perMonth}`}
+              : <>{rands(total)} <span className="whitespace-nowrap text-sm font-medium text-ink-muted">{period === "annual" ? labels.perYear : labels.perMonth}</span></>}
           </span>
         </div>
         {/* What leaves the bank, and when. "R2 670 per year" and "R2 670 now" are
@@ -417,60 +422,6 @@ export function PlanPicker({
           <p className="mt-2 text-sm text-sand-700">{labels.annualNote}</p>
         ) : null}
       </div>
-    </div>
-  );
-}
-
-/** − / number / +, one control for any count on this page (vehicles, support equipment). */
-function CountStepper({
-  id, name, value, min, onChange, fewer, more,
-}: {
-  id: string;
-  name: string;
-  value: number;
-  min: number;
-  onChange: (next: number) => void;
-  fewer: string;
-  more: string;
-}) {
-  // More than 200 vehicles is allowed here and becomes a quote request (decision 39).
-  const clamp = (n: number) => Math.min(100000, Math.max(min, n));
-  // Stretched to the box beside it: forms before sign-in make inputs 54px (globals.css .site-form).
-  const key = "flex min-h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-edge-mid bg-surface text-xl font-semibold text-ink shadow-xs hover:bg-surface-hover disabled:opacity-40";
-  return (
-    <div className="mt-2 flex items-stretch gap-2">
-      <button
-        type="button"
-        onClick={() => onChange(clamp((Number.isFinite(value) ? value : min) - 1))}
-        disabled={Number.isFinite(value) && value <= min}
-        aria-label={fewer}
-        className={key}
-      >
-        −
-      </button>
-      <input
-        id={id}
-        name={name}
-        type="number"
-        inputMode="numeric"
-        min={min}
-        max={100000}
-        value={Number.isFinite(value) ? value : ""}
-        onChange={(e) => onChange(Number.parseInt(e.target.value, 10))}
-        onBlur={(e) => {
-          const n = Number.parseInt(e.target.value, 10);
-          onChange(Number.isFinite(n) ? clamp(n) : min);
-        }}
-        className="min-h-12 w-full rounded-xl border border-sand-300 bg-surface px-3 text-center text-lg font-semibold tabular-nums text-ink sm:min-h-11"
-      />
-      <button
-        type="button"
-        onClick={() => onChange(clamp((Number.isFinite(value) ? value : min - 1) + 1))}
-        aria-label={more}
-        className={key}
-      >
-        +
-      </button>
     </div>
   );
 }

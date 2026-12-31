@@ -53,11 +53,14 @@ const WIDTH: Record<PageWidth, string> = {
 /**
  * A run of cards on a PC: two balanced columns that the cards flow down (CSS columns), so
  * a short card sits under the one above it instead of beside a tall one with a hole under
- * it (the "weird spacing", 5 November). Below xl the wrapper is `display: contents` and
+ * it (the "weird spacing", 5 November). Below xl the wrappers are `display: contents` and
  * the cards stack exactly as they always did.
+ *
+ * The space under a card is the padding of a box round it, not the card's margin: a browser drops a margin where a
+ * column ends, and the -mb-6 of the run then pulled the next thing up against it (30 Dec 2026).
  */
-const CARD_COLUMNS =
-  "contents xl:-mb-6 xl:block xl:columns-2 xl:gap-6 xl:[&>*]:mb-6 xl:[&>*]:break-inside-avoid";
+const CARD_COLUMNS = "contents xl:-mb-6 xl:block xl:columns-2 xl:gap-6";
+const CARD_SLOT = "contents xl:block xl:break-inside-avoid xl:pb-6 xl:empty:hidden";
 
 const HALF_TYPES: unknown[] = [Card, Disclosure];
 
@@ -111,7 +114,7 @@ export function PageContainer({ size = "default", flow = "auto", className, chil
     <div className={cn(base, WIDTH[size], "xl:max-w-none", className)}>
       {groups.map((g) =>
         Array.isArray(g) ? (
-          <div key={`cards-${g[0]}`} className={CARD_COLUMNS}>{g.map((i) => flat[i])}</div>
+          <div key={`cards-${g[0]}`} className={CARD_COLUMNS}>{g.map((i) => <div key={i} className={CARD_SLOT}>{flat[i]}</div>)}</div>
         ) : (
           flat[g]
         ),
@@ -312,7 +315,7 @@ export function PageHeader({
           {metaRow ? (
             <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-ink-muted">
               {badge}
-              {meta ? <span className="min-w-0 break-words">{meta}</span> : null}
+              {meta ? <span className="min-w-0 break-words">{keepWords(meta)}</span> : null}
             </div>
           ) : null}
 

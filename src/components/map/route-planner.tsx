@@ -19,7 +19,7 @@ import {
 import { cn } from "@/components/ui/cn";
 import { boundsOf } from "@/lib/map-data";
 import { googleMapsLink, wazeLink } from "@/lib/routing/links";
-import { HOME, MAP_STYLE, loadMapLibre, themeColour } from "./map-style";
+import { HOME, lineColours, loadMapLibre, mapStyle, themeColour, useDark } from "./map-style";
 import { MapScreen, sheetCoverPx, type SheetSize } from "./map-screen";
 
 /**
@@ -175,8 +175,8 @@ function withoutKey(set: ReadonlySet<string>, key: string): ReadonlySet<string> 
   return next;
 }
 
-// Fills on the map are the brand's literal colours: the tiles are light in both themes, so a
-// theme-following green (light in dark mode) would wash out under white letters.
+// What carries white letters keeps the brand's literal colours in both themes: the light green of the dark theme would
+// wash out under them.
 const GREEN = "#00572C";
 const GOLD = "#936505";
 
@@ -305,14 +305,15 @@ export function RoutePlanner({
     void nameIt(key, at, lat, lng);
   };
 
-  // == The map, once ===========================================================
+  // == The map, once (and once more when the theme changes under it) ============
+  const dark = useDark();
   useEffect(() => {
     let cancelled = false;
     const placedMarkers = markers.current;
-    void loadMapLibre().then((lib) => {
+    void Promise.all([loadMapLibre(), mapStyle(dark)]).then(([lib, style]) => {
       if (cancelled || !holder.current) return;
       libRef.current = lib;
-      const map = new lib.Map({ container: holder.current, style: MAP_STYLE, center: HOME, zoom: 4.5, attributionControl: false });
+      const map = new lib.Map({ container: holder.current, style, center: HOME, zoom: 4.5, attributionControl: false });
       map.addControl(new lib.AttributionControl({ compact: true, customAttribution: labels.attribution }), "bottom-right");
       if (window.matchMedia("(min-width: 1024px)").matches) map.addControl(new lib.NavigationControl({ showCompass: false }), "top-right");
       mapRef.current = map;
@@ -345,7 +346,7 @@ export function RoutePlanner({
           source: "routes",
           filter: ["==", ["get", "chosen"], true],
           layout: { "line-cap": "round", "line-join": "round" },
-          paint: { "line-color": GREEN, "line-width": 7 },
+          paint: { "line-color": lineColours(dark).driven, "line-width": 7 },
         });
         map.on("click", "routes-alt", (e) => {
           const idx = Number(e.features?.[0]?.properties?.idx);
@@ -362,10 +363,11 @@ export function RoutePlanner({
       placedMarkers.clear();
       mapRef.current?.remove();
       mapRef.current = null;
+      setReady(false);
     };
-    // The map is made once; handlers read the latest points through refs.
+    // The map is made once a theme; handlers read the latest points through refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [dark]);
 
   // == Pins follow the points ==================================================
   useEffect(() => {

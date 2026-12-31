@@ -48,7 +48,7 @@ export function lineDetail(
       ? `${q.workingDays} ${t("dfy.workingDays", locale)}`
       : "",
     `${decimal(l.minutes)} min ${t("dfy.each", locale)}`,
-    l.humanPercent !== 100 ? `${decimal(l.humanPercent)}% Fleetwise` : "",
+    l.humanPercent !== 100 ? `${decimal(l.humanPercent)}% FLEETWISE` : "",
     l.limited
       ? `${duration(l.staffMinutes)} × R500/h`
       : l.pricing?.mode === "unit"

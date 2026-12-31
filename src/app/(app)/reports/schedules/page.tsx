@@ -191,7 +191,6 @@ export default async function ReportSchedulesPage({
                 key={s.id}
                 href={`/reports/schedules/${s.id}`}
                 title={s.name}
-                badges={<Badge tone="warning">{t("reportSchedules.dueBadge", locale)}</Badge>}
                 meta={periodLabel(nextPeriod(s).from, nextPeriod(s).to, locale)}
               />
             ))}

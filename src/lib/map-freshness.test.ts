@@ -14,3 +14,8 @@ test("a vehicle's chip says how old its position is, in a few letters", () => {
   assert.equal(shortAge(ago(3 * 3_600_000), now, "af"), "3 u");
   assert.equal(shortAge(new Date(now.getTime() + 60_000).toISOString(), now, "en"), "now", "a clock a little ahead is now, not minus");
 });
+
+test("the chip counts days on the calendar, as the words beside it do", () => {
+  // Five days and twenty hours ago is the sixth day back: "6 days ago" and "6 d", never "5 d".
+  assert.equal(shortAge("2026-12-22T14:00:00Z", now, "en"), "6 d");
+});

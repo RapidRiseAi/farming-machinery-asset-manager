@@ -45,7 +45,7 @@ export async function CustomFieldsCard({ supabase, machineId, farmId, canEdit, l
     <Card>
       <CardHeader
         action={canEdit && active.length > 0 ? (
-          <DialogForm trigger={t("customFields.editValues", locale)} triggerVariant="secondary" title={t("customFields.editValuesTitle", locale)}
+          <DialogForm trigger={t("customFields.editValues", locale)} triggerVariant="secondary" triggerSize="sm" title={t("customFields.editValuesTitle", locale)}
             closeLabel={t("ui.close", locale)} size="md">
             <form action={setAssetFields}>
               <input type="hidden" name="machine_id" value={machineId} />
@@ -67,7 +67,7 @@ export async function CustomFieldsCard({ supabase, machineId, farmId, canEdit, l
                   );
                   return (
                     <TextField key={d.id} name={name} label={d.unit ? `${d.label} (${d.unit})` : d.label} required={d.required}
-                      type={d.field_type === "date" ? "date" : "text"} inputMode={d.field_type === "number" ? "decimal" : undefined}
+                      type={d.field_type === "date" ? "date" : "text"} {...(d.field_type === "number" ? { inputMode: "decimal" as const, step: "0.001", signed: true } : {})}
                       maxLength={d.field_type === "text" ? 500 : undefined}
                       defaultValue={d.field_type === "number" ? (v?.value_number ?? "") as string : d.field_type === "date" ? v?.value_date ?? "" : v?.value_text ?? ""} />
                   );

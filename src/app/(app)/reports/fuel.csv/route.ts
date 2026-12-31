@@ -1,6 +1,6 @@
 import { getProfile, checkEntitlement, currentFarmId } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { getReportData, parseFilters, toCsv, csvResponse } from "../data";
+import { getReportData, parseFilters, spreadsheetResponse } from "../data";
 import { reportGrid } from "@/lib/report-export";
 import { canViewFarmCosts } from "@/lib/cost-visibility";
 
@@ -21,5 +21,5 @@ export async function GET(request: Request) {
   const data = await getReportData(supabase, parseFilters(sp), farmId);
 
   const grid = reportGrid(data, "fuel");
-  return csvResponse(grid.filename, toCsv(grid.rows));
+  return spreadsheetResponse(request, grid.filename.replace(/\.csv$/, ""), grid.title, grid.rows);
 }

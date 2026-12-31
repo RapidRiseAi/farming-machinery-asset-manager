@@ -2,25 +2,26 @@
 
 import { useState } from "react";
 import { t, type Lang } from "@/lib/i18n";
-import { Card, CardHeader, CardTitle } from "@/components/ui/card";
-import { SelectField, TextField } from "@/components/ui/field";
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { DialogActions, DialogFields, DialogForm, DialogPair } from "@/components/ui/dialog-form";
-import { PlusIcon, TrashIcon } from "@/components/ui/icons";
+import { DialogActions, DialogFields, DialogForm, DialogSection } from "@/components/ui/dialog-form";
+import { TextareaField, TextField } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { Badge } from "@/components/ui/badge";
 import { parseRandsToCents, rands } from "@/lib/money";
-import { vatPercent } from "@/lib/format";
-import { documentTotals, DOC_LINE_KINDS, type DocLine, type DocLineKind } from "@/lib/partner-docs";
+import type { BillTo, DocLine, PartnerDocument } from "@/lib/partner-docs";
 import { reviseDocument } from "@/app/(app)/documents/actions";
+import { BillToFields } from "./bill-to-fields";
+import { blankLine, LineCards, LinesTotal, linesTotalCents, type LineRow } from "./line-cards";
+import { amountBox, figureBox } from "@/lib/typed-number";
 
 export type ReviseLine = Pick<DocLine, "kind" | "part_no" | "description" | "qty" | "unit_price_cents">;
+
+/** The rest of the document that may be put right. */
+export type ReviseRest = BillTo & Pick<PartnerDocument, "kind" | "subject" | "due_date" | "discount_cents" | "notes" | "terms">;
 
 type ReviseProps = {
   documentId: string;
   number: string;
   lines: ReviseLine[];
+  rest: ReviseRest;
   vatRateBps: number;
   totalCents: number;
   amountPaidCents: number;
@@ -38,146 +39,93 @@ type ReviseProps = {
  * The form says that out loud before you start typing, because the person doing this
  * should know that what they are about to change is on file either way. That is not a
  * warning, it is the reason they are allowed to do it at all.
+ *
+ * The customer's details, the last day, the discount and the notes stand in two folds under the
+ * lines (29 Dec 2026): the database has always allowed them, and the form never offered them, so
+ * a VAT number left off an invoice meant voiding it.
  */
-export function ReviseDocument({ revision, ...form }: ReviseProps & { revision: number }) {
+export function ReviseDocument(form: ReviseProps) {
   const { locale, number } = form;
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          {t("revise.title", locale)}
-          {revision > 1 ? (
-            <Badge tone="info" className="ml-2 align-middle">
-              {t("revise.versionN", locale).replace("{n}", String(revision))}
-            </Badge>
-          ) : null}
-        </CardTitle>
-      </CardHeader>
-      <p className="mb-3 text-sm text-ink-muted">{t("revise.intro", locale)}</p>
-      <DialogForm
-        trigger={t("revise.open", locale)}
-        triggerVariant="secondary"
-        title={t("revise.title", locale)}
-        description={t("revise.keptOnFile", locale).replace("{number}", number)}
-        closeLabel={t("ui.close", locale)}
-      >
-        <ReviseForm {...form} />
-      </DialogForm>
-    </Card>
+    <DialogForm
+      trigger={t("revise.open", locale)}
+      triggerVariant="secondary"
+      triggerSize="sm"
+      triggerFullWidth
+      title={t("revise.title", locale)}
+      description={t("revise.keptOnFile", locale).replace("{number}", number)}
+      closeLabel={t("ui.close", locale)}
+      size="md"
+    >
+      <ReviseForm {...form} />
+    </DialogForm>
   );
 }
-
-/** A line as it is being typed: the figures stay the words in the box until they are saved. */
-type Row = { key: number; kind: DocLineKind; partNo: string; description: string; qty: string; price: string };
-
-const qtyOf = (row: Row) => {
-  const n = Number(row.qty.replace(",", "."));
-  return Number.isFinite(n) && n > 0 ? n : 0;
-};
-const centsOf = (row: Row) => parseRandsToCents(row.price) ?? 0;
 
 /**
  * Prices are typed the way the partner quotes them (the VAT-inclusive switch) and stored
  * ex-VAT, exactly as on the draft line form. A correction that silently changed the basis
  * of every figure would be a worse bug than the one being corrected.
- *
- * The boxes hold what was typed (29 Dec 2026): each one used to be written over with the figure it made after every
- * key, so "1250" could not be typed into a price at all.
  */
-function ReviseForm({ documentId, lines, vatRateBps, totalCents, amountPaidCents, locale }: ReviseProps) {
-  const [rows, setRows] = useState<Row[]>(() =>
+function ReviseForm({ documentId, lines, rest, vatRateBps, totalCents, amountPaidCents, locale }: ReviseProps) {
+  const [rows, setRows] = useState<LineRow[]>(() =>
     lines.length > 0
       ? lines.map((l, key) => ({
           key,
           kind: l.kind,
           partNo: l.part_no ?? "",
           description: l.description,
-          qty: String(l.qty),
-          price: (l.unit_price_cents / 100).toFixed(2),
+          qty: figureBox(l.qty),
+          price: amountBox(l.unit_price_cents),
         }))
-      : [{ key: 0, kind: "part", partNo: "", description: "", qty: "1", price: "" }],
+      : [blankLine(0)],
   );
   const [inclusive, setInclusive] = useState(false);
+  const [discount, setDiscount] = useState(() => (rest.discount_cents ? amountBox(rest.discount_cents) : ""));
+  const lastDay = rest.kind === "quote" ? "doc.validUntil" : rest.kind === "invoice" ? "doc.dueBy" : null;
 
   // What the customer will owe if this is saved. Shown live, because the number moving is
   // the whole point of opening the form.
-  const willBe = inclusive
-    ? rows.reduce((sum, r) => sum + Math.round(qtyOf(r) * centsOf(r)), 0)
-    : documentTotals(rows.map((r) => ({ qty: qtyOf(r), unit_price_cents: centsOf(r), discount_cents: 0 })), vatRateBps).totalCents;
-
-  const set = (key: number, patch: Partial<Row>) => setRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...patch } : r)));
-  const add = () => setRows((prev) => [...prev, { key: Math.max(...prev.map((r) => r.key)) + 1, kind: "part", partNo: "", description: "", qty: "1", price: "" }]);
+  const willBe = linesTotalCents(rows, inclusive, vatRateBps, parseRandsToCents(discount) ?? 0);
 
   return (
-    <form action={reviseDocument} className="flex flex-col gap-4">
+    <form action={reviseDocument} className="flex flex-col gap-3">
       <input type="hidden" name="document_id" value={documentId} />
       <input type="hidden" name="current_vat_rate_bps" value={vatRateBps} />
 
       <TextField name="reason" id="revise-reason" label={t("revise.reason", locale)} hint={t("revise.reasonHint", locale)} required minLength={3} maxLength={300} />
 
-      <fieldset className="flex min-w-0 flex-col gap-3">
-        <legend className="mb-2 font-semibold text-ink">{t("revise.items", locale)}</legend>
-        {rows.map((r) => (
-          <div key={r.key} className="rounded-xl border border-edge-soft p-3">
-            <DialogFields>
-              <TextField
-                name="line_description" id={`rv-d${r.key}`} label={t("revise.description", locale)} required
-                value={r.description} onChange={(e) => set(r.key, { description: e.target.value })} fieldClassName="sm:col-span-2"
-              />
-              <DialogPair>
-                <TextField
-                  name="line_qty" id={`rv-q${r.key}`} inputMode="decimal" label={t("revise.qty", locale)}
-                  value={r.qty} onChange={(e) => set(r.key, { qty: e.target.value })}
-                />
-                <TextField
-                  name="line_price" id={`rv-u${r.key}`} inputMode="decimal" label={t(inclusive ? "revise.priceIncl" : "revise.priceEx", locale)}
-                  value={r.price} onChange={(e) => set(r.key, { price: e.target.value })}
-                />
-              </DialogPair>
-              <DialogPair>
-                <SelectField name="line_kind" id={`rv-k${r.key}`} label={t("revise.lineKind", locale)} value={r.kind} onChange={(e) => set(r.key, { kind: e.target.value as DocLineKind })}>
-                  {DOC_LINE_KINDS.map((k) => (
-                    <option key={k} value={k}>{t(`lineKind.${k}`, locale)}</option>
-                  ))}
-                </SelectField>
-                <TextField name="line_part_no" id={`rv-p${r.key}`} label={t("revise.partNo", locale)} value={r.partNo} onChange={(e) => set(r.key, { partNo: e.target.value })} />
-              </DialogPair>
-            </DialogFields>
-            {rows.length > 1 ? (
-              <Button type="button" variant="ghost" size="sm" className="mt-3" leftIcon={<TrashIcon />} onClick={() => setRows((prev) => prev.filter((x) => x.key !== r.key))}>
-                {t("revise.removeLine", locale)}
-              </Button>
-            ) : null}
-          </div>
-        ))}
-        <Button type="button" variant="secondary" size="sm" className="self-start" leftIcon={<PlusIcon />} onClick={add}>
-          {t("revise.addLine", locale)}
-        </Button>
-      </fieldset>
-
-      <Checkbox
-        name="prices_incl_vat"
-        checked={inclusive}
-        onChange={(e) => setInclusive(e.target.checked)}
-        label={t("revise.inclVat", locale).replace("{pct}", vatPercent(vatRateBps))}
+      <LineCards
+        rows={rows} onChange={setRows} inclusive={inclusive} onInclusive={setInclusive} vatRateBps={vatRateBps}
+        locale={locale} priceName="line_price" inclusiveName="prices_incl_vat" idPrefix="rv"
       />
 
-      {/* What it was, and what it is about to become. */}
-      <dl className="grid grid-cols-[1fr,auto] gap-y-1 rounded-xl bg-surface-sunken p-3 text-sm">
-        <dt className="text-ink-muted">{t("revise.wasTotal", locale)}</dt>
-        <dd className="text-right tabular-nums text-ink-muted line-through">{rands(totalCents)}</dd>
-        <dt className="font-medium text-ink">{t("revise.willBeTotal", locale)}</dt>
-        <dd className="text-right font-semibold tabular-nums text-ink">{rands(willBe)}</dd>
-        {amountPaidCents > 0 ? (
-          <>
-            <dt className="text-ink-muted">{t("revise.alreadyPaid", locale)}</dt>
-            <dd className="text-right tabular-nums text-ink">{rands(amountPaidCents)}</dd>
-          </>
-        ) : null}
-      </dl>
+      <DialogFields>
+        <DialogSection title={t("doc.customerDetails", locale)}>
+          <BillToFields value={rest} nameRequired locale={locale} />
+          <TextField name="bill_to_reference" label={t("doc.theirReference", locale)} maxLength={200} autoComplete="off" defaultValue={rest.bill_to_reference ?? ""} />
+        </DialogSection>
+        <DialogSection title={t("doc.details", locale)}>
+          {lastDay ? <TextField name="due_date" type="date" label={t(lastDay, locale)} defaultValue={rest.due_date ?? ""} /> : null}
+          <TextField
+            name="discount" inputMode="decimal" label={t("doc.discountRands", locale)}
+            value={discount} onChange={(e) => setDiscount(e.target.value)}
+          />
+          <TextField fieldClassName="sm:col-span-2" name="subject" label={t("doc.newSubject", locale)} maxLength={300} defaultValue={rest.subject ?? ""} />
+          <TextareaField fieldClassName="sm:col-span-2" name="notes" rows={3} label={t("doc.notes", locale)} hint={t("doc.notesHint", locale)} defaultValue={rest.notes ?? ""} />
+          <TextareaField fieldClassName="sm:col-span-2" name="terms" rows={3} label={t("doc.terms", locale)} defaultValue={rest.terms ?? ""} />
+        </DialogSection>
+      </DialogFields>
 
-      {amountPaidCents > 0 && willBe < amountPaidCents ? (
-        <p role="alert" className="text-sm font-medium text-status-overdue">{t("revise.belowPaid", locale)}</p>
+      {/* What it was, and what it is about to become. */}
+      <LinesTotal label={t("revise.willBeTotal", locale)} cents={willBe} was={totalCents} locale={locale} />
+
+      {amountPaidCents > 0 ? (
+        willBe < amountPaidCents ? (
+          <p role="alert" className="text-sm font-medium text-status-overdue">{t("revise.belowPaid", locale)}</p>
+        ) : (
+          <p className="text-sm text-ink-muted">{t("revise.alreadyPaid", locale)}: <span className="tabular-nums">{rands(amountPaidCents)}</span></p>
+        )
       ) : null}
 
       <DialogActions cancelLabel={t("common.cancel", locale)}>

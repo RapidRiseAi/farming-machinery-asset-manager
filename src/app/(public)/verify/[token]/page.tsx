@@ -4,9 +4,8 @@ import { t } from "@/lib/i18n";
 import { deviceLocale } from "@/lib/locale";
 import { createServiceClient } from "@/lib/supabase/service";
 import { hashToken, VERIFY_MAX_AGE_HOURS } from "@/lib/email/verify";
-import { CheckIcon, WarningIcon } from "@/components/ui/icons";
 import { buttonVariants } from "@/components/ui/button";
-import { PublicShell } from "@/components/public-shell";
+import { PublicNotice } from "@/components/public-notice";
 
 /**
  * The link in the verification email.
@@ -50,30 +49,15 @@ export default async function VerifyPage({
   const good = outcome === "verified" || outcome === "already";
 
   return (
-    <PublicShell locale={locale}>
-      <div className="pt-4 sm:pt-10">
-        <div className="rounded-2xl border border-sand-200 bg-surface p-6 shadow-xs">
-          {/* Shape and word as well as colour: a tick for done, a warning for a link
-              that did not work. */}
-          <span
-            className={`flex size-10 items-center justify-center rounded-full text-xl ${
-              good ? "bg-brand-tint text-status-ok" : "bg-callout-warn-bg text-status-due"
-            }`}
-            aria-hidden="true"
-          >
-            {good ? <CheckIcon /> : <WarningIcon />}
-          </span>
-          <h1 className="mt-4 text-2xl font-semibold tracking-tight text-ink">{heading}</h1>
-          <p className="mt-2 text-sand-700">{body}</p>
-
-          <Link
-            href={good ? "/home" : "/account"}
-            className={`mt-6 ${buttonVariants({ variant: "primary", size: "lg", fullWidth: true })}`}
-          >
-            {t(good ? "verify.continue" : "verify.getAnother", locale)}
-          </Link>
-        </div>
-      </div>
-    </PublicShell>
+    <PublicNotice
+      tone={good ? "ok" : "warn"} title={heading} locale={locale}
+      action={(
+        <Link href={good ? "/home" : "/account"} className={buttonVariants({ variant: "primary", size: "lg", fullWidth: true })}>
+          {t(good ? "verify.continue" : "verify.getAnother", locale)}
+        </Link>
+      )}
+    >
+      {body}
+    </PublicNotice>
   );
 }

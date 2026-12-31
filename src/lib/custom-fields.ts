@@ -1,3 +1,5 @@
+import { typedQty } from "@/lib/typed-number";
+
 /**
  * Customer-defined asset fields (task B5, 20261121100000). The database checks every value
  * again (public.asset_field_set); this module only turns a submitted form into the JSON that
@@ -63,7 +65,8 @@ export function valuesFromForm(form: FormData, definitions: readonly FieldDefini
     if (!form.has(name)) continue;
     const raw = String(form.get(name) ?? "").trim();
     if (!raw) { out[d.id] = null; continue; }
-    out[d.id] = d.field_type === "number" ? Number(raw.replace(",", ".")) : raw;
+    // What is no figure goes to the database as it was typed, which refuses it: as "nothing" it emptied the field.
+    out[d.id] = d.field_type === "number" ? typedQty(raw) ?? raw : raw;
   }
   return out;
 }
@@ -77,10 +80,7 @@ export function valueFromSheet(d: FieldDefinition, raw: string, parseDate: (v: s
   const v = raw.trim();
   if (!v) return undefined;
   switch (d.field_type) {
-    case "number": {
-      const n = Number(v.replace(/\s/g, "").replace(",", "."));
-      return Number.isFinite(n) ? n : undefined;
-    }
+    case "number": return typedQty(v) ?? undefined;
     case "yes_no":
       if (/^(yes|y|ja|true|1)$/i.test(v)) return true;
       if (/^(no|n|nee|false|0)$/i.test(v)) return false;

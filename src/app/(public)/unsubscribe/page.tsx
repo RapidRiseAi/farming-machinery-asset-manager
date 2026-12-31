@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 import { unsubscribeKind, verifyUnsubscribe } from "@/lib/email/unsubscribe";
 import { errorMessage } from "@/lib/errors";
@@ -6,11 +7,11 @@ import { t, type Lang } from "@/lib/i18n";
 import { deviceLocale, isLocale } from "@/lib/locale";
 import { soft } from "@/lib/supabase/must";
 import { createServiceClient } from "@/lib/supabase/service";
-import { PublicShell } from "@/components/public-shell";
-import { CheckIcon, WarningIcon } from "@/components/ui/icons";
 import { Flash } from "@/components/ui/flash";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { confirmUnsubscribe } from "./actions";
+import { buttonVariants } from "@/components/ui/button";
+import { PublicNotice } from "@/components/public-notice";
 
 /**
  * Where "Turn these emails off" in an alert email lands. Opening it changes nothing, because
@@ -49,54 +50,37 @@ export default async function UnsubscribePage({
     if (isLocale(row?.language)) locale = row.language;
   }
 
-  const heading = "text-2xl font-semibold tracking-tight text-ink";
   const done = valid && sp.done === "1";
-  // Shape and word as well as colour: a tick once it is done, a warning for a link that did
-  // not check out, nothing while the person is still deciding.
-  const mark = (good: boolean) => (
-    <span
-      className={`mb-4 flex size-10 items-center justify-center rounded-full text-xl ${
-        good ? "bg-brand-tint text-status-ok" : "bg-callout-warn-bg text-status-due"
-      }`}
-      aria-hidden="true"
-    >
-      {good ? <CheckIcon /> : <WarningIcon />}
-    </span>
+  // Where every alert is switched on and off; signing in comes back to it.
+  const toAlerts = (
+    <Link href="/account#alerts" className={buttonVariants({ variant: "secondary", size: "lg", fullWidth: true })}>
+      {t("notifications.alertSettings", locale)}
+    </Link>
   );
 
+  if (!valid || done) {
+    const [title, body] = !valid
+      ? [t("unsubscribe.invalidTitle", locale), t(tips ? "unsubscribe.tipsInvalidBody" : "unsubscribe.invalidBody", locale)]
+      : [t(tips ? "unsubscribe.tipsDoneTitle" : "unsubscribe.doneTitle", locale), t(tips ? "unsubscribe.tipsDoneBody" : "unsubscribe.doneBody", locale)];
+    return <PublicNotice tone={valid ? "ok" : "warn"} title={title} action={toAlerts} locale={locale} languageSwitch={false}>{body}</PublicNotice>;
+  }
+
   return (
-    <PublicShell locale={locale} languageSwitch={false}>
-      <div className="pt-4 sm:pt-10">
-        <div className="rounded-2xl border border-sand-200 bg-surface p-6 shadow-xs">
-          {!valid ? (
-            <>
-              {mark(false)}
-              <h1 className={heading}>{t("unsubscribe.invalidTitle", locale)}</h1>
-              <p className="mt-2 text-sand-700">{t(tips ? "unsubscribe.tipsInvalidBody" : "unsubscribe.invalidBody", locale)}</p>
-            </>
-          ) : done ? (
-            <>
-              {mark(true)}
-              <h1 className={heading}>{t(tips ? "unsubscribe.tipsDoneTitle" : "unsubscribe.doneTitle", locale)}</h1>
-              <p className="mt-2 text-sand-700">{t(tips ? "unsubscribe.tipsDoneBody" : "unsubscribe.doneBody", locale)}</p>
-            </>
-          ) : (
-            <>
-              <h1 className={heading}>{t(tips ? "unsubscribe.tipsTitle" : "unsubscribe.title", locale)}</h1>
-              <p className="mt-2 text-sand-700">{t(tips ? "unsubscribe.tipsBody" : "unsubscribe.body", locale)}</p>
-              <Flash tone="error" message={errorMessage(sp.error, locale)} className="mt-5" />
-              <form action={confirmUnsubscribe} className="mt-6">
-                <input type="hidden" name="u" value={sp.u} />
-                <input type="hidden" name="s" value={sp.s} />
-                {tips ? <input type="hidden" name="k" value="tips" /> : null}
-                <SubmitButton size="lg" fullWidth pendingText={t(tips ? "unsubscribe.tipsPending" : "unsubscribe.pending", locale)}>
-                  {t(tips ? "unsubscribe.tipsButton" : "unsubscribe.button", locale)}
-                </SubmitButton>
-              </form>
-            </>
-          )}
-        </div>
-      </div>
-    </PublicShell>
+    <PublicNotice
+      title={t(tips ? "unsubscribe.tipsTitle" : "unsubscribe.title", locale)} locale={locale} languageSwitch={false}
+      action={(
+        <form action={confirmUnsubscribe}>
+          <input type="hidden" name="u" value={sp.u} />
+          <input type="hidden" name="s" value={sp.s} />
+          {tips ? <input type="hidden" name="k" value="tips" /> : null}
+          <SubmitButton size="lg" fullWidth pendingText={t(tips ? "unsubscribe.tipsPending" : "unsubscribe.pending", locale)}>
+            {t(tips ? "unsubscribe.tipsButton" : "unsubscribe.button", locale)}
+          </SubmitButton>
+        </form>
+      )}
+    >
+      {t(tips ? "unsubscribe.tipsBody" : "unsubscribe.body", locale)}
+      <Flash tone="error" message={errorMessage(sp.error, locale)} className="mt-5" />
+    </PublicNotice>
   );
 }

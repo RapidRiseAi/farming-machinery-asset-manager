@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  centsPerLitreFrom, driveCost, isStaleDrive, litresPerKmFrom, summariseDrive, thinLine, thinSegments, upkeepCentsPerKmFrom,
+  centsPerLitreFrom, driveCost, forgottenAfter, isStaleDrive, lastHeard, litresPerKmFrom, summariseDrive, thinLine, thinSegments, upkeepCentsPerKmFrom,
   type DrivePoint,
 } from "./drive";
 import { cleanPoints } from "./map-data";
@@ -95,6 +95,21 @@ test("a drive with nothing heard for three hours looks forgotten", () => {
   assert.equal(isStaleDrive(new Date(T0).toISOString(), new Date(T0).toISOString(), now), true);
   assert.equal(isStaleDrive(new Date(T0 + 2 * 3600 * 1000).toISOString(), new Date(T0).toISOString(), now), false);
   assert.equal(isStaleDrive(null, new Date(T0 + 3.5 * 3600 * 1000).toISOString(), now), false);
+});
+
+test("a drive on a trip may be quiet for as long as the trip was planned to take", () => {
+  const started = new Date(T0).toISOString();
+  const hours = (n: number) => new Date(T0 + n * 3600 * 1000);
+  assert.equal(isStaleDrive(null, started, hours(5), forgottenAfter({ plannedSeconds: 4 * 3600 })), false, "still on its way");
+  assert.equal(isStaleDrive(null, started, hours(8), forgottenAfter({ plannedSeconds: 4 * 3600 })), true);
+  assert.equal(isStaleDrive(null, started, hours(11), forgottenAfter({ plannedSeconds: null })), false, "nobody planned how long");
+  assert.equal(isStaleDrive(null, started, hours(13), forgottenAfter({})), true);
+  assert.equal(forgottenAfter(null), 3 * 3600 * 1000);
+});
+
+test("the last thing heard is the latest of its route, its stops and its place", () => {
+  assert.equal(lastHeard(["2026-12-06T19:22:28+00:00", null, "2026-12-06T21:40:00+02:00", undefined]), "2026-12-06T21:40:00+02:00", "19:40 in UTC");
+  assert.equal(lastHeard([null, undefined]), null);
 });
 
 test("a position rougher than 100 m is not kept: a network fix is not a route", () => {

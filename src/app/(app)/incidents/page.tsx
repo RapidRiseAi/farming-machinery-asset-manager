@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { currentFarmId, requireProfile } from "@/lib/auth";
+import { currentFarmId, requireProfileHere } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { readAll } from "@/lib/supabase/read-all";
 import { Pager, PAGE_SIZE, pageNumber, pageRange } from "@/components/ui/pager";
@@ -49,11 +49,15 @@ import { PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { recordIncident, removeIncident, updateIncident } from "./actions";
 import { Textarea } from "@/components/ui/textarea";
 import { SelectReveals } from "@/components/ui/select-reveals";
+import { addPeopleOnRecord } from "@/lib/people";
+import { amountBox } from "@/lib/typed-number";
+import { timeBox } from "@/lib/days";
+import { teamOf } from "@/lib/team";
+import { keepWords } from "@/components/ui/keep-words";
 
 export const dynamic = "force-dynamic";
 
 type MachineRow = { id: string; name: string; reg_no: string | null };
-type PersonRow = { id: string; name: string | null };
 type JobCardRow = { id: string; machine_id: string; type: string; date_in: string | null };
 
 /**
@@ -75,10 +79,10 @@ type JobCardRow = { id: string; machine_id: string; type: string; date_in: strin
  * Said in words inside the form rather than assumed.
  *
  * == WHY THE FORM IS SECTIONED, NOT JUST HIDDEN ===============================
- * Recording an accident takes twenty-two fields, and on the day of the accident five of
- * them are knowable: which vehicle, what kind, when, where, what happened. The SAPS
+ * Recording an accident takes twenty-two fields, and on the day of the accident six of
+ * them are knowable: which vehicle, what kind, when, where, who drove, what happened. The SAPS
  * reference arrives later, the other driver's insurer later still, and the claim does
- * not exist yet. Those five are open; the rest are named sections you open when you have
+ * not exist yet. Those six are open; the rest are named sections you open when you have
  * the letter in front of you. Nothing was dropped, and an UPDATE opens the claim section
  * by default, because that is the thing somebody came to change.
  */
@@ -87,7 +91,7 @@ export default async function IncidentsPage({
 }: {
   searchParams: Promise<{ error?: string; saved?: string; page?: string }>;
 }) {
-  const profile = await requireProfile();
+  const profile = await requireProfileHere();
   const locale = profile.lang;
   const sp = await searchParams;
   const farmId = await currentFarmId(profile);
@@ -123,7 +127,7 @@ export default async function IncidentsPage({
     readAll(() => incidentsQuery().not("status", "in", closedList).order("occurred_at", { ascending: false })),
     incidentsQuery().in("status", [...CLOSED_INCIDENT_STATUSES]).order("occurred_at", { ascending: false }).order("id").range(...pageRange(page)),
     machinesQ,
-    supabase.from("users").select("id, name").eq("active", true).is("deleted_at", null).order("name"),
+    teamOf(supabase, farmId),
     jobCardsQ,
   ]);
 
@@ -135,11 +139,11 @@ export default async function IncidentsPage({
   const incidents = [...((openRes.data as IncidentRow[] | null) ?? []), ...closedRows.slice(0, PAGE_SIZE)]
     .sort((a, b) => incidentOrder(a, b));
   const machines = (machinesRes.data as MachineRow[] | null) ?? [];
-  const people = (peopleRes.data as PersonRow[] | null) ?? [];
+  const people = peopleRes.data;
   const jobCards = (jobCardsRes.data as JobCardRow[] | null) ?? [];
 
   const machineById = new Map(machines.map((m) => [m.id, m]));
-  const personName = new Map(people.map((p) => [p.id, p.name ?? ""]));
+  const personName = await addPeopleOnRecord(supabase, new Map(people.map((p) => [p.id, p.name ?? ""])), incidents.map((r) => r.driver_user_id));
   const machineLabel = (id: string) => {
     const m = machineById.get(id);
     if (!m) return t("fines.unknownVehicle", locale);
@@ -181,7 +185,7 @@ export default async function IncidentsPage({
           id={`${prefix}-excess`}
           name="excess_incl_cents"
           inputMode="decimal"
-          defaultValue={row?.excess_incl_cents != null ? String(row.excess_incl_cents / 100) : ""}
+          defaultValue={amountBox(row?.excess_incl_cents)}
         />
       </Field>
       <Field label={t("incidents.fieldClaimed", locale)} htmlFor={`${prefix}-claimed`}>
@@ -189,7 +193,7 @@ export default async function IncidentsPage({
           id={`${prefix}-claimed`}
           name="claimed_incl_cents"
           inputMode="decimal"
-          defaultValue={row?.claimed_incl_cents != null ? String(row.claimed_incl_cents / 100) : ""}
+          defaultValue={amountBox(row?.claimed_incl_cents)}
         />
       </Field>
       <Field label={t("incidents.fieldSettled", locale)} htmlFor={`${prefix}-settled`}>
@@ -197,7 +201,7 @@ export default async function IncidentsPage({
           id={`${prefix}-settled`}
           name="settled_incl_cents"
           inputMode="decimal"
-          defaultValue={row?.settled_incl_cents != null ? String(row.settled_incl_cents / 100) : ""}
+          defaultValue={amountBox(row?.settled_incl_cents)}
         />
       </Field>
       <Field label={t("incidents.fieldSettledOn", locale)} htmlFor={`${prefix}-settledon`}>
@@ -225,6 +229,72 @@ export default async function IncidentsPage({
       </Field>
   );
 
+  /** Where the claim stands and what the letter said: a button on a record still open, in the menu once it is closed. */
+  const updateDialog = (r: IncidentRow) => {
+    const rowName = machineLabel(r.machine_id);
+    const prefix = `u${r.id.slice(0, 8)}`;
+    return (
+                            <DialogForm
+                              {...(incidentOpen(r.status) ? { triggerVariant: "secondary" as const, triggerSize: "sm" as const } : { triggerLook: "menuItem" as const })}
+                              trigger={t("incidents.update", locale)}
+                              title={t("incidents.updateTitle", locale)}
+                              description={rowName}
+                              closeLabel={closeLabel}
+                            >
+                              {/* The vehicle and the date are NOT in here: re-pointing an
+                                  accident at a different bakkie changes what the record
+                                  says happened, on a row that may end up in front of an
+                                  insurer. */}
+                              <form action={updateIncident}>
+                                <input type="hidden" name="id" value={r.id} />
+                                <input type="hidden" name="kind" value={r.kind} />
+                                <DialogFields>
+                                  <Field label={t("incidents.fieldStatus", locale)} htmlFor={`st-${r.id}`}>
+                                    <Select id={`st-${r.id}`} name="status" defaultValue={r.status}>
+                                      {INCIDENT_STATUSES.map((s) => (
+                                        <option key={s} value={s}>
+                                          {t(incidentLook(s).labelKey, locale)}
+                                        </option>
+                                      ))}
+                                    </Select>
+                                  </Field>
+
+                                  {/* One fold for each kind of news, each saying what is known so far: the letter
+                                      with a claim number, the pay-out, the case number (29 Dec 2026). */}
+                                  <DialogSection title={t("incidents.sectionClaim", locale)}>
+                                    {claimFields(r, prefix)}
+                                    {claimNotes(r, prefix)}
+                                  </DialogSection>
+                                  <DialogSection title={t("incidents.sectionMoney", locale)}>{claimMoney(r, prefix)}</DialogSection>
+                                  <DialogSection title={t("incidents.sectionPoliceRepair", locale)}>
+                                    <Field label={t("incidents.fieldSaps", locale)} htmlFor={`saps-${r.id}`}>
+                                      <Input id={`saps-${r.id}`} name="saps_case_number" defaultValue={r.saps_case_number ?? ""} />
+                                    </Field>
+                                    {repairField(r, prefix)}
+                                  </DialogSection>
+                                </DialogFields>
+
+                                {/* Carried through so an update does not silently blank them. */}
+                                <input type="hidden" name="location" value={r.location ?? ""} />
+                                <input type="hidden" name="description" value={r.description ?? ""} />
+                                <input type="hidden" name="driver_user_id" value={r.driver_user_id ?? ""} />
+                                <input type="hidden" name="driver_name" value={r.driver_name ?? ""} />
+                                <input type="hidden" name="saps_station" value={r.saps_station ?? ""} />
+                                <input type="hidden" name="third_party_name" value={r.third_party_name ?? ""} />
+                                <input type="hidden" name="third_party_contact" value={r.third_party_contact ?? ""} />
+                                <input type="hidden" name="third_party_reg_no" value={r.third_party_reg_no ?? ""} />
+                                <input type="hidden" name="third_party_insurer" value={r.third_party_insurer ?? ""} />
+                                {r.injuries ? <input type="hidden" name="injuries" value="on" /> : null}
+                                <input type="hidden" name="injury_notes" value={r.injury_notes ?? ""} />
+
+                                <DialogActions cancelLabel={cancelLabel}>
+                                  <SubmitButton variant="primary">{t("incidents.update", locale)}</SubmitButton>
+                                </DialogActions>
+                              </form>
+                            </DialogForm>
+    );
+  };
+
   // Rendered once: in the header when there are records, as the empty state's one
   // button when there are none (two copies would also duplicate every field id).
   const recordDialog = canManage ? (
@@ -236,7 +306,7 @@ export default async function IncidentsPage({
               >
                 <form action={recordIncident}>
                   <DialogFields>
-                    {/* The five that are knowable on the day. */}
+                    {/* The six that are knowable on the day. */}
                     <Field label={t("incidents.fieldMachine", locale)} htmlFor="in-machine" required>
                       <Select id="in-machine" name="machine_id" required defaultValue="">
                         <option value="" disabled>
@@ -259,34 +329,32 @@ export default async function IncidentsPage({
                       </Select>
                     </Field>
                     <Field label={t("incidents.fieldWhen", locale)} htmlFor="in-when">
-                      <Input id="in-when" name="occurred_at" type="datetime-local" />
+                      <Input id="in-when" name="occurred_at" type="datetime-local" required defaultValue={timeBox(new Date())} max={timeBox(new Date(Date.now() + 86_400_000)).slice(0, 10) + "T23:59"} />
                     </Field>
                     <Field label={t("incidents.fieldWhere", locale)} htmlFor="in-where">
                       <Input id="in-where" name="location" maxLength={120} />
                     </Field>
+                    {/* In sight: folded away it stood on "nobody", and an accident was saved without its driver. */}
+                    <SelectReveals id="in-driver" name="driver_user_id" fieldClassName="sm:col-span-2" label={t("incidents.fieldDriver", locale)} defaultValue="none" panels={{
+                      other: (
+                        <Field label={t("fines.driverName", locale)} htmlFor="in-drivername">
+                          <Input id="in-drivername" name="driver_name" maxLength={80} placeholder={t("fines.driverNamePlaceholder", locale)} />
+                        </Field>
+                      ),
+                    }}>
+                      <option value="none">{t("incidents.fieldDriverNone", locale)}</option>
+                      {people.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name ?? p.id.slice(0, 8)}
+                        </option>
+                      ))}
+                      <option value="other">{t("incidents.fieldDriverOther", locale)}</option>
+                    </SelectReveals>
                     <div className="sm:col-span-2">
                       <Field label={t("incidents.fieldDescription", locale)} htmlFor="in-desc">
                         <Textarea id="in-desc" name="description" rows={3} maxLength={400} />
                       </Field>
                     </div>
-
-                    <DialogSection title={t("incidents.sectionDriver", locale)}>
-                      <SelectReveals id="in-driver" name="driver_user_id" fieldClassName="sm:col-span-2" label={t("incidents.fieldDriver", locale)} defaultValue="none" panels={{
-                        other: (
-                          <Field label={t("fines.driverName", locale)} htmlFor="in-drivername">
-                            <Input id="in-drivername" name="driver_name" maxLength={80} placeholder={t("fines.driverNamePlaceholder", locale)} />
-                          </Field>
-                        ),
-                      }}>
-                        <option value="none">{t("incidents.fieldDriverNone", locale)}</option>
-                        {people.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.name ?? p.id.slice(0, 8)}
-                          </option>
-                        ))}
-                        <option value="other">{t("incidents.fieldDriverOther", locale)}</option>
-                      </SelectReveals>
-                    </DialogSection>
 
                     <DialogSection title={t("incidents.sectionSaps", locale)}>
                       <Field label={t("incidents.fieldSaps", locale)} htmlFor="in-saps">
@@ -373,7 +441,8 @@ export default async function IncidentsPage({
           until there is a record: three zeroes above "No accidents recorded" said the
           same thing four times. Two tiles a row on a phone (StatGrid), where a hard
           three-column row pushed the page to 383px. */}
-      {incidents.length > 0 ? (
+      {/* With one record its own card already says all three. */}
+      {incidents.length > 1 ? (
         <StatGrid columns={3}>
           <Stat
             label={t("incidents.statOpen", locale)}
@@ -421,7 +490,6 @@ export default async function IncidentsPage({
               const waiting = daysWaiting(r);
               const claimSaid = claimOpen(r.status) || r.status === "claim_settled";
               const rowName = machineLabel(r.machine_id);
-              const prefix = `u${r.id.slice(0, 8)}`;
               return (
                 <li key={r.id} className="p-4 sm:p-5">
                   <RowHead
@@ -441,66 +509,7 @@ export default async function IncidentsPage({
                             </Link>
                           ) : null}
 
-                          {canManage ? (
-                            <DialogForm
-                              triggerLook="menuItem"
-                              trigger={t("incidents.update", locale)}
-                              title={t("incidents.updateTitle", locale)}
-                              description={rowName}
-                              closeLabel={closeLabel}
-                            >
-                              {/* The vehicle and the date are NOT in here: re-pointing an
-                                  accident at a different bakkie changes what the record
-                                  says happened, on a row that may end up in front of an
-                                  insurer. */}
-                              <form action={updateIncident}>
-                                <input type="hidden" name="id" value={r.id} />
-                                <input type="hidden" name="kind" value={r.kind} />
-                                <DialogFields>
-                                  <Field label={t("incidents.fieldStatus", locale)} htmlFor={`st-${r.id}`}>
-                                    <Select id={`st-${r.id}`} name="status" defaultValue={r.status}>
-                                      {INCIDENT_STATUSES.map((s) => (
-                                        <option key={s} value={s}>
-                                          {t(incidentLook(s).labelKey, locale)}
-                                        </option>
-                                      ))}
-                                    </Select>
-                                  </Field>
-
-                                  {/* One fold for each kind of news, each saying what is known so far: the letter
-                                      with a claim number, the pay-out, the case number (29 Dec 2026). */}
-                                  <DialogSection title={t("incidents.sectionClaim", locale)}>
-                                    {claimFields(r, prefix)}
-                                    {claimNotes(r, prefix)}
-                                  </DialogSection>
-                                  <DialogSection title={t("incidents.sectionMoney", locale)}>{claimMoney(r, prefix)}</DialogSection>
-                                  <DialogSection title={t("incidents.sectionPoliceRepair", locale)}>
-                                    <Field label={t("incidents.fieldSaps", locale)} htmlFor={`saps-${r.id}`}>
-                                      <Input id={`saps-${r.id}`} name="saps_case_number" defaultValue={r.saps_case_number ?? ""} />
-                                    </Field>
-                                    {repairField(r, prefix)}
-                                  </DialogSection>
-                                </DialogFields>
-
-                                {/* Carried through so an update does not silently blank them. */}
-                                <input type="hidden" name="location" value={r.location ?? ""} />
-                                <input type="hidden" name="description" value={r.description ?? ""} />
-                                <input type="hidden" name="driver_user_id" value={r.driver_user_id ?? ""} />
-                                <input type="hidden" name="driver_name" value={r.driver_name ?? ""} />
-                                <input type="hidden" name="saps_station" value={r.saps_station ?? ""} />
-                                <input type="hidden" name="third_party_name" value={r.third_party_name ?? ""} />
-                                <input type="hidden" name="third_party_contact" value={r.third_party_contact ?? ""} />
-                                <input type="hidden" name="third_party_reg_no" value={r.third_party_reg_no ?? ""} />
-                                <input type="hidden" name="third_party_insurer" value={r.third_party_insurer ?? ""} />
-                                {r.injuries ? <input type="hidden" name="injuries" value="on" /> : null}
-                                <input type="hidden" name="injury_notes" value={r.injury_notes ?? ""} />
-
-                                <DialogActions cancelLabel={cancelLabel}>
-                                  <SubmitButton variant="primary">{t("incidents.update", locale)}</SubmitButton>
-                                </DialogActions>
-                              </form>
-                            </DialogForm>
-                          ) : null}
+                          {canManage && !incidentOpen(r.status) ? updateDialog(r) : null}
 
                           {canManage ? (
                             <ConfirmDialog
@@ -528,7 +537,7 @@ export default async function IncidentsPage({
                       {rowName}
                     </Link>
                     <p className="mt-0.5 text-sm text-ink-muted">
-                      {[enumLabel("incidentKind", r.kind, locale), shortDate(r.occurred_at, locale), r.location].filter(Boolean).join(" · ")}
+                      {keepWords([enumLabel("incidentKind", r.kind, locale), shortDate(r.occurred_at, locale), r.location].filter(Boolean).join(" · "))}
                     </p>
                   </RowHead>
 
@@ -570,11 +579,12 @@ export default async function IncidentsPage({
                       },
                     ]}
                   />
+                  {canManage && incidentOpen(r.status) ? <div className="mt-3">{updateDialog(r)}</div> : null}
                 </li>
               );
             })}
           </ul>
-          <div className="px-4 pb-4 sm:px-5 sm:pb-5">
+          {page > 1 || hasOlder ? <div className="px-4 pb-4 sm:px-5 sm:pb-5">
             <Pager
               page={page}
               hasOlder={hasOlder}
@@ -583,7 +593,7 @@ export default async function IncidentsPage({
               newerLabel={t("ui.pageNewer", locale)}
               olderLabel={t("ui.pageOlder", locale)}
             />
-          </div>
+          </div> : null}
         </Card>
       )}
     </PageContainer>

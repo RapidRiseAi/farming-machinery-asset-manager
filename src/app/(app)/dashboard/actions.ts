@@ -10,6 +10,7 @@ import { normalizeLayout, storedLayout } from "@/lib/dashboard/schema";
 import type { LayoutItem } from "@/lib/dashboard/layout";
 import { runOnce } from "@/lib/request-claim";
 import { errorCode, reportUnlessRefused } from "@/lib/action-errors";
+import { typedNumber } from "@/lib/typed-number";
 
 /** Who may write a reading down. Same list as the machine page's `addReading`. */
 const READERS = ["rr_admin", "owner", "manager", "mechanic", "operator"];
@@ -50,8 +51,8 @@ async function recordOne(
   raw: string,
   readingDate: string,
 ) {
-  const reading = Number(raw);
-  if (!machineId || raw === "" || !Number.isFinite(reading) || reading < 0) {
+  const reading = typedNumber(raw);
+  if (!machineId || reading == null || reading < 0) {
     throw new Error("enter-a-valid-reading");
   }
   // The farm comes from the machine row under RLS, never from the form.
@@ -169,16 +170,18 @@ export async function recordDashboardReadings(formData: FormData) {
  * Hide the "Finish setting up" card. Rides on `farms.settings` through the existing
  * owner/manager-guarded `update_farm_settings` RPC, like `acknowledgeQrLabels`.
  */
-export async function dismissSetupCard() {
+export async function dismissSetupCard(formData: FormData) {
   const profile = await requireRole(["owner", "manager"]);
   const farmId = (await currentFarmId(profile)) ?? profile.farm_id;
-  if (!farmId) redirect("/dashboard?error=farm-not-found");
+  // The card also stands on the vehicle list, where the plan has no dashboard.
+  const from = formData.get("from") === "/machines" ? "/machines" : "/dashboard";
+  if (!farmId) redirect(`${from}?error=farm-not-found`);
   const supabase = await createClient();
   const { error } = await supabase.rpc("update_farm_settings", {
     p_farm: farmId,
     p_settings: { setup_card_dismissed_at: new Date().toISOString() },
   });
-  if (error) redirect(`/dashboard?error=${errorCode(error, "app/dashboard/actions:dismissSetupCard")}`);
-  revalidatePath("/dashboard");
-  redirect("/dashboard");
+  if (error) redirect(`${from}?error=${errorCode(error, "app/dashboard/actions:dismissSetupCard")}`);
+  revalidatePath(from);
+  redirect(from);
 }

@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createServiceClient } from "@/lib/supabase/service";
 import { captureError } from "@/lib/observability";
+import { invoiceOwedCents, type DocKind, type DocStatus, type InvoiceNote } from "@/lib/partner-docs";
+import { notesByInvoice } from "@/lib/invoice-notes";
 
 /**
  * What a customer can do from the emailed link, without an account.
@@ -21,7 +23,7 @@ async function docByToken(token: string) {
   const svc = createServiceClient();
   const { data, error } = await svc
     .from("partner_documents")
-    .select("id, kind, status, workshop_id, farm_id, number, total_cents")
+    .select("id, kind, status, workshop_id, farm_id, number, total_cents, amount_paid_cents")
     .eq("public_token", token)
     .is("deleted_at", null)
     .maybeSingle();
@@ -32,7 +34,7 @@ async function docByToken(token: string) {
     redirect(`/d/${token}?error=try-again`);
   }
   return data as
-    | { id: string; kind: string; status: string; workshop_id: string; farm_id: string | null; number: string; total_cents: number }
+    | { id: string; kind: DocKind; status: DocStatus; workshop_id: string; farm_id: string | null; number: string; total_cents: number; amount_paid_cents: number }
     | null;
 }
 
@@ -140,7 +142,13 @@ export async function notifyPaidFromLink(formData: FormData) {
     redirect(`/d/${token}?error=try-again`);
   }
   if (stamped?.length) {
-    await notifyPartner(svc, "payment_claimed_partner", doc, { reference, amount: doc.total_cents });
+    const notes = await notesByInvoice(svc, [doc.id]).catch((e) => {
+      // Their word is on record already; the figure beside it is only help.
+      captureError(e, { where: "public-document:paid-notes" });
+      return new Map<string, InvoiceNote[]>();
+    });
+    const owed = invoiceOwedCents(doc, notes.get(doc.id) ?? []);
+    await notifyPartner(svc, "payment_claimed_partner", doc, { reference, amount: owed > 0 ? owed : doc.total_cents });
   }
 
   redirect(`/d/${token}?told=1`);

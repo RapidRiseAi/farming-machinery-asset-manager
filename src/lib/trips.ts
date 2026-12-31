@@ -1,5 +1,6 @@
 import type { BadgeTone } from "@/components/ui/badge";
 import { companyOf, type CompanyType, type Lang } from "@/lib/i18n";
+import { parseRandsToCents } from "@/lib/money";
 
 /**
  * What a trip form asks for, by company. Weight and seals mean nothing to a shuttle, and
@@ -146,23 +147,11 @@ export function tripReport(
   return { vehicles, finished, withoutReadings, zeroKm, cancelled, unfinished };
 }
 
-/** Rand typed by a person, as cents: "1 250,50" and "1250.50" are the same. Null if not a number. */
-export function randsToCents(raw: string): number | null {
-  const plain = raw.replace(/[\sR]/g, "").replace(",", ".");
-  if (plain === "") return null;
-  const value = Number(plain);
-  if (!Number.isFinite(value) || value < 0) return null;
-  return Math.round(value * 100);
-}
-
 /**
- * When a trip is planned to leave, from a form's "2026-12-30T07:00", which carries no timezone. Handed to the database
- * as it was, it was read as UTC: a trip planned for 07:00 told its driver 09:00 (28 Dec 2026). South Africa is +02:00 all
- * year. Null for nothing, or for what is not a time.
+ * Rand typed by a person, as cents, through the one reader of money: this one read "1,500" rand of trip income as R1,50
+ * (29 Dec 2026). Null when it is not an amount, or is below nothing.
  */
-export function plannedStartIso(raw: string | null | undefined): string | null {
-  const value = (raw ?? "").trim();
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(value)) return null;
-  const at = new Date(`${value}+02:00`);
-  return Number.isNaN(at.getTime()) ? null : at.toISOString();
+export function randsToCents(raw: string): number | null {
+  const cents = parseRandsToCents(raw);
+  return cents != null && cents >= 0 ? cents : null;
 }

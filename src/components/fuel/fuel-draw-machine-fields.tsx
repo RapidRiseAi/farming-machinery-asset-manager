@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { typedNumber } from "@/lib/typed-number";
 
 /**
  * The machine and meter pair in "Diesel went out".
@@ -85,8 +86,8 @@ export function FuelMeterField({ id, label, lowerText, lastReading, lastText }: 
   id: string; label: string; lowerText: string; lastReading: number | null; lastText: string | null;
 }) {
   const [meter, setMeter] = useState("");
-  const reading = meter.trim() === "" ? null : Number(meter);
-  const lower = lastReading != null && reading != null && Number.isFinite(reading) && reading < lastReading;
+  const reading = typedNumber(meter);
+  const lower = lastReading != null && reading != null && reading < lastReading;
   return (
     <Field label={label} htmlFor={id} hint={lower ? <span className="font-medium text-status-due">{lowerText}</span> : (lastText ?? undefined)}>
       <Input id={id} name="meter_reading" type="number" inputMode="decimal" step="0.1" min={0} value={meter} onChange={(e) => setMeter(e.target.value)} />

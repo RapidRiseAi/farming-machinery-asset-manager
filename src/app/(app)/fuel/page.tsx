@@ -9,45 +9,58 @@ import { t } from "@/lib/i18n";
 import { UpgradeNotice } from "@/components/entitlement/upgrade-notice";
 import { SavedRecords } from "@/components/entitlement/saved-records";
 import { Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui/table";
-import { meterLabel } from "@/lib/machine-options";
 import {
   fuelActivitiesFor,
   FUEL_FARM_LEVEL,
   activityLabel,
   computeConsumption,
   formatConsumption,
+  fuelLitres,
+  highFillOf,
   latestInterval,
   type FuelIssueRow,
 } from "@/lib/fuel";
-import { addFuelTank, addFuelDelivery, addFuelIssue, addFuelDip, addFuelTransfer, deleteFuelTransfer } from "./actions";
+import { FUEL_RECORD_KINDS, matchingRecords, mergeRecords, type FuelRecordKind } from "@/lib/fuel-activity";
+import { tankStanding, type TankBalanceRow } from "@/lib/fuel-tanks";
+import { addTanksOnRecord } from "@/lib/tanks-on-record";
+import { tripVehicles } from "@/lib/trip-vehicles";
+import { addFuelTank, addFuelDelivery, addFuelIssue, addFuelDip, addFuelTransfer, removeFuelTank, updateFuelTank } from "./actions";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { ActionBar, GoToLinks } from "@/components/ui/action-bar";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { soft } from "@/lib/supabase/must";
+import { must, soft } from "@/lib/supabase/must";
 import { FuelTrend } from "@/components/fuel-trend";
+import { FuelActivityRows, type FuelEntry } from "@/components/fuel/fuel-activity";
 import { FuelDrawMachineFields, type FuelDrawMachine } from "@/components/fuel/fuel-draw-machine-fields";
-import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { measuredLine, TankCard } from "@/components/fuel/tank-card";
+import { TankLitresFields } from "@/components/fuel/tank-litres-fields";
 import { Stat, StatGrid } from "@/components/ui/stat";
 import { StatusBadge } from "@/components/ui/badge";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { FilterBar } from "@/components/ui/filter-bar";
+import { filterState, hrefWithParams, type FilterGroup } from "@/components/ui/filter-state";
 import { Flash } from "@/components/ui/flash";
-import { GetStarted } from "@/components/ui/empty-state";
+import { EmptyState, GetStarted, NoMatches } from "@/components/ui/empty-state";
 import { Fact, FactList } from "@/components/ui/facts";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
-import { FuelIcon, InTrayIcon, OutTrayIcon, PlusIcon, RulerIcon, SwapIcon } from "@/components/ui/icons";
-import { cn } from "@/components/ui/cn";
-import type { ReactNode } from "react";
+import { Pager } from "@/components/ui/pager";
+import { CardIcon, EditIcon, FuelIcon, InTrayIcon, OutTrayIcon, PlusIcon, RulerIcon, SwapIcon, TrashIcon } from "@/components/ui/icons";
+import { ActionTileBody, actionTileClass } from "@/components/ui/action-tile";
+import { buttonVariants } from "@/components/ui/button";
 import { DialogActions, DialogFields, DialogForm, DialogSection } from "@/components/ui/dialog-form";
-import { meterReading, num, shortDate, todayLocal, lastReadingLine } from "@/lib/format";
+import { countLabel, meterReading, num, shortDate, todayLocal, lastReadingLine } from "@/lib/format";
+import { pageNumber } from "@/lib/paging";
 import { RequestIdInput } from "@/components/ui/request-id-input";
-import { FuelCost } from "@/components/fuel/fuel-cost";
 import { MoveDieselFields } from "@/components/fuel/move-diesel-fields";
 import { Tabs } from "@/components/ui/tabs";
 import { readTab } from "@/components/ui/tabs-url";
 import { LinkRow, ListHeading, RowList } from "@/components/ui/link-row";
+import { addPeopleOnRecord } from "@/lib/people";
+import { drivingNow } from "@/lib/driving-now";
+import { teamOf } from "@/lib/team";
 
 export const dynamic = "force-dynamic";
 
@@ -56,34 +69,37 @@ type Machine = {
   id: string; name: string; meter_type: string; status: string; profile: string | null;
   current_reading: number | null; current_reading_date: string | null;
 };
-type Delivery = { id: string; tank_id: string; date: string; litres: number | null; price_per_l_cents: number | null; supplier: string | null; invoice_no: string | null };
+type Delivery = {
+  id: string; tank_id: string; date: string; litres: number | null; price_per_l_cents: number | null; cost_cents: number | null;
+  supplier: string | null; invoice_no: string | null; by_user: string | null; created_at: string;
+};
+/** A draw from one of the business's own tanks, or a fill bought on a card (`vehicle_fuel`, 20261229130000). */
 type Issue = {
-  id: string; tank_id: string; machine_id: string | null; date: string; litres: number | null;
+  id: string; tank_id: string | null; machine_id: string | null; date: string; litres: number | null;
   meter_reading: number | null; cost_cents: number | null; cost_estimated?: boolean | null; activity: string | null;
-  anomaly_notified_at: string | null; driver_name: string | null; by_user: string | null;
+  anomaly_notified_at: string | null; driver_name: string | null; by_user: string | null; source: "tank" | "card"; place: string | null;
+  created_at: string;
 };
+type Transfer = { id: string; from_tank_id: string; to_tank_id: string; date: string; litres: number; note: string | null; by_user: string | null; created_at: string };
+type Dip = { id: string; tank_id: string; dipped_on: string; litres: number; note: string | null; by_user: string | null; created_at: string };
 type Op = { id: string; name: string };
-/** One row of `public.fuel_tank_balances`: litres only, counted from every row. */
-type TankBalance = {
-  tank_id: string;
-  delivered_litres: number;
-  issued_litres: number;
-  balance_litres: number;
-  dipped_on: string | null;
-  dip_litres: number | null;
-  book_at_dip_litres: number | null;
-};
 
 /** Saved records shown after a downgrade, of each kind: the newest; the export holds all. */
 const HISTORY_ROWS = 200;
 
-/** A tank below this share of its capacity says so in words. */
-const LOW_TANK_PCT = 15;
+/** The newest of each kind, for this month's figures, consumption and the list of activity. */
+const ROWS = { deliveries: 400, issues: 600, transfers: 300, dips: 300 };
+
+/** Lines on one page of the activity. */
+const ACTIVITY_PAGE = 30;
 
 export default async function FuelPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; saved?: string; machine?: string; view?: string }>;
+  searchParams: Promise<{
+    error?: string; saved?: string; measured?: string; machine?: string; view?: string;
+    kind?: string; tank?: string; q?: string; page?: string;
+  }>;
 }) {
   // Fuel is a Professional+ feature (FR-19.2 mapping). Deny server-side for under-plan
   // farms, fuel data is never fetched; an upgrade prompt shows instead.
@@ -92,9 +108,7 @@ export default async function FuelPage({
   const locale = profile.lang;
   const closeLabel = t("ui.close", locale);
   const cancelLabel = t("common.cancel", locale);
-  const L = t("fuel.litresShort", locale);
-  // U+00A0 keeps "1 427 L" on one line; num() already groups with a no-break space.
-  const litres = (n: number | null | undefined) => `${num(n ?? 0, 0)} ${L}`;
+  const litres = (n: number | null | undefined) => fuelLitres(n, locale);
   if (!gate.allowed) {
     // After a downgrade the saved diesel records stay readable (decision 37): the newest
     // draws and deliveries, as they were recorded, through the person's own session. No
@@ -175,52 +189,72 @@ export default async function FuelPage({
   const costsVisible = farmId ? await canViewFarmCosts(supabase, farmId) : profile.role === "rr_admin";
   const byFarm = <Q,>(q: Q): Q => farmId ? (q as { eq(c: string, v: string): Q }).eq("farm_id", farmId) : q;
 
-  const [tankRes, machineRes, delRes, issRes, opRes, balRes] = await Promise.all([
+  const [tankRes, machineRes, delRes, issRes, opRes, balRes, moveRes, dipRes, farmRes] = await Promise.all([
     byFarm(supabase.from("fuel_tanks").select("id, name, capacity_l").is("deleted_at", null).order("name")),
     byFarm(supabase.from("machines").select("id, name, meter_type, status, profile, current_reading, current_reading_date").is("deleted_at", null).order("name")),
-    byFarm(supabase.from("fuel_deliveries_visible").select("id, tank_id, date, litres, price_per_l_cents, supplier, invoice_no").is("deleted_at", null).order("date", { ascending: false }).limit(400)),
-    byFarm(supabase.from("fuel_issues_visible").select("id, tank_id, machine_id, date, litres, meter_reading, cost_cents, cost_estimated, activity, anomaly_notified_at, driver_name, by_user").is("deleted_at", null).order("date", { ascending: false }).limit(600)),
-    supabase.from("users").select("id, name").eq("active", true).is("deleted_at", null).order("name"),
-    // The tank cards, counted in the database from every delivery and draw (20261005122000).
-    // The two lists above are capped, and for an operator the draws are only their own
-    // machines', so a balance summed from them was short of rows or simply wrong.
+    byFarm(supabase.from("fuel_deliveries_visible").select("id, tank_id, date, litres, price_per_l_cents, cost_cents, supplier, invoice_no, by_user, created_at").is("deleted_at", null)
+      .order("date", { ascending: false }).order("created_at", { ascending: false }).limit(ROWS.deliveries)),
+    byFarm(supabase.from("vehicle_fuel").select("id, tank_id, machine_id, date, litres, meter_reading, cost_cents, cost_estimated, activity, anomaly_notified_at, driver_name, by_user, source, place, created_at")
+      .order("date", { ascending: false }).order("created_at", { ascending: false }).limit(ROWS.issues)),
+    teamOf(supabase, farmId),
+    // The tank cards, counted in the database from every delivery and draw (20261005122000), on from the last time each
+    // tank was measured (20261230090000). The lists here are capped, and for an operator the draws are only their own
+    // machines', so a level summed from them was short of rows or simply wrong.
     supabase.rpc("fuel_tank_balances", { p_farm: farmId }),
+    byFarm(supabase.from("fuel_transfers").select("id, from_tank_id, to_tank_id, date, litres, note, by_user, created_at").is("deleted_at", null)
+      .order("date", { ascending: false }).order("created_at", { ascending: false }).limit(ROWS.transfers)),
+    byFarm(supabase.from("fuel_dips").select("id, tank_id, dipped_on, litres, note, by_user, created_at").is("deleted_at", null)
+      .order("dipped_on", { ascending: false }).order("created_at", { ascending: false }).limit(ROWS.dips)),
+    farmId ? supabase.from("farms").select("settings").eq("id", farmId).maybeSingle() : Promise.resolve({ data: null, error: null }),
   ]);
 
-  const tanks = (tankRes.data as Tank[] | null) ?? [];
+  const tanks = (must(tankRes, "fuel:tanks") as Tank[] | null) ?? [];
   // A failed read must not draw every tank as empty: "0 L" is an answer, and a wrong one.
-  if (balRes.error) throw new Error("Tank balances are temporarily unavailable.");
-  const balByTank = new Map(((balRes.data as TankBalance[] | null) ?? []).map((b) => [b.tank_id, b]));
-  const machinesAll = (machineRes.data as Machine[] | null) ?? [];
+  const balByTank = new Map(((must(balRes, "fuel:balances") as TankBalanceRow[] | null) ?? []).map((b) => [b.tank_id, b]));
+  const standing = new Map(tanks.map((tk) => [tk.id, tankStanding(balByTank.get(tk.id), tk.capacity_l)]));
+  const machinesAll = (must(machineRes, "fuel:machines") as Machine[] | null) ?? [];
   const machines = machinesAll.filter((m) => m.status !== "retired" && m.status !== "sold");
-  const deliveries = (delRes.data as Delivery[] | null) ?? [];
-  const issues = (issRes.data as Issue[] | null) ?? [];
-  const operators = (opRes.data as Op[] | null) ?? [];
+  const deliveries = (must(delRes, "fuel:deliveries") as Delivery[] | null) ?? [];
+  const issues = (must(issRes, "fuel:draws") as Issue[] | null) ?? [];
+  // Without these two the levels still stand, which count them in the database.
+  const transfers = (soft(moveRes, "fuel:transfers") as Transfer[] | null) ?? [];
+  const dips = (soft(dipRes, "fuel:dips") as Dip[] | null) ?? [];
+  const highFill = highFillOf((soft(farmRes, "fuel:settings") as { settings: Record<string, unknown> | null } | null)?.settings);
+  const drawn = issues.filter((i) => i.source === "tank");
+  // Fills on a card that still need somebody to look at them; owners and managers only, as the statements are.
+  const cardsToCheck = canManage && farmId
+    ? (await supabase.from("fuel_card_transactions").select("id", { count: "exact", head: true }).eq("farm_id", farmId).neq("flags", "{}").is("checked_at", null)).count ?? 0
+    : 0;
+  const onCards = issues.length > drawn.length || cardsToCheck > 0;
+  const operators = opRes.data;
+  // Tanks somebody was already asked about on the review screen: "Look into it" goes to that question, not to the list.
+  const asked = canManage && [...standing.values()].some((s) => s.belowZero || s.measured?.large)
+    ? new Set(((soft(await byFarm(supabase.from("record_flags").select("tank_id").eq("status", "open").not("tank_id", "is", null)).limit(200), "fuel:flags") as { tank_id: string }[] | null) ?? []).map((f) => f.tank_id))
+    : new Set<string>();
 
-  const tankName = new Map(tanks.map((tk) => [tk.id, tk.name]));
-  // Diesel moved between tanks, newest first (post 11, 20261211110000). Litres only: the price a
-  // move carries is the database's. A failed read hides the list; the balances above count it.
-  type Transfer = { id: string; from_tank_id: string; to_tank_id: string; date: string; litres: number; note: string | null };
-  const transfers = tanks.length >= 2
-    ? ((soft(await byFarm(supabase.from("fuel_transfers").select("id, from_tank_id, to_tank_id, date, litres, note")
-        .is("deleted_at", null).order("date", { ascending: false }).order("created_at", { ascending: false }).limit(10)),
-        "fuel:transfers") as Transfer[] | null) ?? [])
-    : [];
-  const machineName = new Map(machinesAll.map((m) => [m.id, m.name]));
-  const machineMeter = new Map(machinesAll.map((m) => [m.id, m.meter_type]));
-  const opName = new Map(operators.map((o) => [o.id, o.name]));
+  // Records keep their names: a tank that was taken away, a vehicle that was sold and somebody who left.
+  const tankName = await addTanksOnRecord(farmId ?? "", new Map(tanks.map((tk) => [tk.id, tk.name])),
+    [...deliveries, ...issues, ...dips].map((r) => r.tank_id).concat(transfers.flatMap((mv) => [mv.from_tank_id, mv.to_tank_id])));
+  const vehicles = new Map(machinesAll.map((m) => [m.id, { name: m.name, meter: m.meter_type }]));
+  const gone = issues.filter((i) => i.machine_id && !vehicles.has(i.machine_id)).map((i) => ({ machine_id: i.machine_id! }));
+  for (const v of (await tripVehicles(farmId ?? "", gone)).values()) vehicles.set(v.id, { name: v.name, meter: v.meter_type ?? "none" });
+  const machineName = (id: string | null) => (id && vehicles.get(id)?.name) || t("fines.unknownVehicle", locale);
+  const people = await addPeopleOnRecord(supabase, new Map(operators.map((o) => [o.id, o.name])),
+    [...deliveries, ...issues, ...transfers, ...dips].map((r) => r.by_user));
 
   // == Smart defaults for "Diesel went out" =====================================
   // Most draws are the same person filling the same machine from the same tank as last
   // time, so start there. Never "Whole farm": a draw booked to no machine never reaches
   // consumption per machine, so with no history the machine opens on a placeholder.
   const activeIds = new Set(machines.map((m) => m.id));
-  const myLastDraw = issues.find((i) => i.by_user === profile.id) ?? null;
+  const myLastDraw = drawn.find((i) => i.by_user === profile.id) ?? null;
   const askedMachine = sp.machine && activeIds.has(sp.machine) ? sp.machine : null;
   const lastMachine = myLastDraw?.machine_id && activeIds.has(myLastDraw.machine_id) ? myLastDraw.machine_id : null;
-  const defaultMachineId = askedMachine ?? lastMachine ?? (machines.length === 1 ? machines[0].id : "");
-  const defaultTankId =
-    myLastDraw && tankName.has(myLastDraw.tank_id) ? myLastDraw.tank_id : (tanks[0]?.id ?? "");
+  const driving = await drivingNow(supabase, farmId, profile.id);
+  const defaultMachineId = askedMachine ?? (driving && activeIds.has(driving) ? driving : null) ?? lastMachine ?? (machines.length === 1 ? machines[0].id : "");
+  // With more than one tank and no draw of their own yet, the tank is asked for: the first on the list was only a guess.
+  // `tankName` also knows tanks that were taken away, so the ones in use are asked.
+  const defaultTankId = tanks.find((tk) => tk.id === myLastDraw?.tank_id)?.id ?? (tanks.length === 1 ? tanks[0].id : "");
   const today = todayLocal();
 
   // The reference reading under the meter box: the machine's own latest reading, or the
@@ -252,13 +286,14 @@ export default async function FuelPage({
   const month = today.slice(0, 7);
   const inMonth = (d: string) => d.slice(0, 7) === month;
   const monthIssues = issues.filter((i) => inMonth(i.date));
-  const monthOut = monthIssues.reduce((a, i) => a + (i.litres ?? 0), 0);
+  const monthOf = (source: Issue["source"]) => monthIssues.filter((i) => i.source === source).reduce((a, i) => a + (i.litres ?? 0), 0);
+  const monthOut = monthOf("tank");
+  const monthCards = monthOf("card");
   const monthCost = monthIssues.reduce((a, i) => a + (i.cost_cents ?? 0), 0);
   const monthIn = deliveries.filter((d) => inMonth(d.date)).reduce((a, d) => a + (d.litres ?? 0), 0);
   const myMonthOut = monthIssues.filter((i) => i.by_user === profile.id).reduce((a, i) => a + (i.litres ?? 0), 0);
 
-
-  // Per-machine consumption (interval method), machines with any metered draws.
+  // == Use per vehicle (interval method): what needs a look first, then who takes the most ==
   const issuesByMachine = new Map<string, FuelIssueRow[]>();
   for (const i of issues) {
     if (!i.machine_id) continue;
@@ -267,55 +302,81 @@ export default async function FuelPage({
     issuesByMachine.set(i.machine_id, arr);
   }
   const consumption = [...issuesByMachine.entries()]
-    .map(([mid, rows]) => ({
-      machineId: mid,
-      name: machineName.get(mid) ?? t("fines.unknownVehicle", locale),
-      meterType: machineMeter.get(mid) ?? "none",
-      litres: rows.reduce((a, r) => a + (r.litres ?? 0), 0),
-      c: computeConsumption(rows, machineMeter.get(mid) ?? "none"),
-    }))
-    .sort((a, b) => (b.c.display ?? -1) - (a.c.display ?? -1) || b.litres - a.litres);
+    .map(([mid, rows]) => {
+      const meterType = vehicles.get(mid)?.meter ?? "none";
+      const c = computeConsumption(rows, meterType);
+      return { machineId: mid, meterType, fills: rows.length, litres: rows.reduce((a, r) => a + (r.litres ?? 0), 0), c, high: latestInterval(c.trend, highFill)?.high ?? false };
+    })
+    .sort((a, b) => Number(b.high) - Number(a.high) || b.litres - a.litres);
 
   // Flagged draws (anomalies), most recent first.
   const anomalies = issues
     .filter((i) => i.anomaly_notified_at != null && i.machine_id != null)
     .slice(0, 10);
 
-  const draweeLabel = (i: Issue) =>
-    (i.by_user ? opName.get(i.by_user) : null) ?? i.driver_name ?? "";
+  // == The activity: every litre that moved, one list, newest first ==============================
+  const nameOf = (id: string | null) => (id && people.get(id)) || "";
+  const blank = { cents: null, estimated: false, machineId: null, reading: null, activity: null, flagged: false, from: null, invoice: null, note: null };
+  const mineOf = (id: string | null) => !!id && id === profile.id;
+  const came = deliveries.map((d): FuelEntry => ({
+    ...blank, kind: "in", id: d.id, date: d.date, made: d.created_at, tanks: [d.tank_id], litres: d.litres ?? 0,
+    cents: d.cost_cents ?? (d.price_per_l_cents != null ? Math.round((d.litres ?? 0) * d.price_per_l_cents) : null),
+    from: d.supplier, invoice: d.invoice_no, who: nameOf(d.by_user), mine: mineOf(d.by_user), words: [d.supplier, d.invoice_no, nameOf(d.by_user)],
+  }));
+  const went = issues.map((i): FuelEntry => {
+    const who = nameOf(i.by_user) || (i.driver_name ?? "");
+    const activity = i.activity ? activityLabel(i.activity, locale) : null;
+    return {
+      ...blank, kind: i.source === "card" ? "card" : "out", id: i.id, date: i.date, made: i.created_at, tanks: i.tank_id ? [i.tank_id] : [], litres: i.litres ?? 0,
+      cents: i.cost_cents, estimated: !!i.cost_estimated, machineId: i.machine_id, reading: i.meter_reading, activity: i.activity, flagged: !!i.anomaly_notified_at,
+      from: i.place, who, mine: mineOf(i.by_user),
+      words: [i.machine_id ? machineName(i.machine_id) : t("fuel.farmLevel", locale), who, activity, i.place],
+    };
+  });
+  const movedRows = transfers.map((mv): FuelEntry => ({
+    ...blank, kind: "move", id: mv.id, date: mv.date, made: mv.created_at, tanks: [mv.from_tank_id, mv.to_tank_id], litres: Number(mv.litres),
+    note: mv.note, who: nameOf(mv.by_user), mine: mineOf(mv.by_user), words: [mv.note, nameOf(mv.by_user)],
+  }));
+  const dipRows = dips.map((d): FuelEntry => ({
+    ...blank, kind: "dip", id: d.id, date: d.dipped_on, made: d.created_at, tanks: [d.tank_id], litres: Number(d.litres),
+    note: d.note, who: nameOf(d.by_user), mine: mineOf(d.by_user), words: [d.note, nameOf(d.by_user)],
+  }));
+  for (const e of [...came, ...went, ...movedRows, ...dipRows]) e.words = [...e.words, ...e.tanks.map((id) => tankName.get(id))];
 
-  // == Recent activity: deliveries, draws and moves as one statement, newest first ==
-  type Activity = {
-    key: string; date: string; kind: "in" | "out" | "move"; litres: number; title: string;
-    detail: string[]; money: ReactNode; flagged: boolean; transfer: string | null;
-  };
-  const activity: Activity[] = [
-    ...deliveries.slice(0, 20).map((d): Activity => ({
-      key: `d-${d.id}`, date: d.date, kind: "in", litres: d.litres ?? 0,
-      title: t("fuel.activityInto", locale).replace("{tank}", tankName.get(d.tank_id) ?? t("fuel.tank", locale)),
-      detail: [d.supplier ?? "", d.invoice_no ?? ""],
-      money: costsVisible && d.price_per_l_cents != null
-        ? <span className="text-xs tabular-nums text-ink-muted">{rands(Math.round((d.litres ?? 0) * d.price_per_l_cents))}</span> : null,
-      flagged: false, transfer: null,
-    })),
-    ...issues.slice(0, 20).map((i): Activity => ({
-      key: `i-${i.id}`, date: i.date, kind: "out", litres: i.litres ?? 0,
-      title: i.machine_id ? (machineName.get(i.machine_id) ?? t("fines.unknownVehicle", locale)) : t("fuel.farmLevel", locale),
-      detail: [i.activity ? activityLabel(i.activity, locale) : "", draweeLabel(i), tanks.length > 1 ? (tankName.get(i.tank_id) ?? "") : ""],
-      money: costsVisible && i.cost_cents != null ? <FuelCost cents={i.cost_cents} estimated={i.cost_estimated} locale={locale} /> : null,
-      flagged: !!i.anomaly_notified_at, transfer: null,
-    })),
-    ...transfers.slice(0, 20).map((mv): Activity => ({
-      key: `t-${mv.id}`, date: mv.date, kind: "move", litres: Number(mv.litres),
-      // The litres stand on the right, as every row has them; the title says where it went.
-      title: t("fuel.activityMove", locale)
-        .replace("{from}", tankName.get(mv.from_tank_id) ?? "-")
-        .replace("{to}", tankName.get(mv.to_tank_id) ?? "-"),
-      detail: [mv.note ?? ""], money: null, flagged: false, transfer: mv.id,
-    })),
-  ].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 15);
+  const kind = (FUEL_RECORD_KINDS as readonly string[]).includes(sp.kind ?? "") ? (sp.kind as FuelRecordKind) : undefined;
+  const ofTank = sp.tank && tankName.has(sp.tank) ? sp.tank : undefined;
+  const q = (sp.q ?? "").trim().slice(0, 80);
+  // Each kind goes back as far as its own list does; all of them together only to where every one is still whole.
+  const lists = [
+    { rows: came, cap: ROWS.deliveries, kinds: ["in"] }, { rows: went, cap: ROWS.issues, kinds: ["out", "card"] },
+    { rows: movedRows, cap: ROWS.transfers, kinds: ["move"] }, { rows: dipRows, cap: ROWS.dips, kinds: ["dip"] },
+  ].filter((l) => !kind || l.kinds.includes(kind));
+  const { rows: activity, cut } = mergeRecords(lists);
+  const matching = matchingRecords(activity, { kind, tank: ofTank, q });
+  const page = pageNumber(sp.page);
+  const shown = matching.slice((page - 1) * ACTIVITY_PAGE, page * ACTIVITY_PAGE);
+  // The tab is part of every link and search here: the tab strip writes it with replaceState, so the server's own copy
+  // of the address may not hold it.
+  const activitySearch = new URLSearchParams({ view: "activity", ...(kind ? { kind } : {}), ...(ofTank ? { tank: ofTank } : {}), ...(q ? { q } : {}) }).toString();
+  const held = new Set(activity.map((e) => e.kind));
+  const kindOption = (value: FuelRecordKind, label: string) => (held.has(value) || kind === value ? [{ value: value as string, label }] : []);
+  const activityGroups: FilterGroup[] = [
+    {
+      paramName: "kind", label: t("fuel.kindLabel", locale), current: kind,
+      options: [
+        { value: "", label: t("filters.all", locale) },
+        ...kindOption("in", t("fuel.kindIn", locale)), ...kindOption("out", t("fuel.kindOut", locale)), ...kindOption("card", t("fuel.kindCard", locale)),
+        ...kindOption("move", t("fuel.kindMove", locale)), ...kindOption("dip", t("fuel.kindDip", locale)),
+      ],
+    },
+    ...(tankName.size > 1 ? [{
+      paramName: "tank", label: t("fuel.tank", locale), current: ofTank,
+      options: [{ value: "", label: t("filters.all", locale) }, ...[...tankName].map(([value, label]) => ({ value, label }))],
+    }] : []),
+  ];
+  const activityFilter = filterState("/fuel", activitySearch, activityGroups, { searchParam: "q", pageParam: "page" });
 
-  /** One tank needs no choosing: say which it is and post it hidden. */
+  /** Which tank: named and sent along when there is one, chosen when there are more. */
   const tankField = (id: string, defaultValue: string) =>
     tanks.length === 1 ? (
       <div className="sm:col-span-2">
@@ -325,15 +386,29 @@ export default async function FuelPage({
         </FactList>
       </div>
     ) : (
-      <Field label={t("fuel.tank", locale)} htmlFor={id}>
+      <Field label={t("fuel.tank", locale)} htmlFor={id} required>
         <Select id={id} name="tank_id" required defaultValue={defaultValue}>
+          <option value="" disabled>{t("fuel.chooseTank", locale)}</option>
           {tanks.map((tk) => (
             <option key={tk.id} value={tk.id}>{tk.name}</option>
           ))}
         </Select>
       </Field>
     );
+  const tankChoices = tanks.map((tk) => ({ id: tk.id, name: tk.name, capacity: tk.capacity_l }));
+  const tankLitres = (litresLabel: string) => ({ tank: t("fuel.tank", locale), choose: t("fuel.chooseTank", locale), litres: litresLabel, over: t("fuel.overCapacity", locale), unit: t("fuel.litresShort", locale) });
 
+  /** What a tank is called and holds: to add one, and to correct one. */
+  const tankFields = (prefix: string, tk?: Tank) => (
+    <DialogFields>
+      <Field label={t("fuel.tankName", locale)} htmlFor={`${prefix}_name`} required>
+        <Input id={`${prefix}_name`} name="name" required maxLength={80} defaultValue={tk?.name} />
+      </Field>
+      <Field label={t("fuel.capacityL", locale)} htmlFor={`${prefix}_cap`}>
+        <Input id={`${prefix}_cap`} name="capacity_l" type="number" inputMode="numeric" step="1" min={0} defaultValue={tk?.capacity_l ?? undefined} />
+      </Field>
+    </DialogFields>
+  );
   const addTankDialog = (primary: boolean) =>
     canManage ? (
       <DialogForm
@@ -346,239 +421,390 @@ export default async function FuelPage({
         size="md"
       >
         <form action={addFuelTank}>
-          <DialogFields>
-            <Field label={t("fuel.tankName", locale)} htmlFor="t_name" required>
-              <Input id="t_name" name="name" required />
-            </Field>
-            <Field label={t("fuel.capacityL", locale)} htmlFor="t_cap">
-              <Input id="t_cap" name="capacity_l" type="number" inputMode="decimal" step="1" />
-            </Field>
-          </DialogFields>
+          {tankFields("t")}
           <DialogActions cancelLabel={cancelLabel}>
-            <SubmitButton variant="primary">{t("fuel.add", locale)}</SubmitButton>
+            <SubmitButton variant="primary">{t("fuel.addTank", locale)}</SubmitButton>
           </DialogActions>
         </form>
       </DialogForm>
     ) : null;
+  const tankMenu = (tk: Tank) => {
+    const left = standing.get(tk.id)!;
+    return (
+      <ActionMenu title={tk.name} label={t("common.actions", locale)} closeLabel={closeLabel}>
+        <DialogForm trigger={t("fuel.editTank", locale)} triggerLook="menuItem" triggerIcon={<EditIcon />} title={t("fuel.editTank", locale)} description={tk.name} closeLabel={closeLabel} size="md">
+          <form action={updateFuelTank}>
+            <input type="hidden" name="tank_id" value={tk.id} />
+            {tankFields(`t-${tk.id}`, tk)}
+            <DialogActions cancelLabel={cancelLabel}>
+              <SubmitButton variant="primary">{t("common.save", locale)}</SubmitButton>
+            </DialogActions>
+          </form>
+        </DialogForm>
+        <ConfirmDialog
+          action={removeFuelTank} triggerLook="menuItem" triggerIcon={<TrashIcon />} triggerLabel={t("fuel.removeTank", locale)}
+          title={t("fuel.removeTankTitle", locale).replace("{tank}", () => tk.name)}
+          intro={left.known && left.litres >= 1 ? t("fuel.removeTankHolds", locale).replace("{litres}", litres(left.litres)) : undefined}
+          consequences={[t("fuel.removeTankGone", locale), t("fuel.removeTankKeeps", locale)]}
+          confirmLabel={t("fuel.removeTankYes", locale)} cancelLabel={t("confirm.keepIt", locale)} closeLabel={closeLabel}
+        >
+          <input type="hidden" name="tank_id" value={tk.id} />
+        </ConfirmDialog>
+      </ActionMenu>
+    );
+  };
 
-  /*
-    The two things this screen is opened to DO, as buttons.
-
-    They were two cards of eight and six fields, side by side above the tank balance, so
-    the page opened on fourteen empty boxes and the reconciliation it exists to show
-    started below the fold. Both are still one tap away, and the dialog names which one
-    you are in: "Tank", "Litres", "Cost" and "Date" appear in both.
-  */
   // == 12 Dec 2026: actions by kind (ActionBar). Diesel went out is the main job; came in, moved and
   // measured are other things to record; adding a tank is set-up; fuel cards is another page.
   const drawDialog = tanks.length > 0 && canDraw ? (
-          <DialogForm
-            trigger={t("fuel.logDraw", locale)}
-            triggerLook="tile"
-            triggerIcon={<OutTrayIcon />}
-            triggerHint={t("fuel.tileOutHint", locale)}
-            title={t("fuel.logDraw", locale)}
-            description={t("fuel.logDrawDesc", locale)}
-            closeLabel={closeLabel}
-          >
-            <form action={addFuelIssue}>
-              <RequestIdInput action="fuel:draw" />
-              <DialogFields>
-                <FuelDrawMachineFields
-                  machines={drawMachines}
-                  defaultMachineId={defaultMachineId}
-                  farmValue={FUEL_FARM_LEVEL}
-                  labels={{
-                    machine: t("fuel.machine", locale),
-                    placeholder: t("fuel.selectMachine", locale),
-                    farmLevel: t("fuel.farmLevel", locale),
-                    meter: t("fuel.meter", locale),
-                    meterLower: t("fuel.meterLower", locale),
-                  }}
-                />
-                <Field label={t("fuel.litres", locale)} htmlFor="i_litres" required>
-                  <Input id="i_litres" name="litres" type="number" inputMode="decimal" step="0.1" min={0} required />
-                </Field>
-                {tankField("i_tank", defaultTankId)}
-                {/* Cost is a farm figure: nobody is asked for one they are not shown. */}
-                {costsVisible ? (
-                  <Field label={t("fuel.cost", locale)} htmlFor="i_cost" hint={t("fuel.drawCostHint", locale)}>
-                    <Input id="i_cost" name="cost" inputMode="decimal" placeholder="R" />
-                  </Field>
-                ) : null}
-                <DialogSection title={t("fuel.moreDetails", locale)}>
-                  <Field label={t("fuel.date", locale)} htmlFor="i_date">
-                    <Input id="i_date" name="date" type="date" defaultValue={today} max={today} />
-                  </Field>
-                  {operators.length > 0 ? (
-                    <Field label={t("fuel.driver", locale)} htmlFor="i_driver">
-                      <Select id="i_driver" name="driver_user_id" defaultValue="">
-                        <option value="">{profile.name}</option>
-                        {operators.filter((op) => op.id !== profile.id).map((op) => (
-                          <option key={op.id} value={op.id}>{op.name}</option>
-                        ))}
-                      </Select>
-                    </Field>
-                  ) : null}
-                  <Field label={t("fuel.activityLabel", locale)} htmlFor="i_activity">
-                    <Select id="i_activity" name="activity" defaultValue="">
-                      <option value="">{t("qr.fuelActivityNone", locale)}</option>
-                      {fuelActivitiesFor(locale).map((a) => (
-                        <option key={a} value={a}>{activityLabel(a, locale)}</option>
-                      ))}
-                    </Select>
-                  </Field>
-                </DialogSection>
-              </DialogFields>
-              <DialogActions cancelLabel={cancelLabel}>
-                <SubmitButton variant="primary">{t("fuel.log", locale)}</SubmitButton>
-              </DialogActions>
-            </form>
-          </DialogForm>
+    <DialogForm
+      trigger={t("fuel.logDraw", locale)}
+      triggerLook="tile"
+      triggerIcon={<OutTrayIcon />}
+      triggerHint={t("fuel.tileOutHint", locale)}
+      title={t("fuel.logDraw", locale)}
+      description={t("fuel.logDrawDesc", locale)}
+      closeLabel={closeLabel}
+    >
+      <form action={addFuelIssue}>
+        <RequestIdInput action="fuel:draw" />
+        <DialogFields>
+          <FuelDrawMachineFields
+            machines={drawMachines}
+            defaultMachineId={defaultMachineId}
+            farmValue={FUEL_FARM_LEVEL}
+            labels={{
+              machine: t("fuel.machine", locale),
+              placeholder: t("fuel.selectMachine", locale),
+              farmLevel: t("fuel.farmLevel", locale),
+              meter: t("fuel.meter", locale),
+              meterLower: t("fuel.meterLower", locale),
+            }}
+          />
+          <Field label={t("fuel.litres", locale)} htmlFor="i_litres" required>
+            <Input id="i_litres" name="litres" type="number" inputMode="decimal" step="0.1" min={0} required />
+          </Field>
+          {tankField("i_tank", defaultTankId)}
+          {/* Cost is a farm figure: nobody is asked for one they are not shown. */}
+          {costsVisible ? (
+            <Field label={t("fuel.cost", locale)} htmlFor="i_cost" hint={t("fuel.drawCostHint", locale)}>
+              <Input id="i_cost" name="cost" inputMode="decimal" placeholder="R" />
+            </Field>
+          ) : null}
+          <DialogSection title={t("fuel.moreDetails", locale)}>
+            <Field label={t("fuel.date", locale)} htmlFor="i_date">
+              <Input id="i_date" name="date" type="date" defaultValue={today} max={today} />
+            </Field>
+            {operators.length > 0 ? (
+              <Field label={t("fuel.driver", locale)} htmlFor="i_driver">
+                <Select id="i_driver" name="driver_user_id" defaultValue="">
+                  <option value="">{profile.name}</option>
+                  {operators.filter((op) => op.id !== profile.id).map((op) => (
+                    <option key={op.id} value={op.id}>{op.name}</option>
+                  ))}
+                </Select>
+              </Field>
+            ) : null}
+            <Field label={t("fuel.activityLabel", locale)} htmlFor="i_activity">
+              <Select id="i_activity" name="activity" defaultValue="">
+                <option value="">{t("qr.fuelActivityNone", locale)}</option>
+                {fuelActivitiesFor(locale).map((a) => (
+                  <option key={a} value={a}>{activityLabel(a, locale)}</option>
+                ))}
+              </Select>
+            </Field>
+          </DialogSection>
+        </DialogFields>
+        <DialogActions cancelLabel={cancelLabel}>
+          <SubmitButton variant="primary">{t("fuel.log", locale)}</SubmitButton>
+        </DialogActions>
+      </form>
+    </DialogForm>
   ) : null;
   const fillDialog = tanks.length > 0 && canManage ? (
-          <DialogForm
-            trigger={t("fuel.logFill", locale)}
-            triggerVariant="secondary"
-            triggerLook="tile"
-            triggerIcon={<InTrayIcon />}
-            triggerHint={t("fuel.tileInHint", locale)}
-            title={t("fuel.logFill", locale)}
-            description={t("fuel.logFillDesc", locale)}
-            closeLabel={closeLabel}
-          >
-            <form action={addFuelDelivery}>
-              <RequestIdInput action="fuel:delivery" />
-              <DialogFields>
-                {tankField("d_tank", defaultTankId)}
-                <Field label={t("fuel.litres", locale)} htmlFor="d_litres" required>
-                  <Input id="d_litres" name="litres" type="number" inputMode="decimal" step="0.1" min={0} required />
-                </Field>
-                <Field label={t("fuel.date", locale)} htmlFor="d_date">
-                  <Input id="d_date" name="date" type="date" defaultValue={today} max={today} />
-                </Field>
-                <Field label={t("fuel.cost", locale)} htmlFor="d_cost">
-                  <Input id="d_cost" name="cost" inputMode="decimal" placeholder="R" />
-                </Field>
-                <Field label={t("fuel.supplier", locale)} htmlFor="d_supplier">
-                  <Input id="d_supplier" name="supplier" />
-                </Field>
-                <Field label={t("fuel.invoiceNo", locale)} htmlFor="d_invoice">
-                  <Input id="d_invoice" name="invoice_no" />
-                </Field>
-              </DialogFields>
-              <DialogActions cancelLabel={cancelLabel}>
-                <SubmitButton variant="primary">{t("fuel.log", locale)}</SubmitButton>
-              </DialogActions>
-            </form>
-          </DialogForm>
+    <DialogForm
+      trigger={t("fuel.logFill", locale)}
+      triggerVariant="secondary"
+      triggerLook="tile"
+      triggerIcon={<InTrayIcon />}
+      triggerHint={t("fuel.tileInHint", locale)}
+      title={t("fuel.logFill", locale)}
+      description={t("fuel.logFillDesc", locale)}
+      closeLabel={closeLabel}
+    >
+      <form action={addFuelDelivery}>
+        <RequestIdInput action="fuel:delivery" />
+        <DialogFields>
+          <TankLitresFields prefix="d" tanks={tankChoices} defaultTankId={defaultTankId} labels={tankLitres(t("fuel.litres", locale))} />
+          <Field label={t("fuel.paid", locale)} htmlFor="d_cost" hint={t("fuel.costHint", locale)}>
+            <Input id="d_cost" name="cost" inputMode="decimal" placeholder="R" />
+          </Field>
+          <Field label={t("fuel.date", locale)} htmlFor="d_date">
+            <Input id="d_date" name="date" type="date" defaultValue={today} max={today} />
+          </Field>
+          <Field label={t("fuel.supplier", locale)} htmlFor="d_supplier">
+            <Input id="d_supplier" name="supplier" list="d_suppliers" autoComplete="off" />
+          </Field>
+          <Field label={t("fuel.invoiceNo", locale)} htmlFor="d_invoice">
+            <Input id="d_invoice" name="invoice_no" />
+          </Field>
+        </DialogFields>
+        {/* Diesel comes from the same one or two people: their names are offered as they are typed. */}
+        <datalist id="d_suppliers">
+          {[...new Set(deliveries.map((d) => d.supplier?.trim()).filter((s): s is string => !!s))].slice(0, 12).map((s) => <option key={s} value={s} />)}
+        </datalist>
+        <DialogActions cancelLabel={cancelLabel}>
+          <SubmitButton variant="primary">{t("fuel.log", locale)}</SubmitButton>
+        </DialogActions>
+      </form>
+    </DialogForm>
   ) : null;
 
   const dipDialog = canDraw ? (
-                  <DialogForm
-                    trigger={t("fuel.addDip", locale)}
-                    triggerVariant="secondary"
-                    triggerLook="tile"
-                    triggerIcon={<RulerIcon />}
-                    triggerHint={t("fuel.tileDipHint", locale)}
-                    title={t("fuel.addDip", locale)}
-                    description={t("fuel.dipHint", locale)}
-                    closeLabel={closeLabel}
-                    size="md"
-                  >
-                    <form action={addFuelDip}>
-                      <DialogFields>
-                        {tankField("dip_tank", defaultTankId)}
-                        <Field label={t("fuel.dipLitres", locale)} htmlFor="dip_litres" required>
-                          <Input id="dip_litres" name="litres" type="number" inputMode="decimal" step="0.1" min={0} required />
-                        </Field>
-                        <Field label={t("fuel.dipDate", locale)} htmlFor="dip_date">
-                          <Input id="dip_date" name="dipped_on" type="date" defaultValue={today} max={today} />
-                        </Field>
-                        <Field label={t("fuel.dipNote", locale)} htmlFor="dip_note">
-                          <Input id="dip_note" name="note" maxLength={300} />
-                        </Field>
-                      </DialogFields>
-                      <DialogActions cancelLabel={cancelLabel}>
-                        <SubmitButton variant="primary">{t("fuel.addDipSubmit", locale)}</SubmitButton>
-                      </DialogActions>
-                    </form>
-                  </DialogForm>
+    <DialogForm
+      trigger={t("fuel.addDip", locale)}
+      triggerVariant="secondary"
+      triggerLook="tile"
+      triggerIcon={<RulerIcon />}
+      triggerHint={t("fuel.tileDipHint", locale)}
+      title={t("fuel.addDip", locale)}
+      description={t("fuel.dipHint", locale)}
+      closeLabel={closeLabel}
+      size="md"
+    >
+      <form action={addFuelDip}>
+        <RequestIdInput action="fuel:dip" />
+        <DialogFields>
+          {/* What the count expects is not said here: a figure in view is a figure that gets typed. */}
+          <TankLitresFields prefix="dip" tanks={tankChoices} defaultTankId={defaultTankId} labels={tankLitres(t("fuel.dipLitres", locale))} />
+          <Field label={t("fuel.dipDate", locale)} htmlFor="dip_date">
+            <Input id="dip_date" name="dipped_on" type="date" defaultValue={today} max={today} />
+          </Field>
+          <Field label={t("fuel.dipNote", locale)} htmlFor="dip_note">
+            <Input id="dip_note" name="note" maxLength={300} />
+          </Field>
+        </DialogFields>
+        <DialogActions cancelLabel={cancelLabel}>
+          <SubmitButton variant="primary">{t("fuel.addDipSubmit", locale)}</SubmitButton>
+        </DialogActions>
+      </form>
+    </DialogForm>
   ) : null;
+  // Another page about the same work, but the place a fleet that fills up on the road starts from, so it stands with the rest.
+  const cardsTile = (
+    <Link href="/fuel/cards" className={actionTileClass(false)}>
+      <ActionTileBody icon={<CardIcon />} label={t("fuel.tileCards", locale)} hint={t("fuel.tileCardsHint", locale)} primary={false} />
+    </Link>
+  );
+  const cardsButton = <Link href="/fuel/cards" className={buttonVariants()}><CardIcon className="text-lg" aria-hidden />{t("fuelCards.title", locale)}</Link>;
+  const monthTiles = (tanks.length > 0 ? 2 : 0) + (onCards ? 1 : 0) + (costsVisible ? 1 : 0);
   const moveDialog = canDraw && tanks.length >= 2 ? (
-                  <DialogForm
-                    trigger={t("fuel.moveDiesel", locale)}
-                    triggerVariant="secondary"
-                    triggerLook="tile"
-                    triggerIcon={<SwapIcon />}
-                    triggerHint={t("fuel.tileMoveHint", locale)}
-                    title={t("fuel.moveDiesel", locale)}
-                    description={t("fuel.moveHint", locale)}
-                    closeLabel={closeLabel}
-                    size="md"
-                  >
-                    <form action={addFuelTransfer}>
-                      <RequestIdInput action="fuel:transfer" />
-                      <DialogFields>
-                        {/* The book in view: a move that would take the source below zero asks first. */}
-                        <MoveDieselFields
-                          tanks={tanks.map((tk) => {
-                            const b = balByTank.get(tk.id);
-                            // Only a tank whose book is kept (something bought or moved into it) has a balance to trust.
-                            return { id: tk.id, name: tk.name, balance: Number(b?.delivered_litres ?? 0) > 0 ? Number(b?.balance_litres ?? 0) : null };
-                          })}
-                          labels={{
-                            from: t("fuel.moveFrom", locale),
-                            to: t("fuel.moveTo", locale),
-                            litres: t("fuel.litres", locale),
-                            short: t("fuel.moveShort", locale),
-                            shortAlready: t("fuel.moveShortAlready", locale),
-                            confirm: t("fuel.moveShortConfirm", locale),
-                            unit: L,
-                          }}
-                        />
-                        <Field label={t("fuel.date", locale)} htmlFor="mv_date">
-                          <Input id="mv_date" name="date" type="date" defaultValue={today} max={today} />
-                        </Field>
-                        <Field label={t("fuel.dipNote", locale)} htmlFor="mv_note">
-                          <Input id="mv_note" name="note" maxLength={500} />
-                        </Field>
-                      </DialogFields>
-                      <DialogActions cancelLabel={cancelLabel}>
-                        <SubmitButton variant="primary">{t("fuel.moveSubmit", locale)}</SubmitButton>
-                      </DialogActions>
-                    </form>
-                  </DialogForm>
+    <DialogForm
+      trigger={t("fuel.tileMove", locale)}
+      triggerVariant="secondary"
+      triggerLook="tile"
+      triggerIcon={<SwapIcon />}
+      triggerHint={t("fuel.tileMoveHint", locale)}
+      title={t("fuel.moveDiesel", locale)}
+      description={t("fuel.moveHint", locale)}
+      closeLabel={closeLabel}
+      size="md"
+    >
+      <form action={addFuelTransfer}>
+        <RequestIdInput action="fuel:transfer" />
+        <DialogFields>
+          {/* The count in view: a move that would take the source below zero asks first. */}
+          <MoveDieselFields
+            tanks={tanks.map((tk) => {
+              const s = standing.get(tk.id)!;
+              return { id: tk.id, name: tk.name, balance: s.known ? s.litres : null };
+            })}
+            labels={{
+              from: t("fuel.moveFrom", locale),
+              to: t("fuel.moveTo", locale),
+              litres: t("fuel.litres", locale),
+              short: t("fuel.moveShort", locale),
+              shortAlready: t("fuel.moveShortAlready", locale),
+              confirm: t("fuel.moveShortConfirm", locale),
+              unit: t("fuel.litresShort", locale),
+            }}
+          />
+          <Field label={t("fuel.date", locale)} htmlFor="mv_date">
+            <Input id="mv_date" name="date" type="date" defaultValue={today} max={today} />
+          </Field>
+          <Field label={t("fuel.dipNote", locale)} htmlFor="mv_note">
+            <Input id="mv_note" name="note" maxLength={500} />
+          </Field>
+        </DialogFields>
+        <DialogActions cancelLabel={cancelLabel}>
+          <SubmitButton variant="primary">{t("fuel.moveSubmit", locale)}</SubmitButton>
+        </DialogActions>
+      </form>
+    </DialogForm>
   ) : null;
+
+  // What the save did. A measurement is answered with what it found: that is what it was made for.
+  const measuredTank = tanks.find((tk) => tk.id === sp.measured);
+  const found = measuredTank ? standing.get(measuredTank.id)?.measured : null;
+  const savedWords = sp.saved === "record-removed" || sp.saved === "transfer-removed" ? t("fuel.recordRemoved", locale)
+    : sp.saved === "tank-removed" ? t("fuel.tankRemoved", locale)
+    : sp.saved === "dip" && measuredTank && found
+      ? t("fuel.measuredFlash", locale).replace("{tank}", () => measuredTank.name).replace("{line}", () => measuredLine(found, locale))
+    : sp.saved ? t("ui.saved", locale) : undefined;
+
+  const monthStat = (label: string, value: string, href?: string) => <Stat label={label} value={value} href={href} valueClassName="text-xl sm:text-3xl" />;
+  const tanksTab = (
+    <div className="flex flex-col gap-6">
+      {/* == The answer: what is in each tank ============================== */}
+      {tanks.length > 0 ? (
+        <section aria-labelledby="fuel-tanks" className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <ListHeading id="fuel-tanks">{t("fuel.reconciliation", locale)}</ListHeading>
+            {addTankDialog(false)}
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {tanks.map((tk) => (
+              <TankCard
+                key={tk.id} name={tk.name} capacity={tk.capacity_l} standing={standing.get(tk.id)!} moves={tanks.length > 1} locale={locale}
+                menu={canManage ? tankMenu(tk) : undefined}
+                lookHref={canManage ? (asked.has(tk.id) ? "/conflicts#flags" : `/fuel?view=activity&tank=${tk.id}`) : undefined}
+              />
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {/* == This month ===================================================== */}
+      {canManage ? (
+        <StatGrid columns={monthTiles === 4 ? 4 : monthTiles === 3 ? 3 : 2}>
+          {tanks.length > 0 ? monthStat(t("fuel.monthOut", locale), litres(monthOut)) : null}
+          {tanks.length > 0 ? monthStat(t("fuel.monthIn", locale), litres(monthIn)) : null}
+          {onCards ? monthStat(t("fuel.monthCards", locale), litres(monthCards), "/fuel/cards") : null}
+          {costsVisible ? monthStat(t("fuel.monthCost", locale), rands(monthCost)) : null}
+        </StatGrid>
+      ) : (
+        <StatGrid columns={2}>
+          {tanks.length > 0 ? monthStat(t("fuel.yourMonth", locale), litres(myMonthOut)) : null}
+          {/* Two tiles: a third stood alone with a hole beside it. */}
+          {tanks.length > 0 ? monthStat(t("fuel.monthOut", locale), litres(monthOut)) : onCards ? monthStat(t("fuel.monthCards", locale), litres(monthCards)) : null}
+        </StatGrid>
+      )}
+
+      {/* Flagged draws: only when there are any (a card saying "none" on every visit was clutter). */}
+      {anomalies.length > 0 ? (
+        <section className="flex flex-col gap-3">
+          <ListHeading count={anomalies.length}>{t("fuel.anomalies", locale)}</ListHeading>
+          <p className="-mt-1 text-sm text-ink-muted">{t("fuel.anomalyHint", locale)}</p>
+          <RowList>
+            {anomalies.map((i) => (
+              <LinkRow
+                key={i.id}
+                href={`/machines/${i.machine_id}?tab=history`}
+                title={machineName(i.machine_id)}
+                figure={litres(i.litres)}
+                badges={<StatusBadge tone="danger" shape="triangle" label={t("fuel.flagged", locale)} />}
+                meta={[
+                  shortDate(i.date, locale),
+                  i.meter_reading != null ? meterReading(i.meter_reading, vehicles.get(i.machine_id ?? "")?.meter, locale) : null,
+                ].filter(Boolean).join(" · ")}
+              />
+            ))}
+          </RowList>
+        </section>
+      ) : null}
+    </div>
+  );
+
+  const activityTab = activity.length === 0 && !activityFilter.active ? (
+    <EmptyState icon={<FuelIcon />} title={t("fuel.activityNone", locale)} />
+  ) : (
+    <div className="flex flex-col gap-3" data-fuel-activity="">
+      <FilterBar
+        path="/fuel" search={activitySearch} groups={activityGroups}
+        filtersLabel={t("filters.filters", locale)} clearLabel={t("filters.clearAll", locale)}
+        searchField={{ label: t("fuel.searchLabel", locale), placeholder: t("fuel.searchActivity", locale), clearLabel: t("common.clearSearch", locale) }}
+      />
+      {shown.length === 0 ? (
+        <NoMatches title={t("empty.noMatchTitle", locale)} clearHref={activityFilter.clearHref} clearLabel={t("empty.clearFilters", locale)} />
+      ) : (
+        <FuelActivityRows
+          entries={shown} tanks={tankName} machines={vehicles} openable={new Set(machinesAll.map((m) => m.id))}
+          manyTanks={tankName.size > 1} canManage={canManage} locale={locale}
+        />
+      )}
+      <Pager
+        page={page} hasOlder={matching.length > page * ACTIVITY_PAGE} href={(n) => hrefWithParams("/fuel", activitySearch, { page: n > 1 ? String(n) : "" })}
+        label={t("ui.pages", locale)} newerLabel={t("ui.pageNewer", locale)} olderLabel={t("ui.pageOlder", locale)}
+      />
+      {cut && matching.length <= page * ACTIVITY_PAGE ? (
+        <p className="text-sm text-ink-muted">{t("fuel.activityCut", locale).replace("{date}", shortDate(activity[activity.length - 1]?.date, locale))}</p>
+      ) : null}
+    </div>
+  );
+
+  const useTab = consumption.length === 0 ? (
+    <EmptyState icon={<FuelIcon />} title={t("fuel.noConsumption", locale)} />
+  ) : (
+    <RowList>
+      {consumption.map((row) => (
+        <LinkRow
+          key={row.machineId}
+          href={`/machines/${row.machineId}?tab=history`}
+          title={machineName(row.machineId)}
+          figure={row.c.display != null ? formatConsumption(row.c, locale) : undefined}
+          sub={t(row.fills === 1 ? "fuel.useOne" : "fuel.useMany", locale).replace("{litres}", litres(row.litres)).replace("{n}", num(row.fills, 0))}
+          badges={(
+            <>
+              {row.c.trend.length > 1 ? (
+                <span className="hidden w-28 sm:block">
+                  <FuelTrend className="h-10 pt-2.5" when={highFill} trend={row.c.trend} unit={row.meterType === "km" ? t("fuel.perKm", locale) : t("fuel.perHr", locale)} title={t("fuel.trend", locale)} locale={locale} />
+                </span>
+              ) : null}
+              {row.high ? <StatusBadge tone="danger" shape="triangle" label={t("fuel.highLatest", locale)} /> : null}
+            </>
+          )}
+          meta={row.c.display == null && row.meterType !== "none" ? t("fuel.needMoreData", locale) : undefined}
+        />
+      ))}
+    </RowList>
+  );
 
   return (
     <PageContainer size="wide">
-      <PageHeader
-        title={t("fuel.title", locale)}
-        lead={t("fuel.subtitle", locale)}
-        infoKey="fuel"
-        locale={locale}
-      />
+      <PageHeader title={t("fuel.title", locale)} lead={t("fuel.subtitle", locale)} infoKey="fuel" locale={locale} />
 
       {tanks.length > 0 ? (
         <ActionBar
           tiles
           primary={drawDialog ?? fillDialog}
-          record={[drawDialog ? fillDialog : null, moveDialog, dipDialog]}
+          record={[drawDialog ? fillDialog : null, moveDialog, dipDialog, canManage ? cardsTile : null]}
         />
+      ) : onCards && canManage ? (
+        <ActionBar primary={cardsButton} setup={[addTankDialog(false)]} />
       ) : null}
 
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
-      <Flash tone="success" message={sp.saved ? t("ui.saved", locale) : undefined} />
+      <Flash tone="success" message={savedWords} />
 
-      {tanks.length === 0 ? (
-        // No tank means no delivery and no draw can exist yet, so the empty screen is one
-        // sentence and one button, not zero tiles above a card repeating the sentence.
+      {cardsToCheck > 0 ? (
+        <RowList>
+          <LinkRow
+            href="/fuel/cards"
+            lead={<span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-status-due/15 text-base text-status-due"><CardIcon /></span>}
+            title={countLabel(cardsToCheck, "fuelCards.toCheckOne", "fuelCards.toCheckMany", locale)}
+          />
+        </RowList>
+      ) : null}
+
+      {tanks.length === 0 && !onCards && activity.length === 0 ? (
+        // Fuel comes out of a tank of their own or off a card at a garage, and a fleet on cards has no tank to add:
+        // until 29 Dec 2026 this screen offered only the tank, and nothing in the app led to the cards.
         <GetStarted
           icon={<FuelIcon />}
-          title={t("fuel.noTanksTitle", locale)}
-          hint={t("fuel.noTanks", locale)}
+          title={t(canManage ? "fuel.startTitle" : "fuel.noTanksTitle", locale)}
+          hint={t(canManage ? "fuel.startHint" : "fuel.activityNone", locale)}
           action={addTankDialog(true)}
+          secondaryAction={canManage ? <Link href="/fuel/cards" className={buttonVariants({ variant: "secondary" })}>{t("fuelCards.bringIn", locale)}</Link> : undefined}
         />
       ) : (
         // Three parts, a tap apart, instead of one long page (28 Dec 2026, open request 46: "the same feel" as the
@@ -588,277 +814,15 @@ export default async function FuelPage({
           param="view"
           defaultTab={readTab(sp.view, ["tanks", "activity", "use"]) ?? "tanks"}
           tabs={[
-            {
-              key: "tanks",
-              label: t("fuel.tabTanks", locale),
-              content: (
-                <div className="flex flex-col gap-6">
-          {/* == The answer: what is in each tank ============================== */}
-          <section aria-labelledby="fuel-tanks" className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <ListHeading id="fuel-tanks">
-                {t("fuel.reconciliation", locale)}
-              </ListHeading>
-              {addTankDialog(false)}
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {tanks.map((tk) => {
-                const b = balByTank.get(tk.id);
-                const delivered = Number(b?.delivered_litres ?? 0);
-                const issued = Number(b?.issued_litres ?? 0);
-                const bal = Number(b?.balance_litres ?? 0);
-                const cap = tk.capacity_l && tk.capacity_l > 0 ? tk.capacity_l : null;
-                const pct = cap ? Math.round((Math.max(0, bal) / cap) * 100) : null;
-                const low = pct != null && pct < LOW_TANK_PCT;
-
-                // The stick in the tank, against what the books said on THAT day: comparing
-                // with today would count every draw since as missing. A short measurement is
-                // diesel that left without a draw being logged: a leak, or somebody's
-                // jerrycan. It is reported, never adjusted away.
-                const dippedOn = b?.dipped_on ?? null;
-                let dipFact: { value: string; short: boolean; variance: string } | null = null;
-                if (dippedOn && b?.dip_litres != null && b.book_at_dip_litres != null) {
-                  const variance = Number(b.dip_litres) - Number(b.book_at_dip_litres);
-                  const short = variance < -0.5;
-                  dipFact = {
-                    value: litres(Number(b.dip_litres)),
-                    short,
-                    variance: t(short ? "fuel.varianceShort" : "fuel.variance", locale)
-                      .replace("{n}", num(Math.abs(variance), 0)),
-                  };
-                }
-
-                return (
-                  <Card key={tk.id} className="flex flex-col gap-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-xl bg-brand-tint text-lg text-brand-ink"><FuelIcon /></span>
-                        <div className="min-w-0">
-                          <p className="truncate text-base font-semibold text-ink">{tk.name}</p>
-                          <p className="text-xs text-ink-muted">{t("fuel.balance", locale)}</p>
-                        </div>
-                      </div>
-                      {bal < -0.5 && delivered > 0 ? (
-                        // Below zero by the book: something was not recorded, or recorded twice. The
-                        // flag that says which waits on the review screen (20261218130000).
-                        <Link href="/conflicts#flags" className="focus-ring -my-2.5 inline-flex min-h-11 shrink-0 items-center rounded-md">
-                          <StatusBadge tone="danger" shape="triangle" label={t("fuel.belowZero", locale)} />
-                        </Link>
-                      ) : low ? (
-                        <StatusBadge tone="warning" shape="triangle" label={t("fuel.runningLow", locale)} />
-                      ) : null}
-                    </div>
-                    <div className="flex items-end justify-between gap-3">
-                      <p className={cn("text-4xl font-bold tracking-tight tabular-nums", bal < -0.5 ? "text-status-overdue" : "text-ink")}>{litres(bal)}</p>
-                      {pct != null ? <p className={cn("pb-1 text-base font-semibold tabular-nums", low ? "text-status-due" : "text-ink-muted")}>{pct}%</p> : null}
-                    </div>
-                    {cap && pct != null ? (
-                      <div>
-                        <div className="h-3 overflow-hidden rounded-full bg-surface-sunken" aria-hidden>
-                          <div
-                            className={`h-3 rounded-full ${low ? "bg-status-due" : "bg-brand-500"}`}
-                            style={{ width: `${Math.min(100, pct)}%` }}
-                          />
-                        </div>
-                        <p className="mt-1.5 text-xs tabular-nums text-ink-muted">
-                          {t("fuel.ofCapacity", locale).replace("{cap}", litres(cap))}
-                        </p>
-                      </div>
-                    ) : null}
-                    <dl className="grid grid-cols-2 gap-x-3 gap-y-2 border-t border-edge-soft pt-3 sm:grid-cols-3">
-                      <div>
-                        <dt className="text-xs text-ink-muted">{t("fuel.delivered", locale)}</dt>
-                        <dd className="text-sm font-semibold tabular-nums text-ink">{litres(delivered)}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-xs text-ink-muted">{t("fuel.issued", locale)}</dt>
-                        <dd className="text-sm font-semibold tabular-nums text-ink">{litres(issued)}</dd>
-                      </div>
-                      {dippedOn && dipFact ? (
-                        <div className="col-span-2 sm:col-span-1">
-                          <dt className="text-xs text-ink-muted">{t("fuel.dipOn", locale).replace("{date}", shortDate(dippedOn, locale))}</dt>
-                          <dd className="text-sm font-semibold tabular-nums text-ink">
-                            {dipFact.value}
-                            {dipFact.short ? (
-                              <StatusBadge tone="danger" shape="square" label={dipFact.variance} wrap className="mt-1 flex w-fit" />
-                            ) : (
-                              <span className="block text-xs font-normal text-ink-muted">{dipFact.variance}</span>
-                            )}
-                          </dd>
-                        </div>
-                      ) : null}
-                    </dl>
-                  </Card>
-                );
-              })}
-            </div>
-            <p className="text-xs text-sand-500">{t("fuel.balanceHint", locale)}</p>
-          </section>
-
-          {/* == This month ===================================================== */}
-          {canManage ? (
-            <StatGrid columns={costsVisible ? 3 : 2}>
-              <Stat label={t("fuel.monthOut", locale)} value={litres(monthOut)} valueClassName="text-xl sm:text-3xl" />
-              <Stat label={t("fuel.monthIn", locale)} value={litres(monthIn)} valueClassName="text-xl sm:text-3xl" />
-              {costsVisible ? (
-                <Stat label={t("fuel.monthCost", locale)} value={rands(monthCost)} valueClassName="text-xl sm:text-3xl" />
-              ) : null}
-            </StatGrid>
-          ) : (
-            <StatGrid columns={2}>
-              <Stat label={t("fuel.yourMonth", locale)} value={litres(myMonthOut)} valueClassName="text-xl sm:text-3xl" />
-              <Stat label={t("fuel.monthOut", locale)} value={litres(monthOut)} valueClassName="text-xl sm:text-3xl" />
-            </StatGrid>
-          )}
-
-          {/* Flagged draws: only when there are any (a card saying "none" on every visit was clutter). */}
-          {anomalies.length > 0 ? (
-            <section className="flex flex-col gap-3">
-              <ListHeading count={anomalies.length}>{t("fuel.anomalies", locale)}</ListHeading>
-              <p className="-mt-1 text-sm text-ink-muted">{t("fuel.anomalyHint", locale)}</p>
-              <RowList>
-                {anomalies.map((i) => (
-                  <LinkRow
-                    key={i.id}
-                    href={`/machines/${i.machine_id}`}
-                    title={machineName.get(i.machine_id ?? "") ?? t("fines.unknownVehicle", locale)}
-                    figure={litres(i.litres)}
-                    badges={<StatusBadge tone="danger" shape="triangle" label={t("fuel.flagged", locale)} />}
-                    meta={[
-                      shortDate(i.date, locale),
-                      i.meter_reading != null ? meterReading(i.meter_reading, machineMeter.get(i.machine_id ?? ""), locale) : null,
-                    ].filter(Boolean).join(" · ")}
-                  />
-                ))}
-              </RowList>
-            </section>
-          ) : null}
-
-                </div>
-              ),
-            },
-            {
-              key: "activity",
-              label: t("fuel.tabActivity", locale),
-              content: (
-                <>
-          {/* == Recent activity, as a statement ==================================
-              Every litre that moved, newest first, in one list: in (a delivery), out (a draw),
-              moved (between tanks). Three cards of the same kind of row became one, each row
-              with an icon for its kind and the litres signed, as a bank statement shows money. */}
-          <Card data-fuel-activity="">
-            <CardHeader><CardTitle>{t("fuel.activityTitle", locale)}</CardTitle></CardHeader>
-            {activity.length === 0 ? (
-              <p className="text-sm text-ink-muted">{t("fuel.activityNone", locale)}</p>
-            ) : (
-              <ul className="flex flex-col divide-y divide-edge-soft">
-                {activity.map((a) => (
-                  <li key={a.key} className="flex items-center gap-3 py-2.5">
-                    <span
-                      aria-hidden
-                      className={cn(
-                        "grid size-9 shrink-0 place-items-center rounded-full text-base",
-                        a.kind === "in" ? "bg-brand-tint text-brand-ink" : a.kind === "out" ? "bg-accent-tint text-accent-ink" : "bg-surface-sunken text-ink-muted",
-                      )}
-                    >
-                      {a.kind === "in" ? <InTrayIcon /> : a.kind === "out" ? <OutTrayIcon /> : <SwapIcon />}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-ink">{a.title}</p>
-                      <p className="truncate text-xs text-ink-muted">{[shortDate(a.date, locale), ...a.detail].filter(Boolean).join(" · ")}</p>
-                    </div>
-                    <div className="flex shrink-0 flex-col items-end gap-0.5 text-right">
-                      <span className={cn("text-sm font-semibold tabular-nums", a.kind === "in" ? "text-brand-ink" : "text-ink")}>
-                        {a.kind === "in" ? "+" : a.kind === "out" ? "−" : ""}{litres(a.litres)}
-                      </span>
-                      {a.money}
-                      {a.flagged ? <StatusBadge tone="danger" shape="triangle" label={t("fuel.flagged", locale)} /> : null}
-                    </div>
-                    {a.transfer && canManage ? (
-                      <ActionMenu title={a.title} label={t("common.actions", locale)} closeLabel={closeLabel}>
-                        <ConfirmDialog
-                          action={deleteFuelTransfer}
-                          triggerLook="menuItem"
-                          triggerLabel={t("fuel.moveUndo", locale)}
-                          title={t("fuel.moveUndo", locale)}
-                          intro={a.title}
-                          consequences={[t("fuel.moveUndoEffect", locale)]}
-                          confirmLabel={t("fuel.moveUndoYes", locale)}
-                          cancelLabel={t("confirm.keepIt", locale)}
-                          closeLabel={closeLabel}
-                        >
-                          <input type="hidden" name="id" value={a.transfer} />
-                        </ConfirmDialog>
-                      </ActionMenu>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-
-                </>
-              ),
-            },
-            {
-              key: "use",
-              label: t("fuel.tabUse", locale),
-              content: (
-                <>
-          {/* Consumption per machine */}
-          <Card>
-            <CardHeader><CardTitle>{t("fuel.consumptionTitle", locale)}</CardTitle></CardHeader>
-            {consumption.length === 0 ? (
-              <p className="text-sm text-sand-500">{t("fuel.noConsumption", locale)}</p>
-            ) : (
-              <ul className="flex flex-col divide-y divide-sand-100">
-                {consumption.map((row) => {
-                  const latest = latestInterval(row.c.trend);
-                  return (
-                    <li key={row.machineId} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
-                      <div className="min-w-0">
-                        <Link href={`/machines/${row.machineId}`} className="focus-ring rounded font-medium text-brand-ink hover:underline">{row.name}</Link>
-                        <p className="text-xs text-sand-500">
-                          {meterLabel(row.meterType, locale)} · {litres(row.litres)}
-                          {row.c.intervals > 0 ? ` · ${num(row.c.intervals, 0)} ${t("fuel.intervals", locale)}` : ""}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-4">
-                        {row.c.trend.length > 1 ? (
-                          <div className="w-28">
-                            <FuelTrend
-                              trend={row.c.trend}
-                              unit={row.meterType === "km" ? t("fuel.perKm", locale) : t("fuel.perHr", locale)}
-                              title={t("fuel.trend", locale)}
-                              locale={locale}
-                            />
-                          </div>
-                        ) : null}
-                        <div className="flex w-28 flex-col items-end gap-1 text-right">
-                          <span className="font-semibold tabular-nums text-sand-900">
-                            {row.c.display != null ? formatConsumption(row.c, locale) : t("fuel.needMoreData", locale)}
-                          </span>
-                          {latest?.high ? (
-                            <StatusBadge tone="danger" shape="triangle" label={t("fuel.highLatest", locale)} />
-                          ) : null}
-                        </div>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </Card>
-                </>
-              ),
-            },
+            { key: "tanks", label: t(tanks.length > 0 ? "fuel.tabTanks" : "fuel.tabMonth", locale), content: tanksTab },
+            { key: "activity", label: t("fuel.tabActivity", locale), content: activityTab },
+            { key: "use", label: t("fuel.tabUse", locale), content: useTab },
           ]}
         />
       )}
-      {canManage && tanks.length > 0 ? (
+      {canManage && (tanks.length > 0 || onCards) ? (
         <GoToLinks label={t("goTo.label", locale)} links={[
-          { href: "/fuel/cards", label: t("fuelCards.title", locale) },
+          { href: "/reports?tab=fuel", label: t("nav.reports", locale) },
           { href: "/machines", label: t("nav.machines", locale) },
         ]} />
       ) : null}

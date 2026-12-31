@@ -2,7 +2,7 @@ import Link from "next/link";
 import { errorMessage } from "@/lib/errors";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { readAll } from "@/lib/supabase/read-all";
+import { readAll, readByIds } from "@/lib/supabase/read-all";
 import { rands } from "@/lib/money";
 import { relativeDate, whenText } from "@/lib/format";
 import { t } from "@/lib/i18n";
@@ -10,9 +10,9 @@ import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { menuItemClass } from "@/components/ui/menu-item";
 import { telHref, waHref, mailtoHref } from "@/lib/contact";
-import { formatNotification } from "@/lib/notifications/format";
+import { formatNotification, notificationUrl } from "@/lib/notifications/format";
 import { INBOX_ACTION_STATUSES } from "@/lib/inbox";
-import { workKindLabel } from "@/lib/work";
+import { workAsked } from "@/lib/work";
 import { acceptQuote, approveInvoice, openInboxAlert, markAllInboxRead } from "./actions";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -24,10 +24,12 @@ import { InboxIcon, WorkIcon, BellIcon, PhoneIcon, ChatIcon, MailIcon, ChevronRi
 import { SubmitButton } from "@/components/ui/submit-button";
 import { RowList } from "@/components/ui/link-row";
 import { WorkRow } from "@/components/work/work-row";
+import { foldRepeats } from "@/lib/notifications/fold";
+import { soft } from "@/lib/supabase/must";
 
 type WorkRequest = {
   id: string; machine_id: string; workshop_id: string | null; kind: string; status: string;
-  priority: string; title: string | null; quote_amount_cents: number | null;
+  priority: string; title: string | null; description: string | null; quote_amount_cents: number | null;
   invoice_amount_cents: number | null; updated_at: string; created_at: string;
 };
 type Workshop = { id: string; name: string; kind: string; phone: string | null; whatsapp: string | null; email: string | null };
@@ -53,7 +55,7 @@ export default async function InboxPage({
   const [wrRes, noteRes, msRes, wsRes] = await Promise.all([
     readAll(() => supabase
       .from("work_requests_visible")
-      .select("id, machine_id, workshop_id, kind, status, priority, title, quote_amount_cents, invoice_amount_cents, updated_at, created_at")
+      .select("id, machine_id, workshop_id, kind, status, priority, title, description, quote_amount_cents, invoice_amount_cents, updated_at, created_at")
       .eq("farm_id", profile.farm_id!)
       .is("deleted_at", null)
       .neq("status", "closed")
@@ -93,8 +95,17 @@ export default async function InboxPage({
   const actionIds = new Set(actionItems.map((r) => r.id));
   const outstandingQuotes = actionItems.filter((r) => r.status === "quoted");
   const outstandingInvoices = actionItems.filter((r) => r.status === "invoiced");
+  // A bill that is already paid waits for one thing only: that the work is right.
+  const bills = outstandingInvoices.length > 0
+    ? soft(await readByIds<{ work_request_id: string; status: string }>(outstandingInvoices.map((r) => r.id), (ids) =>
+      supabase.from("partner_documents").select("work_request_id, status").eq("kind", "invoice").is("deleted_at", null).neq("status", "void").in("work_request_id", ids)), "inbox:bills") ?? []
+    : [];
+  const paid = new Set(outstandingInvoices.map((r) => r.id).filter((id) => {
+    const its = bills.filter((b) => b.work_request_id === id);
+    return its.length > 0 && its.every((b) => b.status === "paid");
+  }));
   const quoteValue = outstandingQuotes.reduce((a, r) => a + (r.quote_amount_cents ?? 0), 0);
-  const invoiceValue = outstandingInvoices.reduce((a, r) => a + (r.invoice_amount_cents ?? 0), 0);
+  const invoiceValue = outstandingInvoices.reduce((a, r) => a + (paid.has(r.id) ? 0 : r.invoice_amount_cents ?? 0), 0);
 
   // Active work, one vehicle's requests together (each names its contractor). The decisions above are left out: they
   // used to appear here again, and a third time in the feed.
@@ -103,10 +114,15 @@ export default async function InboxPage({
 
   const unreadCount = notes.filter((n) => n.read_at == null).length;
   // The feed: the five newest unread alerts that are not already a decision card above.
-  const recent = notes
-    .filter((n) => n.read_at == null)
-    .filter((n) => !(n.payload?.work_request_id && actionIds.has(String(n.payload.work_request_id))))
-    .slice(0, 5);
+  // The same words about the same thing, one after another, are one row with a count.
+  const says = (n: Note) =>
+    [notificationUrl(n.template, n.payload ?? {}), formatNotification(n.template, n.payload ?? {}, locale, n.payload?.machine_id ? nameById.get(String(n.payload.machine_id)) : undefined)].join("|");
+  const recent = foldRepeats(
+    notes
+      .filter((n) => n.read_at == null)
+      .filter((n) => !(n.payload?.work_request_id && actionIds.has(String(n.payload.work_request_id)))),
+    says,
+  ).slice(0, 5);
 
   // Contacting the contractor, behind one "Contact" button titled with their name.
   // Icon AND word on every item: three unlabelled glyphs used to sit millimetres from
@@ -157,7 +173,7 @@ export default async function InboxPage({
   // The split, said once in the header's quiet line. It was a whole card repeating the
   // subtitle's total at text-3xl, which pushed the first Approve off a phone's screen.
   const split =
-    outstandingInvoices.length > 0 && outstandingQuotes.length > 0
+    invoiceValue > 0 && quoteValue > 0
       ? `${t("inbox.billsToPay", locale)} ${rands(invoiceValue)} · ${t("inbox.pricesToAccept", locale)} ${rands(quoteValue)}`
       : undefined;
 
@@ -172,6 +188,8 @@ export default async function InboxPage({
         lead={
           actionItems.length === 0
             ? t("inbox.subtitle", locale)
+            : quoteValue + invoiceValue === 0
+            ? t("inbox.workToCheck", locale)
             : (actionItems.length === 1
                 ? t("inbox.oneDecisionWorth", locale)
                 : t("inbox.decisionsWorth", locale).replace("{n}", String(actionItems.length))
@@ -201,7 +219,7 @@ export default async function InboxPage({
             hint={t("inbox.nothingWaitingHint", locale)}
           />
         ) : (
-          <ul className="flex flex-col gap-3">
+          <ul className="flex flex-col divide-y divide-edge-soft">
             {actionItems.map((r, index) => {
               const ws = r.workshop_id ? wsById.get(r.workshop_id) : undefined;
               const isQuote = r.status === "quoted";
@@ -210,16 +228,13 @@ export default async function InboxPage({
                 !isQuote && r.quote_amount_cents != null && r.invoice_amount_cents === r.quote_amount_cents;
               return (
                 /*
-                  One card per decision. The row used to put the machine-name link, three
+                  One row per decision. It used to put the machine-name link, three
                   icon-only contact buttons and the approve submit in a single flex row -
                   five targets within a few millimetres, the largest of which spends money.
-                  A bill for finished work and a quote for work not started also rendered
-                  identically; they are different decisions and now look different.
+                  A bill for finished work and a quote for work not started are different
+                  decisions: the chip beside the name says which.
                 */
-                <li
-                  key={r.id}
-                  className={`rounded-xl border p-4 ${isQuote ? "border-sand-200 bg-surface" : "border-callout-warn-edge bg-callout-warn-bg/40"}`}
-                >
+                <li key={r.id} className="py-4 first:pt-0 last:pb-0">
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
@@ -229,12 +244,12 @@ export default async function InboxPage({
                         <Link href={`/work/${r.id}`} className="focus-ring -my-2 inline-flex min-h-11 min-w-0 items-center break-words rounded text-base font-semibold text-ink hover:underline">
                           {nameById.get(r.machine_id) ?? "-"}
                         </Link>
-                        <Badge tone={isQuote ? "brand" : "warning"}>
-                          {isQuote ? t("inbox.priceToAccept", locale) : t("inbox.billToPay", locale)}
+                        <Badge tone={isQuote ? "brand" : paid.has(r.id) ? "ok" : "warning"}>
+                          {t(isQuote ? "inbox.priceToAccept" : paid.has(r.id) ? "inbox.billPaid" : "inbox.billToPay", locale)}
                         </Badge>
                       </div>
                       <p className="mt-1 text-sm leading-relaxed text-sand-600">
-                        {r.title || workKindLabel(r.kind, locale)}
+                        {workAsked(r, locale)}
                         {ws ? ` · ${ws.name}` : ""}
                       </p>
                       {isQuote ? (
@@ -251,7 +266,7 @@ export default async function InboxPage({
                       ) : null}
                     </div>
                     {/* What it costs: one line across a phone, a column at the right on a laptop. */}
-                    <div className="flex items-end justify-between gap-3 border-t border-sand-200 pt-3 sm:block sm:shrink-0 sm:border-0 sm:pt-0 sm:text-right">
+                    <div className="flex items-end justify-between gap-3 sm:block sm:shrink-0 sm:text-right">
                       <p className="text-xs text-ink-muted">
                         {/* A bill says what they billed: "Quoted" on an invoice was wrong on the one screen that
                             commits money. */}
@@ -276,10 +291,10 @@ export default async function InboxPage({
                       action={isQuote ? acceptQuote : approveInvoice}
                       tone="brand"
                       triggerVariant={index === 0 ? "primary" : "secondary"}
-                      triggerLabel={isQuote ? t("inbox.confirmQuoteYes", locale) : t("inbox.confirmInvoiceYes", locale)}
+                      triggerLabel={t(isQuote ? "inbox.confirmQuoteYes" : paid.has(r.id) ? "inbox.workIsRight" : "inbox.confirmInvoiceYes", locale)}
                       triggerIcon={<CheckIcon />}
                       title={
-                        amount == null
+                        paid.has(r.id) ? t("inbox.confirmPaidTitle", locale) : amount == null
                           ? isQuote
                             ? t("inbox.confirmQuoteTitleNoAmount", locale)
                             : t("inbox.confirmInvoiceTitleNoAmount", locale)
@@ -288,7 +303,7 @@ export default async function InboxPage({
                               : t("inbox.confirmInvoiceTitle", locale)
                             ).replace("{amount}", rands(amount))
                       }
-                      intro={(isQuote ? t("inbox.confirmQuoteIntro", locale) : t("inbox.confirmInvoiceIntro", locale)).replace("{contractor}", ws?.name ?? t("inbox.theContractor", locale))}
+                      intro={t(isQuote ? "inbox.confirmQuoteIntro" : paid.has(r.id) ? "inbox.confirmPaidIntro" : "inbox.confirmInvoiceIntro", locale).replace("{contractor}", ws?.name ?? t("inbox.theContractor", locale))}
                       facts={[
                         { label: t("inbox.confirmMachine", locale), value: nameById.get(r.machine_id) ?? "-" },
                         ...(r.quote_amount_cents != null
@@ -312,7 +327,7 @@ export default async function InboxPage({
                             ]
                           : []),
                       ]}
-                      confirmLabel={isQuote ? t("inbox.confirmQuoteYes", locale) : t("inbox.confirmInvoiceYes", locale)}
+                      confirmLabel={t(isQuote ? "inbox.confirmQuoteYes" : paid.has(r.id) ? "inbox.workIsRight" : "inbox.confirmInvoiceYes", locale)}
                       cancelLabel={t("inbox.confirmNotYet", locale)}
                       closeLabel={t("ui.close", locale)}
                     >
@@ -344,11 +359,6 @@ export default async function InboxPage({
         <CardHeader>
           <CardTitle>{t("inbox.activeWork", locale)}</CardTitle>
         </CardHeader>
-        {actionItems.length > 0 ? (
-          <p className="-mt-2 mb-3 text-sm text-sand-500">
-            {t("inbox.waitingAbove", locale).replace("{n}", String(actionItems.length))}
-          </p>
-        ) : null}
         {activeWork.length === 0 ? (
           <AllClear icon={<WorkIcon />} title={t("inbox.noActiveWork", locale)} hint={t("inbox.noActiveWorkHint", locale)} />
         ) : (
@@ -396,7 +406,7 @@ export default async function InboxPage({
           <p className="text-sm text-sand-500">{t("inbox.nothingNew", locale)}</p>
         ) : (
           <ul className="flex flex-col divide-y divide-sand-100">
-            {recent.map((n) => {
+            {recent.map(({ first: n, also }) => {
               const machineName = n.payload?.machine_id ? nameById.get(String(n.payload.machine_id)) : undefined;
               const row = (
                 <>
@@ -404,6 +414,11 @@ export default async function InboxPage({
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-medium text-sand-900">
                       {formatNotification(n.template, n.payload ?? {}, locale, machineName)}
+                      {also.length > 0 ? (
+                        <span className="ml-1.5 whitespace-nowrap rounded-full bg-pill px-2 py-0.5 text-xs font-semibold tabular-nums text-ink-muted">
+                          {t("notifications.times", locale).replace("{n}", String(also.length + 1))}
+                        </span>
+                      ) : null}
                     </span>
                     <span className="block text-xs text-sand-500">{relativeDate(n.created_at, locale)}</span>
                   </span>
@@ -413,6 +428,7 @@ export default async function InboxPage({
                 <li key={n.id}>
                   <form action={openInboxAlert}>
                     <input type="hidden" name="id" value={n.id} />
+                    {also.length > 0 ? <input type="hidden" name="also" value={also.map((o) => o.id).join(",")} /> : null}
                     <SubmitButton
                       look="plain"
                       spinner={false}

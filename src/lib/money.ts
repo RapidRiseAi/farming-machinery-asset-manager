@@ -51,6 +51,16 @@ export function rands(cents: number | null | undefined): string {
 }
 
 /**
+ * An amount out of a box that may stay empty: 0 when nothing was typed, null when what stands there is no amount. A price
+ * or a discount that could not be read ("1,2345", "-50") used to be saved as R0,00 without a word (31 Dec 2026).
+ */
+export function centsOrNothing(raw: string, parse: (input: string) => number | null = parseRandsToCents): number | null {
+  if (!raw.trim()) return 0;
+  const cents = parse(raw);
+  return cents == null || cents < 0 ? null : cents;
+}
+
+/**
  * Parse a user-typed Rand amount to integer cents, WITHOUT float drift.
  * Accepts "R", thousands separators and a decimal point or comma ("1,150.5" → 115050,
  * "1 150,50" → 115050, "250,00" → 25000). Returns null for blank, invalid or ambiguous input.
@@ -74,7 +84,7 @@ export function parseRandsToCents(input: string | null | undefined): number | nu
   } else if (lastComma !== -1) {
     const digits = cleaned.replace(/^-/, "");
     if (/^\d*,\d{1,2}$/.test(digits)) cleaned = cleaned.replace(",", ".");
-    else if (/^\d{1,3}(,\d{3})+$/.test(digits)) cleaned = cleaned.replace(/,/g, "");
+    else if (/^[1-9]\d{0,2}(,\d{3})+$/.test(digits)) cleaned = cleaned.replace(/,/g, "");
     else return null;
   }
   if (cleaned === "") return null;

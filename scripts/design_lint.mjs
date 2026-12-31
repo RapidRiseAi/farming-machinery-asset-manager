@@ -117,6 +117,27 @@ const darkBlockDrift = (() => {
 const twSrcPath = join(ROOT, "tailwind.config.ts");
 const files = existsSync(SRC) ? walk(SRC) : [];
 const rel = (p) => relative(ROOT, p).split(sep).join("/");
+
+/** Every opening tag of one component, its attributes' names only: `{...}` and strings are left out. */
+function openTags(src, name) {
+  const tags = [];
+  for (let at = src.indexOf(`<${name}`); at !== -1; at = src.indexOf(`<${name}`, at + 1)) {
+    if (!/[\s>]/.test(src[at + name.length + 1] ?? "")) continue;
+    let depth = 0, quote = "", kept = "";
+    for (let i = at + name.length + 1; i < src.length; i++) {
+      const c = src[i];
+      if (quote) { if (c === quote && src[i - 1] !== "\\") quote = ""; continue; }
+      if (c === '"' || c === "'" || c === "`") { quote = c; continue; }
+      if (c === "{") { depth++; continue; }
+      if (c === "}") { depth--; continue; }
+      if (depth > 0) continue;
+      if (c === ">") break;
+      kept += c;
+    }
+    tags.push(kept);
+  }
+  return tags;
+}
 /** The one spelling of an (app) page title. See rule 10. */
 const PAGE_TITLE = "text-2xl font-semibold tracking-tight text-ink";
 
@@ -364,7 +385,9 @@ for (const f of files) {
     const tds = (src.match(/<Td[\s>]/g) || []).length;
     // A `<Td lead>` is the card's headline (7 Dec 2026): the name the card is ABOUT, so it
     // carries no label by design and counts as labelled.
-    const labelled = (src.match(/<Td (?:label=|(?:lead|corner)[\s>]|colSpan=)/g) || []).length;
+    // The attribute may stand anywhere in the tag (`<Td figure label=...>`, one on a line of its own), so the whole tag is
+    // read, its `{...}` and its strings taken out first: a word inside a value is not an attribute.
+    const labelled = openTags(src, "Td").filter((tag) => /\s(?:label|lead|corner|colSpan)(?=[\s=]|$)/.test(tag)).length;
     const bare = tds - labelled;
     if (bare > 0) add("stacked-table-labels", f, 0, `${bare} <Td> without a label; a stacked cell needs its column name`);
     if (/<Th ?\/>|<Th[^>]*><\/Th>/.test(src)) add("stacked-table-labels", f, 0, "an empty <Th />; name the column (sr-only when it is not shown)");

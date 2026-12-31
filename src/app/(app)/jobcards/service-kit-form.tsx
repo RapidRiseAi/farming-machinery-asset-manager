@@ -39,6 +39,6 @@ export function ServiceKitForm({ jobId, farmId, actorId, kits, locale }: {
       <option value="" disabled>{t("jobcards.workflow.chooseKit", locale)}</option>
       {kits.map((kit) => <option key={kit.id} value={kit.id}>{kit.name}</option>)}
     </Select></Field>
-    <DialogActions cancelLabel={t("common.cancel", locale)}><SubmitButton variant="primary" disabled={!capture || !kitId}>{t("jobcards.applyKitButton", locale)}</SubmitButton></DialogActions>
+    <DialogActions cancelLabel={t("common.cancel", locale)}><SubmitButton variant="primary" disabled={!capture}>{t("jobcards.applyKitButton", locale)}</SubmitButton></DialogActions>
   </form>;
 }

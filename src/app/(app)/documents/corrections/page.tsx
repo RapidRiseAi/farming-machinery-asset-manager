@@ -1,17 +1,15 @@
-import Link from "next/link";
 import { shownNumber } from "@/lib/partner-docs";
 import { redirect } from "next/navigation";
-import { requireProfile } from "@/lib/auth";
+import { requireProfileHere, currentFarmId } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { t } from "@/lib/i18n";
 import { rands } from "@/lib/money";
 import { dateTime } from "@/lib/format";
-import { Card, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Stat, StatGrid } from "@/components/ui/stat";
 import { AllClear } from "@/components/ui/empty-state";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { must, soft } from "@/lib/supabase/must";
+import { LinkRow, ListHeading, RowList } from "@/components/ui/link-row";
 
 export const dynamic = "force-dynamic";
 
@@ -44,21 +42,21 @@ type Row = {
  * able to see how their invoice changed is the point.
  */
 export default async function CorrectionsPage() {
-  const profile = await requireProfile();
+  const profile = await requireProfileHere();
   if (profile.role === "operator") redirect("/driver?denied=1");
   const locale = profile.lang;
 
   const supabase = await createClient();
+  const changes = supabase
+    .from("partner_document_revisions")
+    .select("id, document_id, version, reason, total_cents_before, total_cents_after, edited_at, edited_by")
+    .order("edited_at", { ascending: false })
+    .limit(200);
+  // The farm in use, as the documents themselves; a contractor sees their own, whoever they billed.
+  const farmId = profile.role === "workshop" ? null : await currentFarmId(profile);
   // A failed read is the error screen, never "no corrections": that is the reassuring answer
   // this page exists to check.
-  const data = must(
-    await supabase
-      .from("partner_document_revisions")
-      .select("id, document_id, version, reason, total_cents_before, total_cents_after, edited_at, edited_by")
-      .order("edited_at", { ascending: false })
-      .limit(200),
-    "corrections:list",
-  );
+  const data = must(await (farmId ? changes.eq("farm_id", farmId) : changes), "corrections:list");
 
   const rows = (data ?? []) as Row[];
 
@@ -96,72 +94,38 @@ export default async function CorrectionsPage() {
         back={{ href: "/documents", label: t("doc.title", locale) }}
       />
 
-      <StatGrid columns={3}>
-        <Stat size="md" label={t("corrections.total", locale)} value={rows.length} />
-        <Stat size="md" label={t("corrections.reduced", locale)} value={reduced.length} tone={reduced.length > 0 ? "due" : "default"} />
-        <Stat size="md" label={t("corrections.raised", locale)} value={raised.length} />
-      </StatGrid>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("corrections.everyChange", locale)}</CardTitle>
-        </CardHeader>
-
-        {rows.length === 0 ? (
-          <AllClear title={t("corrections.emptyTitle", locale)} hint={t("corrections.emptyBody", locale)} />
-        ) : (
-          <ol className="flex flex-col gap-2">
+      {rows.length === 0 ? (
+        <AllClear title={t("corrections.emptyTitle", locale)} hint={t("corrections.emptyBody", locale)} />
+      ) : (
+        <>
+        <StatGrid columns={2}>
+          <Stat size="md" label={t("corrections.reduced", locale)} value={reduced.length} tone={reduced.length > 0 ? "due" : "default"} />
+          <Stat size="md" label={t("corrections.raised", locale)} value={raised.length} />
+        </StatGrid>
+        <section aria-labelledby="corrections-all" className="flex flex-col gap-3">
+          <ListHeading id="corrections-all" count={rows.length}>{t("corrections.everyChange", locale)}</ListHeading>
+          <RowList>
             {rows.map((r) => {
               const doc = docById.get(r.document_id);
               const before = r.total_cents_before;
-              const after = r.total_cents_after;
-              const moved = after != null && after !== before;
-              const down = after != null && after < before;
-
+              const after = r.total_cents_after ?? before;
+              const who = r.edited_by ? nameById.get(r.edited_by) : null;
               return (
-                <li key={r.id} className="rounded-lg border border-sand-200 p-3">
-                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      {doc ? (
-                        <Link
-                          href={`/documents/${r.document_id}`}
-                          className="focus-ring rounded font-medium text-brand-ink underline-offset-2 hover:underline"
-                        >
-                          {shownNumber(doc.number, t("doc.unnumberedShort", locale))}
-                        </Link>
-                      ) : (
-                        <span className="font-medium text-sand-700">{t("corrections.unknownDoc", locale)}</span>
-                      )}
-                      <Badge tone="neutral">{t("revise.versionN", locale).replace("{n}", String(r.version))}</Badge>
-                      {doc?.bill_to_name ? <span className="text-sm text-sand-600">{doc.bill_to_name}</span> : null}
-                    </div>
-                    <p className="text-sm text-sand-500">
-                      {dateTime(r.edited_at, locale)}
-                      {r.edited_by && nameById.get(r.edited_by) ? ` · ${nameById.get(r.edited_by)}` : ""}
-                    </p>
-                  </div>
-
-                  <p className="mt-1 text-sand-800">{r.reason}</p>
-
-                  {moved ? (
-                    <p className="mt-1 text-sm tabular-nums">
-                      <span className="text-sand-500 line-through">{rands(before)}</span>
-                      {" → "}
-                      <span className={`font-semibold ${down ? "text-status-due" : "text-sand-900"}`}>
-                        {rands(after)}
-                      </span>
-                    </p>
-                  ) : (
-                    <p className="mt-1 text-sm text-sand-500">
-                      {t("revise.sameTotal", locale).replace("{amount}", rands(before))}
-                    </p>
-                  )}
-                </li>
+                <LinkRow
+                  key={r.id}
+                  href={doc ? `/documents/${r.document_id}?from=/documents/corrections` : undefined}
+                  title={[doc ? shownNumber(doc.number, t("doc.unnumberedShort", locale)) : t("corrections.unknownDoc", locale), doc?.bill_to_name].filter(Boolean).join(" · ")}
+                  figure={<span className={after < before ? "text-status-due" : undefined}>{rands(after)}</span>}
+                  figureNote={after === before ? t("corrections.sameAmount", locale) : t("corrections.was", locale).replace("{amount}", rands(before))}
+                  sub={r.reason}
+                  meta={[dateTime(r.edited_at, locale), who, t("revise.versionN", locale).replace("{n}", String(r.version))].filter(Boolean).join(" · ")}
+                />
               );
             })}
-          </ol>
-        )}
-      </Card>
+          </RowList>
+        </section>
+        </>
+      )}
     </PageContainer>
   );
 }

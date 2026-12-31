@@ -1,3 +1,5 @@
+import { typedNumber } from "@/lib/typed-number";
+
 
 export const MIN_LOOKAHEAD_DAYS = 1;
 export const MAX_LOOKAHEAD_DAYS = 365;
@@ -125,7 +127,7 @@ export function sourcesByMachine(
 /** Clamp a typed lookahead the same way SQL does on read, so the form cannot store junk. */
 export function clampLookahead(input: string | number | null | undefined): number | null {
   if (input == null || input === "") return null;
-  const n = typeof input === "number" ? input : Number(String(input).trim().replace(",", "."));
-  if (!Number.isFinite(n)) return null;
+  const n = typedNumber(input);
+  if (n == null) return null;
   return Math.min(MAX_LOOKAHEAD_DAYS, Math.max(MIN_LOOKAHEAD_DAYS, Math.round(n)));
 }

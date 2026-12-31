@@ -1,108 +1,80 @@
+"use client";
+
+import { useState } from "react";
 import { t, type Lang } from "@/lib/i18n";
-import { todayLocal } from "@/lib/format";
+import { percentToBps, todayLocal } from "@/lib/format";
+import type { PurchaseOrder } from "@/lib/purchase-orders";
+import type { SupplierOption } from "@/lib/suppliers";
+import { figureBox } from "@/lib/typed-number";
 import { TextField, TextareaField } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { DialogActions, DialogSection } from "@/components/ui/dialog-form";
-import type { PurchaseOrder } from "@/lib/purchase-orders";
+import { DialogActions, DialogFields, DialogPair, DialogSection } from "@/components/ui/dialog-form";
 import { RequestIdInput } from "@/components/ui/request-id-input";
+import { blankLine, LineCards, LinesTotal, linesTotalCents, type LineRow } from "@/components/documents/line-cards";
+import { SupplierPicker } from "@/components/suppliers/supplier-picker";
+import { createOrder, updateOrder } from "@/app/(app)/orders/actions";
 
 /**
- * The order's own details, who it is with, our reference for it, and when they said it
- * would arrive. One form serves both raising a new order and correcting an existing one,
- * so the two can never drift apart.
+ * The order itself: who it is with, our number for it, when they said it would come, and on a new one what is being
+ * bought, all in one save (30 Dec 2026, open request 48). The items used to wait for the next screen, one page load each.
  *
- * It always lives inside a `DialogForm` ("New order" on the list, "Edit details" on an
- * order), so its submit sits in `DialogActions`, which closes the dialog once the save
- * lands. Supplier, reference and the two dates are what an order is; VAT and notes are
- * folded into "More details", opened by default when an existing order has notes.
- *
- * A server component on purpose: there is no arithmetic to preview here (the money is on
- * the lines), so nothing is gained by shipping it to the browser.
- *
- * VAT is asked in PERCENT and posted as `vat_percent`, matching the expense form. A field
- * called `vat_rate_bps` with 1500 in it reads as fifteen hundred percent to everybody who
- * is not a programmer, the mistake this product has already made once and fixed.
+ * One form raises an order and corrects it, so the two cannot drift apart. The items of an order that is there are
+ * changed where they stand. The VAT is asked for as a percentage; the prices may be left out, and typed in when the
+ * supplier has said them.
  */
-export function OrderForm({
-  locale,
-  action,
-  requestAction,
-  order,
-  submitLabel,
-}: {
+export function OrderForm({ locale, suppliers, order, nextNumber }: {
   locale: Lang;
-  action: (formData: FormData) => void | Promise<void>;
-  /** For a create: the action name its request id is claimed under (runOnce). */
-  requestAction?: string;
+  suppliers: readonly SupplierOption[];
+  /** The order to correct; left out for a new one. */
   order?: PurchaseOrder;
-  submitLabel: string;
+  /** For a new one: the number after the last (`nextOrderNumber`). */
+  nextNumber?: string;
 }) {
-  const today = todayLocal();
-  // Distinct ids for the new-order and edit forms, should both ever share a page.
-  const idp = order ? `po-${order.id}` : "po-new";
+  const [rows, setRows] = useState<LineRow[]>([blankLine(0)]);
+  const [inclusive, setInclusive] = useState(false);
+  const [percent, setPercent] = useState(figureBox((order?.vat_rate_bps ?? 1500) / 100));
+  const vatRateBps = percentToBps(percent) ?? 0;
+  const totalCents = linesTotalCents(rows, inclusive, vatRateBps);
 
   return (
-    <form action={action} className="flex flex-col gap-3">
-      {requestAction ? <RequestIdInput action={requestAction} /> : null}
-      {order ? <input type="hidden" name="order_id" value={order.id} /> : null}
+    <form action={order ? updateOrder : createOrder} className="flex flex-col gap-3">
+      {order ? <input type="hidden" name="order_id" value={order.id} /> : <RequestIdInput action="orders:create" />}
+      <DialogFields>
+        <SupplierPicker
+          suppliers={suppliers} chosen={order ? { id: order.supplier_id, name: order.supplier_name } : undefined}
+          label={t("po.supplier", locale)} locale={locale}
+        />
+        <DialogPair>
+          <TextField name="reference" label={t("po.reference", locale)} defaultValue={order ? (order.reference ?? "") : nextNumber} maxLength={60} autoComplete="off" />
+          <TextField name="expected_date" type="date" label={t("po.expectedDate", locale)} defaultValue={order?.expected_date ?? ""} />
+        </DialogPair>
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <TextField
-          name="supplier_name"
-          id={`${idp}-supplier`}
-          label={t("po.supplier", locale)}
-          hint={t("po.supplierHint", locale)}
-          defaultValue={order?.supplier_name ?? ""}
-          required
-        />
-        <TextField
-          name="reference"
-          id={`${idp}-reference`}
-          label={t("po.reference", locale)}
-          hint={t("po.referenceHint", locale)}
-          defaultValue={order?.reference ?? ""}
-        />
-        <TextField
-          name="order_date"
-          id={`${idp}-order-date`}
-          type="date"
-          label={t("po.orderDate", locale)}
-          defaultValue={order?.order_date ?? today}
-        />
-        <TextField
-          name="expected_date"
-          id={`${idp}-expected`}
-          type="date"
-          label={t("po.expectedDate", locale)}
-          hint={t("po.expectedHint", locale)}
-          defaultValue={order?.expected_date ?? ""}
-        />
+        {order ? null : (
+          <div className="flex min-w-0 flex-col gap-3 sm:col-span-2">
+            <p className="mt-1 text-sm font-semibold text-ink">{t("po.linesTitle", locale)}</p>
+            <LineCards
+              rows={rows} onChange={setRows} inclusive={inclusive} onInclusive={setInclusive} vatRateBps={vatRateBps} locale={locale}
+              priceName="line_unit_price" inclusiveName="lines_incl_vat" idPrefix="po" what="bought" optional
+            />
+            {totalCents > 0 ? <LinesTotal label={t("doc.linesTotal", locale)} cents={totalCents} locale={locale} /> : null}
+          </div>
+        )}
 
         <DialogSection title={t("po.moreDetails", locale)}>
-          {/* Percent, not the stored basis points, and without the "%" a display helper
-              would add, because this is an input rather than a reading. */}
+          <TextField name="order_date" type="date" label={t("po.orderDate", locale)} defaultValue={order?.order_date ?? todayLocal()} />
           <TextField
-            name="vat_percent"
-            id={`${idp}-vat`}
-            inputMode="decimal"
-            label={t("po.vatPercent", locale)}
-            hint={t("po.vatPercentHint", locale)}
-            defaultValue={String((order?.vat_rate_bps ?? 1500) / 100)}
+            name="vat_percent" inputMode="decimal" label={t("po.vatPercent", locale)} hint={t("po.vatPercentHint", locale)}
+            min={0} max={100} value={percent} onChange={(e) => setPercent(e.target.value)}
           />
           <TextareaField
-            name="notes"
-            id={`${idp}-notes`}
-            rows={2}
-            label={t("po.notes", locale)}
-            hint={t("po.notesHint", locale)}
-            defaultValue={order?.notes ?? ""}
-            fieldClassName="sm:col-span-2"
+            name="notes" rows={2} label={t("po.notes", locale)} hint={t("po.notesHint", locale)}
+            defaultValue={order?.notes ?? ""} fieldClassName="sm:col-span-2"
           />
         </DialogSection>
-      </div>
+      </DialogFields>
 
       <DialogActions cancelLabel={t("common.cancel", locale)}>
-        <SubmitButton variant="primary">{submitLabel}</SubmitButton>
+        <SubmitButton variant="primary">{t(order ? "common.save" : "po.newSubmit", locale)}</SubmitButton>
       </DialogActions>
     </form>
   );

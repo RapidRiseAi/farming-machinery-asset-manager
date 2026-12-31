@@ -48,7 +48,7 @@ export function DeviceLanguageSwitcher({
           className={cn(
             "focus-ring min-h-[48px] rounded-lg px-4 text-sm font-semibold transition-colors",
             current === lng
-              ? "bg-surface text-ink shadow-xs ring-1 ring-sand-200 dark:bg-sand-200"
+              ? "bg-surface text-ink shadow-xs ring-1 ring-sand-200 dark:bg-edge-mid"
               : "text-ink-muted hover:text-ink",
           )}
         >

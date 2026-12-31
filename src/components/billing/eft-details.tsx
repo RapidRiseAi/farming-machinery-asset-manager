@@ -1,26 +1,16 @@
-import { cn } from "@/components/ui/cn";
+import { Disclosure } from "@/components/ui/disclosure";
+import { t, type Lang } from "@/lib/i18n";
 
 /**
- * Rapid Rise's banking details beside a bill owed to Rapid Rise, with the invoice number to
- * use as the reference. The caller words the reference: what happens after the money lands
- * differs between a new farm, a paused one and one that is simply paying.
+ * Rapid Rise's bank details beside a bill owed to Rapid Rise, with the invoice number to use as the reference. The caller
+ * words the reference: what happens once the money is in differs between a new business, a paused one and one that is
+ * simply paying. Folded away: nearly everybody pays by card, and the way for the others is one line.
  */
-export function EftDetails({
-  details,
-  title,
-  reference,
-  className,
-}: {
-  details: string;
-  title: string;
-  reference: string;
-  className?: string;
-}) {
+export function EftDetails({ details, reference, locale }: { details: string; reference?: string; locale: Lang }) {
   return (
-    <div className={cn("border-t border-sand-300 pt-4 text-sm", className)}>
-      <p className="font-semibold text-sand-900">{title}</p>
-      <p className="mt-1 whitespace-pre-line text-sand-700">{details}</p>
-      <p className="mt-2 text-sand-700">{reference}</p>
-    </div>
+    <Disclosure variant="inline" summary={t("billing.eftFold", locale)}>
+      <p className="whitespace-pre-line text-sm text-ink">{details}</p>
+      {reference ? <p className="mt-2 text-sm text-ink-muted">{reference}</p> : null}
+    </Disclosure>
   );
 }

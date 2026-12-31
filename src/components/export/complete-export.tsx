@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 
 import { Button, buttonVariants } from "@/components/ui/button";
 import { DownloadLink } from "@/components/ui/download-link";
@@ -9,6 +10,10 @@ import { t, type Lang } from "@/lib/i18n";
 import type { DownloadLabels } from "@/lib/interaction-labels";
 import { newRequestId } from "@/lib/request-id";
 import { createSingleFlight } from "@/lib/single-flight";
+import { num } from "@/lib/num";
+import { dateTag } from "@/lib/days";
+import { cn } from "@/components/ui/cn";
+import { InfoTip } from "@/components/ui/info-tip";
 
 type Part = { n: number; name: string; bytes: number; sha256: string; entries: number; kind: string };
 type Table = { name: string; rows: number; status: string };
@@ -29,7 +34,9 @@ type Job = {
 };
 
 const RUNNING = new Set(["records", "files", "finishing"]);
-const megabytes = (bytes: number) => (bytes / 1_000_000).toFixed(bytes < 10_000_000 ? 1 : 0);
+const megabytes = (bytes: number) => num(bytes / 1_000_000, bytes < 10_000_000 ? 1 : 0);
+/** A few small photos are not "0,0 MB". */
+const sizeOf = (bytes: number) => (bytes < 100_000 ? `${num(Math.max(1, bytes / 1000), 0)} kB` : `${megabytes(bytes)} MB`);
 const fill = (s: string, vars: Record<string, string>) =>
   Object.entries(vars).reduce((out, [k, v]) => out.split(`{${k}}`).join(v), s);
 
@@ -44,10 +51,20 @@ const ERROR_KEYS: Record<string, string> = {
 /**
  * The complete export (20261120110000): records AND photos, PDFs and kept voice notes, prepared
  * in steps while this page is open (and finished overnight if it is closed), then offered as
- * numbered ZIP parts and a manifest through private links that last ten minutes and are made
- * again on every press while the archive is kept. What is left out is said, never shown.
+ * numbered ZIP parts and a list of what is in it, through private links that last ten minutes and
+ * are made again on every press while the archive is kept. What is left out is said, never shown.
+ *
+ * The parts say what they hold and the records open in Excel (31 Dec 2026): it was "Part 1", with
+ * a file of code in it.
  */
-export function CompleteExport({ farmId, locale, labels }: { farmId: string; locale: Lang; labels: DownloadLabels }) {
+export function CompleteExport({ farmId, locale, labels, quiet = false }: {
+  farmId: string;
+  locale: Lang;
+  labels: DownloadLabels;
+  /** Another button on the page comes first: this one stands back. */
+  quiet?: boolean;
+}) {
+  const router = useRouter();
   const [job, setJob] = useState<Job | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -137,7 +154,10 @@ export function CompleteExport({ farmId, locale, labels }: { farmId: string; loc
   const download = (n: number) => flight.run(async () => {
     if (!job) return;
     const body = await call(`/api/farm/export/jobs/${job.id}/download?part=${n}`);
-    if (body.url) window.location.assign(body.url);
+    if (!body.url) return;
+    window.location.assign(body.url);
+    // Taking the records is noted with the business, and closing an account waits for that note.
+    setTimeout(() => { if (alive.current) router.refresh(); }, 1500);
   });
 
   const retry = () => flight.run(async () => {
@@ -152,60 +172,81 @@ export function CompleteExport({ farmId, locale, labels }: { farmId: string; loc
   const rows = job ? job.tables.reduce((n, tb) => n + tb.rows, 0) : 0;
   const ready = job?.status === "ready" && !job.removed_at;
   const running = !!job && RUNNING.has(job.status);
+  const copied = job ? job.files_done + job.files_missing : 0;
+  const small = "text-sm text-ink-muted";
+  /** "Your records, in Excel", and "Photos and documents, part 2" when there is more than one of a kind. */
+  const partLabel = (p: Part) => {
+    const same = job?.parts.filter((other) => other.kind === p.kind) ?? [];
+    const name = t(p.kind === "records" ? "exportJob.partRecords" : "exportJob.partFiles", locale);
+    return same.length > 1 ? `${name}, ${fill(t("exportJob.partOf", locale), { n: String(same.indexOf(p) + 1) })}` : name;
+  };
 
   return (
-    <div className="flex flex-col gap-3 text-sm text-sand-800">
+    <div className="flex flex-col gap-4">
       <ReportPending pending={busy} />
-      <p className="leading-relaxed">{t("exportJob.lead", locale)}</p>
-      <p className="text-xs leading-relaxed text-sand-600">{t("exportJob.scope", locale)}</p>
+      <p className={small}>{t("exportJob.lead", locale)} <InfoTip>{t("exportJob.scope", locale)}</InfoTip></p>
 
       {running && job ? (
-        <div role="status" className="rounded-xl border border-sand-200 p-3">
-          <p className="font-semibold text-sand-900">
+        <div role="status">
+          <p className="font-medium text-ink">
             {job.status === "records"
-              ? fill(t("exportJob.progressRecords", locale), { rows: rows.toLocaleString(locale === "af" ? "af-ZA" : "en-ZA") })
+              ? fill(t("exportJob.progressRecords", locale), { rows: num(rows, 0) })
               : job.status === "files"
                 ? fill(t("exportJob.progressFiles", locale), {
-                    done: String(job.files_done + job.files_missing), total: String(job.files_total),
+                    done: String(copied), total: String(job.files_total),
                     mb: megabytes(job.bytes_done), totalMb: megabytes(job.bytes_total),
                   })
                 : t("exportJob.progressFinishing", locale)}
           </p>
-          <p className="mt-1 text-xs text-sand-600">{t("exportJob.keepOpen", locale)}</p>
+          {job.status === "files" && job.files_total > 0 ? (
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-surface-sunken" aria-hidden>
+              <div className="h-full rounded-full bg-brand-500" style={{ width: `${Math.min(100, Math.round((copied / job.files_total) * 100))}%` }} />
+            </div>
+          ) : null}
+          <p className={cn("mt-2", small)}>{t("exportJob.keepOpen", locale)}</p>
         </div>
       ) : null}
 
       {ready && job ? (
-        <div className="rounded-xl border border-sand-200 p-3">
-          <p className="font-semibold text-sand-900">
-            {fill(t("exportJob.ready", locale), {
-              rows: rows.toLocaleString(locale === "af" ? "af-ZA" : "en-ZA"),
+        <div>
+          <p className="font-medium text-ink">
+            {fill(t(rows > 0 ? "exportJob.ready" : "exportJob.readyFiles", locale), {
+              rows: num(rows, 0),
               files: String(job.files_done),
-              mb: megabytes(job.bytes_done),
+              mb: megabytes(job.parts.reduce((n, p) => n + p.bytes, 0)),
             })}
           </p>
-          {job.expires_at ? (
-            <p className="mt-1 text-xs text-sand-600">
-              {fill(t("exportJob.keptUntil", locale), { date: new Date(job.expires_at).toLocaleString(locale === "af" ? "af-ZA" : "en-ZA") })}
-            </p>
-          ) : null}
-          <ul className="mt-2 flex flex-col gap-2">
+          <ul className="mt-2 divide-y divide-edge-soft border-y border-edge-soft">
             {job.parts.map((p) => (
-              <li key={p.n} className="flex flex-wrap items-center justify-between gap-2">
-                <span>{fill(t("exportJob.part", locale), { n: String(p.n), mb: megabytes(p.bytes) })}</span>
-                <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={() => void download(p.n)}>
-                  {t("exportJob.download", locale)}
+              <li key={p.n} className="flex items-center justify-between gap-3 py-2.5">
+                <span className="min-w-0">
+                  <span className="block font-medium text-ink">{partLabel(p)}</span>
+                  <span className={cn("block tabular-nums", small)}>{sizeOf(p.bytes)}</span>
+                </span>
+                <Button type="button" variant="secondary" size="sm" className="shrink-0" disabled={busy} onClick={() => void download(p.n)}>
+                  <span className="sr-only">{partLabel(p)}: </span>{t("exportJob.download", locale)}
                 </Button>
               </li>
             ))}
+            <li className="flex items-center justify-between gap-3 py-2.5">
+              <span className="min-w-0 font-medium text-ink">{t("exportJob.manifest", locale)}</span>
+              <DownloadLink
+                href={`/api/farm/export/jobs/${job.id}/download?contents=1`} labels={labels}
+                className={buttonVariants({ variant: "secondary", size: "sm", className: "shrink-0" })}
+              >
+                <span className="sr-only">{t("exportJob.manifest", locale)}: </span>{t("exportJob.download", locale)}
+              </DownloadLink>
+            </li>
           </ul>
-          <DownloadLink href={`/api/farm/export/jobs/${job.id}/download?manifest=1`} labels={labels} className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-2" })}>
-            {t("exportJob.manifest", locale)}
-          </DownloadLink>
+          {job.expires_at ? (
+            <p className={cn("mt-2", small)}>
+              {fill(t("exportJob.keptUntil", locale), { date: new Date(job.expires_at).toLocaleString(dateTag(locale), { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) })}
+            </p>
+          ) : null}
           {job.files_missing > 0 ? (
-            <div className="mt-3">
-              <p className="text-status-due">{fill(t("exportJob.missing", locale), { n: String(job.files_missing) })}</p>
-              <Button type="button" variant="secondary" size="sm" className="mt-1" disabled={busy} onClick={() => void retry()}>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl bg-callout-warn-bg px-3 py-2.5 text-sm text-callout-warn-ink">
+              <p className="min-w-0">{fill(t(job.files_missing === 1 ? "exportJob.missingOne" : "exportJob.missing", locale), { n: String(job.files_missing) })}</p>
+              <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={() => void retry()}>
                 {t("exportJob.retry", locale)}
               </Button>
             </div>
@@ -213,12 +254,12 @@ export function CompleteExport({ farmId, locale, labels }: { farmId: string; loc
         </div>
       ) : null}
 
-      {job?.status === "failed" ? <p className="text-status-overdue">{t("exportJob.failed", locale)}</p> : null}
-      {error ? <p role="alert" className="text-status-overdue">{error}</p> : null}
+      {job?.status === "failed" ? <p className="text-sm font-medium text-status-overdue">{t("exportJob.failed", locale)}</p> : null}
+      {error ? <p role="alert" className="text-sm font-medium text-status-overdue">{error}</p> : null}
 
       {loaded && !running ? (
         <div>
-          <Button type="button" variant={ready ? "secondary" : "primary"} disabled={busy} onClick={() => void start()}>
+          <Button type="button" variant={ready || quiet ? "secondary" : "primary"} disabled={busy} onClick={() => void start()}>
             {t(ready ? "exportJob.again" : "exportJob.start", locale)}
           </Button>
         </div>

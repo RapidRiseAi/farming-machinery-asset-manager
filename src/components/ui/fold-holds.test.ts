@@ -12,8 +12,8 @@ test("a closed fold says what is in it, and nothing about what is empty", () => 
 test("a number and a date are said with their label, a year is not split and a price is", () => {
   const n = (label: string, value: string): HeldField => ({ kind: "number", label, value });
   assert.equal(heldLine([n("Year", "2019")], "en"), "Year: 2019");
-  assert.equal(heldLine([n("Purchase price, excluding VAT (R)", "450000.00")], "en"), "Purchase price, excluding VAT: 450\u00A0000");
-  assert.equal(heldLine([n("Amount (R)", "1250.50")], "en"), "Amount: 1250,50");
+  assert.equal(heldLine([n("Purchase price, excluding VAT (R)", "450000.00")], "en"), "Purchase price, excluding VAT: 450\u202F000");
+  assert.equal(heldLine([n("Amount (R)", "1250.50")], "en"), "Amount: 1\u202F250,5");
   // Written the way the device writes a South African date, as everywhere else in the app.
   assert.match(heldLine([{ kind: "date", label: "Purchase date", value: "2021-03-03" }], "en"), /^Purchase date: 0?3 Mar 2021$/);
 });

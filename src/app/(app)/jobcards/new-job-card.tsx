@@ -16,6 +16,7 @@ import { PlusIcon } from "@/components/ui/icons";
 import { createJobCard } from "./actions";
 import { createWorkRequest } from "../work/actions";
 import { chipClass } from "@/components/ui/chip";
+import { usePathname } from "next/navigation";
 
 export type JobMachine = { id: string; name: string; farm_id: string; allowExternal?: boolean };
 export type JobContractor = { id: string; name: string; farm_id: string };
@@ -25,6 +26,8 @@ type Props = {
   triggerVariant?: ButtonVariant; triggerSize?: ButtonSize;
   /** Opens on arrival, for a day chosen on the calendar. */
   day?: string | null;
+  /** From the work requests: a contractor on FLEETWISE does it, so who does the work is not asked. */
+  onlyContractor?: boolean;
 };
 type IntakeDraft = {
   capture: string; mode: "internal" | "connected" | "external"; machineId: string; jobType: JobType;
@@ -33,8 +36,9 @@ type IntakeDraft = {
 const isCapture = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 
 export function NewJobCard(props: Props) {
+  const title = t(props.onlyContractor ? "work.ask" : "jobcards.startNew", props.locale);
   return (
-    <DialogForm trigger={t("jobcards.startNew", props.locale)} triggerVariant={props.triggerVariant} triggerSize={props.triggerSize} triggerIcon={<PlusIcon />} title={t("jobcards.startNew", props.locale)} description={props.machines.length === 1 ? props.machines[0].name : undefined} closeLabel={t("ui.close", props.locale)} size="md" defaultOpen={!!props.day}>
+    <DialogForm trigger={title} triggerVariant={props.triggerVariant} triggerSize={props.triggerSize} triggerIcon={<PlusIcon />} title={title} description={props.machines.length === 1 ? props.machines[0].name : undefined} closeLabel={t("ui.close", props.locale)} size="md" defaultOpen={!!props.day}>
       <IntakeForm {...props} />
     </DialogForm>
   );
@@ -43,10 +47,11 @@ export function NewJobCard(props: Props) {
 // Mount only when a creation dialog opens. The same asset has several entry points,
 // and closed dialogs must not overwrite another entry point's unfinished draft. Opened for one machine (its own
 // page), the draft is that machine's: an unfinished one for another must not lock this form (29 Dec 2026).
-function IntakeForm({ machines, contractors, isContractor, locale, actorId, defaultType = "repair", sourceFault, day }: Props) {
-  const key = `fleetwise:job-intake-draft:${actorId}:${sourceFault?.id ?? (machines.length === 1 ? `machine-${machines[0].id}` : "general")}`;
+function IntakeForm({ machines, contractors, isContractor, locale, actorId, defaultType = "repair", sourceFault, day, onlyContractor = false }: Props) {
+  const key = `fleetwise:job-intake-draft:${actorId}:${sourceFault?.id ?? (onlyContractor ? "contractor" : machines.length === 1 ? `machine-${machines[0].id}` : "general")}`;
   const uid = useId();
-  const initial = JSON.stringify({ capture: "", mode: isContractor ? "external" : "internal", machineId: machines.length === 1 ? machines[0].id : "", jobType: defaultType, contractorId: "", providerName: "", description: sourceFault?.description ?? "" } satisfies IntakeDraft);
+  const here = usePathname();
+  const initial = JSON.stringify({ capture: "", mode: isContractor ? "external" : onlyContractor ? "connected" : "internal", machineId: machines.length === 1 ? machines[0].id : "", jobType: defaultType, contractorId: onlyContractor && contractors.length === 1 ? contractors[0].id : "", providerName: "", description: sourceFault?.description ?? "" } satisfies IntakeDraft);
   const [draft, setDraft] = useState<IntakeDraft>(() => JSON.parse(initial));
   const [loaded, setLoaded] = useState(false);
   const [restored, setRestored] = useState(false);
@@ -102,7 +107,7 @@ function IntakeForm({ machines, contractors, isContractor, locale, actorId, defa
       <input type="hidden" name="farm_id" value={machine?.farm_id ?? ""} />
       {sourceFault ? <input type="hidden" name="fault_id" value={sourceFault.id} /> : null}
       <input type="hidden" name="work_mode" value={draft.mode === "internal" ? "internal" : "external"} />
-      {connected ? <><input type="hidden" name="kind" value={draft.jobType === "inspection" ? "inspection" : "repair"} /><input type="hidden" name="priority" value="normal" /></> : null}
+      {connected ? <><input type="hidden" name="kind" value={draft.jobType === "scheduled_service" ? "service" : draft.jobType} /><input type="hidden" name="priority" value="normal" /><input type="hidden" name="from" value={here} /></> : null}
       {restored ? <p role="status" className="text-sm text-sand-600">{t(unavailableDraft ? "jobcards.workflow.intakeDraftUnavailable" : "jobcards.draftRestored", locale)}</p> : null}
       {storageError ? <p role="status" className="text-sm text-status-due">{t("jobcards.workflow.draftStorageUnavailable", locale)}</p> : null}
       <fieldset disabled={!loaded || unavailableDraft} className="min-w-0">
@@ -112,7 +117,7 @@ function IntakeForm({ machines, contractors, isContractor, locale, actorId, defa
             <input type="hidden" name="machine_id" value={draft.machineId} />
           ) : (
             <Field label={t("jobcards.whichMachineLabel", locale)} htmlFor={`${uid}-machine`} required>
-              <Select id={`${uid}-machine`} name="machine_id" value={draft.machineId} onChange={(event) => change({ machineId: event.target.value, contractorId: "" })} required>
+              <Select id={`${uid}-machine`} name="machine_id" value={eligibleMachines.some((entry) => entry.id === draft.machineId) ? draft.machineId : ""} onChange={(event) => change({ machineId: event.target.value, contractorId: onlyContractor ? draft.contractorId : "" })} required>
                 <option value="" disabled>{t("jobcards.pickMachine", locale)}</option>
                 {eligibleMachines.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
               </Select>
@@ -123,7 +128,7 @@ function IntakeForm({ machines, contractors, isContractor, locale, actorId, defa
               not a dropdown. Real radios: arrow keys and screen readers work as usual. */}
           {isContractor ? (
             <p className="text-sm text-sand-600">{t("jobview.new.contractorHint", locale)}</p>
-          ) : (
+          ) : onlyContractor ? null : (
             <fieldset className="min-w-0">
               <legend className="mb-2 text-sm font-medium text-sand-900">{t("jobcards.workflow.whoWorks", locale)}</legend>
               <div className="flex flex-col gap-2">
@@ -137,7 +142,7 @@ function IntakeForm({ machines, contractors, isContractor, locale, actorId, defa
                         value={option.value}
                         checked={selected}
                         onChange={() => change({ mode: option.value, contractorId: "", machineId: option.value !== "internal" && !machine?.allowExternal ? "" : draft.machineId })}
-                        className="mt-1 h-4 w-4 shrink-0 accent-brand-600"
+                        className="mt-1 size-5 shrink-0"
                       />
                       <span className="min-w-0">
                         <span className="block text-sm font-semibold text-sand-900">{option.title}</span>
@@ -152,7 +157,7 @@ function IntakeForm({ machines, contractors, isContractor, locale, actorId, defa
 
           {connected ? linked.length > 0 ? (
             <Field label={t("work.contractor", locale)} htmlFor={`${uid}-contractor`} required>
-              <Select id={`${uid}-contractor`} name="workshop_id" value={draft.contractorId} onChange={(event) => change({ contractorId: event.target.value })} required>
+              <Select id={`${uid}-contractor`} name="workshop_id" value={linked.some((entry) => entry.id === draft.contractorId) ? draft.contractorId : ""} onChange={(event) => change({ contractorId: event.target.value })} required>
                 <option value="" disabled>{t("jobcards.workflow.chooseContractor", locale)}</option>
                 {linked.map((contractor) => <option key={contractor.id} value={contractor.id}>{contractor.name}</option>)}
               </Select>
@@ -192,7 +197,7 @@ function IntakeForm({ machines, contractors, isContractor, locale, actorId, defa
       </fieldset>
       <DialogActions cancelLabel={t("common.cancel", locale)}>
         {restored ? <Button type="button" variant="ghost" disabled={!loaded} onClick={discard}>{t("jobcards.workflow.discardDraft", locale)}</Button> : null}
-        <SubmitButton variant="primary" disabled={!loaded || unavailableDraft || !machine || (connected && !linked.some((contractor) => contractor.id === draft.contractorId))}>{t(connected ? "work.send" : "jobcards.createIt", locale)}</SubmitButton>
+        <SubmitButton variant="primary" disabled={!loaded || unavailableDraft || (connected && !!machine && linked.length === 0)}>{t(connected ? "work.send" : "jobcards.createIt", locale)}</SubmitButton>
       </DialogActions>
     </form>
   );

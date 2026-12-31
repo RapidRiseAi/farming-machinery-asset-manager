@@ -29,6 +29,7 @@ import { EditIcon } from "@/components/ui/icons";
 import { RowList } from "@/components/ui/link-row";
 import { Fact, FactList } from "@/components/ui/facts";
 import { Disclosure } from "@/components/ui/disclosure";
+import { amountBox } from "@/lib/typed-number";
 
 export const dynamic = "force-dynamic";
 
@@ -82,7 +83,7 @@ export default async function AiSettingsPage({ searchParams }: { searchParams: P
   const locale = profile.lang;
   const sp = await searchParams;
   const farmId = profile.role === "rr_admin" ? await currentFarmId(profile) : profile.farm_id;
-  const header = <PageHeader title={t("aiUsage.title", locale)} lead={t("aiUsage.lead", locale)} locale={locale} />;
+  const header = <PageHeader title={t("aiUsage.title", locale)} lead={t("aiUsage.lead", locale)} locale={locale} back={profile.role === "owner" ? { href: "/settings", label: t("nav.settings", locale) } : undefined} />;
   const result = aiResult(sp.ai);
   const flash = result ? (
     <Flash tone={result.tone} message={t(`aiUsage.result.${result.code}`, locale)} clearParams={["ai"]} />
@@ -126,7 +127,7 @@ export default async function AiSettingsPage({ searchParams }: { searchParams: P
       {flash}
 
       {!usage.budget ? (
-        <Card className="border-callout-info-edge bg-callout-info-bg">
+        <Card tone="info">
           <CardTitle>{t("aiUsage.setupTitle", locale)}</CardTitle>
           <p className="mt-2 text-sm leading-relaxed text-sand-800">{t("aiUsage.setupBody", locale)}</p>
         </Card>
@@ -141,13 +142,14 @@ export default async function AiSettingsPage({ searchParams }: { searchParams: P
           <Stat label={t("aiUsage.spent", locale)} value={cents(committed)} valueKind="text" />
           <Stat label={t("aiUsage.limit", locale)} value={usage.budget ? cents(usage.limit_cents) : t("aiUsage.notChosen", locale)} valueKind="text" />
         </StatGrid>
-        <div
+        {/* No bar without a limit: nothing used of nothing drew it full and red. */}
+        {usage.budget && usage.limit_cents > 0 ? <div
           className="mt-4 h-2 w-full overflow-hidden rounded-full bg-sand-100"
           role="img"
           aria-label={t("aiUsage.barLabel", locale).replace("{percent}", String(Math.round(share * 100)))}
         >
           <div className={paused ? "h-full bg-dangerSolid" : share >= 0.8 ? "h-full bg-gold-500" : "h-full bg-brand-600"} style={{ width: `${Math.round(share * 100)}%` }} />
-        </div>
+        </div> : null}
         <p className="mt-3 text-sm text-ink-muted">
           {t("aiUsage.resetNote", locale).replace("{date}", shortDate(usage.resets_at, locale))}
           {!usage.has_paid ? ` ${t("aiUsage.trialNote", locale)}` : ""}
@@ -164,7 +166,7 @@ export default async function AiSettingsPage({ searchParams }: { searchParams: P
               <input type="hidden" name="farm_id" value={farmId} />
               <DialogFields>
                 <Field label={t("aiUsage.limitField", locale)} htmlFor="ai-limit">
-                  <Input id="ai-limit" name="limit" inputMode="decimal" required defaultValue={usage.budget ? String(Math.round(usage.limit_cents / 100)) : ""} />
+                  <Input id="ai-limit" name="limit" inputMode="decimal" required defaultValue={usage.budget ? amountBox(usage.limit_cents) : ""} />
                 </Field>
               </DialogFields>
               <DialogActions cancelLabel={t("common.cancel", locale)}>
@@ -205,7 +207,7 @@ export default async function AiSettingsPage({ searchParams }: { searchParams: P
               .replace("{amount}", cents(usage.whatsapp.billed_cents))}
           </p>
         ) : null}
-        <div className="mt-4">
+        {usage.whatsapp.accepted_at || (usage.whatsapp.billing_on && usage.budget) ? <div className="mt-4">
           {usage.whatsapp.accepted_at ? (
             <form action={acceptWhatsappCharges}>
               <input type="hidden" name="farm_id" value={farmId} />
@@ -231,7 +233,7 @@ export default async function AiSettingsPage({ searchParams }: { searchParams: P
               </form>
             </DialogForm>
           ) : null}
-        </div>
+        </div> : null}
       </Card>
 
       <Card>
@@ -274,7 +276,7 @@ export default async function AiSettingsPage({ searchParams }: { searchParams: P
                           id={`limit-${person.user_id}`}
                           name="limit"
                           inputMode="decimal"
-                          defaultValue={person.limit_cents === null ? "" : String(Math.round(person.limit_cents / 100))}
+                          defaultValue={amountBox(person.limit_cents)}
                         />
                       </Field>
                     </DialogFields>

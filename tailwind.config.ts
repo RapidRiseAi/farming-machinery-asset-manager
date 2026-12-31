@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import plugin from "tailwindcss/plugin";
 
 /**
  * FleetWise design tokens, built on the Official Colour Palette
@@ -241,6 +242,10 @@ const config: Config = {
           /** Row hover. Sinks on cream, lifts on charcoal - see globals.css. */
           hover: "rgb(var(--row-hover) / <alpha-value>)",
         },
+        /** A quiet pill's or a count's ground. */
+        pill: "rgb(var(--pill) / <alpha-value>)",
+        /** The veil over the page behind a pop-up; carries its own opacity. */
+        scrim: "rgb(var(--scrim))",
         ink: {
           DEFAULT: "rgb(var(--ink) / <alpha-value>)",
           muted: "rgb(var(--ink-muted) / <alpha-value>)",
@@ -358,7 +363,12 @@ const config: Config = {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // `roomy:` asks how much room the thing itself has, not how wide the window is: a list in half a laptop's page has a
+    // phone's room, so its rows are a phone's rows. The nearest ancestor with `[container-type:inline-size]` is measured
+    // (`ROW_LINE` in ui/link-row.tsx, `RowHead`). A browser too old to know the question keeps the phone's rows.
+    plugin(({ addVariant }) => addVariant("roomy", "@container (min-width: 33rem)")),
+  ],
 };
 
 export default config;

@@ -1,4 +1,5 @@
-
+import Link from "next/link";
+import { redirect } from "next/navigation";
 import { currentFarmId, requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { must } from "@/lib/supabase/must";
@@ -7,11 +8,14 @@ import { isUuid } from "@/lib/ids";
 import { usableBy } from "@/lib/checklists";
 import { typeLabel } from "@/lib/machine-options";
 
+import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { PlusIcon } from "@/components/ui/icons";
 import { SearchField } from "@/components/ui/search-field";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { LinkRow, RowList } from "@/components/ui/link-row";
+import { inReadersWords } from "@/lib/checklist-starters";
 
 export const dynamic = "force-dynamic";
 
@@ -45,7 +49,7 @@ export default async function FillChecklistPage({
       ) as { id: string; name: string; machine_type: string | null; farm_id: string | null; workshop_id: string | null; accepted_at: string | null } | null)
     : null;
   // A partner's checklist the business has not accepted is the partner's (20261216110000).
-  const template = found && usableBy([found], profile.role === "workshop" ? profile.workshop_id : null).length > 0 ? found : null;
+  const template = found && usableBy([found], profile.role === "workshop" ? profile.workshop_id : null).length > 0 ? inReadersWords(found, locale) : null;
 
   const farmId = profile.role === "workshop" ? null : await currentFarmId(profile);
   let q = supabase
@@ -65,11 +69,14 @@ export default async function FillChecklistPage({
     ? fitting.filter((m) => [m.name, m.location, m.type ? typeLabel(m.type, locale) : null].some((v) => v?.toLocaleLowerCase().includes(query)))
     : fitting;
   const suffix = template ? `?template=${template.id}` : "";
+  // One vehicle: nothing to choose.
+  if (fitting.length === 1) redirect(`/machines/${fitting[0].id}/checklists/new${suffix}`);
+  const canAdd = profile.role === "owner" || profile.role === "manager";
 
   return (
     <PageContainer size="narrow">
       <PageHeader
-        title={template ? t("checklists.fillTitleFor", locale).replace("{name}", template.name) : t("checklists.fillTitle", locale)}
+        title={template ? t("checklists.fillTitleFor", locale).replace("{name}", () => template.name) : t("checklists.fillTitle", locale)}
         lead={t("checklists.fillLead", locale)}
         back={{ href: "/checklists", label: t("checklists.title", locale) }}
       />
@@ -89,7 +96,13 @@ export default async function FillChecklistPage({
         <Card>
           <EmptyState
             title={t("checklists.fillNone", locale)}
-            hint={template?.machine_type ? t("checklists.fillNoneType", locale).replace("{type}", typeLabel(template.machine_type, locale)) : undefined}
+            hint={template?.machine_type && all.length > 0 ? t("checklists.fillNoneType", locale).replace("{type}", typeLabel(template.machine_type, locale)) : undefined}
+            action={canAdd ? (
+              <Link href="/machines/new" className={buttonVariants({ variant: "primary" })}>
+                <PlusIcon className="text-lg" />
+                {t("machines.add", locale)}
+              </Link>
+            ) : undefined}
           />
         </Card>
       ) : (

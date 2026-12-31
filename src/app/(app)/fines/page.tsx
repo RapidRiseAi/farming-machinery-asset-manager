@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { checkEntitlement, currentFarmId, effectiveFarmRole } from "@/lib/auth";
+import { checkEntitlement, currentFarmId, effectiveFarmRole, requireProfileHere } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { readAll } from "@/lib/supabase/read-all";
-import { must, mustAll } from "@/lib/supabase/must";
+import { mustAll } from "@/lib/supabase/must";
 import { rands } from "@/lib/money";
 import { t } from "@/lib/i18n";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
@@ -39,6 +39,10 @@ import { ExpiryStatus, FineStatus } from "@/components/ui/status";
 import { PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { isIsoDate } from "@/lib/ids";
 import { SelectReveals } from "@/components/ui/select-reveals";
+import { whoDrove, type Drove, droveLines } from "@/lib/who-drove";
+import { addPeopleOnRecord, withCurrent } from "@/lib/people";
+import { teamOf } from "@/lib/team";
+import { keepWords } from "@/components/ui/keep-words";
 
 type MachineRow = { id: string; farm_id: string; name: string; reg_no: string | null; status: string; profile: string | null };
 type OperatorRow = { id: string; name: string };
@@ -48,8 +52,6 @@ type FineRow = {
   nomination_deadline: string | null; status: string; driver_user_id: string | null; driver_name: string | null;
   notes: string | null; created_at: string;
 };
-type UsageRow = { driver_user_id: string | null; driver_name: string | null; meter_reading: number | null; occurred_on: string };
-
 /**
  * The one-tap status changes offered in a fine's menu: the steps that usually come next.
  * "Driver identified" is not here, it goes through "Identify driver", which asks who.
@@ -74,8 +76,8 @@ export default async function FinesPage({
 }) {
   // AARTO fine workflow is a Complete+ feature (FR-19.2). Deny server-side for under-plan
   // farms, fine data is never fetched; an upgrade prompt shows instead.
-  const gate = await checkEntitlement("aarto");
-  const profile = gate.profile;
+  const profile = await requireProfileHere();
+  const gate = await checkEntitlement("aarto", profile);
   const locale = profile.lang;
   if (!gate.allowed) {
     // After a downgrade the saved fines stay readable (decision 37), as recorded: no
@@ -120,9 +122,9 @@ export default async function FinesPage({
               {rows.map((f) => (
                 <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                   <span className="min-w-0 break-words">
-                    <span className="block font-medium text-sand-900">{[f.notice_number, f.authority].filter(Boolean).join(" · ") || "-"}</span>
+                    <span className="block font-medium text-sand-900">{keepWords([f.notice_number, f.authority].filter(Boolean).join(" · ") || "-")}</span>
                     <span className="block text-sand-600">
-                      {[f.offence_date ? shortDate(f.offence_date, locale) : null, f.offence, f.amount_cents != null ? rands(Number(f.amount_cents)) : null].filter(Boolean).join(" · ")}
+                      {keepWords([f.offence_date ? shortDate(f.offence_date, locale) : null, f.offence, f.amount_cents != null ? rands(Number(f.amount_cents)) : null].filter(Boolean).join(" · "))}
                     </span>
                   </span>
                   <span className="shrink-0 text-sand-700">{fineStatusLabel(f.status as Parameters<typeof fineStatusLabel>[0], locale)}</span>
@@ -176,7 +178,7 @@ export default async function FinesPage({
 
   const results = await Promise.all([
     machinesQ,
-    supabase.from("users").select("id, name").eq("active", true).is("deleted_at", null).order("name"),
+    teamOf(supabase, farmId),
     readAll(() => finesQuery().in("status", [...PENDING_NOMINATION_STATUSES]).order("created_at", { ascending: false })),
     finesQuery()
       .not("status", "in", `(${PENDING_NOMINATION_STATUSES.join(",")})`)
@@ -194,7 +196,7 @@ export default async function FinesPage({
   const credentials = (credentialsRes.data as CredentialRow[] | null) ?? [];
 
   const machines = (machinesRes.data as MachineRow[] | null) ?? [];
-  const operators = (opsRes.data as OperatorRow[] | null) ?? [];
+  const operators = opsRes.data;
   const historyRows = (historyRes.data as FineRow[] | null) ?? [];
   const hasOlder = historyRows.length > PAGE_SIZE;
   // The pager keeps a driver lookup in progress (sm, sd) and drops one-off flashes.
@@ -214,7 +216,7 @@ export default async function FinesPage({
   const leadDays = Number(farmSettings.aarto_nomination_lead_days) || DEFAULT_AARTO_LEAD_DAYS;
 
   const machineById = new Map(machines.map((m) => [m.id, m]));
-  const operatorName = new Map(operators.map((o) => [o.id, o.name]));
+  const operatorName = await addPeopleOnRecord(supabase, new Map(operators.map((o) => [o.id, o.name])), fines.map((f) => f.driver_user_id));
   const machineLabel = (id: string) => {
     const m = machineById.get(id);
     if (!m) return t("fines.unknownVehicle", locale);
@@ -223,40 +225,16 @@ export default async function FinesPage({
   const driverText = (f: { driver_user_id: string | null; driver_name: string | null }) =>
     (f.driver_user_id ? operatorName.get(f.driver_user_id) : null) ?? f.driver_name ?? t("fines.driverUnknown", locale);
 
-  // == Driver auto-suggestion (FR-13.1 → FR-13.2): usage_logs for the chosen vehicle on the
-  // chosen offence date. This is the heart of "who was driving vehicle X on date D?".
+  // == Driver auto-suggestion (FR-13.1 → FR-13.2): "who was driving vehicle X on date D?", from the drives and trips of
+  // that day first (with their times, to hold against the notice), then the log of readings and fuel (lib/who-drove.ts).
   const sm = sp.sm && machineById.has(sp.sm) ? sp.sm : null;
   const sd = isIsoDate(sp.sd) ? sp.sd : null;
-  // The day before and after count too (6 Dec 2026 test-farm run): a vehicle logged out the
-  // evening before, or back the next morning, was the same person's, and the exact day alone
-  // often found nobody. The day itself is always preferred; a neighbour is named as such.
-  let suggestions: UsageRow[] = [];
-  const shiftDay = (iso: string, days: number) => {
-    const d = new Date(`${iso}T00:00:00Z`);
-    d.setUTCDate(d.getUTCDate() + days);
-    return d.toISOString().slice(0, 10);
-  };
-  if (sm && sd) {
-    // Not soft: "nobody logged on that day" is an answer someone nominates a driver from.
-    const usage = must(await supabase
-      .from("usage_logs")
-      .select("driver_user_id, driver_name, meter_reading, occurred_on")
-      .eq("machine_id", sm)
-      .gte("occurred_on", shiftDay(sd, -1))
-      .lte("occurred_on", shiftDay(sd, 1))
-      .is("deleted_at", null)
-      .order("created_at", { ascending: false }), "fines:driver-suggestion");
-    const rows = (usage as UsageRow[] | null) ?? [];
-    // Stable: the day itself first, then the day before, then the day after; newest first within each.
-    const rank = (r: UsageRow) => (r.occurred_on === sd ? 0 : r.occurred_on < sd ? 1 : 2);
-    suggestions = rows.map((r, i) => ({ r, i })).sort((a, b) => rank(a.r) - rank(b.r) || a.i - b.i).map((x) => x.r);
-  }
+  const suggestions = sm && sd ? await whoDrove(supabase, sm, sd) : [];
+  // Somebody who has since left is still who drove it: named, and offered in the list below.
+  await addPeopleOnRecord(supabase, operatorName, suggestions.map((d) => d.userId));
   const topSuggestion = suggestions[0] ?? null;
-  const suggestionText = (r: UsageRow) =>
-    r.occurred_on === sd
-      ? driverText(r)
-      : `${driverText(r)} (${t(r.occurred_on < (sd ?? "") ? "fines.dayBefore" : "fines.dayAfter", locale)})`;
-  const suggestionNames = suggestions.map(suggestionText).filter((v, i, a) => a.indexOf(v) === i);
+  const droveBy = (d: Drove) => (d.userId ? operatorName.get(d.userId) : null) ?? d.name ?? t("fines.driverUnknown", locale);
+  const suggestionNames = droveLines(suggestions, droveBy, locale);
   const captureMachine = sm ? machineById.get(sm) ?? null : null;
 
   // Pending nominations (§23) sort to the top, soonest deadline first; the rest by recency.
@@ -279,24 +257,14 @@ export default async function FinesPage({
       ),
     }}>
       <option value="">{t("fines.driverNameOption", locale)}</option>
-      {operators.map((op) => <option key={op.id} value={op.id}>{op.name}</option>)}
+      {withCurrent(operators, driver, operatorName).map((op) => <option key={op.id} value={op.id}>{op.name}</option>)}
     </SelectReveals>
   );
 
-  /**
-   * Name the driver (the one with a deadline), the likely next steps in one tap each, any other status, delete: one
-   * button per row.
-   */
-  const fineMenu = (f: FineRow) =>
-    canManage ? (
-      <ActionMenu
-        title={f.notice_number ? `${f.notice_number} · ${machineLabel(f.machine_id)}` : machineLabel(f.machine_id)}
-        label={t("common.actions", locale)}
-        closeLabel={t("ui.close", locale)}
-      >
-        {nominationPending(f.status) ? (
+  const driverKnown = (f: FineRow) => !!(f.driver_user_id || f.driver_name?.trim());
+  const nameDriver = (f: FineRow, inMenu = false) => (
           <DialogForm
-            triggerLook="menuItem"
+            {...(inMenu ? { triggerLook: "menuItem" as const } : { triggerVariant: "secondary" as const, triggerSize: "sm" as const })}
             trigger={t("fines.identifyDriver", locale)}
             title={t("fines.identifyDriver", locale)}
             description={f.notice_number ?? undefined}
@@ -311,8 +279,30 @@ export default async function FinesPage({
               </DialogActions>
             </form>
           </DialogForm>
-        ) : null}
-        {(NEXT_STATUSES[f.status] ?? []).map((next) => (
+  );
+  /** What this fine waits for, in sight: the name first, then telling the authority. Everything else is in its menu. */
+  const nextStep = (f: FineRow) =>
+    !canManage || !nominationPending(f.status) ? null : !driverKnown(f) ? nameDriver(f) : (
+      <form action={updateFineStatus}>
+        <input type="hidden" name="id" value={f.id} />
+        <input type="hidden" name="status" value="nominated" />
+        <SubmitButton variant="secondary" size="sm">{t("fines.nominationSent", locale)}</SubmitButton>
+      </form>
+    );
+
+  /**
+   * Name the driver (the one with a deadline), the likely next steps in one tap each, any other status, delete: one
+   * button per row.
+   */
+  const fineMenu = (f: FineRow) =>
+    canManage ? (
+      <ActionMenu
+        title={f.notice_number ? `${f.notice_number} · ${machineLabel(f.machine_id)}` : machineLabel(f.machine_id)}
+        label={t("common.actions", locale)}
+        closeLabel={t("ui.close", locale)}
+      >
+        {nominationPending(f.status) && driverKnown(f) ? nameDriver(f, true) : null}
+        {(NEXT_STATUSES[f.status] ?? []).filter((next) => !(next === "nominated" && driverKnown(f))).map((next) => (
           <form key={next} action={updateFineStatus}>
             <input type="hidden" name="id" value={f.id} />
             <input type="hidden" name="status" value={next} />
@@ -385,7 +375,7 @@ export default async function FinesPage({
             {machineLabel(f.machine_id)}
           </Link>
           <p className="mt-0.5 text-sm text-ink-muted">
-            {[f.offence || t("fines.noOffence", locale), f.authority, f.notice_number].filter(Boolean).join(" · ")}
+            {keepWords([f.offence || t("fines.noOffence", locale), f.authority, f.notice_number].filter(Boolean).join(" · "))}
           </p>
         </RowHead>
         <RowFacts
@@ -400,10 +390,11 @@ export default async function FinesPage({
                   {shortDate(f.nomination_deadline, locale)}
                   {ds ? <ExpiryStatus value={ds} locale={locale} /> : null}
                 </span>
-              ) : null,
+              ) : nominationPending(f.status) ? t("fines.noDeadline", locale) : null,
             },
           ]}
         />
+        {nextStep(f) ? <div className="mt-3">{nextStep(f)}</div> : null}
         {f.notes ? <p className="mt-2 text-sm text-ink-muted">{f.notes}</p> : null}
 
         {/* The thing this whole feature exists to say. A nomination names somebody to
@@ -502,7 +493,7 @@ export default async function FinesPage({
       <Flash tone="error" message={errMsg} />
       <Flash tone="success" message={savedMsg} />
 
-      {/* Step 2 of recording a fine: the vehicle and the date are chosen, and the usage log has named who had it. */}
+      {/* Step 2 of recording a fine: the vehicle and the date are chosen, and the drives and the log have named who had it. */}
       {canManage && stepTwo && sm && sd && captureMachine ? (
         <Card>
           <CardHeader><CardTitle>{t("fines.captureTitle", locale)}</CardTitle></CardHeader>
@@ -519,7 +510,7 @@ export default async function FinesPage({
               </p>
 
               {/* Step 2, the capture itself, opens as a dialog on arrival from step 1, with
-                  the driver pre-filled from the usage log. It used to grow ten fields onto
+                  the driver pre-filled from who drove it that day. It used to grow ten fields onto
                   the page. Dismissed, its trigger here reopens it. */}
               <DialogForm
                 defaultOpen
@@ -542,7 +533,7 @@ export default async function FinesPage({
                       <p className="rounded-lg bg-sand-50 p-3 text-sm text-sand-600 sm:col-span-2">{t("fines.noSuggestion", locale)}</p>
                     )}
                     <div className="sm:col-span-2">
-                      {driverField("new", topSuggestion?.driver_user_id ?? "", topSuggestion && !topSuggestion.driver_user_id ? topSuggestion.driver_name ?? "" : "")}
+                      {driverField("new", topSuggestion?.userId ?? "", topSuggestion && !topSuggestion.userId ? topSuggestion.name ?? "" : "")}
                     </div>
                     <Field label={t("fines.noticeNumber", locale)} htmlFor="notice_number">
                       <Input id="notice_number" name="notice_number" placeholder={t("fines.noticeNumberPlaceholder", locale)} />

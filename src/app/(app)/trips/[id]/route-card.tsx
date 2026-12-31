@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { num } from "@/lib/format";
+import { num, minutesText } from "@/lib/format";
 import { t, type Lang } from "@/lib/i18n";
 import { routeSegments, segmentsKm } from "@/lib/map-data";
 import { thinSegments } from "@/lib/drive";
@@ -43,15 +43,6 @@ type SavedRoute = {
   duration_s: number;
   provider: string;
 };
-
-/** "5 h 40 min", or "35 min" under an hour. */
-function durationText(seconds: number, locale: Lang): string {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.round((seconds % 3600) / 60);
-  return h > 0
-    ? t("routes.hoursMinutes", locale).replace("{h}", String(h)).replace("{m}", String(m))
-    : t("routes.minutes", locale).replace("{m}", String(m));
-}
 
 /**
  * A trip's route: the one planned and the one driven, and whether the distance adds up. Only
@@ -134,6 +125,7 @@ export async function TripRouteCard({
     title: s.label || String.fromCharCode(65 + i),
     detail: i === 0 ? t("routes.start", locale) : i === stops.length - 1 ? t("routes.end", locale) : t("routes.stop", locale).replace("{n}", String(i)),
     kind: "stop",
+    letter: String.fromCharCode(65 + i),
   }));
 
   const pct = (n: number) => num(Math.round(Math.abs(n)));
@@ -193,7 +185,7 @@ export async function TripRouteCard({
 
       <FactList className="mt-3">
         {route ? (
-          <Fact label={t("routes.planned", locale)} value={`${num(route.distance_m / 1000)} km · ${durationText(route.duration_s, locale)}`} />
+          <Fact label={t("routes.planned", locale)} value={`${num(route.distance_m / 1000)} km · ${minutesText(route.duration_s / 60, locale)}`} />
         ) : null}
         {check.basis === "odometer" && check.actualKm != null ? (
           <Fact label={t("routes.odometer", locale)} value={`${num(check.actualKm)} km`} />

@@ -4,12 +4,12 @@ import { redirect } from "next/navigation";
 import { checkEntitlement, currentFarmId, effectiveFarmRole, homePathFor, requireProfile } from "@/lib/auth";
 import { UpgradeNotice } from "@/components/entitlement/upgrade-notice";
 import { errorMessage } from "@/lib/errors";
-import { num, shortDate } from "@/lib/format";
+import { num, shortDate, localDay, todayLocal } from "@/lib/format";
 import { newOn } from "@/lib/days";
 import { t } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
 import { mapsAvailable } from "@/lib/features";
-import { mustAll } from "@/lib/supabase/must";
+import { mustAll, must } from "@/lib/supabase/must";
 import { TRAILER_TYPES, TRIP_STATUS_TONE, tripDistance } from "@/lib/trips";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -25,6 +25,12 @@ import { Tabs } from "@/components/ui/tabs";
 import { readTab } from "@/components/ui/tabs-url";
 import { RouteLine } from "@/components/trips/route-line";
 import { NewTripDialog } from "@/components/trips/new-trip-dialog";
+import { tripVehicles } from "@/lib/trip-vehicles";
+import { addPeopleOnRecord } from "@/lib/people";
+import { NeedsVehicle } from "@/components/needs-vehicle";
+import { keepWords } from "@/components/ui/keep-words";
+import { forgottenAfter, isStaleDrive, lastHeard } from "@/lib/drive";
+import { readByIds } from "@/lib/supabase/read-all";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +46,7 @@ type Row = {
   started_at: string | null;
   opening_reading: number | null;
   closing_reading: number | null;
+  driving_session_id: string | null;
   created_at: string;
 };
 
@@ -59,21 +66,30 @@ export default async function TripsPage({ searchParams }: { searchParams: Promis
   const results = await Promise.all([
     supabase
       .from("trips")
-      .select("id, number, status, machine_id, driver_id, origin, destination, planned_start, started_at, opening_reading, closing_reading, created_at")
+      .select("id, number, status, machine_id, driver_id, origin, destination, planned_start, started_at, opening_reading, closing_reading, driving_session_id, created_at")
       .eq("farm_id", farmId)
       .is("deleted_at", null)
       .order("created_at", { ascending: false })
       .limit(200),
-    supabase.from("machines").select("id, name, type, profile").eq("farm_id", farmId).is("deleted_at", null).neq("status", "retired").order("name").limit(2000),
-    supabase.from("users").select("id, name").eq("farm_id", farmId).eq("active", true).is("deleted_at", null).order("name").limit(1000),
+    supabase.from("machines").select("id, name, type, profile, meter_type").eq("farm_id", farmId).is("deleted_at", null).neq("status", "retired").order("name").limit(2000),
+    supabase.rpc("driving_people", { p_farm: farmId }),
   ]);
   mustAll(results, "trips:page");
   const [{ data: tripData }, { data: machineData }, { data: peopleData }] = results;
   const trips = (tripData ?? []) as Row[];
-  const machines = (machineData ?? []) as { id: string; name: string; type: string; profile: string }[];
+  const machines = (machineData ?? []) as { id: string; name: string; type: string; profile: string; meter_type: string | null }[];
   const people = (peopleData ?? []) as { id: string; name: string }[];
   const vehicleName = new Map(machines.map((m) => [m.id, m.name]));
-  const personName = new Map(people.map((p) => [p.id, p.name]));
+  // Hours on an hour clock are not kilometres.
+  const hourClock = new Set(machines.filter((m) => m.meter_type === "hours").map((m) => m.id));
+  // A driver's trip on a vehicle that is not assigned to them, or an old trip of a retired one.
+  for (const v of (await tripVehicles(farmId, trips.filter((x) => !vehicleName.has(x.machine_id)).map((x) => ({ machine_id: x.machine_id })))).values()) {
+    vehicleName.set(v.id, v.name);
+    if (v.meter_type === "hours") hourClock.add(v.id);
+  }
+  const personName = await addPeopleOnRecord(supabase, new Map(people.map((p) => [p.id, p.name])), trips.map((x) => x.driver_id));
+  /** Who drives it; a driver's own list does not say their name on every row. */
+  const driverOf = (x: Row) => (!x.driver_id ? t("trips.noDriver", locale) : x.driver_id === profile.id && role === "operator" ? null : personName.get(x.driver_id));
   // A trailer on the equipment profile can still be named on a vehicle's trip (decision 32);
   // other support equipment never goes on a trip, and only a full vehicle has trips.
   const trailers = machines.filter((m) => TRAILER_TYPES.includes(m.type));
@@ -89,9 +105,29 @@ export default async function TripsPage({ searchParams }: { searchParams: Promis
       ? t("trips.routeFromTo", locale).replace("{from}", () => x.origin as string).replace("{to}", () => x.destination as string)
       : (x.origin ?? x.destination ?? "");
   const routeLabels = { from: t("trips.from", locale), to: t("trips.to", locale) };
+  // What the phone recorded, for a trip whose readings do not say (the map shows it, so the list does too).
+  const drives = trips.map((x) => x.driving_session_id).filter((id): id is string => !!id);
+  const recorded = new Map((must(
+    await readByIds<{ session_id: string; km: number | null; last_at: string | null }>(drives, (chunk) => supabase.rpc("driving_session_routes", { p_sessions: chunk }), { key: "session_id" }),
+    "trips:recorded",
+  ) ?? []).map((r) => [r.session_id, r]));
+  const distance = (x: Row) => {
+    const n = tripDistance(x);
+    const km = x.driving_session_id ? Number(recorded.get(x.driving_session_id)?.km ?? 0) : 0;
+    if (n == null) return km >= 0.05 ? `${num(Math.round(km * 10) / 10)} ${t("machine.kmShort", locale)}` : null;
+    return `${num(n)} ${t(hourClock.has(x.machine_id) ? "machine.hrs" : "machine.kmShort", locale)}`;
+  };
+  // A planned trip whose day has passed, and one that went quiet long ago, need somebody: their chip says so.
+  const today = todayLocal();
+  const badge = (x: Row) => {
+    const heard = lastHeard([x.started_at, x.driving_session_id ? recorded.get(x.driving_session_id)?.last_at : null]);
+    if (x.status === "planned" && x.planned_start && localDay(x.planned_start) < today) return <Badge tone="warning" className="shrink-0">{t("trips.standing.late", locale)}</Badge>;
+    if (x.status === "underway" && x.started_at && isStaleDrive(heard, x.started_at, new Date(), forgottenAfter({}))) return <Badge tone="warning" className="shrink-0">{t("trips.standing.quiet", locale)}</Badge>;
+    return <Badge tone={TRIP_STATUS_TONE[x.status] ?? "neutral"} className="shrink-0">{t(`trips.statusName.${x.status}`, locale)}</Badge>;
+  };
 
   const planRoute = canPlan && farmId !== "" && (await mapsAvailable(farmId, profile));
-  const newTrip = canPlan ? <NewTripDialog locale={locale} vehicles={vehicles} trailers={trailers} people={people} day={newOn(sp)} /> : null;
+  const newTrip = canPlan && vehicles.length > 0 ? <NewTripDialog locale={locale} vehicles={vehicles} trailers={trailers} people={people} day={newOn(sp)} /> : null;
 
   const tripList = (rows: Row[], empty: string) =>
     rows.length === 0 ? (
@@ -104,7 +140,6 @@ export default async function TripsPage({ searchParams }: { searchParams: Promis
             reads A to B, as the planner and the map show it. */}
         <ul className="flex flex-col gap-2 lg:hidden">
           {rows.map((x) => {
-            const km = tripDistance(x);
             const when = x.started_at ?? x.planned_start ?? x.created_at;
             return (
               <li key={x.id}>
@@ -112,13 +147,13 @@ export default async function TripsPage({ searchParams }: { searchParams: Promis
                   <span className="flex min-w-0 flex-1 flex-col gap-2">
                     <span className="flex items-start justify-between gap-2">
                       <span className="min-w-0 break-words font-semibold text-ink">
-                        {t("trips.number", locale)} {x.number} · {vehicleName.get(x.machine_id) ?? "-"}
+                        {t("trips.titleOne", locale).replace("{n}", String(x.number))} · {vehicleName.get(x.machine_id) ?? "-"}
                       </span>
-                      <Badge tone={TRIP_STATUS_TONE[x.status] ?? "neutral"} className="shrink-0">{t(`trips.statusName.${x.status}`, locale)}</Badge>
+                      {badge(x)}
                     </span>
                     <RouteLine from={x.origin} to={x.destination} labels={routeLabels} />
                     <span className="block text-xs text-sand-500">
-                      {[shortDate(when, locale), x.driver_id ? personName.get(x.driver_id) : t("trips.noDriver", locale), km == null ? null : `${num(km)} km`].filter(Boolean).join(" · ")}
+                      {keepWords([shortDate(when, locale), driverOf(x), distance(x)].filter(Boolean).join(" · "))}
                     </span>
                   </span>
                   <ChevronRightIcon aria-hidden className="shrink-0 text-sand-400" />
@@ -142,7 +177,6 @@ export default async function TripsPage({ searchParams }: { searchParams: Promis
             </Thead>
             <Tbody>
               {rows.map((x) => {
-                const km = tripDistance(x);
                 const when = x.started_at ?? x.planned_start ?? x.created_at;
                 return (
                   <Tr key={x.id}>
@@ -151,8 +185,8 @@ export default async function TripsPage({ searchParams }: { searchParams: Promis
                     <Td label={t("trips.driver", locale)}>{x.driver_id ? (personName.get(x.driver_id) ?? "-") : "-"}</Td>
                     <Td label={t("trips.route", locale)}>{routeText(x) || "-"}</Td>
                     <Td label={t("trips.when", locale)}>{shortDate(when, locale)}</Td>
-                    <Td label={t("trips.distance", locale)} className="tnum">{km == null ? "-" : num(km)}</Td>
-                    <Td label={t("trips.status", locale)}><Badge tone={TRIP_STATUS_TONE[x.status] ?? "neutral"}>{t(`trips.statusName.${x.status}`, locale)}</Badge></Td>
+                    <Td label={t("trips.distance", locale)} className="tnum">{distance(x) ?? "-"}</Td>
+                    <Td label={t("trips.status", locale)}>{badge(x)}</Td>
                   </Tr>
                 );
               })}
@@ -197,7 +231,9 @@ export default async function TripsPage({ searchParams }: { searchParams: Promis
         />
       ) : null}
 
-      {trips.length === 0 ? (
+      {trips.length === 0 && vehicles.length === 0 && tripsGate.allowed ? (
+        <NeedsVehicle hint={t("trips.needsVehicleHint", locale)} canAdd={canPlan} locale={locale} />
+      ) : trips.length === 0 ? (
         <EmptyState title={t("trips.emptyTitle", locale)} hint={canPlan ? t("trips.emptyHint", locale) : t("trips.emptyHintDriver", locale)} />
       ) : (
         <Tabs

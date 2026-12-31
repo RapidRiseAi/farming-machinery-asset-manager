@@ -41,7 +41,7 @@ with cols as (
   join pg_namespace pn on pn.oid = pc.relnamespace and pn.nspname = c.table_schema
   where c.table_schema in ('public','app')
     and pc.relkind in ('r','p','v')
-    and not exists (select 1 from pg_depend d where d.objid = pc.oid and d.deptype = 'e')
+    and not exists (select 1 from pg_depend d where d.classid = 'pg_class'::regclass and d.objid = pc.oid and d.deptype = 'e')
   group by 1,2
 ),
 pol as (
@@ -58,7 +58,7 @@ fn as (
            '\s+', ' ', 'g')
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname in ('public','app') and p.prokind = 'f'
-    and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
+    and not exists (select 1 from pg_depend d where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e')
 ),
 -- Function EXECUTE grants are tracked separately: they are not part of a function's
 -- definition, so a body-only comparison would miss a helper left executable by anon.
@@ -70,7 +70,7 @@ fnacl as (
            case when has_function_privilege('service_role',  p.oid, 'EXECUTE') then 'service_role'  end)
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname in ('public','app') and p.prokind = 'f'
-    and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
+    and not exists (select 1 from pg_depend d where d.classid = 'pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e')
 ),
 trg as (
   select 'trigger', n.nspname||'.'||c.relname||'.'||t.tgname, pg_get_triggerdef(t.oid)
@@ -105,7 +105,7 @@ rls as (
   select 'rls', n.nspname||'.'||c.relname, c.relrowsecurity::text||'|'||c.relforcerowsecurity::text
   from pg_class c join pg_namespace n on n.oid = c.relnamespace
   where n.nspname in ('public','app') and c.relkind = 'r'
-    and not exists (select 1 from pg_depend d where d.objid = c.oid and d.deptype = 'e')
+    and not exists (select 1 from pg_depend d where d.classid = 'pg_class'::regclass and d.objid = c.oid and d.deptype = 'e')
 )
 select kind || '  ' || obj || '  ' || md5(sig)
 from (

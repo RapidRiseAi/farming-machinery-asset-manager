@@ -11,7 +11,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/components/ui/cn";
 import { ArrowUpRightIcon, ChevronRightIcon, CloseIcon, FrameIcon, NavigateIcon } from "@/components/ui/icons";
 import { MapScreen, sheetCoverPx, type SheetSize } from "./map-screen";
-import { HOME, MAP_STYLE, loadMapLibre } from "./map-style";
+import { HOME, lineColours, loadMapLibre, mapStyle, useDark } from "./map-style";
 
 /**
  * The map's one page (27 Dec 2026, open request 45, the founder: "only have one page with buttons to
@@ -72,6 +72,7 @@ export function useMapStage(): Stage {
   return stage;
 }
 
+// What carries white letters keeps the brand's literal colours in both themes.
 const GREEN = "#00572C";
 const GOLD = "#936505";
 const RED = "#b3201f";
@@ -110,7 +111,7 @@ function pinElement(pin: HubPin, chosen: boolean): HTMLElement {
   // When it was last heard from, on the map itself (28 Dec 2026, open request 46).
   if (pin.age) {
     const age = document.createElement("span");
-    age.className = "shrink-0 rounded-full bg-white/25 px-1.5 text-2xs font-bold leading-4";
+    age.className = "shrink-0 rounded-full bg-black/35 px-1.5 text-2xs font-bold leading-4";
     age.textContent = pin.age;
     el.append(age);
   }
@@ -145,14 +146,16 @@ export function MapStage({ pins, lines, labels, children }: { pins: HubPin[]; li
   const shown = useMemo(() => focus ?? { pins, lines }, [focus, pins, lines]);
   const chosen = selected ? (shown.pins.find((p) => p.id === selected) ?? pins.find((p) => p.id === selected) ?? null) : null;
 
-  // == The map, once ===============================================================================
+  // == The map, once (and once more when the theme changes under it) ================================
+  const dark = useDark();
   useEffect(() => {
     let cancelled = false;
     const placed = markers.current;
-    void loadMapLibre().then((lib) => {
+    const ink = lineColours(dark);
+    void Promise.all([loadMapLibre(), mapStyle(dark)]).then(([lib, style]) => {
       if (cancelled || !holder.current) return;
       libRef.current = lib;
-      const map = new lib.Map({ container: holder.current, style: MAP_STYLE, center: HOME, zoom: 4.5, attributionControl: false });
+      const map = new lib.Map({ container: holder.current, style, center: HOME, zoom: 4.5, attributionControl: false });
       map.addControl(new lib.AttributionControl({ compact: true }), "bottom-left");
       // Pinch to zoom on a phone, as in every maps app; buttons where there is a mouse.
       if (window.matchMedia("(min-width: 1024px)").matches) map.addControl(new lib.NavigationControl({ showCompass: false }), "bottom-right");
@@ -168,12 +171,12 @@ export function MapStage({ pins, lines, labels, children }: { pins: HubPin[]; li
         map.addLayer({
           id: "hub-planned", type: "line", source: "hub-lines", filter: ["==", ["get", "kind"], "planned"],
           layout: { "line-cap": "round", "line-join": "round" },
-          paint: { "line-color": GOLD, "line-width": 4, "line-dasharray": [2, 1.5] },
+          paint: { "line-color": ink.planned, "line-width": 4, "line-dasharray": [2, 1.5] },
         });
         map.addLayer({
           id: "hub-driven", type: "line", source: "hub-lines", filter: ["==", ["get", "kind"], "driven"],
           layout: { "line-cap": "round", "line-join": "round" },
-          paint: { "line-color": GREEN, "line-width": 5 },
+          paint: { "line-color": ink.driven, "line-width": 5 },
         });
         setReady(true);
       });
@@ -184,8 +187,10 @@ export function MapStage({ pins, lines, labels, children }: { pins: HubPin[]; li
       placed.clear();
       mapRef.current?.remove();
       mapRef.current = null;
+      fittedFor.current = null;
+      setReady(false);
     };
-  }, []);
+  }, [dark]);
 
   const fit = useCallback((map: MapLibreMap, what: MapFocus, duration: number) => {
     const box = boundsOf([...what.pins, ...what.lines.flatMap((l) => l.coords.map(([lng, lat]) => ({ lat, lng })))]);

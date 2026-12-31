@@ -6,6 +6,7 @@ import { rands } from "@/lib/money";
 import { Pdf, pdfResponse } from "@/lib/pdf/doc";
 import { isUuid } from "@/lib/ids";
 import { localDay } from "@/lib/format";
+import { qtyText } from "@/lib/num";
 
 export const dynamic = "force-dynamic";
 
@@ -67,7 +68,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       ["Description", "Detail", "Line total"],
       lines.map((l) => [
         l.description ?? l.kind,
-        l.kind === "part" ? `${l.qty ?? 0} × ${rands(l.unit_cost_cents)}` : l.kind === "labour" ? `${l.hours ?? 0}h × ${rands(l.rate_cents)}` : rands(l.unit_cost_cents),
+        l.kind === "part" ? `${qtyText(l.qty ?? 0)} × ${rands(l.unit_cost_cents)}` : l.kind === "labour" ? `${qtyText(l.hours ?? 0)} h × ${rands(l.rate_cents)}` : rands(l.unit_cost_cents),
         rands(l.total_cents),
       ]),
       [270, 130, 99],
@@ -78,7 +79,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       ["Description", "Quantity / hours"],
       lines.map((l) => [
         l.description ?? l.kind,
-        l.kind === "part" ? String(l.qty ?? 0) : l.kind === "labour" ? `${l.hours ?? 0}h` : "",
+        l.kind === "part" ? qtyText(l.qty ?? 0) : l.kind === "labour" ? `${qtyText(l.hours ?? 0)} h` : "",
       ]),
       [350, 149],
     );

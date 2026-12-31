@@ -11,6 +11,7 @@ import { errorCode, type DbFailure } from "@/lib/action-errors";
 import { errorMessage } from "@/lib/errors";
 import { captureError } from "@/lib/observability";
 import { isUuid } from "@/lib/ids";
+import { starterText } from "@/lib/checklist-starters";
 
 // Who may build/maintain checklist templates: farm crew for their own farm's templates,
 // RR admin for the GLOBAL library. Operators only fill them in.
@@ -23,6 +24,8 @@ const TEMPLATE_WRITERS: Role[] = [...TEMPLATE_CREW, "workshop"];
 const ACCEPTERS: Role[] = ["owner", "manager", "rr_admin"];
 
 type TemplateFieldPayload = {
+  /** The question's own row when it is being changed; none for a new one. */
+  id?: string | null;
   field_type: ChecklistFieldType;
   label: string;
   required: boolean;
@@ -83,6 +86,7 @@ function sanitizeFields(fields: TemplateFieldPayload[]): TemplateFieldPayload[] 
   return fields
     .filter((f) => isChecklistFieldType(f.field_type) && f.label.trim())
     .map((f) => ({
+      id: typeof f.id === "string" && isUuid(f.id) ? f.id : null,
       field_type: f.field_type,
       label: f.label.trim(),
       required: f.field_type === "section_break" ? false : Boolean(f.required),
@@ -92,14 +96,21 @@ function sanitizeFields(fields: TemplateFieldPayload[]): TemplateFieldPayload[] 
     }));
 }
 
-async function insertFields(
+/**
+ * Write a checklist's questions in one go. A question that was there before keeps its own row: what was answered long ago
+ * still knows its question, and a checklist filled in without signal before the change can still be sent. (Until 30 Dec
+ * 2026 a change made every question anew, and such a kept checklist was refused: its questions were gone.)
+ */
+async function saveFields(
   supabase: Awaited<ReturnType<typeof createClient>>,
   templateId: string,
   farmId: string | null,
   fields: TemplateFieldPayload[],
+  before: ReadonlySet<string> = new Set(),
 ) {
-  if (fields.length === 0) return null;
+  const free = new Set(before);
   const rows = fields.map((f, i) => ({
+    id: f.id && free.delete(f.id) ? f.id : crypto.randomUUID(),
     template_id: templateId,
     farm_id: farmId,
     sort_order: i,
@@ -113,8 +124,8 @@ async function insertFields(
     fail_urgency: f.fail_urgency,
     fail_opens_job: f.fail_opens_job === true,
   }));
-  const { error } = await supabase.from("checklist_template_fields").insert(rows);
-  return error;
+  const { error } = await supabase.from("checklist_template_fields").upsert(rows, { onConflict: "id" });
+  return { error, gone: [...free] };
 }
 
 /**
@@ -184,24 +195,21 @@ export async function saveChecklistTemplate(payload: TemplatePayload): Promise<{
       .eq("id", payload.id);
     if (upErr) return { error: saveFailed(upErr, "checklists:save:update", profile.lang) };
 
-    // Replace fields (hard delete + re-insert). Completed instances keep their own
-    // snapshotted field metadata, so history is unaffected. The old rows are read first:
-    // if the new ones then fail to save, they are put back, or a failed edit would leave
-    // the template with no fields at all.
     const { data: previous, error: previousError } = await supabase
       .from("checklist_template_fields")
-      .select("*")
-      .eq("template_id", payload.id);
+      .select("id")
+      .eq("template_id", payload.id)
+      .is("deleted_at", null);
     if (previousError) return { error: saveFailed(previousError, "checklists:save:read-fields", profile.lang) };
-    const { error: delErr } = await supabase.from("checklist_template_fields").delete().eq("template_id", payload.id);
-    if (delErr) return { error: saveFailed(delErr, "checklists:save:clear-fields", profile.lang) };
-    const insErr = await insertFields(supabase, payload.id, row.farm_id, fields);
-    if (insErr) {
-      if (previous?.length) {
-        const { error: restoreError } = await supabase.from("checklist_template_fields").insert(previous);
-        if (restoreError) captureError(restoreError, { where: "checklists:save:restore-fields" });
-      }
-      return { error: saveFailed(insErr, "checklists:save:fields", profile.lang) };
+    const saved = await saveFields(supabase, payload.id, row.farm_id, fields, new Set(((previous as { id: string }[] | null) ?? []).map((f) => f.id)));
+    if (saved.error) return { error: saveFailed(saved.error, "checklists:save:fields", profile.lang) };
+    // Written first, so a failure there changed nothing; what was left out goes last.
+    if (saved.gone.length > 0) {
+      const { error: goneError } = await supabase
+        .from("checklist_template_fields")
+        .update({ deleted_at: new Date().toISOString(), deleted_by: profile.id })
+        .in("id", saved.gone);
+      if (goneError) return { error: saveFailed(goneError, "checklists:save:remove-fields", profile.lang) };
     }
   } else {
     let farmId = profile.role === "rr_admin" ? null : profile.farm_id;
@@ -223,7 +231,7 @@ export async function saveChecklistTemplate(payload: TemplatePayload): Promise<{
       .select("id")
       .single();
     if (insErr || !created) return { error: saveFailed(insErr, "checklists:save:create", profile.lang) };
-    const fieldErr = await insertFields(supabase, (created as { id: string }).id, farmId, fields);
+    const { error: fieldErr } = await saveFields(supabase, (created as { id: string }).id, farmId, fields);
     if (fieldErr) {
       await discardTemplate(supabase, (created as { id: string }).id, profile.id, "checklists:save:undo");
       return { error: saveFailed(fieldErr, "checklists:save:fields", profile.lang) };
@@ -271,27 +279,30 @@ export async function duplicateChecklistTemplate(formData: FormData) {
 
   const farmId = profile.role === "rr_admin" ? null : profile.farm_id;
   if (profile.role !== "rr_admin" && !farmId) redirect("/checklists?error=No+farm");
+  // From the library to a business: in the language of the person copying it.
+  const words = <T extends string | null>(text: T) => (source!.farm_id == null && farmId != null ? starterText(text, profile.lang) : text);
+  const ownName = words(source!.name);
 
   // A library list copied for the farm is the farm's own "Pre-start check", not
   // "Pre-start check (copy)" (6 Dec 2026 test-farm run): it is the first of its name there.
   // Duplicating the farm's OWN list, or a library list it already has, still says copy, in
   // the person's own language ("(copy)" on an Afrikaans farm's list was the one English word).
-  let copyName = t("checklists.copyName", profile.lang).replace("{name}", source!.name);
+  let copyName = t("checklists.copyName", profile.lang).replace("{name}", () => ownName);
   if (source!.farm_id == null && farmId != null) {
     const { data: sameName, error: sameError } = await supabase
       .from("checklist_templates")
       .select("id")
       .eq("farm_id", farmId)
-      .eq("name", source!.name)
+      .eq("name", ownName)
       .is("deleted_at", null)
       .limit(1);
     if (sameError) redirect(`/checklists?error=${errorCode(sameError, "checklists:duplicate:name")}`);
-    if ((sameName ?? []).length === 0) copyName = source!.name;
+    if ((sameName ?? []).length === 0) copyName = ownName;
   }
 
   const { data: created, error: insErr } = await supabase
     .from("checklist_templates")
-    .insert({ farm_id: farmId, name: copyName, description: source!.description, machine_type: source!.machine_type, created_by: profile.id })
+    .insert({ farm_id: farmId, name: copyName, description: words(source!.description), machine_type: source!.machine_type, created_by: profile.id })
     .select("id")
     .single();
   if (insErr || !created) redirect(`/checklists?error=${errorCode(insErr, "app/checklists/actions:duplicateChecklistTemplate", "copy failed")}`);
@@ -304,9 +315,9 @@ export async function duplicateChecklistTemplate(formData: FormData) {
       farm_id: farmId,
       sort_order: i,
       field_type: f.field_type,
-      label: f.label,
+      label: words(f.label),
       required: f.field_type === "section_break" ? false : f.required,
-      help_text: f.help_text,
+      help_text: words(f.help_text),
       config: f.config,
       // A copy keeps the defect rules, or the duplicate silently stops raising faults.
       fail_when: f.fail_when,

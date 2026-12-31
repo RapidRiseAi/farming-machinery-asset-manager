@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { requireProfile } from "@/lib/auth";
@@ -20,6 +19,8 @@ import { LinkRow, RowList } from "@/components/ui/link-row";
 import { Flash } from "@/components/ui/flash";
 import { errorMessage } from "@/lib/errors";
 import { ReceiveDeliveryDialog, TakeOutDialog, type StoreRow } from "@/components/stock/store-card";
+import { qtyText } from "@/lib/num";
+import { addPeopleOnRecord } from "@/lib/people";
 
 export const dynamic = "force-dynamic";
 
@@ -71,18 +72,16 @@ export default async function PartPage({ params, searchParams }: { params: Promi
       .eq("stock_item_id", id).is("deleted_at", null)
       .order("occurred_on", { ascending: false }).order("created_at", { ascending: false }).limit(HISTORY_LIMIT),
     supabase.from("machines").select("id, name, status").eq("farm_id", item.farm_id).is("deleted_at", null).order("name"),
-    supabase.from("users").select("id, name, email").is("deleted_at", null),
     supabase.from("service_kit_items").select("service_kit_id, qty, part_no, part_catalogue_id, service_kits(id, name, machine_id, machine_type, deleted_at)")
       .eq("farm_id", item.farm_id).is("deleted_at", null),
   ]);
   mustAll(results, "part:page");
-  const [partRes, moveRes, machineRes, peopleRes, kitRes] = results;
+  const [partRes, moveRes, machineRes, kitRes] = results;
   const part = partRes.data as { part_no: string; description: string | null; supplier: string | null; typical_cost_cents: number | null } | null;
   const moves = (moveRes.data as Movement[] | null) ?? [];
   const machines = (machineRes.data as { id: string; name: string; status: string }[] | null) ?? [];
   const machineName = new Map(machines.map((m) => [m.id, m.name]));
-  const personName = new Map(((peopleRes.data as { id: string; name: string | null; email: string | null }[] | null) ?? [])
-    .map((p) => [p.id, p.name || p.email || ""]));
+  const personName = await addPeopleOnRecord(supabase, new Map(), moves.map((m) => m.by_user));
   const row: StoreRow = {
     ...item,
     part_no: part?.part_no ?? "-",
@@ -159,7 +158,7 @@ export default async function PartPage({ params, searchParams }: { params: Promi
                 title={k.service_kits!.name}
                 sub={[
                   k.service_kits!.machine_id ? machineName.get(k.service_kits!.machine_id) : t("part.kitForType", locale),
-                  `${t("machine.qtyShort", locale)} ${num(Number(k.qty ?? 1), 2)}`,
+                  `${t("machine.qtyShort", locale)} ${qtyText(Number(k.qty ?? 1))}`,
                 ].filter(Boolean).join(" · ")}
               />
             ))}

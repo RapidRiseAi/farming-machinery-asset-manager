@@ -26,12 +26,12 @@ import {
   type PriceList,
   type ServicePrice,
 } from "@/lib/dfy-quotes/prices";
+import { amountBox, figureBox, typedNumber } from "@/lib/typed-number";
 
 type Mode = Pricing["mode"];
-const randInput = (cents: number) => (cents / 100).toFixed(2);
 function readAmount(value: string) {
-  if (!/^R?\s*\d+(?:[.,]\d{1,2})?$/i.test(value.trim())) return null;
-  return parseRandsToCents(value);
+  const cents = parseRandsToCents(value);
+  return cents !== null && cents >= 0 ? cents : null;
 }
 type FieldsProps = {
   locale: Lang;
@@ -56,18 +56,17 @@ export function PriceFields({
 }: FieldsProps) {
   const tr = (key: string) => t("dfy.prices." + key, locale);
   const { close } = useDialogForm();
-  const [minutes, setMinutes] = useState(String(initial.minutes));
+  const [minutes, setMinutes] = useState(figureBox(initial.minutes));
   const [mode, setMode] = useState<Mode>(initial.pricing?.mode ?? "hour");
   const [amount, setAmount] = useState(
-    randInput(initial.pricing?.cents ?? DFY_HOURLY_CENTS),
+    amountBox(initial.pricing?.cents ?? DFY_HOURLY_CENTS),
   );
   const [failed, setFailed] = useState(false);
   const [pending, setPending] = useState(false);
   const [conflict, setConflict] = useState(false);
-  const mins = Number(minutes.replace(",", "."));
+  const mins = typedNumber(minutes);
   const validTime =
-    minutes.trim() !== "" &&
-    Number.isFinite(mins) &&
+    mins !== null &&
     (adding ? mins > 0 : mins >= 0) &&
     mins <= (!line || line.id === "call-site_visit" ? 1440 : 10080);
   const time = validTime ? mins : 0;
@@ -113,7 +112,7 @@ export function PriceFields({
           }
           inputMode="decimal"
           autoComplete="off"
-          value={mode === key ? amount : randInput(values[key])}
+          value={mode === key ? amount : amountBox(values[key])}
           onFocus={(e) => e.currentTarget.select()}
           invalid={mode === key && !validMoney}
           onChange={(e) => {
@@ -220,7 +219,7 @@ export function PriceFields({
           disabled={pending || conflict || !ready || !validMoney || !validTime}
           onClick={() =>
             save({
-              minutes: mins,
+              minutes: time,
               pricing:
                 mode === "hour" && cents === DFY_HOURLY_CENTS
                   ? undefined
@@ -299,7 +298,7 @@ export function ServicePrices({
     );
     const a = document.createElement("a");
     a.href = url;
-    a.download = "Fleetwise-service-prices.json";
+    a.download = "FLEETWISE-service-prices.json";
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
   }

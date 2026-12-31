@@ -11,7 +11,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 
-import { RESULT_PARAMS, minusKept, withoutResultParams } from "./result-params";
+import { RESULT_PARAMS, listWithResult, minusKept, withoutResultParams } from "./result-params";
 
 const ORIGIN = "https://app.example.test";
 
@@ -69,6 +69,16 @@ test("a KeepResultParams marker protects its keys from every Flash", () => {
   assert.ok(keys.includes("error"));
   assert.equal(withoutResultParams(`${ORIGIN}/billing?saved=pending&error=x`, keys), "/billing?saved=pending");
   assert.deepEqual(minusKept(["saved", "error"], ["error saved"]), []);
+});
+
+test("a save on a filtered list goes back to it filtered, with only its own result", () => {
+  const from = `${ORIGIN}/expenses?show=unpaid&q=john%20deere&page=2&saved=1`;
+  assert.equal(listWithResult(from, "/expenses", "?error=not-found"), "/expenses?show=unpaid&q=john+deere&page=2&error=not-found");
+  // What opened a pop-up on arrival is not asked for again; the tab and the filter are.
+  assert.equal(listWithResult(`${ORIGIN}/faults?urgency=critical&report=1`, "/faults", "?saved=resolved", ["report"]), "/faults?urgency=critical&saved=resolved");
+  assert.equal(listWithResult(`${ORIGIN}/parts?view=catalogue&q=filter`, "/parts", "?saved=1"), "/parts?view=catalogue&q=filter&saved=1");
+  // A kept save sent from another page, or from no page: the plain list.
+  for (const other of [`${ORIGIN}/dashboard?show=unpaid`, "", null]) assert.equal(listWithResult(other, "/expenses", "?saved=1"), "/expenses?saved=1");
 });
 
 test("a malformed address is left alone", () => {

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "./cn";
+import { keepWords } from "./keep-words";
 
 /**
  * Label-and-value rows: what a thing IS, rather than a box to type it into.
@@ -41,15 +42,15 @@ export function Fact({ label, value, hint, muted = false, wide = false }: FactPr
   const long = wide || textLength(value) > 20 || textLength(label) > 24 || textLength(hint) > 26;
   return (
     <div data-fact={long ? "long" : "short"} className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4 sm:py-2">
-      <dt className="text-sm text-ink-muted">{label}</dt>
+      <dt className="text-sm text-ink-muted sm:max-w-[50%] sm:shrink-0">{label}</dt>
       <dd
         className={cn(
           "min-w-0 break-words text-sm font-medium sm:text-right",
           muted ? "text-ink-muted" : "text-ink",
         )}
       >
-        {value}
-        {hint ? <span className="block text-xs font-normal text-ink-muted">{hint}</span> : null}
+        {keepWords(value)}
+        {hint ? <span className="block text-xs font-normal text-ink-muted">{keepWords(hint)}</span> : null}
       </dd>
     </div>
   );

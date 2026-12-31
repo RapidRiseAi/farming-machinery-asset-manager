@@ -83,6 +83,8 @@ import {
 import { SubmitButton } from "@/components/ui/submit-button";
 import { AppVersion } from "@/components/app-version";
 import { PageTransition } from "@/components/ui/page-transition";
+import { UiWordsProvider } from "@/components/ui/ui-words";
+import { cn } from "@/components/ui/cn";
 
 /**
  * Two-letter initials from a display name, for the avatar chip. A bracketed part is
@@ -158,13 +160,25 @@ export default async function AppLayout({
   // The EN/AF control shows the LANGUAGE choice, which is independent of tone, a
   // professional-tone Afrikaans user must still see AF selected, not "af-pro".
   const languageChoice = profile.language;
-  const isManagerPlus = profile.role === "owner" || profile.role === "manager";
-  const isOwner = profile.role === "owner";
   const isAdmin = profile.role === "rr_admin";
   // Contractors (workshop role) get a tailored, contractor-first shell (F12c): their
   // aggregated dashboard is home, and farm-only surfaces are dropped.
   const isWorkshop = profile.role === "workshop";
-  const isOperator = profile.role === "operator";
+  // Multi-site switcher (F7): only for farm roles that can reach more than one farm.
+  // Contractors (workshop) and rr_admin get [] from accessibleFarms and no switcher.
+  const farms = await accessibleFarms(profile);
+  const currentFarm = isAdmin
+    ? (await currentFarmId(profile)) ?? ""
+    : farms.length > 1
+      ? (await currentFarmId(profile)) ?? ""
+      : profile.farm_id ?? "";
+  const currentRole = currentFarm ? await effectiveFarmRole(currentFarm, profile) : null;
+  // The menu, the first screen and the shortcuts follow the role held on the farm IN USE: a
+  // manager of one farm who owns another had the first one's menu on both (31 Dec 2026).
+  const role = currentRole ?? profile.role;
+  const isManagerPlus = role === "owner" || role === "manager";
+  const isOwner = role === "owner";
+  const isOperator = role === "operator";
   // Parts catalogue & service kits (F9), maintained by farm crew + RR admin (global lib).
   // Partners directory (F12a), farmer-facing (browse/add/connect contractors) + RR admin
   // (curates the global suggested catalogue). Workshop users have their own views (F12c).
@@ -181,7 +195,7 @@ export default async function AppLayout({
   // The role's standard home, somewhere the role/plan can actually open. A contractor's
   // home is their aggregated dashboard (F12c). It is the phone bar's first tab and the
   // tour's page; the logo honours a chosen start page on top of it (below).
-  const homeHref = standardHomeFor(profile.role, plan);
+  const homeHref = standardHomeFor(role, plan);
   // Device preferences written by /account (src/lib/preferences.ts): the start page and
   // the pinned phone shortcuts. Both are read through the same helpers and the same
   // role/plan lists the account page offers and its actions validate, so the shell can
@@ -189,7 +203,7 @@ export default async function AppLayout({
   const prefCookies = await cookies();
   const logoHref = resolveStartPath(
     prefCookies.get(START_COOKIE)?.value,
-    destinationsFor(profile.role, plan),
+    destinationsFor(role, plan),
     homeHref,
   );
 
@@ -206,8 +220,6 @@ export default async function AppLayout({
   // open says so and offers the way in (20261208150000).
   const temporaryContractor = isWorkshop && !(await isApprovedPartner(profile));
 
-  // Multi-site switcher (F7): only for farm roles that can reach more than one farm.
-  // Contractors (workshop) and rr_admin get [] from accessibleFarms and no switcher.
   // Support mode (S10): when an RR admin has pinned a farm, say so on every screen.
   const supporting = await supportFarm(profile);
   // Look-only or helping (20261209250000), for the banner; help if it cannot be read.
@@ -215,13 +227,6 @@ export default async function AppLayout({
     ? await createClient().then((c) => c.rpc("support_visit_mode", { p_farm: supporting.id }))
         .then(({ data }) => (data === "look" ? "look" : "help"), () => "help" as const)
     : "help";
-  const farms = await accessibleFarms(profile);
-  const currentFarm = isAdmin
-    ? (await currentFarmId(profile)) ?? ""
-    : farms.length > 1
-      ? (await currentFarmId(profile)) ?? ""
-      : profile.farm_id ?? "";
-  const currentRole = currentFarm ? await effectiveFarmRole(currentFarm, profile) : null;
   // The inbox page authorizes the selected farm. Its navigation and decision count
   // must use that same context rather than the profile's primary-farm role and ID.
   const canUseInbox = currentRole === "owner" || currentRole === "manager";
@@ -562,8 +567,8 @@ export default async function AppLayout({
   const pinnable = new Map([...navByHref, [alerts.href, alerts]]);
   const pinned = parseTabs(
     prefCookies.get(TABS_COOKIE)?.value,
-    pinnableDestinations(profile.role, plan),
-    maxTabsFor(profile.role),
+    pinnableDestinations(role, plan),
+    maxTabsFor(role),
   )
     .filter((h) => h !== homeTab.href)
     .map((h) => pinnable.get(h))
@@ -686,12 +691,16 @@ export default async function AppLayout({
     <Link
       href="/notifications"
       aria-label={bellLabel}
-      className="focus-ring inline-flex h-12 min-w-[48px] shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-xl text-sand-600 hover:bg-sand-100 sm:h-11 sm:justify-start"
+      // The count stands over the corner of the bell, so the word beside it starts further along.
+      className={cn(
+        "focus-ring inline-flex h-12 min-w-[48px] shrink-0 items-center justify-center rounded-lg px-2 text-xl text-sand-600 hover:bg-sand-100 sm:h-11 sm:justify-start",
+        alertsUnread > 9 ? "gap-5" : alertsUnread > 0 ? "gap-3.5" : "gap-1.5",
+      )}
     >
       <span className="relative inline-flex">
         <BellIcon aria-hidden />
         {alertsUnread > 0 ? (
-          <span className="absolute -right-2 -top-1.5 inline-flex min-w-[1.05rem] items-center justify-center rounded-full bg-brand-600 px-1 text-2xs font-bold leading-4 text-white ring-2 ring-surface">
+          <span className="absolute -top-2 left-[55%] inline-flex min-w-[1.05rem] items-center justify-center rounded-full bg-brand-600 px-1 text-2xs font-bold leading-4 text-white ring-2 ring-surface">
             {alertsUnread > 9 ? "9+" : alertsUnread}
           </span>
         ) : null}
@@ -836,6 +845,7 @@ export default async function AppLayout({
   ];
 
   return (
+    <UiWordsProvider words={{ kept: t("ui.kept", locale), startOver: t("ui.startOver", locale) }}>
     <div className="min-h-dvh">
       {/*
         Skip link. There was none, so a keyboard or switch user landed at the top
@@ -928,7 +938,7 @@ export default async function AppLayout({
                   {/* The role in words, at the selected farm. It printed the raw enum
                       ("Rr_admin", "Workshop"), in English for an Afrikaans user. */}
                   <span className="block truncate text-xs text-nav-muted">
-                    {roleLabel(currentRole ?? profile.role, locale)}
+                    {roleLabel(role, locale)}
                   </span>
                 </span>
                 <ChevronUpIcon className="shrink-0 text-lg text-nav-heading" />
@@ -1032,8 +1042,8 @@ export default async function AppLayout({
           <ConflictHere locale={locale} />
           {/* Records made offline can be chosen in other forms before they are sent. */}
           <OfflineChoices locale={locale} />
-          <Tour steps={tourFor(profile.role)} locale={locale} homePath={homeHref} userId={profile.id} />
-          {temporaryContractor ? <TemporaryLoginBanner locale={locale} /> : null}
+          <Tour steps={tourFor(role)} locale={locale} homePath={homeHref} userId={profile.id} />
+          {temporaryContractor ? <TemporaryLoginBanner home={homeHref} locale={locale} /> : null}
           {/* Not while Rapid Rise looks at a customer: the device would be the admin's own. */}
           {supporting ? null : <PushPrompt locale={locale} userId={profile.id} nativeReady={nativePushConfigured()} />}
           {/* The app's first start on a phone: every permission asked at once (26 Dec 2026). */}
@@ -1079,5 +1089,6 @@ export default async function AppLayout({
         </div>
       </nav>
     </div>
+    </UiWordsProvider>
   );
 }

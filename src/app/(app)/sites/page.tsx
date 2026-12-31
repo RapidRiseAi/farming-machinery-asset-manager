@@ -99,7 +99,7 @@ export default async function SitesPage() {
       <div className="mt-6 flex items-center justify-between gap-3">
         <ListHeading>{t("sites.byFarm", locale)}</ListHeading>
         <DownloadLink
-          href="/sites/export.csv"
+          href="/sites/export.csv?as=xlsx"
           labels={downloadLabels(locale)}
           className={buttonVariants({ variant: "ghost", size: "sm" })}
         >

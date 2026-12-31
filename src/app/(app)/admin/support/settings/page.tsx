@@ -133,7 +133,7 @@ export default async function SupportSettingsPage({
           <CardTitle>{t("support.settingsCardTitle", locale)}</CardTitle>
         </CardHeader>
         <FactList>
-          <Fact label={t("support.hoursLabel", locale)} value={hoursLine(c, locale)} hint={promiseLine(c, locale)} />
+          <Fact label={t("support.hoursLabel", locale)} value={hoursLine(c, locale)} hint={promiseLine(locale)} />
           <Fact label={t("support.channelEmail", locale)} value={c?.email ?? COMPANY.email} />
           <Fact label={t("support.channelPhone", locale)} value={c?.phone ?? notSet} muted={!c?.phone} />
           <Fact label={t("support.channelWhatsApp", locale)} value={c?.whatsapp ?? notSet} muted={!c?.whatsapp} />

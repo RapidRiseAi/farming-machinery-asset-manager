@@ -66,41 +66,6 @@ export type CapacitySummary = {
 };
 
 /**
- * Capacity in three numbers kept apart: in use, paid or included and free now, and what
- * the next renewal bills. Spaces only, never money (a manager may read this).
- */
-export function CapacityFacts({ summary, locale }: { summary: CapacitySummary | null; locale: Lang }) {
-  if (!summary || !summary.subscription_id) return null;
-  const full = summary.full ?? {};
-  const eq = summary.equipment ?? {};
-  const fullLine = summary.ceiling
-    ? t("assets.capacityFull", locale)
-        .replace("{active}", String(full.active ?? 0))
-        .replace("{purchased}", String(full.purchased ?? 0))
-        .replace("{free}", String(full.free_now ?? 0))
-        .replace("{next}", String(full.next_renewal ?? 0))
-    : t("assets.capacityFullMetered", locale).replace("{active}", String(full.active ?? 0));
-  const eqLine = !summary.equipment_terms
-    ? t("assets.capacityEquipmentNoTerms", locale)
-    : summary.ceiling
-      ? t("assets.capacityEquipment", locale)
-          .replace("{active}", String(eq.active ?? 0))
-          .replace("{included}", String(eq.included ?? 0))
-          .replace("{extra}", String(eq.extra_paid ?? 0))
-          .replace("{free}", String(eq.free_now ?? 0))
-          .replace("{next}", String(eq.extra_next_renewal ?? 0))
-      : t("assets.capacityEquipmentMetered", locale)
-          .replace("{active}", String(eq.active ?? 0))
-          .replace("{included}", String(eq.included ?? 0));
-  return (
-    <ul className="flex flex-col gap-1 text-sm text-sand-700" aria-label={t("assets.capacityLabel", locale)}>
-      <li>{fullLine}</li>
-      <li>{eqLine}</li>
-    </ul>
-  );
-}
-
-/**
  * On a support equipment asset's page, in place of a tool it does not have: what it keeps,
  * what a full fleet space adds, and how to get it (convert, from the asset's menu).
  */

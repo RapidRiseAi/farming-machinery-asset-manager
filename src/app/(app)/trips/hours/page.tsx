@@ -18,6 +18,7 @@ import { Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui/table";
 import { updateSettings } from "../../settings/actions";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
 import { Fact, FactList } from "@/components/ui/facts";
+import { addPeopleOnRecord } from "@/lib/people";
 
 /**
  * Driving time against the company's own policy, for a fatigue audit or a morning check. Built
@@ -40,11 +41,10 @@ export default async function DriverHoursPage() {
   const results = await Promise.all([
     supabase.from("trips").select("driver_id, started_at, ended_at").eq("farm_id", farmId).not("started_at", "is", null).not("driver_id", "is", null).gte("started_at", since).limit(5000),
     supabase.from("driving_sessions").select("driver_id, started_at, ended_at").eq("farm_id", farmId).gte("started_at", since).limit(5000),
-    supabase.from("users").select("id, name").eq("farm_id", farmId).limit(1000),
     supabase.from("farms").select("settings").eq("id", farmId).maybeSingle(),
   ]);
   mustAll(results, "trips:hours");
-  const [{ data: tripData }, { data: sessionData }, { data: peopleData }, { data: farmData }] = results;
+  const [{ data: tripData }, { data: sessionData }, { data: farmData }] = results;
 
   const settings = ((farmData as { settings?: Record<string, unknown> } | null)?.settings ?? {}) as Record<string, unknown>;
   const setting = (key: string, fallback: number) => (typeof settings[key] === "number" ? (settings[key] as number) : fallback);
@@ -59,7 +59,7 @@ export default async function DriverHoursPage() {
     r.driver_id ? [{ driverId: r.driver_id, start: r.started_at, end: r.ended_at }] : [],
   );
   const hours = driverHours(periods, policy).sort((a, b) => b.week - a.week);
-  const nameOf = new Map(((peopleData ?? []) as { id: string; name: string }[]).map((p) => [p.id, p.name]));
+  const nameOf = await addPeopleOnRecord(supabase, new Map(), hours.map((h) => h.driverId));
 
   return (
     <PageContainer>

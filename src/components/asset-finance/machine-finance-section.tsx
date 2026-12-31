@@ -8,11 +8,12 @@ import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { DialogActions, DialogForm } from "@/components/ui/dialog-form";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { RequestIdInput } from "@/components/ui/request-id-input";
-import { PlusIcon } from "@/components/ui/icons";
+import { PlusIcon, ChevronRightIcon } from "@/components/ui/icons";
 
 import { AgreementCard, ContractCard } from "./finance-cards";
 import { AgreementFields, ContractFields } from "./finance-fields";
 import { buttonVariants } from "@/components/ui/button";
+import { InfoTip } from "@/components/ui/info-tip";
 
 /**
  * The Finance section of a machine's Costs tab: its finance agreements and the leases,
@@ -93,19 +94,24 @@ export async function MachineFinanceSection({
   return (
     <Card flush>
       <div className="p-4 pb-0 sm:p-5 sm:pb-0">
-        <CardHeader>
-          <CardTitle>{L("machineSectionTitle")}</CardTitle>
+        <CardHeader
+          action={
+            <Link href="/finance" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+              {t("dash.seeAll", locale)}
+              <ChevronRightIcon />
+            </Link>
+          }
+        >
+          <span className="flex items-center gap-1">
+            <CardTitle>{L("machineSectionTitle")}</CardTitle>
+            <InfoTip>{L("machineSectionHint")}</InfoTip>
+          </span>
         </CardHeader>
-        <p className="text-xs text-sand-500">{L("machineSectionHint")}</p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {addAgreement}
-          {addContract}
-        </div>
       </div>
       {empty ? (
-        <p className="p-4 text-sm text-sand-500 sm:p-5">{L("machineSectionEmpty")}</p>
+        <p className="px-4 pb-4 text-sm text-ink-muted sm:px-5">{L("machineSectionEmpty")}</p>
       ) : (
-        <ul className="mt-2 divide-y divide-sand-200">
+        <ul className="divide-y divide-edge-soft">
           {book.agreements.map((a) => (
             <AgreementCard
               key={a.id}
@@ -131,10 +137,9 @@ export async function MachineFinanceSection({
           ))}
         </ul>
       )}
-      <div className="border-t border-sand-100 p-4 sm:p-5">
-        <Link href="/finance" className={buttonVariants({ variant: "secondary", size: "sm" })}>
-          {L("allFinanceLink")}
-        </Link>
+      <div className="flex flex-wrap gap-2 border-t border-edge-soft p-4 sm:px-5">
+        {addAgreement}
+        {addContract}
       </div>
     </Card>
   );

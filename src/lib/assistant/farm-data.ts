@@ -15,6 +15,7 @@ import {
 import { readAll } from "@/lib/supabase/read-all";
 import { must, ReadFailed } from "@/lib/supabase/must";
 import { captureError } from "@/lib/observability";
+import { tankStanding, type TankBalanceRow } from "@/lib/fuel-tanks";
 import type { AssistantMachine } from "./types";
 
 /**
@@ -189,16 +190,6 @@ type FuelRow = {
   priced_draws: number;
 };
 type ConsumptionRow = { machine_id: string; interval_litres: number | string; meter_span: number | string; intervals: number };
-type TankBalanceRow = {
-  tank_id: string;
-  delivered_litres: number | string;
-  issued_litres: number | string;
-  balance_litres: number | string;
-  dipped_on: string | null;
-  dip_litres: number | string | null;
-  book_at_dip_litres: number | string | null;
-};
-
 async function tankBalances(scope: FarmDataScope) {
   const [balances, tanks] = await Promise.all([
     scope.supabase.rpc("fuel_tank_balances", { p_farm: scope.farmId }),
@@ -210,21 +201,22 @@ async function tankBalances(scope: FarmDataScope) {
   const info = new Map(((tanks.data as Array<{ id: string; name: string; capacity_l: number | null }> | null) ?? []).map((t) => [t.id, t]));
   return ((balances.data as TankBalanceRow[] | null) ?? []).map((row) => {
     const tank = info.get(row.tank_id);
-    const balance = num(row.balance_litres);
     const capacity = tank?.capacity_l ? Number(tank.capacity_l) : null;
+    // The same reading of the row as the tank's card (lib/fuel-tanks.ts), so the answer and the screen agree.
+    const s = tankStanding(row, capacity);
     return {
       tank: tank?.name ?? "Tank",
-      balanceLitres: round(balance),
-      ...(capacity ? { capacityLitres: capacity, percentFull: Math.round((Math.max(0, balance) / capacity) * 100) } : {}),
-      deliveredLitresAllTime: round(num(row.delivered_litres)),
-      drawnLitresAllTime: round(num(row.issued_litres)),
-      ...(row.dipped_on && row.dip_litres != null && row.book_at_dip_litres != null
+      ...(capacity ? { capacityLitres: capacity } : {}),
+      ...(s.known ? { litresInTank: round(s.litres), ...(s.percent != null ? { percentFull: s.percent } : {}) } : { litresInTank: null, why: "not known: nobody measured it and nothing was written in" }),
+      countedFrom: s.since ? `the measurement of ${s.since}` : "the first record",
+      sinceThen: { cameInLitres: round(s.bought), drawnLitres: round(s.drawn), ...(s.moved ? { movedFromOtherTanksLitres: round(s.moved) } : {}) },
+      ...(s.measured
         ? {
-            lastDip: {
-              date: row.dipped_on,
-              measuredLitres: round(num(row.dip_litres)),
-              booksSaidLitres: round(num(row.book_at_dip_litres)),
-              differenceLitres: round(num(row.dip_litres) - num(row.book_at_dip_litres)),
+            lastMeasurement: {
+              date: s.measured.on,
+              foundLitres: round(s.measured.litres),
+              // Negative is diesel that is missing since the measurement before it.
+              ...(s.measured.off != null ? { countedLitres: round(s.measured.expected), differenceLitres: round(s.measured.off) } : {}),
             },
           }
         : {}),
@@ -235,7 +227,7 @@ async function tankBalances(scope: FarmDataScope) {
 /**
  * Diesel drawn in a period: totals, per month, per machine (with litres per hour or per
  * 100 km where metered draws allow), draws booked to no machine, and, for the whole business,
- * each tank's balance and last dip.
+ * what is in each tank and what its last measurement found.
  */
 export async function fuelSummary(
   scope: FarmDataScope,
@@ -341,7 +333,7 @@ async function fuelPurchases(scope: FarmDataScope, period: { from: string; to: s
     // The _visible projection, not the table: the price is a money column, granted only
     // through it (20260908112728); the raw table refuses the whole select.
     .from("fuel_deliveries_visible")
-    .select("date, litres, price_per_l_cents")
+    .select("date, litres, price_per_l_cents, cost_cents")
     .eq("farm_id", scope.farmId)
     .is("deleted_at", null)
     .gte("date", period.from)
@@ -355,14 +347,15 @@ async function fuelPurchases(scope: FarmDataScope, period: { from: string; to: s
     captureError(new ReadFailed("assistant:fuel-purchases", error), { where: "assistant:fuel-purchases", farmId: scope.farmId });
     return { error: "Diesel bought could not be read just now. Say so; do not guess." };
   }
-  const rows = (data as Array<{ date: string; litres: number | string | null; price_per_l_cents: number | string | null }> | null) ?? [];
+  const rows = (data as Array<{ date: string; litres: number | string | null; price_per_l_cents: number | string | null; cost_cents: number | string | null }> | null) ?? [];
   let litres = 0;
   let cents = 0;
   let unpriced = 0;
   const byMonth = new Map<string, { litres: number; cents: number }>();
   for (const row of rows) {
     const l = num(row.litres);
-    const c = row.price_per_l_cents == null ? null : l * num(row.price_per_l_cents);
+    // The total as it was paid; before 30 Dec 2026 only the price a litre was kept.
+    const c = row.cost_cents != null ? num(row.cost_cents) : row.price_per_l_cents == null ? null : l * num(row.price_per_l_cents);
     litres += l;
     if (c == null) unpriced += 1;
     else cents += c;

@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { DialogFields, DialogSection } from "@/components/ui/dialog-form";
+import { amountBox } from "@/lib/typed-number";
 
 /** The machine values the form can start from. Only these cross to the client. */
 export type MachineFieldDefaults = {
@@ -35,8 +36,6 @@ export type MachineFieldDefaults = {
 };
 
 export type MachineFieldOperator = { id: string; name: string };
-
-const randsInput = (cents: number | null | undefined) => (cents != null ? (cents / 100).toFixed(2) : "");
 
 /**
  * The machine form's fields, for the add page and the Edit dialog.
@@ -81,10 +80,12 @@ export function MachineFieldsForm({
 }) {
   const isNew = !machine;
   const m = machine ?? {};
-  const firstType = equipment ? "pump_generator" : "tractor";
+  // The first type on the list this kind of business gets, with that type's own meter. It was always a
+  // tractor on hours, so a delivery business saw "Van" chosen with an hour meter (30 Dec 2026).
+  const typeOptions = machineTypesFor(locale, m.type).filter((ty) => !equipment || isEquipmentEligible(ty));
+  const firstType = equipment && typeOptions.includes("pump_generator") ? "pump_generator" : typeOptions[0] ?? "tractor";
   const [type, setType] = useState<string>(m.type ?? firstType);
   const [meter, setMeter] = useState<string>(m.meter_type ?? defaultMeterFor(m.type ?? firstType));
-  const typeOptions = machineTypesFor(locale, m.type).filter((ty) => !equipment || isEquipmentEligible(ty));
   const [meterChosen, setMeterChosen] = useState(!isNew);
 
   const onType = (next: string) => {
@@ -103,7 +104,7 @@ export function MachineFieldsForm({
     <div className="flex flex-col gap-4">
       <DialogFields>
         <div className="sm:col-span-2">
-          <Field label={t("machines.name", locale)} htmlFor="name" required>
+          <Field label={t("machines.name", locale)} htmlFor="name" required hint={isNew ? t("machines.nameHint", locale) : undefined}>
             <Input id="name" name="name" required maxLength={120} autoComplete="off" defaultValue={m.name ?? ""} />
           </Field>
         </div>
@@ -134,11 +135,6 @@ export function MachineFieldsForm({
             ))}
           </Select>
         </Field>
-        {equipment ? null : (
-          <Field label={t("machines.tankLitres", locale)} htmlFor="fuel_tank_litres" hint={t("machines.tankLitresHint", locale)}>
-            <Input id="fuel_tank_litres" name="fuel_tank_litres" type="number" inputMode="decimal" min={0} defaultValue={m.fuel_tank_litres ?? ""} />
-          </Field>
-        )}
         {/* The reading is only asked for when the machine is added: after that it moves
             through Log reading, and the Edit dialog's old box saved nothing at all. */}
         {isNew && meter !== "none" ? (
@@ -172,11 +168,16 @@ export function MachineFieldsForm({
           <Field label={t("machines.regNo", locale)} htmlFor="reg_no">
             <Input id="reg_no" name="reg_no" autoCapitalize="characters" defaultValue={m.reg_no ?? ""} />
           </Field>
-          <div className="sm:col-span-2">
+          <div className={equipment ? "sm:col-span-2" : undefined}>
             <Field label={t("machines.serialNo", locale)} htmlFor="serial_no">
               <Input id="serial_no" name="serial_no" autoCapitalize="characters" defaultValue={m.serial_no ?? ""} />
             </Field>
           </div>
+          {equipment ? null : (
+            <Field label={t("machines.tankLitres", locale)} htmlFor="fuel_tank_litres" hint={t("machines.tankLitresHint", locale)}>
+              <Input id="fuel_tank_litres" name="fuel_tank_litres" type="number" inputMode="decimal" step="0.1" min={0} defaultValue={m.fuel_tank_litres ?? ""} />
+            </Field>
+          )}
         </DialogSection>
 
         <DialogSection title={t("machines.sections.placement", locale)}>
@@ -210,7 +211,7 @@ export function MachineFieldsForm({
             <Input id="purchase_date" name="purchase_date" type="date" defaultValue={m.purchase_date ?? ""} />
           </Field>
           <Field label={t("machines.purchasePrice", locale)} htmlFor="purchase_price">
-            <Input id="purchase_price" name="purchase_price" type="number" inputMode="decimal" step="0.01" min={0} defaultValue={randsInput(m.purchase_price_cents)} />
+            <Input id="purchase_price" name="purchase_price" type="number" inputMode="decimal" step="0.01" min={0} defaultValue={amountBox(m.purchase_price_cents)} />
           </Field>
           <Field label={t("machines.supplier", locale)} htmlFor="supplier">
             <Input id="supplier" name="supplier" defaultValue={m.supplier ?? ""} />

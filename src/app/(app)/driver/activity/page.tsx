@@ -2,11 +2,11 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentFarmId, requireFarmRole, requireProfile } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { t, type Lang } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { COMPANY } from "@/lib/legal";
 import { stopVisits, type DrivingEvent } from "@/lib/driving";
-import { isStaleDrive } from "@/lib/drive";
-import { num } from "@/lib/format";
+import { isStaleDrive, forgottenAfter, lastHeard } from "@/lib/drive";
+import { num, dateTime, minutesText } from "@/lib/format";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { DialogForm } from "@/components/ui/dialog-form";
@@ -18,9 +18,13 @@ import { recorderLabels } from "@/components/map/recorder-labels";
 import { mapsAvailable } from "@/lib/features";
 import { saveManualActivity } from "./actions";
 import { ManualDriveForm } from "@/components/manual-drive-form";
-import { drivingDistance, type ManualDriveContext } from "@/lib/manual-driving";
+import { drivingDistance, type ManualDriveContext, type DriveVehicle } from "@/lib/manual-driving";
 import { isUuid } from "@/lib/ids";
 import { DriveHub } from "@/components/driving/drive-hub";
+import { Flash } from "@/components/ui/flash";
+import { addPeopleOnRecord } from "@/lib/people";
+import { addVehiclesOnRecord } from "@/lib/trip-vehicles";
+import { timeBox } from "@/lib/days";
 
 /**
  * Drives (3 Dec 2026, rebuilt from the founder's "the driver or route page feels cluttered"):
@@ -47,17 +51,6 @@ type Session = {
   end_km: number | null;
 };
 type Route = { session_id: string; points: number; km: number | string; first_at: string | null; last_at: string | null };
-
-const dateTime = (value: string, locale: Lang) =>
-  new Intl.DateTimeFormat(locale.startsWith("af") ? "af-ZA" : "en-ZA", {
-    dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Johannesburg",
-  }).format(new Date(value));
-
-function minutesText(minutes: number, locale: Lang): string {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return h > 0 ? t("drive.hm", locale).replace("{h}", String(h)).replace("{m}", String(m)) : t("drive.m", locale).replace("{m}", String(m));
-}
 
 export default async function ActivityPage({
   searchParams,
@@ -98,7 +91,7 @@ export default async function ActivityPage({
     manage ? db.from("driver_connections").select("id,name,kind,active").eq("farm_id", farm) : Promise.resolve({ data: [], error: null }),
   ]);
   if ([vehicles, people, active, closed, connections].some((r) => r.error)) throw new Error("Driver activity unavailable");
-  const machines = (vehicles.data ?? []) as Person[];
+  const machines = (vehicles.data ?? []) as DriveVehicle[];
   const drivers = (people.data ?? []) as Person[];
   const running = (active.data ?? []) as Session[];
   const past = (closed.data ?? []) as Session[];
@@ -119,24 +112,32 @@ export default async function ActivityPage({
   const tripOf = new Map(((linked.data ?? []) as { id: string; number: number; driving_session_id: string }[]).map((r) => [r.driving_session_id, r]));
   const routeOf = new Map(((routes.data ?? []) as Route[]).map((r) => [r.session_id, r]));
   const details = (eventResult.data ?? []) as { session_id: string; stop_events: DrivingEvent[]; recent_events: DrivingEvent[]; last_location: DrivingEvent | null }[];
-  const name = (list: Person[], id: string) => list.find((p) => p.id === id)?.name ?? "";
+  // A vehicle sold since, or a driver who has left, still has its name on the drive.
+  const vehicleName = await addVehiclesOnRecord(farm, new Map(machines.map((v) => [v.id, v.name])), sessions.map((s) => s.machine_id));
+  const driverName = await addPeopleOnRecord(db, new Map(drivers.map((p) => [p.id, p.name])), [...sessions.map((s) => s.driver_id), sp.driver]);
 
-  const form = (kind: ManualDriveContext["kind"], session?: Session, variant: "primary" | "secondary" = kind === "start" ? "primary" : "secondary") => (
+  const form = (kind: ManualDriveContext["kind"], session?: Session, variant: "primary" | "secondary" = kind === "start" ? "primary" : "secondary",
+    /** The drive went quiet: ask when it was over, starting at where its route stops. */
+    ended?: { at: string }) => {
+    // On somebody else's drive the button says what they did ("Arrived"), not "I've arrived".
+    const words = t(session && session.driver_id !== profile.id ? `driving.did.${kind}` : `driving.${kind}`, locale);
+    return (
     <DialogForm
       key={`${kind}-${session?.id ?? "new"}`}
-      trigger={t(`driving.${kind}`, locale)}
-      title={t(`driving.${kind}`, locale)}
+      trigger={words}
+      title={words}
       closeLabel={t("ui.close", locale)}
       triggerVariant={variant}
       triggerFullWidth
     >
       <ManualDriveForm key={`${profile.id}:${farm}:${session?.id ?? "new"}:${kind}`}
         context={{ farm, kind, session: session?.id ?? null }} user={profile.id} locale={locale}
-        manage={manage} vehicles={machines} drivers={drivers} mapOn={mapOn} save={saveManualActivity}
-        initial={{ machine: session?.machine_id ?? sp.machine ?? "", driver: session?.driver_id ?? sp.driver ?? profile.id,
+        manage={manage} vehicles={machines} drivers={drivers} mapOn={mapOn} save={saveManualActivity} askEnd={!!ended}
+        initial={{ ...ended, machine: session?.machine_id ?? sp.machine ?? "", driver: session?.driver_id ?? sp.driver ?? profile.id,
           destination: session?.destination ?? "", stops: session?.planned_stops.join("\n") ?? "", planVersion: String(session?.plan_version ?? 0) }} />
     </DialogForm>
-  );
+    );
+  };
 
   /** Distance for a row: the recorded route when there is one, else the typed odometer readings. */
   const kmOf = (s: Session): string | null => {
@@ -160,19 +161,27 @@ export default async function ActivityPage({
   const ownCard = !sp.driver && !sp.machine;
   const others = ownCard ? running.filter((s) => s.driver_id !== profile.id) : running;
   const showRunning = manage || !ownCard;
+  /** When a drive was last heard from, and whether that is too long ago. */
+  const quietness = (s: Session) => {
+    const detail = details.find((d) => d.session_id === s.id);
+    const recordedTo = routeOf.get(s.id)?.last_at ?? null;
+    const heard = lastHeard([recordedTo, ...(detail?.recent_events ?? []).map((e) => e.occurred_at), detail?.last_location?.occurred_at]);
+    return { recordedTo, heard, stale: isStaleDrive(heard, s.started_at, new Date(), forgottenAfter(tripOf.has(s.id) ? {} : null)) };
+  };
 
   return (
     <PageContainer>
       <PageHeader
         title={t("driving.title", locale)}
-        lead={<>{t("driving.lead", locale)} {t("driving.timezone", locale)}</>}
-        actions={manage || !ownCard ? form("start") : undefined}
+        lead={t("driving.lead", locale)}
+        // One filled button: a drive that went quiet asks for its end first.
+        actions={manage || !ownCard ? form("start", undefined, others.some((s) => quietness(s).stale) ? "secondary" : "primary") : undefined}
       />
       {/* Your own driving first, the same card as on the map and your home (26 Dec 2026). */}
-      {!sp.driver && !sp.machine ? <DriveHub profile={profile} farmId={farm} back="/driver/activity" quiet={manage} /> : null}
-      {sp.driver ? <p className="font-semibold">{t("driving.driver", locale)}: {name(drivers, sp.driver)}</p> : null}
-      {sp.error ? <p role="alert" className="rounded-xl border border-status-overdue p-4">{t("driving.error", locale)}</p> : null}
-      {sp.saved ? <p role="status" className="text-sm text-ink-muted">{t("driving.saved", locale)}</p> : null}
+      {!sp.driver && !sp.machine ? <DriveHub profile={profile} farmId={farm} back="/driver/activity" hideIdle={manage} /> : null}
+      {sp.driver ? <p className="font-semibold">{t("driving.driver", locale)}: {driverName.get(sp.driver) ?? ""}</p> : null}
+      <Flash tone="error" message={sp.error ? t("driving.error", locale) : undefined} />
+      <Flash tone="success" message={sp.saved ? t("driving.saved", locale) : undefined} />
 
       {showRunning ? (
       <section aria-labelledby="driving-now" className="flex flex-col gap-3">
@@ -182,9 +191,7 @@ export default async function ActivityPage({
           const detail = details.find((d) => d.session_id === s.id);
           const stopEvents = detail?.stop_events ?? [];
           const last = stopEvents.filter((e) => e.kind === "arrive" || e.kind === "depart").at(-1);
-          const heard = [routeOf.get(s.id)?.last_at, ...(detail?.recent_events ?? []).map((e) => e.occurred_at), detail?.last_location?.occurred_at]
-            .filter((v): v is string => !!v).sort().at(-1) ?? null;
-          const stale = isStaleDrive(heard, s.started_at);
+          const { recordedTo, heard, stale } = quietness(s);
           const visits = stopVisits(stopEvents);
           const km = kmOf(s);
           return (
@@ -198,10 +205,10 @@ export default async function ActivityPage({
                       {!stale ? <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-status-ok opacity-60" /> : null}
                       <span className={`relative inline-flex size-2.5 rounded-full ${stale ? "bg-status-due" : "bg-status-ok"}`} />
                     </span>
-                    <span className="min-w-0 break-words">{name(machines, s.machine_id)}</span>
+                    <span className="min-w-0 break-words">{vehicleName.get(s.machine_id) ?? ""}</span>
                   </span>
                   <span className="mt-0.5 block text-sm text-ink-muted">
-                    {name(drivers, s.driver_id)} · {dateTime(s.started_at, locale)}
+                    {driverName.get(s.driver_id) ?? ""} · {dateTime(s.started_at, locale)}
                   </span>
                   <span className="mt-1 block text-sm text-ink">
                     {t(last?.kind === "arrive" ? "driving.atLocation" : "driving.onJourney", locale)}
@@ -222,7 +229,7 @@ export default async function ActivityPage({
               ) : null}
               <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
                 {form(last?.kind === "arrive" ? "depart" : "arrive", s)}
-                {form("end", s)}
+                {form("end", s, stale ? "primary" : "secondary", stale ? { at: recordedTo ? timeBox(recordedTo) : "" } : undefined)}
                 {mapOn ? (
                   <Link href={`/map/drives/${s.id}`} className={buttonVariants({ variant: "secondary", className: tripOf.get(s.id) ? undefined : "max-sm:col-span-2" })}>{t("driving.onMap", locale)}</Link>
                 ) : null}
@@ -250,10 +257,10 @@ export default async function ActivityPage({
                 <LinkRow
                   key={s.id}
                   href={`/driver/activity/${s.id}`}
-                  title={name(machines, s.machine_id)}
+                  title={vehicleName.get(s.machine_id) ?? ""}
                   figure={km ?? took ?? undefined}
                   figureNote={km && took ? took : undefined}
-                  sub={[name(drivers, s.driver_id), trip ? t("drive.tripNo", locale).replace("{n}", String(trip.number)) : null].filter(Boolean).join(" · ")}
+                  sub={[manage ? driverName.get(s.driver_id) : null, trip ? t("drive.tripNo", locale).replace("{n}", String(trip.number)) : null].filter(Boolean).join(" · ")}
                   meta={dateTime(s.started_at, locale)}
                 />
               );
@@ -276,14 +283,14 @@ export default async function ActivityPage({
       </nav>
 
       {manage ? (
-        <Disclosure summary={t("driving.integrations", locale)}>
+        <Disclosure summary={t("driving.trackers", locale)}>
           <p className="text-sm text-ink-muted">{t("driving.integrationHint", locale)}</p>
           {(connections.data as { id: string; name: string; active: boolean }[] | null)?.map((c) => (
             <p className="mt-2 text-sm" key={c.id}>
               {c.name} · {t(c.active ? "driving.enabled" : "driving.awaiting", locale)}
             </p>
           ))}
-          <a className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-3" })} href={`mailto:${COMPANY.email}?subject=${encodeURIComponent("Fleetwise tracking integration quote")}`}>
+          <a className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-3" })} href={`mailto:${COMPANY.email}?subject=${encodeURIComponent("FLEETWISE tracking integration quote")}`}>
             {t("driving.requestQuote", locale)}
           </a>
         </Disclosure>

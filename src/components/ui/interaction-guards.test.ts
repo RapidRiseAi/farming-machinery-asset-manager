@@ -95,10 +95,10 @@ test("every screen that names a file route links to it through DownloadLink", ()
  */
 const RAW_SUBMIT_REVIEWED: Record<string, { count: number; why: string }> = {
   "app/(app)/machines/[id]/page.tsx": { count: 1, why: "GET form choosing the usage date; nothing changes" },
-  "app/(app)/statements/picker.tsx": { count: 1, why: "client form that only changes the period shown" },
+  "components/books/change-dates.tsx": { count: 1, why: "client form that only changes the period shown" },
   "app/(app)/suppliers/[id]/page.tsx": { count: 2, why: "GET forms choosing a statement period or payment date" },
-  "app/(public)/m/[token]/page.tsx": { count: 1, why: "GET form that reloads the QR page" },
   "components/ui/search-field.tsx": { count: 1, why: "GET search; the hidden button keeps Enter working without JavaScript" },
+  "components/chat/chat-home.tsx": { count: 1, why: "client submit of a new group through one single flight, with an id made once" },
   "components/chat/chat-room.tsx": { count: 3, why: "client submits: rename and edit go through one single flight, search only narrows what is shown" },
   "components/expenses/receipt-upload.tsx": { count: 1, why: "inside <noscript>, only rendered without JavaScript" },
   "components/ui/language-switcher.tsx": { count: 1, why: "sets the language; a second tap sets the same one" },

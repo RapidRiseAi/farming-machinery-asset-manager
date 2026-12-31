@@ -3,6 +3,7 @@ import { Photo } from "@/components/ui/photo";
 import { rands } from "@/lib/money";
 import type { ResolvedLayout } from "@/lib/doc-layout";
 import { onBrand } from "@/lib/branding";
+import { qtyText } from "@/lib/num";
 
 /**
  * A miniature of the document a customer will actually receive.
@@ -102,7 +103,7 @@ export function DocumentPreview({
         }
       >
         {logoUrl ? (
-          <Photo src={logoUrl} alt="" size="thumb" priority className="h-6 w-6 shrink-0 rounded bg-white/90" imgClassName="object-contain p-0.5" />
+          <Photo src={logoUrl} alt="" size="thumb" priority className="h-6 w-6 shrink-0 rounded bg-white/90" fit="contain" imgClassName="p-0.5" />
         ) : null}
         <span className="min-w-0">
           <span className={`block truncate text-sm font-bold ${band ? "" : "text-sand-900"}`}>
@@ -145,7 +146,7 @@ export function DocumentPreview({
             <tr key={row.description} className="border-b border-sand-50">
               {l.show_line_numbers ? <td className={`${pad} text-sand-500`}>{i + 1}</td> : null}
               <td className={`${pad} text-sand-900`}>{row.description}</td>
-              <td className={`${pad} text-right text-sand-700`}>{row.qty}</td>
+              <td className={`${pad} text-right text-sand-700`}>{qtyText(row.qty)}</td>
               {l.show_unit_price ? (
                 <td className={`${pad} whitespace-nowrap text-right tabular-nums text-sand-700`}>{rands(row.unitCents)}</td>
               ) : null}

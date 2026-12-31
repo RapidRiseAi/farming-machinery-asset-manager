@@ -64,9 +64,9 @@ export async function recordMeterReading(
  * Records one fuel draw and, when it names a machine and a meter, the driver-usage log
  * that goes with it, atomically (20260920090000).
  *
- * The cost is passed VAT-INCLUSIVE, as the farmer typed it off the pump slip. The command
- * converts it with the farm's own rate and stores ex-VAT cents with the rate captured, the
- * same arithmetic as the QR path and as `exVatCents`. The caller does not do money maths.
+ * The cost is passed as the farmer typed it off the pump slip and stored so: diesel and petrol
+ * are zero-rated, there is no VAT in it to take off (20261230100000). `costInclCents` keeps the
+ * name the database's parameter has.
  */
 export async function recordFuelIssue(
   supabase: SupabaseClient,

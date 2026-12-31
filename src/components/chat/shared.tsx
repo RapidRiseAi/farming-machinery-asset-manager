@@ -57,7 +57,7 @@ export function PeoplePicker({farm,locale,selected=[],onChange,onPick,picking,ex
             {who(person)}{picking===person.id?<Spinner className="shrink-0 text-lg"/>:<ChevronRightIcon aria-hidden className="shrink-0 text-lg text-ink-subtle"/>}
           </button>
           :<label className={cn(row,"cursor-pointer",on?"bg-brand-tint/50":"hover:bg-surface-hover")}>
-            <input type="checkbox" name="chat-people" className="size-5 shrink-0 accent-brand-600" checked={on} onChange={e=>toggle(person.id,e.target.checked)}/>{who(person)}
+            <input type="checkbox" name="chat-people" className="size-5 shrink-0" checked={on} onChange={e=>toggle(person.id,e.target.checked)}/>{who(person)}
           </label>}
       </li>;})}
       {!task.busy&&!shown.length?<li className="px-3 py-3 text-sm text-ink-muted">{t("chat.noPeople",locale)}</li>:null}

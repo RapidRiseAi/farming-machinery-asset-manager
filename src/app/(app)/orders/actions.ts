@@ -4,19 +4,16 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole, currentWorkshop, requireWorkshopEntitlement } from "@/lib/auth";
-import { parseRandsToCents, exVatCents } from "@/lib/money";
+import { centsOrNothing, parseRandsToCents, exVatCents } from "@/lib/money";
 import { percentToBps, todayLocal } from "@/lib/format";
-import { splitInclusive, EXPENSE_CATEGORIES, type ExpenseCategory } from "@/lib/expenses";
+import { isDuplicatePurchase } from "@/lib/expenses";
 import { runOnce } from "@/lib/request-claim";
 import { errorCode } from "@/lib/action-errors";
 import { captureError } from "@/lib/observability";
-import {
-  parseQty,
-  isPurchaseOrderStatus,
-  canConvert,
-  receivedSummary,
-  type PurchaseOrderStatus,
-} from "@/lib/purchase-orders";
+import { parseQty, isPurchaseOrderStatus, canConvert, receivedSummary, type PurchaseOrderStatus, orderInvoiced, typedOrderLines, type PurchaseOrder, type PurchaseOrderLine } from "@/lib/purchase-orders";
+import { expenseCategory, expenseMoney } from "@/lib/expense-form";
+import { keepPostedReceipt } from "@/lib/receipt-media";
+import { chosenSupplier } from "@/lib/supplier-choice";
 
 /**
  * Purchase orders (G16).
@@ -80,15 +77,18 @@ async function orderRate(
   return (data as { vat_rate_bps: number } | null)?.vat_rate_bps ?? null;
 }
 
-/**
- * A unit price off the form. Suppliers quote both ways, a trade counter quotes ex-VAT and
- * a till slip is inclusive, so the form asks which one was typed and the conversion
- * happens here. Ex-VAT integer cents is what gets stored, always.
- */
-function unitPrice(fd: FormData, rateBps: number): number {
-  const typed = parseRandsToCents(String(fd.get("unit_price") ?? "")) ?? 0;
-  if (typed <= 0) return 0;
-  return fd.get("price_incl_vat") != null ? exVatCents(typed, rateBps) : typed;
+/** What a line may ask to change, off whichever form sent it: today's boxes, or those of a page opened before 30 Dec 2026. */
+function lineOf(fd: FormData, rateBps: number) {
+  const typed = centsOrNothing(String(fd.get("unit_price") ?? ""));
+  const inclusive = fd.get("incl_vat") != null || fd.get("price_incl_vat") != null;
+  return {
+    description: s(fd, "description"),
+    part_no: s(fd, "part_no"),
+    qty_ordered: parseQty(String(fd.get("qty") ?? fd.get("qty_ordered") ?? "")),
+    // Stored without VAT, always. No price typed is R0,00: often it is only known when the supplier answers. Null is a
+    // price that could not be read.
+    unit_price_cents: typed != null && inclusive ? exVatCents(typed, rateBps) : typed,
+  };
 }
 
 // == The order itself =========================================================
@@ -103,17 +103,21 @@ export async function createOrder(formData: FormData) {
       if (!workshop) redirect("/contractor?error=no-workshop");
       await requireWorkshopEntitlement("financials", "/orders");
 
-      const supplier = s(formData, "supplier_name");
-      if (!supplier) redirect(`${HOME}?error=po-needSupplier`);
-
       const rate = percentToBps(String(formData.get("vat_percent") ?? "15")) ?? 1500;
+      const typed = typedOrderLines(formData, rate, parseRandsToCents, exVatCents);
+      if ("error" in typed) redirect(`${HOME}?error=${typed.error}`);
 
       const supabase = await createClient();
+      const { supplier, error: supplierError } = await chosenSupplier(supabase, formData);
+      if (supplierError) redirect(`${HOME}?error=${failCode(supplierError)}`);
+      if (!supplier) redirect(`${HOME}?error=po-needSupplier`);
+
       const { data, error } = await supabase
         .from("purchase_orders")
         .insert({
           workshop_id: workshop.id,
-          supplier_name: supplier,
+          supplier_id: supplier.id,
+          supplier_name: supplier.name,
           reference: s(formData, "reference"),
           order_date: s(formData, "order_date") ?? todayLocal(),
           expected_date: s(formData, "expected_date"),
@@ -125,11 +129,22 @@ export async function createOrder(formData: FormData) {
         .single();
 
       if (error || !data) redirect(`${HOME}?error=${failCode(error)}`);
+      const id = (data as { id: string }).id;
+
+      if (typed.lines.length > 0) {
+        const { error: lineError } = await supabase.from("purchase_order_lines").insert(
+          typed.lines.map((line, i) => ({ ...line, workshop_id: workshop.id, purchase_order_id: id, sort_order: i + 1 })),
+        );
+        // The order is there: a second try would make another one, so this goes on to it and says what is missing.
+        if (lineError) {
+          failCode(lineError);
+          refresh();
+          return orderPath(id, "?error=po-lineFailed");
+        }
+      }
 
       refresh();
-      // Straight to the order, because an order with no lines on it is not yet an order -
-      // the next thing to do is say what is being bought.
-      return orderPath((data as { id: string }).id, "?created=1");
+      return orderPath(id, "?created=1");
     },
     { whileRunning: `${HOME}?error=still-saving` },
   );
@@ -141,14 +156,16 @@ export async function updateOrder(formData: FormData) {
   const id = String(formData.get("order_id") ?? "");
   if (!id) redirect(`${HOME}?error=po-notFound`);
 
-  const supplier = s(formData, "supplier_name");
+  const supabase = await createClient();
+  const { supplier, error: supplierError } = await chosenSupplier(supabase, formData);
+  if (supplierError) redirect(orderPath(id, `?error=${failCode(supplierError)}`));
   if (!supplier) redirect(orderPath(id, "?error=po-needSupplier"));
 
-  const supabase = await createClient();
   const { error } = await supabase
     .from("purchase_orders")
     .update({
-      supplier_name: supplier,
+      // The name alone: the 0481 trigger finds its record, and "somebody else changed this too" watches the name.
+      supplier_name: supplier.name,
       reference: s(formData, "reference"),
       order_date: s(formData, "order_date") ?? todayLocal(),
       expected_date: s(formData, "expected_date"),
@@ -164,14 +181,11 @@ export async function updateOrder(formData: FormData) {
 }
 
 /**
- * Move an order along its lifecycle by hand, send it, close it, cancel it.
+ * Move an order along its lifecycle by hand: send it, close it, cancel it, open it again.
  *
- * Only the three states a PERSON decides are accepted here. `sent`, `part_received` and
- * `received` belong to the 0474 engine, which derives them from what has actually
- * arrived; letting this action post one of them would put a typed status back in the
- * product through the side door. (The database would correct it anyway, that is what the
- * BEFORE trigger is for, but an action that silently does nothing is worse than one that
- * refuses.)
+ * Only what a PERSON decides is accepted here. How much has arrived belongs to the 0474
+ * engine: `sent` on an order something has arrived for comes out as "some arrived" or "all
+ * arrived" by itself, which is also how a closed order is opened again.
  */
 export async function setOrderStatus(formData: FormData) {
   await requireRole(["workshop"]);
@@ -191,7 +205,7 @@ export async function setOrderStatus(formData: FormData) {
 
   if (error) redirect(orderPath(id, `?error=${failCode(error)}`));
   refresh(id);
-  redirect(orderPath(id, "?saved=1"));
+  redirect(orderPath(id, raw === "sent" && !formData.has("reopen") ? "?sent=1" : "?saved=1"));
 }
 
 /**
@@ -241,15 +255,14 @@ export async function addLine(formData: FormData) {
       await requireWorkshopEntitlement("financials", "/orders");
 
       const id = String(formData.get("order_id") ?? "");
-      const description = s(formData, "description");
-      const quantity = parseQty(String(formData.get("qty_ordered") ?? ""));
       if (!id) redirect(`${HOME}?error=po-notFound`);
-      if (!description) redirect(orderPath(id, "?error=po-needDescription"));
-      if (quantity == null || quantity <= 0) redirect(orderPath(id, "?error=po-needQty"));
 
       const supabase = await createClient();
       const rate = await orderRate(supabase, id);
       if (rate == null) redirect(`${HOME}?error=po-notFound`);
+      const typed = typedOrderLines(formData, rate, parseRandsToCents, exVatCents);
+      if ("error" in typed) redirect(orderPath(id, `?error=${typed.error}`));
+      if (typed.lines.length === 0) redirect(orderPath(id, "?error=po-needDescription"));
 
       // Appended, not inserted: the order should read in the sequence it was written.
       const { data: last, error: lastError } = await supabase
@@ -262,15 +275,10 @@ export async function addLine(formData: FormData) {
         .maybeSingle();
       if (lastError) redirect(orderPath(id, `?error=${errorCode(lastError, "orders:add-line:last")}`));
 
-      const { error } = await supabase.from("purchase_order_lines").insert({
-        workshop_id: workshop.id,
-        purchase_order_id: id,
-        sort_order: ((last as { sort_order: number } | null)?.sort_order ?? 0) + 1,
-        description,
-        part_no: s(formData, "part_no"),
-        qty_ordered: quantity,
-        unit_price_cents: unitPrice(formData, rate),
-      });
+      const after = (last as { sort_order: number } | null)?.sort_order ?? 0;
+      const { error } = await supabase.from("purchase_order_lines").insert(
+        typed.lines.map((line, i) => ({ ...line, workshop_id: workshop.id, purchase_order_id: id, sort_order: after + i + 1 })),
+      );
 
       if (error) redirect(orderPath(id, `?error=${failCode(error)}`));
       refresh(id);
@@ -281,11 +289,9 @@ export async function addLine(formData: FormData) {
 }
 
 /**
- * One save for a line, covering both "the price was wrong" and "two of them arrived".
- *
- * Deliberately one action rather than an edit and a separate receive: on the floor those
- * are the same moment, the box is open, the delivery note is in the other hand, and the
- * price on it is not always the price that was agreed.
+ * One item changed: what it is, how many, the price. What arrived has a save of its own (`receiveSome`); a page opened
+ * before 30 Dec 2026 sends that along as well, and only then is it written. Read as nothing when it was not asked, it
+ * put an item that had arrived back to none.
  */
 export async function saveLine(formData: FormData) {
   await requireRole(["workshop"]);
@@ -294,27 +300,21 @@ export async function saveLine(formData: FormData) {
   const lineId = String(formData.get("line_id") ?? "");
   if (!id || !lineId) redirect(`${HOME}?error=po-notFound`);
 
-  const description = s(formData, "description");
-  const quantity = parseQty(String(formData.get("qty_ordered") ?? ""));
-  if (!description) redirect(orderPath(id, "?error=po-needDescription"));
-  if (quantity == null || quantity <= 0) redirect(orderPath(id, "?error=po-needQty"));
-
-  // Blank means "none yet", not "unchanged", the field is always rendered with its
-  // current value in it, so an empty box is somebody clearing it on purpose.
-  const received = parseQty(String(formData.get("qty_received") ?? "")) ?? 0;
-
   const supabase = await createClient();
   const rate = await orderRate(supabase, id);
   if (rate == null) redirect(`${HOME}?error=po-notFound`);
+  const { description, qty_ordered, ...line } = lineOf(formData, rate);
+  if (!description) redirect(orderPath(id, "?error=po-needDescription"));
+  if (!qty_ordered) redirect(orderPath(id, "?error=po-needQty"));
+  if (line.unit_price_cents == null) redirect(orderPath(id, "?error=line-price"));
 
   const { error } = await supabase
     .from("purchase_order_lines")
     .update({
+      ...line,
       description,
-      part_no: s(formData, "part_no"),
-      qty_ordered: quantity,
-      qty_received: received,
-      unit_price_cents: unitPrice(formData, rate),
+      qty_ordered,
+      ...(formData.has("qty_received") ? { qty_received: parseQty(String(formData.get("qty_received"))) ?? 0 } : {}),
       updated_at: new Date().toISOString(),
     })
     .eq("id", lineId);
@@ -383,111 +383,143 @@ export async function receiveAll(formData: FormData) {
   redirect(orderPath(id, "?received=1"));
 }
 
-// == The invoice arrives ======================================================
-
 /**
- * Turn the order into the one thing that actually costs money: a `partner_expenses` row.
- *
- * The expense is the same row it would have been if no order had ever existed, same VAT
- * treatment, same time of supply, same behaviour on the VAT return and the P&L. It simply
- * remembers which order it settles.
- *
- * The figures are PREFILLED from the order and then editable, because the order is what we
- * asked for and the invoice is what we are being charged. A price rise between ordering
- * and delivery is ordinary, and silently storing the ordered amount would make the books
- * disagree with the paper.
- *
- * Converting twice is refused by a unique index in the database (0475), not by a check
- * here: a double-submitted form and two people capturing the same invoice are the same
- * race, and a read-then-write in this function would lose it.
+ * Some of it arrived: how many of each item are here by now, saved for all of them at once. A blank box is none, and
+ * only the items whose count changed are written.
  */
-export async function convertOrder(formData: FormData) {
-  const profile = await requireRole(["workshop"]);
-  const { workshop } = await currentWorkshop(profile);
-  if (!workshop) redirect("/contractor?error=no-workshop");
+export async function receiveSome(formData: FormData) {
+  await requireRole(["workshop"]);
   await requireWorkshopEntitlement("financials", "/orders");
-
   const id = String(formData.get("order_id") ?? "");
   if (!id) redirect(`${HOME}?error=po-notFound`);
 
-  const supabase = await createClient();
-  const { data: order, error: orderError } = await supabase
-    .from("purchase_orders")
-    .select("id, supplier_name, status, vat_rate_bps")
-    .eq("id", id)
-    .is("deleted_at", null)
-    .maybeSingle();
-  if (orderError) redirect(orderPath(id, `?error=${errorCode(orderError, "orders:convert:read")}`));
-  const po = order as { supplier_name: string; status: PurchaseOrderStatus; vat_rate_bps: number } | null;
-  if (!po) redirect(`${HOME}?error=po-notFound`);
-  if (!canConvert(po.status)) redirect(orderPath(id, "?error=po-cannotConvert"));
-
-  const rateBps = percentToBps(String(formData.get("vat_percent") ?? "15")) ?? po.vat_rate_bps;
-  const typed = parseRandsToCents(String(formData.get("amount") ?? ""));
-  if (typed == null || typed <= 0) redirect(orderPath(id, "?error=po-needAmount"));
-
-  const inclusive = formData.get("amount_incl_vat") != null;
-  const split = inclusive
-    ? splitInclusive(typed, rateBps)
-    : { exCents: typed, vatCents: Math.round((typed * rateBps) / 10000) };
-  // An explicitly typed VAT amount wins over the computed one, exactly as on the expenses
-  // screen: the supplier's own VAT line is what may legally be claimed.
-  const typedVat = parseRandsToCents(String(formData.get("vat_amount") ?? ""));
-
-  const rawCategory = String(formData.get("category") ?? "parts");
-  const category: ExpenseCategory = (EXPENSE_CATEGORIES as readonly string[]).includes(rawCategory)
-    ? (rawCategory as ExpenseCategory)
-    : "parts";
-
-  const { error } = await supabase.from("partner_expenses").insert({
-    workshop_id: workshop.id,
-    purchase_order_id: id,
-    supplier_name: s(formData, "supplier_name") ?? po.supplier_name,
-    supplier_vat_number: s(formData, "supplier_vat_number"),
-    reference: s(formData, "reference"),
-    category,
-    description: s(formData, "description"),
-    expense_date: s(formData, "expense_date") ?? todayLocal(),
-    paid_on: s(formData, "paid_on"),
-    amount_cents: split.exCents,
-    vat_cents: rateBps === 0 ? 0 : typedVat != null && typedVat >= 0 ? typedVat : split.vatCents,
-    vat_rate_bps: rateBps,
-    vat_claimable: formData.get("vat_claimable") != null,
-    created_by: profile.id,
-  });
-
-  if (error) {
-    // 23505 is the 0475 unique index doing its job. Said in words, because "duplicate key
-    // value violates unique constraint" tells a workshop nothing about what happened.
-    const code = (error as { code?: string }).code === "23505" ? "po-alreadyConverted" : failCode(error);
-    redirect(orderPath(id, `?error=${code}`));
+  const typed = formData.getAll("qty_received").map((v) => String(v).trim());
+  const counted = new Map<string, number>();
+  for (const [i, lineId] of formData.getAll("line_id").map(String).entries()) {
+    const came = typed[i] ? parseQty(typed[i]) : 0;
+    if (came == null) redirect(orderPath(id, "?error=po-needQty"));
+    counted.set(lineId, came);
   }
 
-  // Closing is only right when there is nothing left to come. A supplier who invoices what
-  // they have shipped and sends the rest next week leaves an order that is still open, and
-  // closing it here would hide the outstanding items, which is the exact record this
-  // feature exists to keep.
-  //
-  // Best effort from here: the expense is already saved, and a retry would only be refused
-  // as already converted. A failure is reported and the order is left open, which the
-  // person can see and close by hand.
-  const { data: lineRows, error: linesError } = await supabase
+  const supabase = await createClient();
+  const { data, error: readError } = await supabase
     .from("purchase_order_lines")
-    .select("qty_ordered, qty_received")
+    .select("id, qty_received")
     .eq("purchase_order_id", id)
     .is("deleted_at", null);
-  if (linesError) captureError(linesError, { where: "orders:convert:lines" });
-  const summary = receivedSummary((lineRows ?? []) as { qty_ordered: number; qty_received: number }[]);
-  if (summary.complete) {
-    const { error: closeError } = await supabase
-      .from("purchase_orders")
-      .update({ status: "closed", updated_at: new Date().toISOString() })
-      .eq("id", id);
-    if (closeError) captureError(closeError, { where: "orders:convert:close" });
+  if (readError) redirect(orderPath(id, `?error=${errorCode(readError, "orders:receive-some:read")}`));
+
+  const now = new Date().toISOString();
+  for (const line of (data ?? []) as { id: string; qty_received: number }[]) {
+    const came = counted.get(line.id);
+    if (came == null || came === Number(line.qty_received)) continue;
+    const { error } = await supabase.from("purchase_order_lines").update({ qty_received: came, updated_at: now }).eq("id", line.id);
+    if (error) {
+      refresh(id);
+      redirect(orderPath(id, `?error=${errorCode(error, "orders:receive-some:line")}`));
+    }
   }
 
   refresh(id);
-  revalidatePath("/expenses");
-  revalidatePath("/vat");
-  redirect(orderPath(id, "?converted=1"));
+  redirect(orderPath(id, "?received=1"));
+}
+
+// == The invoice arrives ======================================================
+
+/**
+ * Their invoice came: the one thing here that puts money on the books, as the `partner_expenses` row it would have been
+ * without an order. It remembers which order it settles, and a supplier who sends in parts may bill one order more than
+ * once (0501).
+ *
+ * The figures open with what is expected and are the paper's in the end: a price rise between ordering and delivery is
+ * ordinary, and storing the ordered amount would make the books disagree with it.
+ *
+ * Saved once per tap (`runOnce`), because a bill without a number has nothing else that tells it from its double; one
+ * with a number is refused by the database when it is on the books already.
+ */
+export async function convertOrder(formData: FormData) {
+  return runOnce(
+    formData,
+    "orders:invoice",
+    async () => {
+      const profile = await requireRole(["workshop"]);
+      const { workshop } = await currentWorkshop(profile);
+      if (!workshop) redirect("/contractor?error=no-workshop");
+      await requireWorkshopEntitlement("financials", "/orders");
+
+      const id = String(formData.get("order_id") ?? "");
+      if (!id) redirect(`${HOME}?error=po-notFound`);
+
+      const supabase = await createClient();
+      const { data: order, error: orderError } = await supabase
+        .from("purchase_orders")
+        .select("id, supplier_id, supplier_name, status, vat_rate_bps, subtotal_cents")
+        .eq("id", id)
+        .is("deleted_at", null)
+        .maybeSingle();
+      if (orderError) redirect(orderPath(id, `?error=${errorCode(orderError, "orders:convert:read")}`));
+      const po = order as Pick<PurchaseOrder, "supplier_id" | "supplier_name" | "status" | "vat_rate_bps" | "subtotal_cents"> | null;
+      if (!po) redirect(`${HOME}?error=po-notFound`);
+      if (!canConvert(po.status)) redirect(orderPath(id, "?error=po-cannotConvert"));
+
+      const money = expenseMoney(formData, { rateWhenNotAsked: po.vat_rate_bps });
+      if (!money) redirect(orderPath(id, "?error=purchase-money"));
+
+      // A page opened before 30 Dec 2026 could name another supplier; the record goes along only with the order's own.
+      const named = s(formData, "supplier_name") ?? po.supplier_name;
+      const { data: created, error } = await supabase
+        .from("partner_expenses")
+        .insert({
+          workshop_id: workshop.id,
+          purchase_order_id: id,
+          supplier_id: named === po.supplier_name ? po.supplier_id : null,
+          supplier_name: named,
+          supplier_vat_number: s(formData, "supplier_vat_number"),
+          reference: s(formData, "reference"),
+          category: expenseCategory(formData, "parts"),
+          description: s(formData, "description"),
+          expense_date: s(formData, "expense_date") ?? todayLocal(),
+          paid_on: s(formData, "paid_on"),
+          ...money,
+          vat_claimable: formData.get("vat_claimable") != null,
+          created_by: profile.id,
+        })
+        .select("id")
+        .single();
+      if (error) redirect(orderPath(id, `?error=${isDuplicatePurchase(error) ? "purchase-twice" : failCode(error)}`));
+
+      const receipt = await keepPostedReceipt(supabase, formData.get("receipt"), {
+        expenseId: (created as { id: string }).id, workshopId: workshop.id, userId: profile.id,
+      });
+      await closeWhenDone(supabase, id, po);
+
+      refresh(id);
+      revalidatePath("/expenses");
+      revalidatePath("/vat");
+      return orderPath(id, `?converted=1${receipt ? `&error=${receipt}` : ""}`);
+    },
+    { whileRunning: orderPath(String(formData.get("order_id") ?? ""), "?error=still-saving") },
+  );
+}
+
+/**
+ * Everything is here and all of it is billed: the order is done, and closes itself. A supplier who bills what they have
+ * sent and brings the rest next week leaves it open, and so does one who still has to bill a part of it.
+ *
+ * Best effort: the invoice is on the books already. A failure is reported and the order stays open, to be closed by hand.
+ */
+async function closeWhenDone(supabase: Awaited<ReturnType<typeof createClient>>, id: string, order: Pick<PurchaseOrder, "subtotal_cents">) {
+  const [lines, invoices] = await Promise.all([
+    supabase.from("purchase_order_lines").select("qty_ordered, qty_received, unit_price_cents").eq("purchase_order_id", id).is("deleted_at", null),
+    supabase.from("partner_expenses").select("amount_cents").eq("purchase_order_id", id).is("deleted_at", null),
+  ]);
+  const failed = lines.error ?? invoices.error;
+  if (failed) {
+    captureError(failed, { where: "orders:convert:done" });
+    return;
+  }
+  const items = (lines.data ?? []) as Pick<PurchaseOrderLine, "qty_ordered" | "qty_received" | "unit_price_cents">[];
+  if (!receivedSummary(items).complete || !orderInvoiced(order, items, (invoices.data ?? []) as { amount_cents: number }[]).complete) return;
+  const { error } = await supabase.from("purchase_orders").update({ status: "closed", updated_at: new Date().toISOString() }).eq("id", id);
+  if (error) captureError(error, { where: "orders:convert:close" });
 }

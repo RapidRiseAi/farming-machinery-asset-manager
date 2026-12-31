@@ -106,6 +106,6 @@ test("a managed quote is custom: any price above R0, from one asset, nothing abs
 
 test("quantities read as people write them", () => {
   assert.equal(quantityLabel(12), "12");
-  assert.equal(quantityLabel(1.5), "1.5");
-  assert.equal(quantityLabel(0.25), "0.25");
+  assert.equal(quantityLabel(1.5), "1,5");
+  assert.equal(quantityLabel(0.25), "0,25");
 });

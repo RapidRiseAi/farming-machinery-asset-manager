@@ -6,11 +6,11 @@ import { errorMessage } from "@/lib/errors";
  * emit them as `po-<code>` (camelCase, e.g. `po-needSupplier`).
  */
 const PO_CODES = new Set([
-  "alreadyConverted",
   "badStatus",
   "cannotConvert",
   "failed",
   "hasExpense",
+  "lineFailed",
   "needAmount",
   "needDescription",
   "needQty",

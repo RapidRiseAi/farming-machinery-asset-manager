@@ -7,13 +7,13 @@ import { CLOSURE_TOKEN, hashClosureToken } from "@/lib/farm-closure";
 import { t } from "@/lib/i18n";
 import { deviceLocale } from "@/lib/locale";
 import { createServiceClient } from "@/lib/supabase/service";
-import { PublicShell } from "@/components/public-shell";
 import { buttonVariants } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Flash } from "@/components/ui/flash";
 import { Input } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { confirmClosure } from "./actions";
+import { PublicNotice } from "@/components/public-notice";
 
 /**
  * Where the closure email lands. Opening it changes nothing, because mail scanners open every
@@ -54,58 +54,46 @@ export default async function ConfirmClosurePage({
   const isOwner =
     !!profile && !!closure && closure.requested_by === profile.id
     && (await effectiveFarmRole(closure.farm_id as string, profile)) === "owner";
-  const heading = "text-3xl font-bold tracking-tight text-ink";
 
-  let content;
   if (!live) {
-    content = (
-      <>
-        <h1 className={heading}>{t("closure.deadTitle", locale)}</h1>
-        <p className="mt-2 text-lg text-ink-muted">{t("closure.deadBody", locale)}</p>
-      </>
-    );
-  } else if (!profile) {
-    content = (
-      <>
-        <h1 className={heading}>{t("closure.signInTitle", locale)}</h1>
-        <p className="mt-2 text-lg text-ink-muted">{t("closure.signInBody", locale)}</p>
-        <Link
-          href={`/login?next=${encodeURIComponent(`/close-account/${token}`)}`}
-          className={`mt-6 ${buttonVariants({ variant: "primary", size: "lg" })}`}
-        >
-          {t("publicNav.signIn", locale)}
-        </Link>
-      </>
-    );
-  } else if (!isOwner) {
-    content = (
-      <>
-        <h1 className={heading}>{t("closure.notOwnerTitle", locale)}</h1>
-        <p className="mt-2 text-lg text-ink-muted">{t("closure.notOwnerBody", locale)}</p>
-      </>
-    );
-  } else {
-    content = (
-      <>
-        <h1 className={heading}>{t("closure.confirmTitle", locale).replace("{business}", () => businessName)}</h1>
-        <p className="mt-2 text-lg text-ink-muted">{t("closure.confirmBody", locale)}</p>
-        <Flash tone="error" message={errorMessage(sp.error, locale)} className="mt-5" />
-        <form action={confirmClosure} className="mt-6 space-y-5">
-          <input type="hidden" name="token" value={token} />
-          <Field label={t("closure.typeName", locale).replace("{business}", () => businessName)} htmlFor="close_name">
-            <Input id="close_name" name="name" required autoComplete="off" />
-          </Field>
-          <SubmitButton variant="danger" size="lg" fullWidth pendingText={t("closure.closing", locale)}>
-            {t("closure.confirmButton", locale)}
-          </SubmitButton>
-        </form>
-      </>
+    return <PublicNotice tone="warn" title={t("closure.deadTitle", locale)} locale={locale} languageSwitch={false}>{t("closure.deadBody", locale)}</PublicNotice>;
+  }
+  if (!profile) {
+    return (
+      <PublicNotice
+        title={t("closure.signInTitle", locale)} locale={locale} languageSwitch={false}
+        action={
+          <Link href={`/login?next=${encodeURIComponent(`/close-account/${token}`)}`} className={buttonVariants({ variant: "primary", className: "w-full" })}>
+            {t("publicNav.signIn", locale)}
+          </Link>
+        }
+      >
+        {t("closure.signInBody", locale)}
+      </PublicNotice>
     );
   }
-
+  if (!isOwner) {
+    return <PublicNotice tone="warn" title={t("closure.notOwnerTitle", locale)} locale={locale} languageSwitch={false}>{t("closure.notOwnerBody", locale)}</PublicNotice>;
+  }
   return (
-    <PublicShell locale={locale} languageSwitch={false}>
-      <div className="pt-4 sm:pt-10">{content}</div>
-    </PublicShell>
+    <PublicNotice
+      title={t("closure.confirmTitle", locale).replace("{business}", () => businessName)} locale={locale} languageSwitch={false}
+      action={
+        <>
+          <Flash tone="error" message={errorMessage(sp.error, locale)} className="mb-5" />
+          <form action={confirmClosure} className="space-y-5">
+            <input type="hidden" name="token" value={token} />
+            <Field label={t("closure.typeName", locale).replace("{business}", () => businessName)} htmlFor="close_name">
+              <Input id="close_name" name="name" required autoComplete="off" />
+            </Field>
+            <SubmitButton variant="danger" fullWidth pendingText={t("closure.closing", locale)}>
+              {t("closure.confirmButton", locale)}
+            </SubmitButton>
+          </form>
+        </>
+      }
+    >
+      {t("closure.confirmBody", locale)}
+    </PublicNotice>
   );
 }

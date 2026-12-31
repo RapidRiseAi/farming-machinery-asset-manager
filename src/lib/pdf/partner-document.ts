@@ -3,10 +3,11 @@ import "server-only";
 import { Pdf } from "@/lib/pdf/doc";
 import { rands } from "@/lib/money";
 import { resolveLayout, pdfRowGap } from "@/lib/doc-layout";
-import { vatPercent } from "@/lib/format";
+import { vatPercent, shortDate } from "@/lib/format";
 import { brandingFrom, brandingOf, type Branding } from "@/lib/branding";
 import { brandingLogoBytes } from "@/lib/partner-media";
-import { balanceDueCents, isUnnumbered, shownNumber, type DocKind } from "@/lib/partner-docs";
+import { invoiceOwedCents, isUnnumbered, noteTotals, shownNumber, type DocKind, type InvoiceNote } from "@/lib/partner-docs";
+import { qtyText } from "@/lib/num";
 
 /**
  * A quote, invoice or credit note as a PDF on the partner's letterhead.
@@ -70,6 +71,8 @@ export type PdfContext = {
   machine: { name: string; reg_no: string | null } | null;
   /** The invoice this credit note corrects, when there is one. */
   corrects: { number: string; issue_date: string } | null;
+  /** The credit and debit notes against this invoice: without them "Balance due" asks for too much. */
+  notes: InvoiceNote[];
 };
 
 /**
@@ -167,11 +170,11 @@ export async function buildDocumentPdf(ctx: PdfContext): Promise<{ bytes: Uint8A
 
   pdf.heading("Details");
   pdf.kv(`${label} number`, numberShown);
-  pdf.kv("Issued", doc.issue_date);
+  pdf.kv("Issued", shortDate(doc.issue_date, "en"));
   if (doc.bill_to_reference) pdf.kv("Your reference", doc.bill_to_reference);
-  if (doc.due_date && !isNoteKind) pdf.kv(isInvoice ? "Due by" : "Valid until", doc.due_date);
+  if (doc.due_date && !isNoteKind) pdf.kv(isInvoice ? "Due by" : "Valid until", shortDate(doc.due_date, "en"));
   // A note that does not name the invoice it adjusts is not a note.
-  if (isNoteKind && corrects) pdf.kv("Adjusts invoice", `${corrects.number} of ${corrects.issue_date}`);
+  if (isNoteKind && corrects) pdf.kv("Adjusts invoice", `${corrects.number} of ${shortDate(corrects.issue_date, "en")}`);
   // A corrected document says so on its face, so a copy saved to somebody's desktop
   // cannot quietly outlive the version that replaced it.
   if ((doc.revision ?? 1) > 1) {
@@ -206,7 +209,7 @@ export async function buildDocumentPdf(ctx: PdfContext): Promise<{ bytes: Uint8A
       lines.map((l, i) => [
         ...(layout.show_line_numbers ? [String(i + 1)] : []),
         l.part_no ? `${l.description} (${l.part_no})` : l.description,
-        String(l.qty),
+        qtyText(l.qty),
         ...(layout.show_unit_price ? [rands(l.unit_price_cents)] : []),
         rands(l.line_total_cents),
       ]),
@@ -226,9 +229,12 @@ export async function buildDocumentPdf(ctx: PdfContext): Promise<{ bytes: Uint8A
     isCredit ? "Total credited" : isDebit ? "Additional amount due" : (layout.total_label ?? "Total"),
     rands(doc.total_cents),
   );
-  if (isInvoice && doc.amount_paid_cents > 0) {
-    pdf.kv("Paid so far", `-${rands(doc.amount_paid_cents)}`);
-    pdf.kv("Balance due", rands(balanceDueCents(doc as never)));
+  const { creditedCents, debitedCents } = noteTotals(ctx.notes);
+  if (isInvoice && (doc.amount_paid_cents > 0 || creditedCents > 0 || debitedCents > 0)) {
+    if (debitedCents > 0) pdf.kv("Debit notes", rands(debitedCents));
+    if (doc.amount_paid_cents > 0) pdf.kv("Paid so far", `-${rands(doc.amount_paid_cents)}`);
+    if (creditedCents > 0) pdf.kv("Credit notes", `-${rands(creditedCents)}`);
+    pdf.kv("Balance due", rands(invoiceOwedCents(doc as never, ctx.notes)));
   }
 
   if (layout.show_banking && isInvoice && brand.bank_name) {

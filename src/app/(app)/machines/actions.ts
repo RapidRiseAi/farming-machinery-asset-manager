@@ -27,6 +27,9 @@ import { must } from "@/lib/supabase/must";
 import { runOnce } from "@/lib/request-claim";
 import { errorCode } from "@/lib/action-errors";
 import { captureError } from "@/lib/observability";
+import { typedNumber } from "@/lib/typed-number";
+import { parseRandsToCents } from "@/lib/money";
+import { isUuid } from "@/lib/ids";
 
 function str(fd: FormData, k: string): string | null {
   const v = String(fd.get(k) ?? "").trim();
@@ -38,24 +41,7 @@ function intOrNull(fd: FormData, k: string): number | null {
   const n = Number.parseInt(v, 10);
   return Number.isFinite(n) ? n : null;
 }
-function numOrNull(fd: FormData, k: string): number | null {
-  const v = str(fd, k);
-  if (v == null) return null;
-  const n = Number(v);
-  return Number.isFinite(n) ? n : null;
-}
 const inList = (list: readonly string[], v: string) => list.includes(v);
-
-/** Parse a Rand amount string to integer cents, ex-VAT (no float drift). */
-function priceToCents(fd: FormData, k: string): number | null {
-  const v = str(fd, k);
-  if (v == null) return null;
-  const cleaned = v.replace(/[^0-9.]/g, "");
-  if (cleaned === "") return null;
-  const [whole, frac = ""] = cleaned.split(".");
-  const cents = Number.parseInt(whole || "0", 10) * 100 + Number.parseInt((frac + "00").slice(0, 2), 10);
-  return Number.isFinite(cents) ? cents : null;
-}
 
 /** Validate that a chosen assigned-operator id is an active user of this farm.
  *  Returns the id when valid, or null (unassigns), never lets a cross-farm id through. */
@@ -121,13 +107,13 @@ async function machineFarmId(
  */
 function extraFields(fd: FormData, mode: "create" | "update") {
   const financials = mode === "create" || fd.get("financials_loaded") === "1"
-    ? { purchase_price_cents: priceToCents(fd, "purchase_price"), supplier: str(fd, "supplier") }
+    ? { purchase_price_cents: parseRandsToCents(str(fd, "purchase_price")), supplier: str(fd, "supplier") }
     : {};
   return {
     purchase_date: str(fd, "purchase_date"),
     ...financials,
     warranty_expiry_date: str(fd, "warranty_expiry_date"),
-    warranty_expiry_hours: numOrNull(fd, "warranty_expiry_hours"),
+    warranty_expiry_hours: typedNumber(fd.get("warranty_expiry_hours")),
     location: str(fd, "location"),
     // FR-3.4 grouping/filter dimensions (0280).
     cost_centre: str(fd, "cost_centre"),
@@ -138,8 +124,8 @@ function extraFields(fd: FormData, mode: "create" | "update") {
 
 /** Blank is fine: a vehicle with no tank size simply skips the over-tank check. */
 function tankLitres(formData: FormData): number | null {
-  const n = Number(String(formData.get("fuel_tank_litres") ?? "").trim());
-  return Number.isFinite(n) && n > 0 ? n : null;
+  const n = typedNumber(formData.get("fuel_tank_litres"));
+  return n != null && n > 0 ? n : null;
 }
 
 export async function createMachine(formData: FormData) {
@@ -159,14 +145,14 @@ export async function createMachine(formData: FormData) {
       const back = assetProfile === "equipment" ? "/machines/new?profile=equipment&" : "/machines/new?";
       const name = str(formData, "name");
       const type = String(formData.get("type") ?? "");
-      if (!name) redirect(`error=Name+is+required`);
-      if (!inList(MACHINE_TYPES, type)) redirect(`error=Invalid+type`);
-      if (assetProfile === "equipment" && !isEquipmentEligible(type)) redirect(`error=equipment-type-not-eligible`);
+      if (!name) redirect(`${back}error=Name+is+required`);
+      if (!inList(MACHINE_TYPES, type)) redirect(`${back}error=Invalid+type`);
+      if (assetProfile === "equipment" && !isEquipmentEligible(type)) redirect(`${back}error=equipment-type-not-eligible`);
 
       const meterInput = String(formData.get("meter_type") ?? "hours");
       const meter_type = inList(METER_TYPES, meterInput) ? meterInput : "hours";
       // A calendar-only machine has no reading, whatever a stale field may have posted.
-      const current_reading = meter_type === "none" ? null : numOrNull(formData, "current_reading");
+      const current_reading = meter_type === "none" ? null : typedNumber(formData.get("current_reading"));
 
       const supabase = await createClient();
 
@@ -212,8 +198,8 @@ export async function createMachine(formData: FormData) {
       // Never the raw database message: it is English prose a farmer cannot act on. The
       // ceiling trigger's refusal (a second tab took the last slot after the check above)
       // is the same sentence as the check; anything else not refused on purpose is reported.
-      if (error && /^(BILLING: vehicle limit reached|vehicle-limit-reached)/.test(error.message)) redirect(`error=vehicle-limit-reached`);
-      if (error || !data) redirect(`error=${errorCode(error, "machines:create", "save-failed")}`);
+      if (error && /^(BILLING: vehicle limit reached|vehicle-limit-reached)/.test(error.message)) redirect(`${back}error=vehicle-limit-reached`);
+      if (error || !data) redirect(`${back}error=${errorCode(error, "machines:create", "save-failed")}`);
 
       // The photo chosen on the add form went straight to Storage under this vehicle's id
       // (the upload pipeline); it is judged and saved now that the vehicle exists, and marked
@@ -381,6 +367,32 @@ export async function clearPrimaryPhoto(formData: FormData) {
   if (error) redirect(`/machines/${machineId}?error=${errorCode(error, "machines:clear-primary-photo")}`);
   revalidatePath(`/machines/${machineId}`);
   revalidatePath("/machines");
+}
+
+/** Takes a photo off the vehicle: a wrong one stood there for good (31 Dec 2026, open request 48). */
+export async function removeMachinePhoto(formData: FormData) {
+  const machineId = String(formData.get("machine_id") ?? "");
+  const attachmentId = String(formData.get("attachment_id") ?? "");
+  if (!isUuid(machineId) || !isUuid(attachmentId)) redirect("/machines?error=not-found");
+  const papers = (query: string) => withTab(`/machines/${machineId}${query}`, "papers");
+  const profile = await requireProfile();
+  const supabase = await createClient();
+  const farmId = await machineFarmId(supabase, machineId);
+  if (!farmId) redirect("/machines?error=not-found");
+  await requireFarmRole(farmId, ["owner", "manager"], papers("?error=forbidden"), profile);
+
+  // The main photo first, so no list is left pointing at a photo that is gone.
+  const main = await supabase.from("machines").update({ primary_attachment_id: null })
+    .eq("id", machineId).eq("farm_id", farmId).eq("primary_attachment_id", attachmentId);
+  if (main.error) redirect(papers(`?error=${errorCode(main.error, "machines:remove-photo:main")}`));
+  // Not asked back: the select policy hides the row the moment it is soft-deleted.
+  const { error } = await supabase.from("attachments")
+    .update({ deleted_at: new Date().toISOString(), deleted_by: profile.id })
+    .eq("id", attachmentId).eq("farm_id", farmId).eq("parent_type", "machine").eq("parent_id", machineId).eq("kind", "photo");
+  if (error) redirect(papers(`?error=${errorCode(error, "machines:remove-photo")}`));
+  revalidatePath(`/machines/${machineId}`);
+  revalidatePath("/machines");
+  redirect(papers("?saved=photo-removed"));
 }
 
 /** The farm's machines' names, serials and registrations, for the import duplicate rule. */

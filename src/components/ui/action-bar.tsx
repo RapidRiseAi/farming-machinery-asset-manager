@@ -17,6 +17,18 @@ import { cn } from "./cn";
  * Buttons are passed in built (a DialogForm trigger, a Link with buttonVariants): this only
  * places them, so the dialogs keep their own state and the page its own rules.
  */
+/**
+ * Where a tile stands. Two across on a phone; an odd one out there is the first, which is the main job
+ * (three tiles in two columns left a hole beside the last, a driver's fuel page, 29 Dec 2026). From a
+ * tablet up all of them share one row, except five: too narrow side by side until a laptop, so a tablet
+ * shows two over three.
+ */
+function tilePlace(count: number, i: number): string {
+  return cn("grid min-w-0", count % 2 === 1 && i === 0 && "col-span-2",
+    count === 5 ? cn(i < 2 ? "sm:col-span-3" : "sm:col-span-2", "lg:col-span-1") : "sm:col-span-1");
+}
+const TILE_COLUMNS: Record<number, string> = { 3: "sm:grid-cols-3", 5: "sm:grid-cols-6 lg:grid-cols-5" };
+
 export function ActionBar({
   primary,
   record = [],
@@ -31,18 +43,20 @@ export function ActionBar({
   goTo?: ReactNode;
   className?: string;
   /** The main and record actions are tiles (DialogForm triggerLook="tile"): one even grid,
-   *  two across on a phone, four on a computer (16 Dec 2026). */
+   *  two across on a phone, one row on a computer (16 Dec 2026). */
   tiles?: boolean;
 }) {
   const recordItems = record.filter(Boolean);
   const setupItems = setup.filter(Boolean);
+  const tileItems = primary ? [primary, ...recordItems] : recordItems;
   if (!primary && !recordItems.length && !setupItems.length && !goTo) return null;
   return (
     <section className={cn("flex flex-col gap-3", className)} data-action-bar="">
-      {tiles && (primary || recordItems.length) ? (
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4" data-action-kind="tiles">
-          {primary ? <div className="contents" data-action-kind="primary">{primary}</div> : null}
-          {recordItems.map((item, i) => <div key={i} className="contents">{item}</div>)}
+      {tiles && tileItems.length ? (
+        <div className={cn("grid grid-cols-2 gap-2.5", TILE_COLUMNS[tileItems.length] ?? "sm:grid-cols-4")} data-action-kind="tiles">
+          {tileItems.map((item, i) => (
+            <div key={i} className={tilePlace(tileItems.length, i)} data-action-kind={primary && i === 0 ? "primary" : undefined}>{item}</div>
+          ))}
         </div>
       ) : primary || recordItems.length ? (
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">

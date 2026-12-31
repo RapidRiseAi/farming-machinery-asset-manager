@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { t, type Lang } from "@/lib/i18n";
 import { rands } from "@/lib/money";
 import { todayLocal } from "@/lib/format";
-import { qtyLabel, stockTone, type StockItem } from "@/lib/stock";
+import { leftWords, qtyLabel, stockTone, type StockItem } from "@/lib/stock";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/badge";
 import { Field } from "@/components/ui/field";
@@ -22,6 +22,7 @@ import {
   updateStockItem,
   untrackPart,
 } from "@/app/(app)/parts/stock-actions";
+import { amountBox } from "@/lib/typed-number";
 
 export type StoreRow = StockItem & {
   part_no: string;
@@ -123,7 +124,7 @@ export function StoreCard({
                               : Number(r.on_hand) === 0 ? "bg-surface-sunken text-ink-muted" : "bg-brand-tint text-brand-ink")
                         }
                       >
-                        {qtyLabel(r.on_hand, r.unit)}
+                        {leftWords(Number(r.on_hand), r.unit, locale)}
                       </span>
                       {tone === "negative" ? (
                         <StatusBadge label={t("stock.negative", locale)} tone="danger" shape="square" />
@@ -151,7 +152,7 @@ export function StoreCard({
                           <input type="hidden" name="kind" value="issue" />
                           <DialogFields>
                             <Field label={t("revise.qty", locale)} htmlFor={`iq-${r.id}`} required>
-                              <Input id={`iq-${r.id}`} name="qty" inputMode="decimal" required />
+                              <Input id={`iq-${r.id}`} name="qty" inputMode="decimal" step="0.001" required />
                             </Field>
                             <Field label={t("stock.toMachine", locale)} htmlFor={`im-${r.id}`}>
                               <Select id={`im-${r.id}`} name="machine_id">
@@ -168,7 +169,7 @@ export function StoreCard({
                                 id={`ic-${r.id}`}
                                 name="unit_cost"
                                 inputMode="decimal"
-                                defaultValue={r.typical_cost_cents ? (r.typical_cost_cents / 100).toFixed(2) : ""}
+                                defaultValue={r.typical_cost_cents ? amountBox(r.typical_cost_cents) : ""}
                               />
                             </Field>
                           </DialogFields>
@@ -193,7 +194,7 @@ export function StoreCard({
                           <input type="hidden" name="kind" value="receipt" />
                           <DialogFields>
                             <Field label={t("revise.qty", locale)} htmlFor={`rq-${r.id}`} required>
-                              <Input id={`rq-${r.id}`} name="qty" inputMode="decimal" required />
+                              <Input id={`rq-${r.id}`} name="qty" inputMode="decimal" step="0.001" required />
                             </Field>
                             <Field label={t("stock.unitCost", locale)} htmlFor={`rc-${r.id}`}>
                               <Input id={`rc-${r.id}`} name="unit_cost" inputMode="decimal" />
@@ -226,6 +227,7 @@ export function StoreCard({
                                 id={`rp-${r.id}`}
                                 name="reorder_point"
                                 inputMode="decimal"
+                                step="0.001"
                                 defaultValue={r.reorder_point ?? ""}
                               />
                             </Field>
@@ -315,7 +317,7 @@ export function ReceiveDeliveryDialog({
               <p className="mb-2 text-xs text-sand-500">{onShelf(r)}</p>
               <div className="grid grid-cols-2 gap-3">
                 <Field label={t("revise.qty", locale)} htmlFor={`dq-${r.id}`}>
-                  <Input id={`dq-${r.id}`} name={`qty__${r.id}`} inputMode="decimal" />
+                  <Input id={`dq-${r.id}`} name={`qty__${r.id}`} inputMode="decimal" step="0.001" />
                 </Field>
                 <Field label={t("stock.unitCost", locale)} htmlFor={`dc-${r.id}`}>
                   <Input id={`dc-${r.id}`} name={`unit_cost__${r.id}`} inputMode="decimal" />
@@ -393,7 +395,7 @@ export function TakeOutDialog({
             </Select>
           </Field>
           <Field label={t("revise.qty", locale)} htmlFor="to-qty" required>
-            <Input id="to-qty" name="qty" inputMode="decimal" required />
+            <Input id="to-qty" name="qty" inputMode="decimal" step="0.001" required />
           </Field>
           <Field label={t("stock.toMachine", locale)} htmlFor="to-machine">
             <Select id="to-machine" name="machine_id">

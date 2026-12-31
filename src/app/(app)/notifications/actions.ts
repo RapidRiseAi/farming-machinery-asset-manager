@@ -7,6 +7,7 @@ import { requireProfile } from "@/lib/auth";
 import { notificationUrl } from "@/lib/notifications/format";
 import { errorCode } from "@/lib/action-errors";
 import { captureError } from "@/lib/observability";
+import { isUuid } from "@/lib/ids";
 
 /**
  * Open an alert: mark it read and go to what it is about.
@@ -32,11 +33,14 @@ export async function openNotification(formData: FormData) {
   if (readError) redirect(`/notifications?error=${errorCode(readError, "app/notifications/actions:openNotification")}`);
   const note = data as { id: string; template: string; payload: Record<string, unknown> | null; read_at: string | null } | null;
   if (!note) redirect("/notifications");
+  // The same alert said several times is one row on the page: opening it reads them all. Only the person's own, by
+  // row security and by the filter, whatever ids are posted.
+  const also = String(formData.get("also") ?? "").split(",").filter(isUuid).slice(0, 100);
   if (note.read_at == null) {
     const { error: markError } = await supabase
       .from("notifications")
       .update({ read_at: new Date().toISOString() })
-      .eq("id", note.id)
+      .in("id", [note.id, ...also])
       .eq("user_id", profile.id)
       .is("read_at", null);
     // Opening it is what they asked for; a failed "read" mark must not stop that, but we

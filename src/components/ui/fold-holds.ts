@@ -1,3 +1,6 @@
+import { figureStart } from "@/lib/typed-number";
+import { dateTag } from "@/lib/days";
+
 /**
  * What a closed fold of a form says it holds: "John Deere · 6120M · Year 2019 · CA 77-301" (29 Dec 2026, open request
  * 48). A form for changing something opened every fold with a value in it, so nothing was hidden, and Edit machine was
@@ -15,17 +18,13 @@ const LONGEST = 48;
 
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 
-/** "450000.00" as "450 000". A year or a reading of four figures stays as it was typed. */
-function figure(value: string): string {
-  const [whole, part = ""] = value.replace(",", ".").split(".");
-  const grouped = whole.length > 4 ? whole.replace(/\B(?=(\d{3})+$)/g, "\u00A0") : whole;
-  return /^0*$/.test(part) ? grouped : `${grouped},${part}`;
-}
+/** The figure as the app writes figures, "450 000". A year stays as it was typed. */
+const figure = (value: string): string => (/^\d{4}$/.test(value) ? value : figureStart(value, 3));
 
 function day(value: string, lang: string): string {
   const [y, m, d] = value.split("-").map(Number);
   if (!y || !m || !d) return value;
-  return new Date(y, m - 1, d).toLocaleDateString(lang.startsWith("af") ? "af-ZA" : "en-ZA", { day: "numeric", month: "short", year: "numeric" });
+  return new Date(y, m - 1, d).toLocaleDateString(dateTag(lang), { day: "numeric", month: "short", year: "numeric" });
 }
 
 export function heldLine(fields: HeldField[], lang: string): string {

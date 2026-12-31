@@ -5,6 +5,7 @@ import { t, type Lang } from "@/lib/i18n";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { percentToBps } from "@/lib/format";
+import { figureBox } from "@/lib/typed-number";
 
 /**
  * VAT asked in percent, stored in basis points.
@@ -15,7 +16,7 @@ import { percentToBps } from "@/lib/format";
  * basis-point units, so `updateSettings` is untouched.
  */
 export function VatRateField({ defaultBps, locale }: { defaultBps: number; locale: Lang }) {
-  const [percent, setPercent] = useState(String(defaultBps / 100));
+  const [percent, setPercent] = useState(figureBox(defaultBps / 100));
   const bps = percentToBps(percent);
 
   return (
@@ -30,6 +31,8 @@ export function VatRateField({ defaultBps, locale }: { defaultBps: number; local
           <Input
             id="vat_rate_percent"
             inputMode="decimal"
+            min={0}
+            max={100}
             value={percent}
             onChange={(e) => setPercent(e.target.value)}
             className="pr-9"

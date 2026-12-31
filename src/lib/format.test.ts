@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   dateTime,
   daysAgo,
+  greeting,
   hourOfDay,
   monthLabel,
   quietHoursRange,
@@ -91,4 +92,11 @@ test("quiet hours read as a window, with a translated connector", () => {
   assert.match(af, /^20:00 \S+ 05:00$/);
   assert.equal(quietHoursRange(20, null, "en"), "-");
   assert.equal(quietHoursRange(undefined, 5, "en"), "-");
+});
+
+test("the greeting goes by South African time and uses the first name only", () => {
+  assert.equal(greeting("Sipho Ndlovu", new Date("2026-12-31T09:59:00Z"), "en"), "Good morning, Sipho");
+  assert.equal(greeting("Sipho Ndlovu", new Date("2026-12-31T10:00:00Z"), "en"), "Good afternoon, Sipho");
+  assert.equal(greeting(" Thabo Khumalo", new Date("2026-12-31T16:15:00Z"), "af"), "Goeienaand, Thabo");
+  assert.equal(greeting("Sipho", new Date("2026-12-31T23:30:00Z"), "en"), "Good morning, Sipho");
 });

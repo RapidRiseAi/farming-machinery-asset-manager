@@ -98,7 +98,7 @@ export function WorkRequestMedia({ workRequestId, farmId, locale = "en", allowed
       {showAmount ? (
         <>
           <Field label={kind === "invoice" ? t("work.invoiceAmount", locale) : t("work.quoteAmount", locale)} htmlFor="wr-amount">
-            <Input id="wr-amount" name="amount" type="number" inputMode="decimal" step="0.01" min={0} placeholder="0.00" />
+            <Input id="wr-amount" name="amount" type="number" inputMode="decimal" step="0.01" min={0} placeholder="0,00" />
           </Field>
           <Checkbox name="incl_vat" value="1" label={t("work.inclVat", locale)} />
           <Field label={t("work.note", locale)} htmlFor="wr-note">

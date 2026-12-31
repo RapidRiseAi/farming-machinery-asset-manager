@@ -174,7 +174,7 @@ export function SearchField({
         spellCheck={false}
         className={cn(
           controlBase,
-          "pl-10 [&::-webkit-search-cancel-button]:hidden",
+          "text-ellipsis pl-10 [&::-webkit-search-cancel-button]:hidden",
           value ? "pr-12" : "pr-3",
         )}
       />

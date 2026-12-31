@@ -1,6 +1,8 @@
 "use client";
 import { useState } from "react";
 import { t, type Lang } from "@/lib/i18n";
+import { Button } from "@/components/ui/button";
+import { PinIcon } from "@/components/ui/icons";
 export function DrivingLocation({ locale }: { locale: Lang }) {
   const [position, setPosition] = useState<{ lat: number; lng: number } | null>(
     null,
@@ -10,9 +12,8 @@ export function DrivingLocation({ locale }: { locale: Lang }) {
     <div className="flex flex-col gap-2">
       <input type="hidden" name="lat" value={position?.lat ?? ""} />
       <input type="hidden" name="lng" value={position?.lng ?? ""} />
-      <button
-        type="button"
-        className="min-h-12 rounded-lg border border-sand-300 px-3"
+      <Button
+        variant="secondary"
         onClick={() => {
           setStatus(t("driving.locating", locale));
           if (!navigator.geolocation) {
@@ -29,9 +30,9 @@ export function DrivingLocation({ locale }: { locale: Lang }) {
           );
         }}
       >
-        {t("driving.useLocation", locale)}
-      </button>
-      <p role="status" className="text-sm text-ink-muted">
+        <PinIcon aria-hidden /> {t("driving.useLocation", locale)}
+      </Button>
+      <p role="status" className="text-sm text-ink-muted empty:hidden">
         {status}
       </p>
     </div>

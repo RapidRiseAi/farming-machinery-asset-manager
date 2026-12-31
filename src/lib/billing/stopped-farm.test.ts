@@ -67,11 +67,14 @@ const minutesAgo = (m: number) => new Date(NOW - m * 60000).toISOString();
 // Settling
 // ═════════════════════════════════════════════════════════════════════════════
 
-test("a fresh pending attempt is 'inflight'; a stale one, a succeeded one or none is nothing", () => {
+test("a fresh pending attempt is money on its way; a stale one, a succeeded one or none is nothing", () => {
   assert.equal(settlingFrom(null, NOW), null);
   // A success is never "paid seconds ago" on the invoice a page offers (round 5, app-1).
   assert.equal(settlingFrom({ status: "succeeded", requested_at: minutesAgo(2) }, NOW), null);
-  assert.equal(settlingFrom({ status: "pending", requested_at: minutesAgo(2) }, NOW), "inflight");
+  assert.deepEqual(settlingFrom({ status: "pending", requested_at: minutesAgo(2) }, NOW), { since: minutesAgo(2), resume: false });
+  // A payment page somebody opened, and may only have closed, can be gone back to; a card being charged cannot.
+  assert.equal(settlingFrom({ status: "pending", requested_at: minutesAgo(2), kind: "initial_checkout" }, NOW)?.resume, true);
+  assert.equal(settlingFrom({ status: "pending", requested_at: minutesAgo(2), kind: "charge_authorization" }, NOW)?.resume, false);
   // Past the reconciler's window it is an abandoned checkout, and the person must be able
   // to try again.
   assert.equal(
@@ -89,7 +92,7 @@ test("the settling read is scoped to the invoice being paid, and the farm", asyn
 
   const settling = await settlingOnInvoice(client, FARM, INVOICE, "test:attempt", NOW);
 
-  assert.equal(settling, "inflight");
+  assert.deepEqual(settling, { since: minutesAgo(1), resume: false });
   assert.equal(calls.length, 1);
   assert.equal(calls[0].table, "billing_payment_attempts");
   assert.equal(calls[0].filters.invoice_id, INVOICE, "an old period's attempt must not count");

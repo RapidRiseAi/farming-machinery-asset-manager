@@ -7,26 +7,32 @@ import {
   requireCurrentFarmRole,
   requireEntitlement,
 } from "@/lib/auth";
-import { parseRandsToCents, exVatCents } from "@/lib/money";
+import { parseRandsToCents } from "@/lib/money";
 import { FUEL_ACTIVITIES, FUEL_FARM_LEVEL } from "@/lib/fuel";
 import { todayLocal } from "@/lib/format";
 import { recordFuelIssue } from "@/lib/domain/fleet-commands";
 import { runOnce } from "@/lib/request-claim";
 import { errorCode, reportUnlessRefused } from "@/lib/action-errors";
 import { withTab } from "@/components/ui/tabs-url";
+import { typedNumber } from "@/lib/typed-number";
+import { backToList } from "@/lib/back-to-list";
+import { isUuid } from "@/lib/ids";
+
+/** The fuel page on the tab it was saved from. Not the vehicle a tile on another page asked for: that opens a pop-up. */
+const backToFuel = () => backToList("/fuel", { without: ["machine"] });
 
 function bounce(msg: string): never {
   redirect(`/fuel?error=${encodeURIComponent(msg)}`);
 }
 
-/** Farm VAT rate (bps) from settings, default 15%. */
-async function vatBps(supabase: Awaited<ReturnType<typeof createClient>>, farmId: string): Promise<number> {
-  const { data, error } = await supabase.from("farms").select("settings").eq("id", farmId).maybeSingle();
-  // A failed read must not price the delivery at the default rate as if it were the farm's.
-  if (error) redirect(`/fuel?error=${errorCode(error, "fuel:vat-rate")}`);
-  const s = (data as { settings: Record<string, unknown> } | null)?.settings ?? {};
-  const v = s["vat_rate_bps"];
-  return typeof v === "number" && v >= 0 ? v : 1500;
+/** What a tank is called and holds, from its form. A size that cannot be read is said, not stored as "not known". */
+function tankFields(formData: FormData) {
+  const name = String(formData.get("name") ?? "").trim();
+  const typed = String(formData.get("capacity_l") ?? "").trim();
+  const capacity = typedNumber(typed);
+  if (!name) bounce("Enter a tank name");
+  if (typed && (capacity == null || capacity < 0)) bounce("invalid-values");
+  return { name, capacity_l: capacity != null && capacity > 0 ? capacity : null };
 }
 
 /** Add a storage tank (owner/manager). */
@@ -36,28 +42,56 @@ export async function addFuelTank(formData: FormData) {
     "/fuel?error=forbidden",
   );
   await requireEntitlement("fuel", "/fuel"); // plan gate (Professional+), not just hidden UI
-  const name = String(formData.get("name") ?? "").trim();
-  const capRaw = String(formData.get("capacity_l") ?? "").trim();
-  const capacity = capRaw === "" ? null : Number(capRaw);
-  if (!name) bounce("Enter a tank name");
+  const fields = tankFields(formData);
 
   const supabase = await createClient();
-  const { error } = await supabase.from("fuel_tanks").insert({
-    farm_id: farmId,
-    name,
-    capacity_l: capacity != null && Number.isFinite(capacity) && capacity > 0 ? capacity : null,
-  });
+  const { error } = await supabase.from("fuel_tanks").insert({ farm_id: farmId, ...fields });
   if (error) {
     reportUnlessRefused(error, "fuel:tank");
     bounce("save-failed");
   }
   revalidatePath("/fuel");
-  redirect("/fuel?saved=tank");
+  redirect((await backToFuel())("?saved=tank"));
 }
 
-/** Log a delivery / fill into a tank (owner/manager). Cost is entered VAT-inclusive and
- *  stored ex-VAT (Scope §6) as a per-litre unit price. Deliveries are tank stock, they do
- *  NOT book a cost_entry (per-issue attribution model, migration 0241). */
+/** One of this farm's tanks that is still in use, for the two actions below. */
+async function ownTank(formData: FormData) {
+  const { profile, farmId } = await requireCurrentFarmRole(["owner", "manager"], "/fuel?error=forbidden");
+  await requireEntitlement("fuel", "/fuel");
+  const tankId = String(formData.get("tank_id") ?? "").trim();
+  if (!isUuid(tankId)) redirect("/fuel?error=not-found");
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("fuel_tanks").select("id").eq("id", tankId).eq("farm_id", farmId).is("deleted_at", null).maybeSingle();
+  if (error) redirect(`/fuel?error=${errorCode(error, "fuel:tank:read")}`);
+  if (!data) redirect("/fuel?error=not-found");
+  return { supabase, profile, farmId, tankId };
+}
+
+/** Correct a tank's name or size (owner/manager). Neither could be changed until 30 Dec 2026. */
+export async function updateFuelTank(formData: FormData) {
+  const { supabase, farmId, tankId } = await ownTank(formData);
+  const { error } = await supabase.from("fuel_tanks").update(tankFields(formData)).eq("id", tankId).eq("farm_id", farmId);
+  if (error) redirect(`/fuel?error=${errorCode(error, "fuel:tank:update")}`);
+  revalidatePath("/fuel");
+  redirect((await backToFuel())("?saved=tank"));
+}
+
+/** Take a tank out of use (owner/manager). What went through it stays in the costs, the reports and the logbooks. */
+export async function removeFuelTank(formData: FormData) {
+  const { supabase, profile, farmId, tankId } = await ownTank(formData);
+  // Not asked back: the row is hidden once deleted (CLAUDE.md, soft deletes).
+  const { error } = await supabase.from("fuel_tanks")
+    .update({ deleted_at: new Date().toISOString(), deleted_by: profile.id }).eq("id", tankId).eq("farm_id", farmId);
+  if (error) redirect(`/fuel?error=${errorCode(error, "fuel:tank:remove")}`);
+  revalidatePath("/fuel");
+  redirect((await backToFuel())("?saved=tank-removed"));
+}
+
+/** Log a delivery / fill into a tank (owner/manager). What was paid is stored as it was paid:
+ *  diesel and petrol are zero-rated, so there is no VAT to take off (20261230100000). The total is
+ *  kept beside the price a litre, which is what the draws are priced from. Deliveries are tank
+ *  stock, they do NOT book a cost_entry (per-issue attribution model, migration 0241). */
 export async function addFuelDelivery(formData: FormData) {
   return runOnce(
     formData,
@@ -70,11 +104,14 @@ export async function addFuelDelivery(formData: FormData) {
       await requireEntitlement("fuel", "/fuel"); // plan gate (Professional+)
       const tankId = String(formData.get("tank_id") ?? "").trim();
       const dateRaw = String(formData.get("date") ?? "").trim();
-      const litres = Number(String(formData.get("litres") ?? "").trim());
+      const litres = typedNumber(formData.get("litres")) ?? 0;
       const supplier = String(formData.get("supplier") ?? "").trim() || null;
       const invoiceNo = String(formData.get("invoice_no") ?? "").trim() || null;
-      const inclCents = parseRandsToCents(String(formData.get("cost") ?? ""));
-      if (!tankId || !Number.isFinite(litres) || litres <= 0) bounce("Enter a tank and litres");
+      const costRaw = String(formData.get("cost") ?? "").trim();
+      const paidCents = parseRandsToCents(costRaw);
+      if (!tankId || litres <= 0) bounce("Enter a tank and litres");
+      if (costRaw && (paidCents == null || paidCents < 0)) bounce("invalid-values");
+      if (dateRaw > todayLocal()) bounce("fuel-future");
 
       const supabase = await createClient();
       const { data: tank, error: tankError } = await supabase
@@ -86,17 +123,14 @@ export async function addFuelDelivery(formData: FormData) {
         .maybeSingle();
       if (tankError) redirect(`/fuel?error=${errorCode(tankError, "fuel:delivery:tank")}`);
       if (!tank) bounce("Pick a tank");
-      const rate = await vatBps(supabase, farmId);
-      const exCents = inclCents != null ? exVatCents(inclCents, rate) : null;
-      const pricePerL = exCents != null && litres > 0 ? Math.round(exCents / litres) : null;
-
       const { error } = await supabase.from("fuel_deliveries").insert({
         farm_id: farmId,
         tank_id: tankId,
         date: dateRaw || todayLocal(),
         litres,
-        price_per_l_cents: pricePerL,
-        vat_rate_bps: exCents != null ? rate : null,
+        cost_cents: paidCents,
+        price_per_l_cents: paidCents != null ? Math.round(paidCents / litres) : null,
+        vat_rate_bps: paidCents != null ? 0 : null,
         supplier,
         invoice_no: invoiceNo,
         by_user: profile.id,
@@ -106,15 +140,16 @@ export async function addFuelDelivery(formData: FormData) {
         bounce("save-failed");
       }
       revalidatePath("/fuel");
-      return "/fuel?saved=delivery";
+      return (await backToFuel())("?saved=delivery");
     },
     { whileRunning: "/fuel?error=still-saving" },
   );
 }
 
-/** Log a per-machine draw (owner/manager/mechanic/operator). Cost is entered VAT-inclusive
- *  and stored ex-VAT; the issue is the authoritative per-machine fuel cost (→ cost_entries,
- *  migration 0241). Also writes a driver-usage log when a driver + meter are known (FR-13.1). */
+/** Log a per-machine draw (owner/manager/mechanic/operator). What it cost is stored as it was
+ *  typed, without VAT to take off (20261230100000); the issue is the authoritative per-machine fuel
+ *  cost (→ cost_entries, migration 0241). Also writes a driver-usage log when a driver + meter are
+ *  known (FR-13.1). */
 export async function addFuelIssue(formData: FormData) {
   return runOnce(
     formData,
@@ -134,14 +169,17 @@ export async function addFuelIssue(formData: FormData) {
       const tankId = String(formData.get("tank_id") ?? "").trim();
       const machineRaw = String(formData.get("machine_id") ?? "").trim();
       const dateRaw = String(formData.get("date") ?? "").trim();
-      const litres = Number(String(formData.get("litres") ?? "").trim());
+      const litres = typedNumber(formData.get("litres")) ?? 0;
       const meterRaw = String(formData.get("meter_reading") ?? "").trim();
-      const meter = meterRaw === "" ? null : Number(meterRaw);
+      const meter = typedNumber(meterRaw);
       const activityRaw = String(formData.get("activity") ?? "").trim();
       const activity = (FUEL_ACTIVITIES as readonly string[]).includes(activityRaw) ? activityRaw : null;
-      const inclCents = parseRandsToCents(String(formData.get("cost") ?? ""));
-      if (!tankId || !Number.isFinite(litres) || litres <= 0) fail("Enter a tank and litres");
-      if (meter != null && (!Number.isFinite(meter) || meter < 0)) fail("Enter a valid meter reading");
+      const costRaw = String(formData.get("cost") ?? "").trim();
+      const costCents = parseRandsToCents(costRaw);
+      if (!tankId || litres <= 0) fail("Enter a tank and litres");
+      if (meterRaw !== "" && (meter == null || meter < 0)) fail("Enter a valid meter reading");
+      if (costRaw && (costCents == null || costCents < 0)) fail("invalid-values");
+      if (dateRaw > todayLocal()) fail("fuel-future");
 
       const supabase = await createClient();
       const { data: tank, error: tankError } = await supabase
@@ -185,8 +223,8 @@ export async function addFuelIssue(formData: FormData) {
       // ONE transaction. This used to be two inserts, the draw, then the driver-usage log
       // whose result was never read, so a failure on the second left the litres and the cost
       // recorded and the driver's utilisation history quietly missing (the 11 September 2026
-      // audit listed it). `record_fuel_issue` writes both or neither, re-checks the role and
-      // the plan in the database, and converts the VAT-inclusive cost with the farm's own rate.
+      // audit listed it). `record_fuel_issue` writes both or neither, and re-checks the role and
+      // the plan in the database.
       try {
         await recordFuelIssue(supabase, {
           farmId,
@@ -195,7 +233,7 @@ export async function addFuelIssue(formData: FormData) {
           date,
           litres,
           meterReading: meter,
-          costInclCents: inclCents,
+          costInclCents: costCents,
           activity,
           driverUserId: driverId,
         });
@@ -216,39 +254,48 @@ export async function addFuelIssue(formData: FormData) {
 /**
  * Record what the tank actually holds (SCOPE §9).
  *
- * The book balance is only ever as good as the captures behind it: diesel that leaves
- * without a draw being logged appears nowhere until somebody puts a stick in the tank.
- * This records the measurement and nothing else, no correcting entry, no adjustment. A
- * variance is a question for a person, and an adjustment would quietly answer it.
+ * The count is only ever as good as the captures behind it: diesel that leaves without a draw being
+ * logged appears nowhere until somebody puts a stick in the tank. From this measurement the count
+ * goes on (20261230090000), and what it differed from the count before it is said on the tank's
+ * card. Nothing is written to make the two agree: the difference is a question for a person.
  */
 export async function addFuelDip(formData: FormData) {
-  const { profile, farmId } = await requireCurrentFarmRole(
-    ["owner", "manager", "mechanic", "operator"],
-    "/fuel?error=forbidden",
+  return runOnce(
+    formData,
+    "fuel:dip",
+    async () => {
+      const { profile, farmId } = await requireCurrentFarmRole(
+        ["owner", "manager", "mechanic", "operator"],
+        "/fuel?error=forbidden",
+      );
+      await requireEntitlement("fuel", "/fuel");
+      const tankId = String(formData.get("tank_id") ?? "").trim();
+      const litres = typedNumber(formData.get("litres"));
+      const dippedOn = String(formData.get("dipped_on") ?? "").trim() || todayLocal();
+      const note = String(formData.get("note") ?? "").trim().slice(0, 300) || null;
+      if (!isUuid(tankId) || litres == null || litres < 0) redirect("/fuel?error=invalid-values");
+      if (dippedOn > todayLocal()) redirect("/fuel?error=fuel-future");
+
+      const supabase = await createClient();
+      const { error } = await supabase.from("fuel_dips").insert({
+        farm_id: farmId,
+        tank_id: tankId,
+        dipped_on: dippedOn,
+        litres,
+        note,
+        by_user: profile.id,
+      });
+      if (error) {
+        reportUnlessRefused(error, "fuel:dip");
+        redirect("/fuel?error=save-failed");
+      }
+
+      revalidatePath("/fuel");
+      // Which tank: the page answers with what the measurement found.
+      return (await backToFuel())(`?saved=dip&measured=${tankId}`);
+    },
+    { whileRunning: "/fuel?error=still-saving" },
   );
-  await requireEntitlement("fuel", "/fuel");
-  const tankId = String(formData.get("tank_id") ?? "").trim();
-  const litres = Number(String(formData.get("litres") ?? "").trim());
-  const dippedOn = String(formData.get("dipped_on") ?? "").trim() || todayLocal();
-  const note = String(formData.get("note") ?? "").trim() || null;
-  if (!tankId || !Number.isFinite(litres) || litres < 0) redirect("/fuel?error=invalid-values");
-
-  const supabase = await createClient();
-  const { error } = await supabase.from("fuel_dips").insert({
-    farm_id: farmId,
-    tank_id: tankId,
-    dipped_on: dippedOn,
-    litres,
-    note,
-    by_user: profile.id,
-  });
-  if (error) {
-    reportUnlessRefused(error, "fuel:dip");
-    redirect("/fuel?error=save-failed");
-  }
-
-  revalidatePath("/fuel");
-  redirect("/fuel?saved=dip");
 }
 
 /** Move diesel from one tank into another: the storage tank into the bowser (post 11,
@@ -268,9 +315,9 @@ export async function addFuelTransfer(formData: FormData) {
       const fromId = String(formData.get("from_tank_id") ?? "").trim();
       const toId = String(formData.get("to_tank_id") ?? "").trim();
       const dateRaw = String(formData.get("date") ?? "").trim();
-      const litres = Number(String(formData.get("litres") ?? "").trim().replace(",", "."));
+      const litres = typedNumber(formData.get("litres")) ?? 0;
       const note = String(formData.get("note") ?? "").trim().slice(0, 500) || null;
-      if (!fromId || !toId || !Number.isFinite(litres) || litres <= 0) redirect("/fuel?error=transfer-invalid");
+      if (!fromId || !toId || litres <= 0) redirect("/fuel?error=transfer-invalid");
       if (fromId === toId) redirect("/fuel?error=transfer-same-tank");
       if (dateRaw && dateRaw > todayLocal()) redirect("/fuel?error=transfer-future");
 
@@ -298,26 +345,45 @@ export async function addFuelTransfer(formData: FormData) {
         redirect(`/fuel?error=${errorCode(error, "fuel:transfer")}`);
       }
       revalidatePath("/fuel");
-      return "/fuel?saved=transfer";
+      return (await backToFuel())("?saved=transfer");
     },
     { whileRunning: "/fuel?error=still-saving" },
   );
 }
 
-/** Take a move back (owner/manager): the litres return and the bowser's draws re-price. */
-export async function deleteFuelTransfer(formData: FormData) {
+/** The tables a record about diesel is in, by its kind in the list. A fill on a card belongs to its statement. */
+const RECORD_TABLE: Record<string, string> = { in: "fuel_deliveries", out: "fuel_issues", move: "fuel_transfers", dip: "fuel_dips" };
+
+/**
+ * Take back what was written down wrong or twice (owner/manager): a delivery, a draw, a move or a measurement.
+ *
+ * The database undoes what came with it: a draw's cost, its meter reading and its line in the driver's log, the prices
+ * of the draws after a delivery or a move, and the open question about the record (20261230090000). A wrong move could be
+ * taken back before; for the other three the only way was a second wrong record to make up for the first.
+ */
+export async function removeFuelRecord(formData: FormData) {
   const { profile, farmId } = await requireCurrentFarmRole(["owner", "manager"], "/fuel?error=forbidden");
-  const id = String(formData.get("id") ?? "").trim();
-  if (!id) redirect("/fuel?error=not-found");
+  await requireEntitlement("fuel", "/fuel");
+  const table = RECORD_TABLE[String(formData.get("kind") ?? "")];
+  // "id" is what the old "Take this move back" sent; a save kept on a phone still does.
+  const id = String(formData.get("record_id") ?? formData.get("id") ?? "").trim();
+  if (!table || !isUuid(id)) redirect("/fuel?error=not-found");
   const supabase = await createClient();
+  // Read first: a second tap finds it gone and says so, and the update itself is never asked to give the row back.
   const { data: row, error: readError } = await supabase
-    .from("fuel_transfers").select("id").eq("id", id).eq("farm_id", farmId).is("deleted_at", null).maybeSingle();
-  if (readError) redirect(`/fuel?error=${errorCode(readError, "fuel:transfer:read")}`);
+    .from(table).select("id").eq("id", id).eq("farm_id", farmId).is("deleted_at", null).maybeSingle();
+  if (readError) redirect(`/fuel?error=${errorCode(readError, "fuel:record:read")}`);
   if (!row) redirect("/fuel?error=not-found");
-  // Not asked back: the row is hidden once deleted (CLAUDE.md, soft deletes).
-  const { error } = await supabase.from("fuel_transfers")
+  const { error } = await supabase.from(table)
     .update({ deleted_at: new Date().toISOString(), deleted_by: profile.id }).eq("id", id).eq("farm_id", farmId);
-  if (error) redirect(`/fuel?error=${errorCode(error, "fuel:transfer:delete")}`);
+  if (error) redirect(`/fuel?error=${errorCode(error, "fuel:record:remove")}`);
   revalidatePath("/fuel");
-  redirect("/fuel?saved=transfer-removed");
+  revalidatePath("/machines", "layout");
+  redirect((await backToFuel())("?saved=record-removed"));
+}
+
+/** The action pages drawn before 30 Dec 2026 call for a move. */
+export async function deleteFuelTransfer(formData: FormData) {
+  formData.set("kind", "move");
+  return removeFuelRecord(formData);
 }

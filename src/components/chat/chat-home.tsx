@@ -14,6 +14,7 @@ import { ChatIcon, ChevronRightIcon, ComposeIcon, LockIcon, SearchIcon, WorkIcon
 import { ChatAvatar, chatRequest, PeoplePicker, TaskState, useChatTask } from "./shared";
 import { chatDayKey, chatDayLabel, chatTime } from "./timeline";
 import { segmentClass, segmentedBarClass } from "@/components/ui/segmented";
+import { dateTag } from "@/lib/days";
 
 /** The line under a name: what was said last and by whom, or who is in it when nothing was said yet. */
 function lastLine(room:ChatSummary,locale:Lang) {
@@ -32,7 +33,7 @@ const LAST_FILE={photo:"chat.lastPhoto",pdf:"chat.lastPdf",voice:"chat.voice"} a
  */
 function NewChat({farm,locale}:{farm:string;locale:Lang}) {
   const [kind,setKind]=useState<"direct"|"group">("direct"),[title,setTitle]=useState(""),[people,setPeople]=useState<string[]>([]);
-  const [groupId]=useState(()=>crypto.randomUUID()),[picking,setPicking]=useState<string|null>(null);
+  const [groupId]=useState(()=>crypto.randomUUID()),[picking,setPicking]=useState<string|null>(null),[asked,setAsked]=useState(false);
   const router=useRouter(),task=useChatTask();
   const start=(id:string,who:string[])=>task.run(async()=>{
     try {
@@ -48,15 +49,16 @@ function NewChat({farm,locale}:{farm:string;locale:Lang}) {
     </div>
     {kind==="direct"
       ?<><PeoplePicker key="direct" farm={farm} locale={locale} picking={picking} onPick={person=>{setPicking(person);void start(crypto.randomUUID(),[person]);}}/><TaskState {...task} locale={locale}/></>
-      :<>
-        <Field label={t("chat.titleLabel",locale)} htmlFor="chat-group-name" required><Input id="chat-group-name" value={title} onChange={e=>setTitle(e.target.value)} maxLength={120}/></Field>
+      :<form className="flex flex-col gap-4" onSubmit={e=>{e.preventDefault();if(!people.length){setAsked(true);return;}void start(groupId,people);}}>
+        <Field label={t("chat.titleLabel",locale)} htmlFor="chat-group-name" required><Input id="chat-group-name" value={title} onChange={e=>setTitle(e.target.value)} maxLength={120} required pattern=".*\S.*" title={t("chat.nameTheGroup",locale)} data-missing={t("chat.nameTheGroup",locale)}/></Field>
         <PeoplePicker key="group" farm={farm} locale={locale} selected={people} onChange={setPeople}/>
+        {asked&&!people.length?<p role="alert" className="text-sm font-medium text-status-overdue">{t("chat.needPeople",locale)}</p>:null}
         <p className="text-sm text-ink-muted">{t("chat.history",locale)}</p>
         <TaskState {...task} locale={locale}/>
         <DialogActions cancelLabel={t("common.cancel",locale)}>
-          <Button loading={task.busy} disabled={!people.length||!title.trim()} onClick={()=>void start(groupId,people)}>{t("chat.create",locale)}</Button>
+          <Button type="submit" loading={task.busy}>{t("chat.create",locale)}</Button>
         </DialogActions>
-      </>}
+      </form>}
   </div>;
 }
 
@@ -67,7 +69,7 @@ function NewChat({farm,locale}:{farm:string;locale:Lang}) {
  * the foot. It refreshes itself (a change signal, every 30 seconds, and on coming back online),
  * so there is no Refresh button.
  */
-export function ChatHome({farm,locale}:{farm:string;locale:Lang}) {
+export function ChatHome({farm,jobs,locale}:{farm:string;/** Whether this person follows work with contractors. */jobs:boolean;locale:Lang}) {
   const [rooms,setRooms]=useState<ChatSummary[]>([]),[more,setMore]=useState(false),[ready,setReady]=useState(false);
   const [find,setFind]=useState("");
   const task=useChatTask();
@@ -97,7 +99,7 @@ export function ChatHome({farm,locale}:{farm:string;locale:Lang}) {
     const q=find.trim().toLocaleLowerCase();
     return q?rooms.filter(room=>nameOf(room).toLocaleLowerCase().includes(q)||room.people.some(p=>p.toLocaleLowerCase().includes(q))):rooms;
   },[rooms,find,nameOf]);
-  const lang=localeOf(locale)==="af"?"af-ZA":"en-ZA";
+  const lang=dateTag(locale);
 
   return <div className="flex flex-col gap-3">
     <div className="flex items-center gap-2">
@@ -114,14 +116,17 @@ export function ChatHome({farm,locale}:{farm:string;locale:Lang}) {
     </div>
     <TaskState {...task} locale={locale}/>
 
-    <ul className="divide-y divide-edge-soft overflow-hidden rounded-2xl border border-edge-soft bg-surface shadow-card">
+    {jobs||shown.length?<ul className="divide-y divide-edge-soft overflow-hidden rounded-2xl border border-edge-soft bg-surface shadow-card">
       {/* Job discussions with partners live on their jobs: one row to them, as WhatsApp keeps
           Archived at the top of the list. */}
-      <li><Link href="/work" className="flex min-h-[60px] items-center gap-3 px-4 py-2.5 hover:bg-surface-hover">
-        <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-surface-sunken text-xl text-ink-muted"><WorkIcon/></span>
-        <span className="min-w-0 flex-1 truncate font-medium text-ink">{t("chat.jobDiscussions",locale)}</span>
+      {jobs?<li><Link href="/work" className="flex min-h-[60px] items-center gap-3 px-4 py-2.5 hover:bg-surface-hover">
+        <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-full bg-surface-sunken text-xl text-ink-muted"><WorkIcon/></span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="truncate text-base font-semibold text-ink">{t("chat.jobDiscussions",locale)}</span>
+          <span className="truncate text-sm text-ink-muted">{t("chat.jobDiscussionsHint",locale)}</span>
+        </span>
         <ChevronRightIcon aria-hidden className="shrink-0 text-lg text-ink-subtle"/>
-      </Link></li>
+      </Link></li>:null}
       {shown.map(room=>{
         const name=nameOf(room);
         const unread=room.unread>0;
@@ -146,7 +151,7 @@ export function ChatHome({farm,locale}:{farm:string;locale:Lang}) {
           </span>
         </Link></li>;
       })}
-    </ul>
+    </ul>:null}
     {ready&&!rooms.length?<p className="px-1 text-sm text-ink-muted">{t("chat.empty",locale)}</p>:null}
     {ready&&rooms.length>0&&!shown.length?<p className="px-1 text-sm text-ink-muted">{t("chat.noMatch",locale)}</p>:null}
     {more?<Button variant="secondary" loading={task.busy} onClick={()=>void task.run(()=>load(rooms.length))}>{t("chat.more",locale)}</Button>:null}

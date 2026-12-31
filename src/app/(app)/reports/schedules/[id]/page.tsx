@@ -40,6 +40,9 @@ import {
 } from "../actions";
 import { EmailText } from "@/components/ui/email-text";
 import { readAll } from "@/lib/supabase/read-all";
+import { LinkRow, RowList } from "@/components/ui/link-row";
+import { teamOf } from "@/lib/team";
+import { reportRunNote } from "@/lib/report-run-note";
 
 export const dynamic = "force-dynamic";
 
@@ -116,13 +119,7 @@ export default async function ReportSchedulePage({
       .is("deleted_at", null)
       .order("period_start", { ascending: false })
       .limit(12),
-    supabase
-      .from("users")
-      .select("id, name, email")
-      .eq("farm_id", farmId ?? "")
-      .eq("active", true)
-      .is("deleted_at", null)
-      .order("name"),
+    teamOf(supabase, farmId),
     // The same sites the reports page offers: the locations its machines have.
     readAll(() => supabase.from("machines").select("id, location").eq("farm_id", farmId).is("deleted_at", null)),
   ]);
@@ -493,9 +490,7 @@ export default async function ReportSchedulePage({
       <Card>
         <CardHeader><CardTitle>{t("reportSchedules.settingsTitle", locale)}</CardTitle></CardHeader>
         <FactList>
-          <Fact label={t("reportSchedules.whichReport", locale)} value={t(`reportSchedules.family.${schedule.report_key}`, locale)} />
-          <Fact label={t("reportSchedules.whichFormat", locale)} value={t(`reportSchedules.format.${schedule.output_format}`, locale)} />
-          <Fact label={t("reportSchedules.howOften", locale)} value={t(`cadence.${schedule.cadence}`, locale)} />
+          {/* Which report, as what, and how often stand under the page's name. */}
           <Fact
             label={t("reportSchedules.endsOn", locale)}
             value={schedule.ends_on ? shortDate(schedule.ends_on, locale) : t("reportSchedules.noEnd", locale)}
@@ -520,29 +515,17 @@ export default async function ReportSchedulePage({
         {runs.length === 0 ? (
           <AllClear title={t("reportSchedules.historyEmpty", locale)} hint={t("reportSchedules.historyEmptyHint", locale)} />
         ) : (
-          <ul className="flex flex-col gap-2">
+          <RowList bleed>
             {runs.map((r) => (
-              <li key={r.id} className="flex flex-col gap-1 rounded-lg border border-sand-200 px-3 py-2">
-                <span className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-medium text-sand-900">
-                    {periodLabel(r.period_start, r.period_end, locale)}
-                  </span>
-                  <Badge tone={runTone(r.status)}>{t(`reportSchedules.runStatus.${r.status}`, locale)}</Badge>
-                  <span className="ml-auto text-sm text-sand-600">
-                    {r.sent_at ? dateTime(r.sent_at, locale) : dateTime(r.created_at, locale)}
-                  </span>
-                </span>
-                <span className="text-sm text-sand-600">
-                  {t("reportSchedules.wentTo", locale)} {r.recipients.join(", ") || "-"}
-                </span>
-                {r.error ? (
-                  <span className="text-sm text-status-overdue">
-                    {t("reportSchedules.runError", locale)} {r.error}
-                  </span>
-                ) : null}
-              </li>
+              <LinkRow
+                key={r.id}
+                title={periodLabel(r.period_start, r.period_end, locale)}
+                sub={r.error ? <span className="text-status-overdue">{reportRunNote(r.error, r.recipients, locale)}</span> : undefined}
+                badges={<Badge tone={runTone(r.status)}>{t(`reportSchedules.runStatus.${r.status}`, locale)}</Badge>}
+                meta={[dateTime(r.sent_at ?? r.created_at, locale), r.recipients.length > 0 ? `${t("reportSchedules.wentTo", locale)} ${r.recipients.join(", ")}` : null].filter(Boolean).join(" · ")}
+              />
             ))}
-          </ul>
+          </RowList>
         )}
       </Card>
     </PageContainer>

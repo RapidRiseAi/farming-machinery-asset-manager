@@ -54,7 +54,7 @@ const OPEN_ACTIONS: Record<string, string> = {
 };
 
 /** Authorises a person, but asks nothing about the farm's billing. */
-const AUTHORISES = /\b(requireProfile|farmPermissionState|effectiveFarmRole|getProfile)\(/;
+const AUTHORISES = /\b(requireProfile|requireProfileHere|farmPermissionState|effectiveFarmRole|getProfile)\(/;
 
 function stripComments(text: string): string {
   return text.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/(^|[^:"'`\\])\/\/[^\n]*/g, "$1");

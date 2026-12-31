@@ -73,6 +73,29 @@ export async function uploadReceipt(
   };
 }
 
+/**
+ * The photo or PDF of their invoice that came along with a purchase just saved: stored, put on it, and the upload
+ * finished, or the nightly sweep would take the file back.
+ *
+ * Null when it stuck or none was sent, else the code to say. The purchase stands either way: losing a captured invoice
+ * because a photo did not stick would be the worse outcome, and the row says it has no invoice until one is attached.
+ */
+export async function keepPostedReceipt(
+  supabase: SupabaseClient,
+  file: unknown,
+  { expenseId, workshopId, userId }: { expenseId: string; workshopId: string; userId: string },
+): Promise<string | null> {
+  if (!(file instanceof File) || file.size === 0) return null;
+  const up = await uploadReceipt(supabase, file, workshopId, expenseId, userId);
+  if ("error" in up) return `receipt-${up.error}`;
+  const { error } = await supabase.from("partner_expenses").update({ receipt_path: up.path }).eq("id", expenseId);
+  if (error) {
+    captureError(error, { where: "receipts:link" });
+    return "receipt-failed";
+  }
+  return (await up.commit()) ? null : "receipt-failed";
+}
+
 /** Signed URLs for a page-worth of receipts, keyed by path. One round trip, not N. */
 export async function signedReceiptUrls(
   supabase: SupabaseClient,

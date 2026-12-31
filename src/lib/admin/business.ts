@@ -12,7 +12,7 @@ import { todayLocal } from "@/lib/format";
 
 export type BizFarm = { id: string; is_test: boolean; created_at: string; deleted_at: string | null };
 export type BizSub = { farm_id: string; status: string; created_at: string; cancelled_at: string | null; trial_ends_on: string | null };
-export type BizInvoice = { farm_id: string; status: string; total_incl_cents: number; amount_paid_cents: number };
+export type BizInvoice = { id: string; farm_id: string; status: string; total_incl_cents: number; amount_paid_cents: number };
 export type BizPayment = { farm_id: string; amount_incl_cents: number; paid_at: string };
 
 export type BusinessNumbers = {
@@ -51,6 +51,8 @@ export function businessNumbers(input: {
   subs: readonly BizSub[];
   invoices: readonly BizInvoice[];
   payments: readonly BizPayment[];
+  /** Invoices with money paid back on them: open again, and not owed (`owedByFarm` in lib/billing/view.ts). */
+  refunded?: ReadonlySet<string>;
   now: Date;
   includeTest?: boolean;
 }): BusinessNumbers {
@@ -74,7 +76,7 @@ export function businessNumbers(input: {
   let owedCents = 0;
   let openInvoices = 0;
   for (const i of input.invoices) {
-    if (!counted.has(i.farm_id) || i.status !== "open") continue;
+    if (!counted.has(i.farm_id) || i.status !== "open" || input.refunded?.has(i.id)) continue;
     openInvoices += 1;
     owedCents += Math.max(0, Number(i.total_incl_cents) - Number(i.amount_paid_cents));
   }

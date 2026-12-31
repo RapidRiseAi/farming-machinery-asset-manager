@@ -3,9 +3,8 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { loadDocument } from "@/lib/document-load";
 import { brandingFrom, brandingOf, onBrand, DEFAULT_BRAND_PRIMARY } from "@/lib/branding";
 import { resolveLayout, documentTitle } from "@/lib/doc-layout";
-import { rands } from "@/lib/money";
-import { vatPercent, shortDate } from "@/lib/format";
-import { balanceDueCents } from "@/lib/partner-docs";
+import { rands, lessRands } from "@/lib/money";
+import { vatPercent, shortDate, todayLocal, localDay } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { deviceLocale } from "@/lib/locale";
 import { DeviceLanguageSwitcher } from "@/components/ui/device-language-switcher";
@@ -13,6 +12,7 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { buttonVariants } from "@/components/ui/button";
 import { Flash } from "@/components/ui/flash";
 import { CheckIcon, DownloadIcon } from "@/components/ui/icons";
 import { acceptFromLink, declineFromLink, notifyPaidFromLink } from "./actions";
@@ -22,6 +22,16 @@ import { DownloadLink } from "@/components/ui/download-link";
 import { downloadLabels } from "@/lib/interaction-labels";
 import { LeavingForm } from "@/components/ui/leaving-form";
 import { JoinPromo } from "@/components/join-promo";
+import { noteTotals } from "@/lib/partner-docs";
+import { qtyText } from "@/lib/num";
+import { keepWords } from "@/components/ui/keep-words";
+import { BankDetails } from "@/components/documents/bank-details";
+import { Sum, SumRow } from "@/components/ui/sum";
+import { fill } from "@/lib/fill";
+import { ContactButtons } from "@/components/contact-buttons";
+import { Disclosure } from "@/components/ui/disclosure";
+import { ReachPartner } from "@/components/documents/reach-partner";
+import { openedByCustomer } from "@/lib/opened-by";
 
 export const dynamic = "force-dynamic";
 
@@ -57,7 +67,7 @@ export default async function PublicDocumentPage({
 
   // Record that they looked. A partner asking "have they even seen it?" is asking about
   // this timestamp, and it is the cheapest possible answer.
-  if (!doc.viewed_at) {
+  if (!doc.viewed_at && await openedByCustomer(svc, doc.workshop_id)) {
     await svc.from("partner_documents").update({ viewed_at: new Date().toISOString() }).eq("id", doc.id);
   }
 
@@ -81,7 +91,11 @@ export default async function PublicDocumentPage({
   const isCredit = doc.kind === "credit_note";
   const isDebit = doc.kind === "debit_note";
   const charging = doc.vat_rate_bps > 0;
-  const owed = balanceDueCents(doc);
+  // Payments, credit notes and debit notes all counted: what the page asks for is what the card payment takes.
+  const owed = loaded.owedCents;
+  const { creditedCents, debitedCents } = noteTotals(loaded.notes);
+  const ranOut = isQuote && doc.due_date != null && doc.due_date < todayLocal();
+  const settled = isInvoice && owed <= 0;
 
   // A "pay now" form, when the partner has a provider configured. Built server-side
   // because the signature must never be computed in the browser: the merchant key would
@@ -99,6 +113,19 @@ export default async function PublicDocumentPage({
     : null;
   const open = isQuote && doc.status === "sent";
   const voided = doc.status === "void";
+  // The date they must act by: on a quote not answered yet, or money not paid yet.
+  const byDate = doc.due_date && !isCredit && !voided && !settled && !["accepted", "declined"].includes(doc.status) ? shortDate(doc.due_date, locale) : null;
+  const shop = loaded.workshop as { phone?: string | null; whatsapp?: string | null; email?: string | null } | null;
+
+  const tellThem = (
+    <form action={notifyPaidFromLink} className="flex flex-col gap-3">
+      <input type="hidden" name="token" value={token} />
+      <Field label={t("pubDoc.paidRef", locale)} hint={t("pubDoc.paidRefHint", locale)} htmlFor="reference">
+        <Input id="reference" name="reference" />
+      </Field>
+      <SubmitButton variant="secondary" className="w-full sm:w-auto sm:self-start">{t("pubDoc.tellThem", locale)}</SubmitButton>
+    </form>
+  );
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-2xl flex-col gap-4 p-4 pb-16">
@@ -106,10 +133,10 @@ export default async function PublicDocumentPage({
       <header
         className={
           layout.accent_style === "band"
-            ? "rounded-xl px-5 py-4"
+            ? "rounded-2xl px-4 py-4 sm:px-5"
             : layout.accent_style === "line"
-              ? "rounded-xl border border-sand-200 border-t-4 bg-surface px-5 py-4"
-              : "rounded-xl border border-sand-200 bg-surface px-5 py-4"
+              ? "rounded-2xl border border-sand-200 border-t-4 bg-surface px-4 py-4 sm:px-5"
+              : "rounded-2xl border border-sand-200 bg-surface px-4 py-4 sm:px-5"
         }
         style={
           layout.accent_style === "band"
@@ -155,12 +182,11 @@ export default async function PublicDocumentPage({
         clearParams={false}
       />
 
-      <section className="rounded-xl border border-sand-200 bg-surface p-5">
-        <p className="text-sm text-sand-500">{t("pubDoc.for", locale)}</p>
+      <section className="rounded-2xl border border-sand-200 bg-surface p-4 sm:p-5">
         <h1 className="text-2xl font-semibold tracking-tight text-ink">
           {label} {doc.number}
         </h1>
-        <p className="mt-1 text-sand-700">{doc.bill_to_name}</p>
+        <p className="mt-1 text-sand-700">{t("pubDoc.for", locale)} <span className="font-medium text-ink">{doc.bill_to_name}</span></p>
         {machine ? (
           <p className="text-sm text-sand-500">
             {machine.name}
@@ -169,55 +195,78 @@ export default async function PublicDocumentPage({
         ) : null}
         {doc.subject ? <p className="mt-2 text-sand-700">{doc.subject}</p> : null}
 
-        <div className="mt-4 flex flex-wrap items-end justify-between gap-3 border-t border-sand-100 pt-4">
-          <div>
+        {/* What it comes to, and by when under it, always: beside the amount it landed on one line or the next by how
+            long the amount was. */}
+        <div className="mt-4 border-t border-sand-100 pt-4">
             <p className="text-sm text-sand-500">
-              {isCredit ? t("pubDoc.totalCredited", locale) : isDebit ? t("pubDoc.extraDue", locale) : isInvoice && owed !== doc.total_cents ? t("pubDoc.stillOwing", locale) : t("pubDoc.total", locale)}
+              {isCredit ? t("pubDoc.totalCredited", locale) : isDebit ? t("pubDoc.extraDue", locale) : isInvoice && !settled && owed !== doc.total_cents ? t("pubDoc.stillOwing", locale) : t("pubDoc.total", locale)}
             </p>
             <p className="text-3xl font-bold tabular-nums text-sand-900">
-              {rands(isInvoice ? owed : doc.total_cents)}
+              {rands(isInvoice && !settled ? owed : doc.total_cents)}
             </p>
-          </div>
-          {doc.due_date && !isCredit ? (
-            <p className="text-sm text-sand-600">
-              {isQuote ? t("pubDoc.validUntil", locale) : t("pubDoc.dueBy", locale)}{" "}
-              <span className="font-medium text-sand-900">{shortDate(doc.due_date, locale)}</span>
-            </p>
+          {byDate ? (
+            (isInvoice || ranOut) && doc.due_date! < todayLocal() ? (
+              <p className={`mt-1 text-sm font-medium ${isInvoice ? "text-status-overdue" : "text-status-due"}`}>
+                {fill(t(isInvoice ? "pubDoc.wasDue" : "pubDoc.wasValid", locale), { date: byDate })}
+              </p>
+            ) : (
+              <p className="mt-1 text-sm text-sand-600">
+                {isQuote ? t("pubDoc.validUntil", locale) : t("pubDoc.dueBy", locale)}{" "}
+                <span className="font-medium text-sand-900">{byDate}</span>
+              </p>
+            )
           ) : null}
         </div>
+        {/* Opened again later: what was answered, or that nothing is left to pay. */}
+        {isQuote && doc.status === "accepted" && doc.accepted_at ? (
+          <p className="mt-3 text-sm font-medium text-status-ok">{t("pubDoc.acceptedOn", locale).replace("{date}", shortDate(doc.accepted_at, locale))}</p>
+        ) : null}
+        {isQuote && doc.status === "declined" ? <p className="mt-3 text-sm font-medium text-sand-700">{t("pubDoc.wasDeclined", locale)}</p> : null}
+        {settled && !voided ? <p className="mt-3 text-sm font-medium text-status-ok">{t(doc.amount_paid_cents > 0 ? "pubDoc.nothingOwed" : "pubDoc.nothingToPay", locale)}</p> : null}
       </section>
+
+      {/* Ran out before they answered: only the partner can give it a new date, so what to do is reach them. */}
+      {isQuote && doc.status === "expired" ? (
+        <section className="rounded-2xl border border-sand-200 bg-surface p-4 sm:p-5">
+          <h2 className="text-lg font-semibold text-sand-900">{t("pubDoc.ranOutTitle", locale)}</h2>
+          <p className="mb-4 mt-1 text-sm text-sand-600">{fill(t("pubDoc.ranOutBody", locale), { name: brand.name })}</p>
+          <ContactButtons phone={shop?.phone} whatsapp={shop?.whatsapp} email={shop?.email} subject={`${label} ${doc.number}`} prefill={`${label} ${doc.number}`} locale={locale} />
+        </section>
+      ) : null}
 
       {/* The decision, first, it is why they opened the link. */}
       {open && !voided ? (
-        <section className="rounded-xl border border-sand-200 bg-surface p-5">
+        <section className="rounded-2xl border border-sand-200 bg-surface p-4 sm:p-5">
           <h2 className="text-lg font-semibold text-sand-900">{t("pubDoc.decide", locale)}</h2>
           <p className="mt-1 text-sm text-sand-600">{t("pubDoc.decideHint", locale)}</p>
+          {ranOut && doc.due_date ? (
+            <p className="mt-1 text-sm font-medium text-status-due">{t("doc.acceptLate", locale).replace("{date}", shortDate(doc.due_date, locale))}</p>
+          ) : null}
 
           <form action={acceptFromLink} className="mt-4 flex flex-col gap-3">
             <input type="hidden" name="token" value={token} />
             <Field label={t("pubDoc.yourName", locale)} hint={t("pubDoc.yourNameHint", locale)} htmlFor="accepted_by">
               <Input id="accepted_by" name="accepted_by" required minLength={2} autoComplete="name" />
             </Field>
-            <SubmitButton className="self-start">
+            <SubmitButton className="w-full sm:w-auto sm:self-start">
               <CheckIcon className="text-lg" /> {t("pubDoc.accept", locale)}
             </SubmitButton>
           </form>
 
-          <details className="mt-4 border-t border-sand-100 pt-3">
-            <summary className="cursor-pointer text-sm font-medium text-sand-700">{t("pubDoc.ratherNot", locale)}</summary>
-            <form action={declineFromLink} className="mt-3 flex flex-col gap-3">
+          <Disclosure variant="inline" summary={t("pubDoc.ratherNot", locale)} className="mt-4">
+            <form action={declineFromLink} className="flex flex-col gap-3">
               <input type="hidden" name="token" value={token} />
               <Field label={t("pubDoc.declineReason", locale)} htmlFor="reason">
                 <Textarea id="reason" name="reason" rows={2} />
               </Field>
-              <SubmitButton variant="secondary" className="self-start">{t("pubDoc.decline", locale)}</SubmitButton>
+              <SubmitButton variant="secondary" className="w-full sm:w-auto sm:self-start">{t("pubDoc.decline", locale)}</SubmitButton>
             </form>
-          </details>
+          </Disclosure>
         </section>
       ) : null}
 
       {isInvoice && !voided && owed > 0 ? (
-        <section className="rounded-xl border border-sand-200 bg-surface p-5">
+        <section className="rounded-2xl border border-sand-200 bg-surface p-4 sm:p-5">
           <h2 className="text-lg font-semibold text-sand-900">{t("pubDoc.howToPay", locale)}</h2>
 
           {/* Pay it now, if the partner has online payment switched on. First, because a
@@ -237,52 +286,34 @@ export default async function PublicDocumentPage({
           ) : null}
 
           {brand.bank_name ? (
-            <dl className="mt-3 grid grid-cols-[auto,1fr] gap-x-4 gap-y-1.5 text-sm">
-              <dt className="text-sand-500">{t("pubDoc.accountName", locale)}</dt>
-              <dd className="font-medium text-sand-900">{brand.bank_account_name ?? brand.name}</dd>
-              <dt className="text-sand-500">{t("pubDoc.bank", locale)}</dt>
-              <dd className="font-medium text-sand-900">{brand.bank_name}</dd>
-              {brand.bank_account_number ? (
-                <>
-                  <dt className="text-sand-500">{t("pubDoc.accountNo", locale)}</dt>
-                  <dd className="font-medium tabular-nums text-sand-900">{brand.bank_account_number}</dd>
-                </>
-              ) : null}
-              {brand.bank_branch_code ? (
-                <>
-                  <dt className="text-sand-500">{t("pubDoc.branchCode", locale)}</dt>
-                  <dd className="font-medium tabular-nums text-sand-900">{brand.bank_branch_code}</dd>
-                </>
-              ) : null}
-              <dt className="text-sand-500">{t("pubDoc.reference", locale)}</dt>
-              <dd className="font-medium text-sand-900">{doc.number}</dd>
-            </dl>
+            <BankDetails brand={brand} reference={doc.number} locale={locale} className="mt-3" />
           ) : (
             <p className="mt-2 text-sm text-sand-600">{t("pubDoc.askThem", locale)}</p>
           )}
 
-          <form action={notifyPaidFromLink} className="mt-4 flex flex-col gap-3 border-t border-sand-100 pt-4">
-            <input type="hidden" name="token" value={token} />
-            <Field label={t("pubDoc.paidRef", locale)} hint={t("pubDoc.paidRefHint", locale)} htmlFor="reference">
-              <Input id="reference" name="reference" />
-            </Field>
-            <SubmitButton variant="secondary" className="self-start">{t("pubDoc.tellThem", locale)}</SubmitButton>
-          </form>
+          <div className="mt-4 border-t border-sand-100 pt-4">
+            {doc.payment_claimed_at ? (
+              <>
+                <p className="text-sm font-medium text-sand-900">{fill(t("pubDoc.toldOn", locale), { date: shortDate(localDay(doc.payment_claimed_at), locale) })}</p>
+                <Disclosure variant="inline" summary={t("pubDoc.tellAgain", locale)} className="mt-3">{tellThem}</Disclosure>
+              </>
+            ) : tellThem}
+          </div>
         </section>
       ) : null}
 
       {/* What it is for. */}
       {lines.length > 0 ? (
-        <section className="rounded-xl border border-sand-200 bg-surface p-5">
+        <section className="rounded-2xl border border-sand-200 bg-surface p-4 sm:p-5">
           <h2 className="text-lg font-semibold text-sand-900">{t("pubDoc.items", locale)}</h2>
           <ul className="mt-3 flex flex-col divide-y divide-sand-100">
             {lines.map((l, i) => (
               <li key={i} className="flex items-start justify-between gap-4 py-2.5">
                 <div className="min-w-0">
-                  <p className="text-sand-900">{l.description}</p>
+                  <p className="break-words text-sand-900">{keepWords(l.description)}</p>
                   <p className="text-sm text-sand-500">
                     {l.part_no ? `${l.part_no} · ` : ""}
-                    {l.qty} × {rands(l.unit_price_cents)}
+                    {qtyText(l.qty)} × {rands(l.unit_price_cents)}
                   </p>
                 </div>
                 <p className="shrink-0 font-medium tabular-nums text-sand-900">{rands(l.line_total_cents)}</p>
@@ -290,35 +321,22 @@ export default async function PublicDocumentPage({
             ))}
           </ul>
 
-          <dl className="mt-3 grid grid-cols-[1fr,auto] gap-y-1.5 border-t border-sand-100 pt-3 text-sm">
-            <dt className="text-sand-600">{charging ? t("pubDoc.subtotalEx", locale) : t("pubDoc.subtotal", locale)}</dt>
-            <dd className="text-right tabular-nums text-sand-900">{rands(doc.subtotal_cents)}</dd>
-            {doc.discount_cents > 0 ? (
-              <>
-                <dt className="text-sand-600">{t("pubDoc.discount", locale)}</dt>
-                <dd className="text-right tabular-nums text-sand-900">−{rands(doc.discount_cents)}</dd>
-              </>
-            ) : null}
-            {charging ? (
-              <>
-                <dt className="text-sand-600">{t("pubDoc.vat", locale).replace("{pct}", vatPercent(doc.vat_rate_bps))}</dt>
-                <dd className="text-right tabular-nums text-sand-900">{rands(doc.vat_cents)}</dd>
-              </>
-            ) : null}
-            <dt className="pt-1 font-semibold text-sand-900">{t("pubDoc.total", locale)}</dt>
-            <dd className="pt-1 text-right font-semibold tabular-nums text-sand-900">{rands(doc.total_cents)}</dd>
-            {doc.amount_paid_cents > 0 ? (
-              <>
-                <dt className="text-sand-600">{t("pubDoc.paidSoFar", locale)}</dt>
-                <dd className="text-right tabular-nums text-sand-900">−{rands(doc.amount_paid_cents)}</dd>
-              </>
-            ) : null}
-          </dl>
+          <Sum className="mt-3 border-t border-sand-100 pt-3">
+            <SumRow label={charging ? t("pubDoc.subtotalEx", locale) : t("pubDoc.subtotal", locale)}>{rands(doc.subtotal_cents)}</SumRow>
+            {doc.discount_cents > 0 ? <SumRow label={t("pubDoc.discount", locale)}>{lessRands(doc.discount_cents)}</SumRow> : null}
+            {charging ? <SumRow label={t("pubDoc.vat", locale).replace("{pct}", vatPercent(doc.vat_rate_bps))}>{rands(doc.vat_cents)}</SumRow> : null}
+            <SumRow total label={t("pubDoc.total", locale)}>{rands(doc.total_cents)}</SumRow>
+            {/* How the total became what is still owed, line by line. */}
+            {isInvoice && debitedCents > 0 ? <SumRow label={t("doc.debitNotesAdd", locale)}>+{rands(debitedCents)}</SumRow> : null}
+            {doc.amount_paid_cents > 0 ? <SumRow label={t("pubDoc.paidSoFar", locale)}>{lessRands(doc.amount_paid_cents)}</SumRow> : null}
+            {isInvoice && creditedCents > 0 ? <SumRow label={t("doc.creditNotesLess", locale)}>{lessRands(creditedCents)}</SumRow> : null}
+            {isInvoice && owed > 0 && owed !== doc.total_cents ? <SumRow total label={t("pubDoc.stillOwing", locale)}>{rands(owed)}</SumRow> : null}
+          </Sum>
         </section>
       ) : null}
 
       {isCredit && corrects ? (
-        <section className="rounded-xl border border-sand-200 bg-surface p-5">
+        <section className="rounded-2xl border border-sand-200 bg-surface p-4 sm:p-5">
           <h2 className="text-lg font-semibold text-sand-900">{t("pubDoc.whatThisMeans", locale)}</h2>
           <p className="mt-1 text-sand-700">
             {t("pubDoc.creditExplains", locale)
@@ -329,23 +347,24 @@ export default async function PublicDocumentPage({
       ) : null}
 
       {doc.notes || doc.terms ? (
-        <section className="rounded-xl border border-sand-200 bg-surface p-5 text-sm text-sand-700">
-          {doc.notes ? <p className="whitespace-pre-line">{doc.notes}</p> : null}
-          {doc.terms ? <p className="mt-3 whitespace-pre-line text-sand-500">{doc.terms}</p> : null}
+        <section className="rounded-2xl border border-sand-200 bg-surface p-4 sm:p-5 text-sm text-sand-700">
+          {doc.notes ? <p className="whitespace-pre-line">{keepWords(doc.notes)}</p> : null}
+          {doc.terms ? <p className="whitespace-pre-line text-sand-500 [&:not(:first-child)]:mt-3">{keepWords(doc.terms)}</p> : null}
         </section>
       ) : null}
 
       <DownloadLink
         href={`/d/${token}/pdf`}
-        className="focus-ring flex min-h-12 items-center justify-center gap-2 rounded-lg border border-sand-300 bg-surface px-4 font-medium text-sand-800 hover:bg-sand-50"
+        className={buttonVariants({ variant: "secondary", className: "w-full sm:w-auto sm:self-center" })}
         labels={downloadLabels(locale)}
       >
         <DownloadIcon className="text-lg" /> {t("pubDoc.download", locale)}
       </DownloadLink>
 
-      <footer className="pt-2 text-center text-sm text-sand-500">
-        {brand.phone ? <p>{t("pubDoc.questions", locale)} {brand.phone}</p> : null}
-        <p className="mt-1">{brand.footer ?? brand.name}</p>
+      <footer className="flex flex-col gap-4 pt-2 text-center text-sm text-sand-500">
+        {/* A quote that ran out has these buttons in its own card above. */}
+        {doc.status === "expired" ? null : <ReachPartner phone={brand.phone} shop={shop} about={`${label} ${doc.number}`} locale={locale} />}
+        <p>{brand.footer ?? brand.name}</p>
       </footer>
       <JoinPromo locale={locale} />
     </main>

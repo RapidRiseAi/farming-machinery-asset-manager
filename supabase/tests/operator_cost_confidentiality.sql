@@ -334,7 +334,7 @@ begin
   for tab, fields in select * from (values
     ('job_cards', array['parts_total_cents','labour_total_cents','other_total_cents','total_cents']),
     ('job_card_lines', array['unit_cost_cents','rate_cents','total_cents']),
-    ('fuel_deliveries', array['price_per_l_cents','doc_url']),
+    ('fuel_deliveries', array['price_per_l_cents','doc_url','cost_cents']),
     ('fuel_issues', array['cost_cents','price_per_l_cents']),
     ('parts_catalogue', array['typical_cost_cents']),
     ('service_kit_items', array['unit_cost_cents']),

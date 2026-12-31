@@ -43,7 +43,7 @@ import { PendingGuardProvider, usePendingContainer } from "./pending-guard";
 export type ActionMenuProps = {
   /** Names the row the actions belong to, e.g. the machine or tyre. */
   title: ReactNode;
-  /** Accessible name for the trigger, which is an icon on a row. */
+  /** Accessible name for the trigger, which is an icon on a row; the title is added to it when it does not say it. */
   label: string;
   closeLabel: string;
   /** Trigger text. Omit for the icon-only `...` button a dense row wants. */
@@ -74,6 +74,8 @@ export function ActionMenu({
   children,
 }: ActionMenuProps) {
   const [open, setOpen] = useState(false);
+  // Twenty buttons called "Actions" on one list say nothing to somebody who hears the page (31 Dec 2026).
+  const named = typeof title === "string" && !label.includes(title) ? `${label}: ${title}` : label;
   const uid = useId();
   const titleId = `action-menu-title-${uid}`;
   // Each row is its own form, so without this one row's save left the others pressable,
@@ -103,7 +105,7 @@ export function ActionMenu({
           type="button"
           variant={trigger ? "secondary" : "icon"}
           size="sm"
-          aria-label={trigger ? undefined : label}
+          aria-label={trigger ? undefined : named}
           aria-haspopup="dialog"
           onClick={() => setOpen(true)}
         >

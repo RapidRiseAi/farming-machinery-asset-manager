@@ -26,7 +26,7 @@
     "ctaMakeJobCard": "Werkkaart skep",
     "ctaBookService": "Diens skeduleer",
     "ctaMarkRenewed": "{{Asset}} bekyk",
-    "ctaNominateDriver": "Bestuurder benoem",
+    "ctaNominateDriver": "Drywer benoem",
     "ctaSeeMachine": "{{Asset}} bekyk",
     "reportedBy": "Gerapporteer deur {name}, {when}",
     "lessThan": "{amount} onder {month}",
@@ -64,7 +64,6 @@
   "qr": {
     "quickActions": "Kies 'n aksie",
     "whatDoYouWant": "Kies 'n aksie",
-    "noLoginNeeded": "Kies 'n opsie. Geen aanmelding is nodig nie.",
     "thisIsMachine": "{{Asset}} geïdentifiseer",
     "tileProblem": "Fout rapporteer",
     "tileProblemHint": "Defek, lekkasie of abnormale geraas",
@@ -76,7 +75,6 @@
     "tileFuelHint": "Liters aan hierdie {{asset}} uitgereik",
     "tileService": "Diens verrig aanteken",
     "tileServiceHint": "Smering, olieverandering of soortgelyke onderhoud",
-    "workHere": "Personeellid? Meld aan vir volle toegang",
     "newReadingLabel": "Huidige meterlesing",
     "yourNameLabel": "U naam",
     "yourNameHint": "Word teen hierdie inskrywing aangeteken",
@@ -288,7 +286,7 @@
     "title": "Stuur aan klant",
     "send": "Stuur per e-pos",
     "sendAgain": "Herstuur",
-    "never": "{name} het hierdie dokument nog nie ontvang nie.",
+    "never": "Nog nie per e-pos aan {name} gestuur nie.",
     "notConfigured": "E-posaflewering is nie gekonfigureer nie. Laai die PDF af en stuur dit direk.",
     "failed": "Aflewering het misluk. Probeer asseblief weer."
   },

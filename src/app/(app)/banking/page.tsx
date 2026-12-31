@@ -5,20 +5,28 @@ import { UpgradeNotice } from "@/components/entitlement/upgrade-notice";
 import { createClient } from "@/lib/supabase/server";
 import { t } from "@/lib/i18n";
 import { rands } from "@/lib/money";
-import { shortDate, num, whenText } from "@/lib/format";
-import {
-  suggestInvoiceMatches, suggestExpenseMatches,
-  type BankLineLike, type InvoiceCandidate, type ExpenseCandidate,
-} from "@/lib/banking";
-import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { shortDate, num, whenText, countLabel } from "@/lib/format";
+import { suggestInvoiceMatches, suggestExpenseMatches, type BankLineLike, type InvoiceCandidate, type ExpenseCandidate, likelySupplier, payeeName, isBankFee } from "@/lib/banking";
 import { Stat, StatGrid } from "@/components/ui/stat";
 import { Flash } from "@/components/ui/flash";
 import { buttonVariants } from "@/components/ui/button";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Disclosure } from "@/components/ui/disclosure";
-import { AllClear, GetStarted } from "@/components/ui/empty-state";
-import { BankLineRow, type BankLineView, type SuggestionView } from "@/components/banking/line-row";
+import { AllClear, GetStarted, NoMatches } from "@/components/ui/empty-state";
+import { BankLineRow, type BankLineView, type SuggestionView, lineTitle } from "@/components/banking/line-row";
 import { errorMessage } from "@/lib/errors";
+import { notesByInvoice } from "@/lib/invoice-notes";
+import { invoiceOwedCents } from "@/lib/partner-docs";
+import { must, mustAll } from "@/lib/supabase/must";
+import { readByIds } from "@/lib/supabase/read-all";
+import { figureBox } from "@/lib/typed-number";
+import { type ExpenseCategory } from "@/lib/expenses";
+import { type SupplierOption } from "@/lib/suppliers";
+import { ChooseInvoice, type OpenInvoice } from "@/components/banking/choose-invoice";
+import { RecordPurchase, type PurchaseStart } from "@/components/banking/record-purchase";
+import { FilterBar } from "@/components/ui/filter-bar";
+import { filterState } from "@/components/ui/filter-state";
+import { ListHeading, RowList } from "@/components/ui/link-row";
 
 export const dynamic = "force-dynamic";
 
@@ -74,10 +82,10 @@ export default async function BankingPage({
 
   const supabase = await createClient();
 
-  // Everything the page needs, fetched together. RLS scopes all four to this workshop, so
+  // Everything the page needs, fetched together. RLS scopes all of it to this workshop, so
   // none of them carry a workshop filter, a missing filter here would be a bug in a query,
   // not a hole, because the policies decide.
-  const [linesRes, importsRes, invoiceRes, expenseRes] = await Promise.all([
+  const results = await Promise.all([
     supabase
       .from("bank_lines")
       .select("id, txn_date, description, reference, amount_cents, status, matched_at, matched_document_id, matched_expense_id, import_id")
@@ -106,22 +114,61 @@ export default async function BankingPage({
       .is("deleted_at", null)
       .order("expense_date", { ascending: false })
       .limit(CANDIDATE_LIMIT),
+    // What "Record as a purchase" opens with: who is in the book, and what the last purchase from each was.
+    supabase.from("suppliers").select("id, name").is("deleted_at", null).eq("active", true).order("name", { ascending: true }),
+    supabase
+      .from("partner_expenses")
+      .select("supplier_id, supplier_name, category, vat_rate_bps, vat_claimable")
+      .is("deleted_at", null)
+      .order("expense_date", { ascending: false })
+      .limit(CANDIDATE_LIMIT),
   ]);
+  // A read that failed said "No statement loaded yet", to somebody who had loaded one.
+  mustAll(results, "banking:page");
+  const [linesRes, importsRes, invoiceRes, expenseRes, supplierRes, boughtRes] = results;
 
   const lines = (linesRes.data ?? []) as LineRow[];
   const imports = (importsRes.data ?? []) as {
     id: string; file_name: string | null; account_label: string | null;
     rows_in_file: number; rows_added: number; imported_at: string;
   }[];
-  const invoices = (invoiceRes.data ?? []) as InvoiceCandidate[];
+  const openInvoices = (invoiceRes.data ?? []) as Omit<InvoiceCandidate, "owed_cents">[];
+  const notes = await notesByInvoice(supabase, openInvoices.map((i) => i.id));
+  const invoices: InvoiceCandidate[] = openInvoices.map((i) => ({
+    ...i, owed_cents: invoiceOwedCents({ kind: "invoice", status: "sent", total_cents: i.total_cents, amount_paid_cents: i.amount_paid_cents }, notes.get(i.id)),
+  }));
   const expenses = (expenseRes.data ?? []) as ExpenseCandidate[];
 
-  const unmatched = lines.filter((l) => l.status === "unmatched");
-  const matched = lines.filter((l) => l.status === "matched");
-  const aside = lines.filter((l) => l.status === "ignored");
+  // What came in and what went out are two jobs, and a line is looked for by its name, its reference or its amount.
+  const show = sp.show === "in" || sp.show === "out" ? sp.show : undefined;
+  const term = (sp.q ?? "").trim().toLowerCase();
+  const figure = term.replace(/[\s,.r-]/g, "");
+  const wanted = (l: LineRow) =>
+    (!show || (show === "in") === l.amount_cents > 0) &&
+    (!term ||
+      `${l.description ?? ""} ${l.reference ?? ""}`.toLowerCase().includes(term) ||
+      (/^\d{2,}$/.test(figure) && String(Math.abs(l.amount_cents)).includes(figure)));
+  const open = lines.filter((l) => l.status === "unmatched");
+  const unmatched = open.filter(wanted);
+  const matched = lines.filter((l) => l.status === "matched" && wanted(l));
+  const aside = lines.filter((l) => l.status === "ignored" && wanted(l));
 
-  const openIn = unmatched.filter((l) => l.amount_cents > 0).reduce((s, l) => s + l.amount_cents, 0);
-  const openOut = unmatched.filter((l) => l.amount_cents < 0).reduce((s, l) => s + -l.amount_cents, 0);
+  const comeIn = open.filter((l) => l.amount_cents > 0);
+  const goneOut = open.filter((l) => l.amount_cents < 0);
+  const sumOf = (some: LineRow[]) => some.reduce((sum, l) => sum + Math.abs(l.amount_cents), 0);
+
+  const search = new URLSearchParams(Object.entries({ show, q: sp.q?.trim() }).filter((e): e is [string, string] => !!e[1])).toString();
+  const filterGroups = [{
+    paramName: "show",
+    label: t("bank.filterMoney", locale),
+    current: show,
+    options: [
+      { value: "", label: t("filters.all", locale) },
+      { value: "in", label: t("bank.totalIn", locale), count: comeIn.length },
+      { value: "out", label: t("bank.totalOut", locale), count: goneOut.length },
+    ],
+  }];
+  const filtered = filterState("/banking", search, filterGroups, { searchParam: "q" });
 
   // What a matched line settled, so the reconciled list reads as sentences rather than ids.
   // Fetched from the documents/expenses themselves because a fully paid invoice is no longer
@@ -129,21 +176,59 @@ export default async function BankingPage({
   const docIds = matched.map((l) => l.matched_document_id).filter((v): v is string => !!v);
   const expIds = matched.map((l) => l.matched_expense_id).filter((v): v is string => !!v);
   const [matchedDocs, matchedExps] = await Promise.all([
-    docIds.length
-      ? supabase.from("partner_documents").select("id, number, bill_to_name").in("id", docIds)
-      : Promise.resolve({ data: [] }),
-    expIds.length
-      ? supabase.from("partner_expenses").select("id, supplier_name, reference").in("id", expIds)
-      : Promise.resolve({ data: [] }),
+    readByIds(docIds, (chunk) => supabase.from("partner_documents").select("id, number, bill_to_name").in("id", chunk)),
+    readByIds(expIds, (chunk) => supabase.from("partner_expenses").select("id, supplier_name, reference").in("id", chunk)),
   ]);
-  const docLabel = new Map(
-    ((matchedDocs.data ?? []) as { id: string; number: string; bill_to_name: string | null }[])
-      .map((d) => [d.id, `${d.number}${d.bill_to_name ? ` · ${d.bill_to_name}` : ""}`]),
-  );
-  const expLabel = new Map(
-    ((matchedExps.data ?? []) as { id: string; supplier_name: string; reference: string | null }[])
-      .map((e) => [e.id, `${e.supplier_name}${e.reference ? ` · ${e.reference}` : ""}`]),
-  );
+  const settled = new Map<string, { label: string; href: string; open: string }>();
+  for (const d of (must(matchedDocs, "banking:matched-documents") ?? []) as { id: string; number: string; bill_to_name: string | null }[]) {
+    settled.set(d.id, { label: [d.number, d.bill_to_name].filter(Boolean).join(" · "), href: `/documents/${d.id}`, open: t("bank.openInvoice", locale) });
+  }
+  for (const e of (must(matchedExps, "banking:matched-purchases") ?? []) as { id: string; supplier_name: string; reference: string | null }[]) {
+    settled.set(e.id, {
+      label: [e.supplier_name, e.reference].filter(Boolean).join(" · "),
+      href: `/expenses?q=${encodeURIComponent(e.reference ?? e.supplier_name)}`, open: t("bank.openPurchase", locale),
+    });
+  }
+
+  // The lists every line's pop-up picks from: made once, so the page carries them once.
+  const vatRegistered = workshop.vat_registered !== false;
+  const openInvoiceList: OpenInvoice[] = invoices
+    .filter((i) => i.owed_cents > 0)
+    .map((i) => ({ id: i.id, label: [i.number, i.bill_to_name].filter(Boolean).join(" · "), owedCents: i.owed_cents }));
+  const mostOwed = Math.max(0, ...openInvoiceList.map((i) => i.owedCents));
+  const suppliers = (supplierRes.data ?? []) as SupplierOption[];
+  type Bought = { supplier_id: string | null; supplier_name: string; category: ExpenseCategory; vat_rate_bps: number; vat_claimable: boolean };
+  const bought = new Map<string, Bought>();
+  for (const b of (boughtRes.data ?? []) as Bought[]) if (!bought.has(b.supplier_name.trim().toLowerCase())) bought.set(b.supplier_name.trim().toLowerCase(), b);
+  const knownNames = [...suppliers, ...[...bought.values()].map((b) => ({ id: b.supplier_id, name: b.supplier_name }))];
+
+  /** A payment out as the purchase it probably was: the supplier the line names, booked as their last one was. */
+  const purchaseStart = (line: LineRow): PurchaseStart => {
+    const who = likelySupplier(line, knownNames);
+    const last = who ? bought.get(who.name.trim().toLowerCase()) : undefined;
+    return {
+      supplier: who ?? { id: null, name: payeeName(line.description) },
+      category: last?.category ?? (isBankFee(line.description) ? "bank_fees" : "other"),
+      percent: figureBox((last?.vat_rate_bps ?? (vatRegistered ? 1500 : 0)) / 100),
+      claimable: last?.vat_claimable ?? true,
+      reference: /inv|fak/i.test(line.reference ?? "") ? line.reference! : "",
+    };
+  };
+  /** What a line that looks like nothing in the books probably is: a purchase, or a payment on an invoice picked by hand. */
+  const insteadFor = (line: LineRow, menu: boolean) => {
+    const cents = Math.abs(line.amount_cents);
+    const title = lineTitle(line, locale);
+    if (line.amount_cents < 0) {
+      return (
+        <RecordPurchase
+          line={{ id: line.id, cents }} start={purchaseStart(line)} suppliers={suppliers} vatRegistered={vatRegistered}
+          title={title} menu={menu} locale={locale}
+        />
+      );
+    }
+    if (mostOwed >= cents) return <ChooseInvoice lineId={line.id} cents={cents} title={title} invoices={openInvoiceList} menu={menu} locale={locale} />;
+    return menu ? null : <p className="text-sm text-ink-muted">{t("bank.noSuggestionsIn", locale)}</p>;
+  };
 
   const invoiceById = new Map(invoices.map((i) => [i.id, i]));
   const expenseById = new Map(expenses.map((e) => [e.id, e]));
@@ -231,86 +316,78 @@ export default async function BankingPage({
         <GetStarted title={t("bank.emptyTitle", locale)} hint={t("bank.emptyBody", locale)} />
       ) : (
         <>
-          <StatGrid columns={3}>
+          <StatGrid columns={2}>
             <Stat
-              size="md"
-              label={t("bank.statOpen", locale)}
-              value={num(unmatched.length)}
-              delta={t("bank.statOpenHint", locale)}
-              tone={unmatched.length > 0 ? "due" : "ok"}
+              size="md" label={t("bank.statOpenIn", locale)} value={rands(sumOf(comeIn))}
+              delta={countLabel(comeIn.length, "bank.paymentOne", "bank.paymentMany", locale)} href={comeIn.length > 0 ? "/banking?show=in" : undefined}
             />
             <Stat
-              size="md"
-              label={t("bank.statOpenIn", locale)}
-              value={rands(openIn)}
-              delta={t("bank.statOpenInHint", locale)}
-            />
-            <Stat
-              size="md"
-              label={t("bank.statOpenOut", locale)}
-              value={rands(openOut)}
-              delta={t("bank.statOpenOutHint", locale)}
+              size="md" label={t("bank.statOpenOut", locale)} value={rands(sumOf(goneOut))}
+              delta={countLabel(goneOut.length, "bank.paymentOne", "bank.paymentMany", locale)} href={goneOut.length > 0 ? "/banking?show=out" : undefined}
             />
           </StatGrid>
 
-          {last ? (
-            <p className="text-sm text-sand-500">
-              {t("bank.lastImport", locale)
-                .replace("{what}", last.account_label || last.file_name || t("bank.aStatement", locale))
-                .replace("{when}", whenText(last.imported_at, locale))
-                .replace("{added}", String(last.rows_added))
-                .replace("{seen}", String(last.rows_in_file))}
-            </p>
-          ) : null}
+          <FilterBar
+            path="/banking" search={search} groups={filterGroups} filtersLabel={t("filters.filters", locale)} clearLabel={t("filters.clearAll", locale)}
+            searchField={{ label: t("bank.search", locale), clearLabel: t("common.clearSearch", locale), placeholder: t("bank.searchHint", locale) }}
+          />
 
-          <Card flush>
-            <CardHeader className="px-4 pt-4">
-              <CardTitle>{t("bank.openTitle", locale)}</CardTitle>
-            </CardHeader>
-            <div className="px-4 pb-2">
-              {unmatched.length === 0 ? (
-                <AllClear title={t("bank.allClearTitle", locale)} hint={t("bank.allClearBody", locale)} />
-              ) : (
-                <ul className="flex flex-col">
-                  {unmatched.map((line) => (
-                    <BankLineRow key={line.id} locale={locale} line={line} suggestions={viewsFor(line)} />
-                  ))}
-                </ul>
-              )}
-            </div>
-          </Card>
+          <section aria-labelledby="bank-open" className="flex flex-col gap-3">
+            <ListHeading id="bank-open" count={unmatched.length}>{t("bank.openTitle", locale)}</ListHeading>
+            {unmatched.length > 0 ? (
+              <RowList>
+                {unmatched.map((line) => {
+                  const suggestions = viewsFor(line);
+                  return (
+                    <BankLineRow
+                      key={line.id} locale={locale} line={line} suggestions={suggestions}
+                      {...(suggestions.length > 0 ? { insteadInMenu: insteadFor(line, true) } : { instead: insteadFor(line, false) })}
+                    />
+                  );
+                })}
+              </RowList>
+            ) : filtered.active && open.length > 0 ? (
+              <NoMatches title={t("empty.noMatchTitle", locale)} hint={t("empty.noMatchHint", locale)} clearHref={filtered.clearHref} clearLabel={t("empty.clearFilters", locale)} />
+            ) : (
+              <AllClear title={t("bank.allClearTitle", locale)} hint={t("bank.allClearBody", locale)} />
+            )}
+          </section>
 
           {/* Set aside and done are history to look back at, not work to do, so each is a
               disclosure with its count. Done in particular grows by every line matched. */}
           {aside.length > 0 ? (
             <Disclosure summary={t("bank.asideTitle", locale)} meta={num(aside.length)}>
-                <ul className="flex flex-col">
-                  {aside.map((line) => (
-                    <BankLineRow key={line.id} locale={locale} line={line} suggestions={[]} />
-                  ))}
-                </ul>
+              <p className="mb-3 text-sm text-ink-muted">{t("bank.setAsideNote", locale)}</p>
+              <RowList bleed>{aside.map((line) => <BankLineRow key={line.id} locale={locale} line={line} />)}</RowList>
             </Disclosure>
           ) : null}
 
           {matched.length > 0 ? (
             <Disclosure summary={t("bank.doneTitle", locale)} meta={num(matched.length)}>
-                <ul className="flex flex-col">
-                  {matched.map((line) => (
-                    <BankLineRow
-                      key={line.id}
-                      locale={locale}
-                      line={line}
-                      suggestions={[]}
-                      matchedLabel={
-                        (line.matched_document_id ? docLabel.get(line.matched_document_id) : null) ??
-                        (line.matched_expense_id ? expLabel.get(line.matched_expense_id) : null) ??
-                        null
-                      }
-                    />
-                  ))}
-                </ul>
+              <RowList bleed>
+                {matched.map((line) => (
+                  <BankLineRow
+                    key={line.id} locale={locale} line={line}
+                    matched={settled.get(line.matched_document_id ?? line.matched_expense_id ?? "") ?? null}
+                  />
+                ))}
+              </RowList>
             </Disclosure>
           ) : null}
+
+          {/* When the last statement came in: looked at once in a while, so it stands last. */}
+          <p className="text-sm text-ink-muted">
+            {[
+              last
+                ? t("bank.lastImport", locale)
+                    .replace("{what}", () => last.account_label || last.file_name || t("bank.aStatement", locale))
+                    .replace("{when}", whenText(last.imported_at, locale))
+                    .replace("{added}", String(last.rows_added))
+                    .replace("{seen}", String(last.rows_in_file))
+                : null,
+              lines.length >= LINE_LIMIT ? t("bank.newestOnly", locale).replace("{n}", num(LINE_LIMIT)) : null,
+            ].filter(Boolean).join(" ")}
+          </p>
         </>
       )}
     </PageContainer>

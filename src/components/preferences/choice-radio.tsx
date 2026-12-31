@@ -24,7 +24,7 @@ export function ChoiceRadio({
         name={name}
         value={value}
         defaultChecked={defaultChecked}
-        className="focus-ring mt-0.5 h-5 w-5 shrink-0 accent-brand-600"
+        className="focus-ring mt-0.5 h-5 w-5 shrink-0"
       />
       <span className="min-w-0">
         <span className="block break-words text-sm font-medium text-sand-900">{label}</span>

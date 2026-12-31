@@ -6,10 +6,8 @@ import { downloadLabels } from "@/lib/interaction-labels";
 import {
   addDays,
   bpsToPercentInput,
-  centsToInput,
   contractGrossCents,
   contractPaymentDates,
-  contractTone,
   agreementTone,
   lenderKnown,
 } from "@/lib/asset-finance";
@@ -52,11 +50,12 @@ import {
   agreementKindLabel,
   agreementStatusLabel,
   contractKindLabel,
-  contractStatusLabel,
+  contractChip,
   frequencyLabel,
   instalmentStatusLabel,
 } from "./labels";
 import { RowHead } from "@/components/ui/row-head";
+import { amountBox } from "@/lib/typed-number";
 
 type Common = {
   locale: Lang;
@@ -287,7 +286,7 @@ export function AgreementCard({
                         id={`st-bal-${a.id}`}
                         name="statement_balance"
                         inputMode="decimal"
-                        defaultValue={centsToInput(a.statement_balance_cents)}
+                        defaultValue={amountBox(a.statement_balance_cents)}
                       />
                     </Field>
                     <Field label={L("fieldStatementOn")} htmlFor={`st-on-${a.id}`}>
@@ -329,7 +328,7 @@ export function AgreementCard({
                         name="amount"
                         inputMode="decimal"
                         required
-                        defaultValue={centsToInput(nextOpen?.amount_cents)}
+                        defaultValue={amountBox(nextOpen?.amount_cents)}
                       />
                     </Field>
                   </DialogFields>
@@ -410,7 +409,7 @@ export function AgreementCard({
                         name="settlement"
                         inputMode="decimal"
                         required
-                        defaultValue={centsToInput(summary?.outstanding_capital_cents ?? null)}
+                        defaultValue={amountBox(summary?.outstanding_capital_cents ?? null)}
                       />
                     </Field>
                   </DialogFields>
@@ -458,7 +457,7 @@ export function AgreementCard({
         ) : null}
         {active && summary?.next_due_date ? (
           <Fact
-            label={summary.next_kind === "balloon" ? L("nextBalloon") : L("nextInstalment")}
+            label={summary.next_due_date < today ? L("oldestUnpaid") : summary.next_kind === "balloon" ? L("nextBalloon") : L("nextInstalment")}
             value={`${shortDate(summary.next_due_date, locale)} · ${rands(summary.next_due_cents ?? 0)}`}
           />
         ) : null}
@@ -546,6 +545,7 @@ export function ContractCard({
   const cancelLabel = t("common.cancel", locale);
   const title = c.reference ? `${c.party} · ${c.reference}` : c.party;
   const active = c.status === "active";
+  const chip = contractChip(c, today, locale);
   const anchor = c.first_payment_date ?? c.start_date;
   const horizon = addDays(today, 400);
   const nextPayment = active && c.amount_cents > 0
@@ -556,7 +556,7 @@ export function ContractCard({
     <li className="p-4 sm:p-5">
       <RowHead
         badges={
-          <Badge tone={contractTone(c, today)}>{contractStatusLabel(c.status, locale)}</Badge>
+          <Badge tone={chip.tone}>{chip.label}</Badge>
         }
         menu={
           <ActionMenu title={title} label={t("common.actions", locale)} closeLabel={closeLabel}>

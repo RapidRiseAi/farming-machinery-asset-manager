@@ -13,6 +13,7 @@ import {
 } from "@/lib/domain/fleet-commands";
 import { todayInSouthAfrica } from "@/lib/assistant/date";
 import { runOnce } from "@/lib/request-claim";
+import { typedNumber } from "@/lib/typed-number";
 
 /** Capture a manual meter reading and advance the machine's current reading. */
 export async function addReading(formData: FormData) {
@@ -22,9 +23,8 @@ export async function addReading(formData: FormData) {
     async () => {
       const machineId = String(formData.get("machine_id") ?? "");
       const farmId = String(formData.get("farm_id") ?? "");
-      const readingRaw = String(formData.get("reading") ?? "").trim();
       const dateRaw = String(formData.get("reading_date") ?? "").trim();
-      const reading = Number(readingRaw);
+      const reading = typedNumber(formData.get("reading"));
       // Where to land afterwards. A form that logs a reading from somewhere else (the machine
       // list, the driver's screen) sends `return_to`. It comes from the client, so only a
       // same-origin path survives backHref; without one, the machine's Overview tab.
@@ -34,7 +34,7 @@ export async function addReading(formData: FormData) {
           ? withTab(returnTo, value, param)
           : withTab(withTab(`/machines/${machineId}`, value, param), "history");
 
-      if (!machineId || !farmId || readingRaw === "" || !Number.isFinite(reading) || reading < 0) {
+      if (!machineId || !farmId || reading == null || reading < 0) {
         redirect(landing("error", "Enter a valid reading"));
       }
       const profile = await requireProfile();
@@ -114,13 +114,12 @@ export async function correctReading(formData: FormData) {
 export async function replaceMeter(formData: FormData) {
   const machineId = String(formData.get("machine_id") ?? "");
   const farmId = String(formData.get("farm_id") ?? "");
-  const readingRaw = String(formData.get("new_reading") ?? "").trim();
-  const newReading = Number(readingRaw);
+  const newReading = typedNumber(formData.get("new_reading"));
   const replacedOn = String(formData.get("replaced_on") ?? "").trim() || todayInSouthAfrica();
   const note = String(formData.get("note") ?? "").trim() || null;
   const back = `/machines/${machineId}`;
 
-  if (!machineId || !farmId || readingRaw === "" || !Number.isFinite(newReading) || newReading < 0) {
+  if (!machineId || !farmId || newReading == null || newReading < 0) {
     redirect(withTab(`${back}?error=meter-replace-invalid`, "history"));
   }
   const profile = await requireProfile();

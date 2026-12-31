@@ -93,7 +93,7 @@ export function MachineTimeline({
   return (
     <div id="timeline" className="scroll-mt-24">
       {chips.length > 2 ? (
-        <nav aria-label={t("machine.tlFilterLabel", locale)} className="-mx-4 mb-3 flex snap-x gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:-mx-5 sm:flex-wrap sm:px-5 [&::-webkit-scrollbar]:hidden">
+        <nav aria-label={t("machine.tlFilterLabel", locale)} className="-mx-4 mb-3 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:-mx-5 sm:flex-wrap sm:px-5 [&::-webkit-scrollbar]:hidden">
           {chips.map((k) => {
             const active = k === filter;
             return (

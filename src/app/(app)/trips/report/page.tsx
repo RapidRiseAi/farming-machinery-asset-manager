@@ -6,7 +6,7 @@ import { UpgradeNotice } from "@/components/entitlement/upgrade-notice";
 import { mapsAvailable } from "@/lib/features";
 import { kmCheck, type KmCheck } from "@/lib/routing/geometry";
 import { OWNED_FIELD, SETTING_NUMBERS } from "@/lib/settings";
-import { num } from "@/lib/format";
+import { num, countLabel } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { rands } from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
@@ -24,6 +24,7 @@ import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui/table";
 import { updateSettings } from "../../settings/actions";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
+import { fill } from "@/lib/fill";
 
 /** The window this report covers, said on the page: it is not an all-time total. */
 const WINDOW_DAYS = TRIP_REPORT_WINDOW_DAYS;
@@ -92,21 +93,26 @@ export default async function TripReportPage() {
     spent.set(e.trip_id, (spent.get(e.trip_id) ?? 0) + Number(e.amount_cents));
   }
   const names = new Map(((machineData ?? []) as { id: string; name: string }[]).map((m) => [m.id, m.name]));
-  const report = tripReport(tripRows, income, spent);
+  // Only a km meter counts: hours on a tractor's clock read as kilometres, and as earnings per kilometre.
+  const kmMeter = new Set(((machineData ?? []) as { id: string; meter_type: string | null }[]).filter((m) => m.meter_type === "km").map((m) => m.id));
+  const report = tripReport(tripRows.map((r) => (kmMeter.has(r.machine_id) ? r : { ...r, opening_reading: null, closing_reading: null })), income, spent);
   const tripData = tripRows.filter((r) => r.status === "completed");
 
-  // Finished trips against their planned routes, by the odometer. Only a km meter counts.
+  // Finished trips against their planned routes, by the odometer.
   const settings = ((farmData as { settings?: Record<string, unknown> } | null)?.settings ?? {}) as Record<string, unknown>;
   const tolerance =
     typeof settings.route_km_tolerance_pct === "number" ? settings.route_km_tolerance_pct : SETTING_NUMBERS.route_km_tolerance_pct;
   const plannedM = new Map(((routeData ?? []) as { trip_id: string; distance_m: number }[]).map((r) => [r.trip_id, r.distance_m]));
-  const kmMeter = new Set(((machineData ?? []) as { id: string; meter_type: string | null }[]).filter((m) => m.meter_type === "km").map((m) => m.id));
   const checked: { trip: Trip; check: KmCheck }[] = [];
   for (const trip of (tripData ?? []) as Trip[]) {
     const planned = plannedM.get(trip.id);
     if (planned == null || !kmMeter.has(trip.machine_id)) continue;
     checked.push({ trip, check: kmCheck({ plannedKm: planned / 1000, odometerKm: tripDistance(trip), recordedKm: null, tolerancePct: tolerance }) });
   }
+  const leftOut = [
+    report.unfinished > 0 ? fill(t("tripReport.unfinished", locale), { n: num(report.unfinished) }) : null,
+    report.cancelled > 0 ? fill(t("tripReport.cancelledCount", locale), { n: num(report.cancelled) }) : null,
+  ].filter(Boolean).join(", ");
   const outside = checked.filter((c) => c.check.verdict === "over" || c.check.verdict === "under");
 
   return (
@@ -147,7 +153,7 @@ export default async function TripReportPage() {
                   <Td label={t("trips.distance", locale)} className="tnum">{r.tripsWithKm === 0 ? "-" : num(r.km)}</Td>
                   <Td label={t("trips.income", locale)} className="tnum">{rands(r.incomeCents)}</Td>
                   <Td label={t("trips.expenses", locale)} className="tnum">{rands(r.expenseCents)}</Td>
-                  <Td label={t("tripReport.result", locale)} className="tnum">{rands(r.incomeCents - r.expenseCents)}</Td>
+                  <Td figure label={t("tripReport.result", locale)} className="tnum">{rands(r.incomeCents - r.expenseCents)}</Td>
                   <Td label={t("tripReport.perKm", locale)} className="tnum">{r.perKmCents == null ? "-" : rands(r.perKmCents)}</Td>
                 </Tr>
               ))}
@@ -157,16 +163,9 @@ export default async function TripReportPage() {
       )}
       {report.withoutReadings + report.zeroKm + report.cancelled + report.unfinished > 0 ? (
         <ul className="flex flex-col gap-1 text-sm text-ink-muted">
-          {report.withoutReadings > 0 ? <li>{t("tripReport.withoutReadings", locale).replace("{n}", String(report.withoutReadings))}</li> : null}
-          {report.zeroKm > 0 ? <li>{t("tripReport.zeroKm", locale).replace("{n}", String(report.zeroKm))}</li> : null}
-          {report.cancelled + report.unfinished > 0 ? (
-            <li>
-              {t("tripReport.notCounted", locale)
-                .replace("{cancelled}", String(report.cancelled))
-                .replace("{unfinished}", String(report.unfinished))
-                .replace("{days}", String(WINDOW_DAYS))}
-            </li>
-          ) : null}
+          {report.withoutReadings > 0 ? <li>{countLabel(report.withoutReadings, "tripReport.noReadingOne", "tripReport.noReadingMany", locale)}</li> : null}
+          {report.zeroKm > 0 ? <li>{countLabel(report.zeroKm, "tripReport.noDistanceOne", "tripReport.noDistanceMany", locale)}</li> : null}
+          {leftOut ? <li>{fill(t("tripReport.leftOut", locale), { what: leftOut })}</li> : null}
         </ul>
       ) : null}
 
@@ -175,7 +174,7 @@ export default async function TripReportPage() {
           <CardHeader
             action={
               <DialogForm
-                trigger={t("common.edit", locale)}
+                trigger={t("routes.toleranceSet", locale)}
                 triggerVariant="secondary"
                 triggerSize="sm"
                 title={t("routes.tolerance", locale)}

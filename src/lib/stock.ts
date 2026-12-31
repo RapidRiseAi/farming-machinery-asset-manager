@@ -12,6 +12,8 @@
  * PREVIEW for the screen, not a value to store.
  */
 import { num } from "./format";
+import { fill } from "./fill";
+import { t, type Lang } from "./i18n";
 
 export const MOVE_KINDS = ["receipt", "issue", "adjustment", "return"] as const;
 export type MoveKind = (typeof MOVE_KINDS)[number];
@@ -61,4 +63,10 @@ export function qtyLabel(qty: number, unit: string): string {
   const rounded = Number(Number(qty).toFixed(3));
   const decimals = Number.isInteger(rounded) ? 0 : (String(rounded).split(".")[1] ?? "").length;
   return `${num(rounded, Math.min(decimals, 3))} ${countedUnit(unit)}`.trim();
+}
+
+/** "28 left", "20 L left", "None left"; below nothing the figure stands alone, beside its warning (31 Dec 2026). */
+export function leftWords(qty: number, unit: string, locale: Lang): string {
+  if (qty < 0) return qtyLabel(qty, unit);
+  return qty === 0 ? t("stock.noneLeft", locale) : fill(t("stock.left", locale), { qty: qtyLabel(qty, unit) });
 }

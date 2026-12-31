@@ -1,14 +1,15 @@
+import Link from "next/link";
 import { Photo } from "@/components/ui/photo";
 import { notFound } from "next/navigation";
-import { requireProfile } from "@/lib/auth";
+import { requireProfile, roleOn } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { must, mustAll, soft } from "@/lib/supabase/must";
 import { t } from "@/lib/i18n";
-import { answerFails, formatChecklistValue, type ChecklistFieldType, type FailRule } from "@/lib/checklists";
+import { formatChecklistValue, questionOf, savedAnswerWrong, type AskedQuestion, type ChecklistFieldType } from "@/lib/checklists";
 import { signChecklistPhotos } from "@/lib/checklist-media";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { DownloadIcon, TrashIcon } from "@/components/ui/icons";
+import { Badge, StatusBadge } from "@/components/ui/badge";
+import { ArrowRightIcon, DownloadIcon, TrashIcon, WarningIcon } from "@/components/ui/icons";
 import { buttonVariants } from "@/components/ui/button";
 import { DownloadLink } from "@/components/ui/download-link";
 import { downloadLabels } from "@/lib/interaction-labels";
@@ -16,14 +17,14 @@ import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { withTab } from "@/components/ui/tabs-url";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { deleteChecklistInstance } from "../actions";
-import { meterReading, shortDate } from "@/lib/format";
+import { countLabel, meterReading, shortDate, whenText } from "@/lib/format";
 import { isUuid } from "@/lib/ids";
 import { ActionMenu } from "@/components/ui/action-menu";
-import { FaultStatus } from "@/components/ui/status";
 import { LinkRow, RowList } from "@/components/ui/link-row";
+import { chipOf, faultStanding } from "@/lib/fault-standing";
 
 type Instance = {
-  id: string; farm_id: string; machine_id: string; template_name: string; status: string;
+  id: string; farm_id: string; machine_id: string; template_id: string | null; template_name: string; status: string;
   meter_reading: number | null; notes: string | null; performed_by: string | null;
   completed_at: string | null; created_at: string;
 };
@@ -38,13 +39,12 @@ export default async function ChecklistInstancePage({ params }: { params: Promis
   const locale = profile.lang;
   const { id: machineId, instanceId } = await params;
   if (!isUuid(machineId) || !isUuid(instanceId)) notFound();
-  const canEdit = ["owner", "manager", "mechanic"].includes(profile.role);
 
   const supabase = await createClient();
   const results = await Promise.all([
     supabase
       .from("checklist_instances")
-      .select("id, farm_id, machine_id, template_name, status, meter_reading, notes, performed_by, completed_at, created_at")
+      .select("id, farm_id, machine_id, template_id, template_name, status, meter_reading, notes, performed_by, completed_at, created_at")
       .eq("id", instanceId)
       .is("deleted_at", null)
       .maybeSingle(),
@@ -56,6 +56,10 @@ export default async function ChecklistInstancePage({ params }: { params: Promis
   const instance = instData as Instance | null;
   const machine = mData as { id: string; name: string; meter_type: string } | null;
   if (!instance || !machine || instance.machine_id !== machineId) notFound();
+  const role = (await roleOn(instance.farm_id, profile)) ?? "";
+  const canEdit = ["owner", "manager", "mechanic"].includes(role);
+  /** Who may fill one in may finish it, whoever began it: the vehicle is in front of them. */
+  const canFill = ["owner", "manager", "mechanic", "workshop", "operator"].includes(role);
 
   const vData = must(await supabase
     .from("checklist_instance_values")
@@ -67,19 +71,18 @@ export default async function ChecklistInstancePage({ params }: { params: Promis
 
   // Which answers mean something is wrong, and the problems this checklist reported. Both only point at what the
   // answers already say, so a failed read leaves them out.
-  const fieldIds = values.map((v) => v.template_field_id).filter((x): x is string => Boolean(x));
-  const [ruleRows, problemRows] = await Promise.all([
-    fieldIds.length > 0
-      ? supabase.from("checklist_template_fields").select("id, fail_when, fail_threshold").in("id", fieldIds)
+  const [askedRows, problemRows] = await Promise.all([
+    instance.template_id
+      ? supabase.from("checklist_template_fields").select("id, field_type, label, config, fail_when, fail_threshold").eq("template_id", instance.template_id).is("deleted_at", null).order("sort_order").limit(500)
       : Promise.resolve({ data: [], error: null }),
     supabase.from("faults").select("id, description, status, urgency").eq("checklist_instance_id", instanceId).is("deleted_at", null).order("created_at").limit(50),
   ]);
-  const rules = new Map(((soft(ruleRows, "checklist-instance:rules") ?? []) as ({ id: string } & FailRule)[]).map((r) => [r.id, r]));
+  const asked = (soft(askedRows, "checklist-instance:questions") ?? []) as AskedQuestion[];
   const problems = (soft(problemRows, "checklist-instance:problems") ?? []) as Problem[];
-  const wrong = (v: ValueRow) => {
-    const rule = v.template_field_id ? rules.get(v.template_field_id) : undefined;
-    return rule ? answerFails(rule, v.value_text) : false;
-  };
+  const finished = instance.status === "completed";
+  const reported = { template: instance.template_name, problems: problems.map((p) => p.description) };
+  const wrong = new Set(values.filter((v) => savedAnswerWrong(v, asked, reported)).map((v) => v.id));
+  const found = Math.max(wrong.size, problems.length);
 
   // Resolve performer name + photo signed URLs.
   let performerName: string | null = null;
@@ -107,23 +110,34 @@ export default async function ChecklistInstancePage({ params }: { params: Promis
       <PageHeader
         back={{ href: withTab(`/machines/${machine.id}`, "history"), label: machine.name }}
         title={instance.template_name}
-        badge={
-          <Badge tone={instance.status === "completed" ? "ok" : "warning"}>
-            {instance.status === "completed" ? t("checklists.statusCompleted", locale) : t("checklists.statusDraft", locale)}
-          </Badge>
-        }
+        badge={!finished ? (
+          <Badge tone="warning">{t("checklists.statusDraft", locale)}</Badge>
+        ) : found > 0 ? (
+          <Badge tone="danger">{countLabel(found, "checklists.foundOne", "checklists.foundMany", locale)}</Badge>
+        ) : (
+          <Badge tone="ok">{t("checklists.statusCompleted", locale)}</Badge>
+        )}
         meta={[
-          dateStr,
-          performerName ? `${t("checklists.by", locale)} ${performerName}` : null,
+          machine.name,
+          !finished && performerName
+            ? t("checklists.startedBy", locale).replace("{name}", () => performerName).replace("{when}", whenText(instance.created_at, locale))
+            : [dateStr, performerName ? `${t("checklists.by", locale)} ${performerName}` : null].filter(Boolean).join(" "),
           instance.meter_reading != null ? meterReading(instance.meter_reading, machine.meter_type, locale) : null,
         ].filter(Boolean).join(" · ")}
-        actions={
+        actions={!finished ? (
+          canFill ? (
+            <Link href={`/machines/${machine.id}/checklists/new?draft=${instance.id}`} className={buttonVariants({ variant: "primary" })}>
+              {t("checklists.carryOn", locale)}
+              <ArrowRightIcon className="text-base" />
+            </Link>
+          ) : undefined
+        ) : (
           // The filled checklist as a PDF (12 Dec 2026), for the file or the auditor.
           <DownloadLink href={`/machines/${machine.id}/checklists/${instance.id}/pdf`} className={buttonVariants({ variant: "secondary" })} labels={downloadLabels(locale)}>
             <DownloadIcon className="text-base" />
             {t("checklistPdf.download", locale)}
           </DownloadLink>
-        }
+        )}
         menu={canEdit ? (
           <ActionMenu title={instance.template_name} label={t("common.actions", locale)} closeLabel={t("ui.close", locale)}>
             <ConfirmDialog
@@ -155,7 +169,7 @@ export default async function ChecklistInstancePage({ params }: { params: Promis
                 href={`/faults/${p.id}`}
                 // Its words start with the checklist's name, which is this page's title.
                 title={(p.description ?? "").replace(`${instance.template_name}, `, "") || t("faultView.noDescription", locale)}
-                badges={<FaultStatus value={p.status} locale={locale} />}
+                badges={<StatusBadge {...chipOf(faultStanding(p, locale))} />}
                 meta={p.urgency ? t(`urgency.${p.urgency}`, locale) : undefined}
               />
             ))}
@@ -179,8 +193,9 @@ export default async function ChecklistInstancePage({ params }: { params: Promis
                 );
               }
               const url = photoUrlByValueIdx.get(i) ?? null;
-              const bad = wrong(v);
-              const said = formatChecklistValue(ft, v.value_text, locale);
+              const bad = wrong.has(v.id);
+              const said = formatChecklistValue(ft, v.value_text, locale, questionOf(v, asked));
+              const empty = !v.value_text;
               // A sentence somebody typed goes under its question; a yes, a figure or a score beside it.
               const words = ft === "text" && said.length > 16;
               return (
@@ -188,7 +203,9 @@ export default async function ChecklistInstancePage({ params }: { params: Promis
                   <div className="flex items-start justify-between gap-3">
                     <span className="min-w-0 break-words text-sm text-ink">{v.label}</span>
                     {ft === "photo" || words ? null : bad ? (
-                      <Badge tone="danger">{said}</Badge>
+                      <Badge tone="danger"><WarningIcon aria-hidden className="text-sm" />{said}</Badge>
+                    ) : empty ? (
+                      <span className="shrink-0 text-right text-sm text-ink-muted">{said}</span>
                     ) : ft === "checkbox" ? (
                       <Badge tone={v.value_text === "true" ? "ok" : "neutral"}>{said}</Badge>
                     ) : (

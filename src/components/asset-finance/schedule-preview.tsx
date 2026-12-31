@@ -6,6 +6,7 @@ import { parseRandsToCents, rands } from "@/lib/money";
 import { buildSchedule, percentToBps, scheduleTotals, type ScheduleResult } from "@/lib/asset-finance";
 import { errorMessage } from "@/lib/errors";
 import { shortDate } from "@/lib/format";
+import { qtyText } from "@/lib/num";
 
 /**
  * What the agreement's terms work out to, while they are typed: the instalment, the
@@ -69,7 +70,7 @@ export function SchedulePreview({ locale }: { locale: Lang }) {
         {L("previewValue")
           .replace("{instalment}", rands(result.paymentCents))
           .replace("{interest}", rands(totals.interestCents + totals.feeCents))
-          .replace("{rate}", String(result.rateBps / 100))
+          .replace("{rate}", qtyText(result.rateBps / 100))
           .replace("{last}", lastDue ? shortDate(lastDue, locale) : "")}
       </span>
     );

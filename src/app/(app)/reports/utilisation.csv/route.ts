@@ -1,6 +1,6 @@
 import { getProfile, checkEntitlement, currentFarmId } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { getReportData, parseFilters, toCsv, csvResponse } from "../data";
+import { getReportData, parseFilters, spreadsheetResponse } from "../data";
 import { reportGrid } from "@/lib/report-export";
 
 /** Utilisation & downtime CSV (G1 · §23) over the analysis window. Farm-scoped by RLS.
@@ -17,5 +17,5 @@ export async function GET(request: Request) {
   const data = await getReportData(supabase, parseFilters(sp), await currentFarmId(profile));
 
   const grid = reportGrid(data, "utilisation");
-  return csvResponse(grid.filename, toCsv(grid.rows));
+  return spreadsheetResponse(request, grid.filename.replace(/\.csv$/, ""), grid.title, grid.rows);
 }

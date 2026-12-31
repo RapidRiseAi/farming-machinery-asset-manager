@@ -100,7 +100,7 @@ export function DocumentTemplatePicker({
                     name="template"
                     value={id}
                     defaultChecked={isChosen}
-                    className="h-5 w-5 shrink-0 accent-brand-600"
+                    className="h-5 w-5 shrink-0"
                   />
                   <span className="text-sm font-semibold text-sand-900">{t(docTemplateNameKey(id), locale)}</span>
                   {isChosen && chosenStillMatches ? <Badge tone="brand">{t("docTemplate.current", locale)}</Badge> : null}

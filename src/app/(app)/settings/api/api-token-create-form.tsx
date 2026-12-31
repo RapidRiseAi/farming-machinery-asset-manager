@@ -2,7 +2,7 @@
 
 import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
-import { CopyField } from "@/app/(app)/partners/copy-field";
+import { CopyField } from "@/components/ui/copy-field";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DialogFields, useDialogForm } from "@/components/ui/dialog-form";

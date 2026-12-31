@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { currentPlan, requireProfile } from "@/lib/auth";
+import { currentPlan, requireProfile, requireProfileHere } from "@/lib/auth";
 import {
   PREFERENCE_COOKIE_MAX_AGE,
   START_COOKIE,
@@ -132,7 +132,8 @@ const PREFERENCE_COOKIE = {
  * "the standard one" and forgets the cookie.
  */
 export async function setStartPage(formData: FormData): Promise<void> {
-  const { profile, plan } = await currentPlan();
+  const profile = await requireProfileHere();
+  const { plan } = await currentPlan(profile);
   const choice = String(formData.get("start") ?? "").trim();
   const chosen = resolveStartPath(choice, destinationsFor(profile.role, plan), "");
   const store = await cookies();
@@ -149,7 +150,8 @@ export async function setStartPage(formData: FormData): Promise<void> {
  * `reset` forgets the choice.
  */
 export async function setPhoneShortcuts(formData: FormData): Promise<void> {
-  const { profile, plan } = await currentPlan();
+  const profile = await requireProfileHere();
+  const { plan } = await currentPlan(profile);
   const picked =
     formData.get("reset") === "1"
       ? []

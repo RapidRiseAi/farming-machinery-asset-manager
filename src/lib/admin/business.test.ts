@@ -16,10 +16,13 @@ test("money in, money owed, sign-ups, cancellations and trials, real farms only"
       { farm_id: "t", status: "trialing", created_at: "2026-12-05T08:00:00Z", cancelled_at: null, trial_ends_on: "2026-12-10" },
     ],
     invoices: [
-      { farm_id: "b", status: "open", total_incl_cents: 75000, amount_paid_cents: 25000 },
-      { farm_id: "b", status: "paid", total_incl_cents: 75000, amount_paid_cents: 75000 },
-      { farm_id: "t", status: "open", total_incl_cents: 99900, amount_paid_cents: 0 },
+      { id: "i1", farm_id: "b", status: "open", total_incl_cents: 75000, amount_paid_cents: 25000 },
+      { id: "i2", farm_id: "b", status: "paid", total_incl_cents: 75000, amount_paid_cents: 75000 },
+      { id: "i3", farm_id: "t", status: "open", total_incl_cents: 99900, amount_paid_cents: 0 },
+      // Money was paid back on this one: it stands open again, and nobody owes it.
+      { id: "i4", farm_id: "b", status: "open", total_incl_cents: 20000, amount_paid_cents: 0 },
     ],
+    refunded: new Set(["i4"]),
     payments: [
       { farm_id: "b", amount_incl_cents: 75000, paid_at: "2026-12-01T08:00:00Z" },
       { farm_id: "b", amount_incl_cents: -5000, paid_at: "2026-12-03T08:00:00Z" },

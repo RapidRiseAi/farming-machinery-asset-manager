@@ -21,6 +21,7 @@
  */
 
 import type { Feature } from "@/lib/entitlements";
+import { figureBox, typedNumber } from "@/lib/typed-number";
 
 // == Decisions, as constants =================================================
 
@@ -565,27 +566,14 @@ export function lenderKnown(lender: string | null | undefined): boolean {
 export function percentToBps(raw: string | null | undefined): number | null | false {
   const v = String(raw ?? "").trim().replace(/%$/, "").trim();
   if (v === "") return null;
-  if (!/^\d{1,3}([.,]\d{1,4})?$/.test(v)) return false;
-  const pct = Number(v.replace(",", "."));
-  if (!Number.isFinite(pct) || pct < 0 || pct > 100) return false;
+  // A bank may quote a rate to four decimals: "10,125" is a rate, not ten thousand.
+  const pct = typedNumber(v, 4);
+  if (pct == null || pct < 0 || pct > 100) return false;
   return Math.round(pct * 100);
 }
 
-/** Basis points as the form shows them again: 1175 is "11.75". */
-export function bpsToPercentInput(bps: number | null | undefined): string {
-  if (bps == null) return "";
-  const whole = Math.trunc(bps / 100);
-  const frac = String(Math.abs(bps % 100)).padStart(2, "0").replace(/0+$/, "");
-  return frac ? `${whole}.${frac}` : String(whole);
-}
-
-/** Cents as an amount input shows them: 1105916 is "11059.16". */
-export function centsToInput(cents: number | null | undefined): string {
-  if (cents == null) return "";
-  const negative = cents < 0;
-  const abs = Math.abs(Math.round(cents));
-  return `${negative ? "-" : ""}${Math.floor(abs / 100)}.${String(abs % 100).padStart(2, "0")}`;
-}
+/** Basis points as the form shows them again: 1175 is "11,75". */
+export const bpsToPercentInput = (bps: number | null | undefined): string => (bps == null ? "" : figureBox(bps / 100));
 
 /** A whole number of days or months in a range, or null for blank, or false when wrong. */
 export function wholeNumberIn(raw: string | null | undefined, min: number, max: number): number | null | false {
@@ -607,17 +595,24 @@ export function agreementTone(status: string, overdueCount: number): Tone {
   return overdueCount > 0 ? "danger" : "brand";
 }
 
-/** A contract's status in a badge. Ending inside its reminder lead is a warning. */
-export function contractTone(
-  contract: { status: string; end_date: string | null; notice_date: string | null; reminder_lead_days: number | null },
+/**
+ * What a contract's chip says: its state, or the day something has to be decided inside its reminder lead. "Active" in
+ * amber told nobody why, and one that renews by itself needs nobody (31 Dec 2026, open request 48).
+ */
+export type ContractStanding = { tone: Tone; says: "status" } | { tone: Tone; says: "notice" | "renews" | "ends" | "ended"; on: string };
+
+export function contractStanding(
+  contract: { status: string; end_date: string | null; notice_date: string | null; reminder_lead_days: number | null; auto_renews?: boolean | null },
   today: string,
-): Tone {
-  if (contract.status !== "active") return "neutral";
-  const lead = contract.reminder_lead_days ?? DEFAULT_CONTRACT_LEAD_DAYS;
-  const soon = addDays(today, lead);
-  if (contract.notice_date && contract.notice_date >= today && contract.notice_date <= soon) return "warning";
-  if (contract.end_date && contract.end_date <= soon) return "warning";
-  return "ok";
+): ContractStanding {
+  if (contract.status !== "active") return { tone: "neutral", says: "status" };
+  const soon = addDays(today, contract.reminder_lead_days ?? DEFAULT_CONTRACT_LEAD_DAYS);
+  if (contract.notice_date && contract.notice_date >= today && contract.notice_date <= soon) return { tone: "warning", says: "notice", on: contract.notice_date };
+  if (contract.end_date && contract.end_date <= soon) {
+    if (contract.auto_renews) return { tone: "ok", says: "renews", on: contract.end_date };
+    return contract.end_date < today ? { tone: "danger", says: "ended", on: contract.end_date } : { tone: "warning", says: "ends", on: contract.end_date };
+  }
+  return { tone: "ok", says: "status" };
 }
 
 /** `YYYY-MM-DD` plus days (negative goes back), without a Date. */

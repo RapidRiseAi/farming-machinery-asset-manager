@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Table, Thead, Tbody, Tr, Th, Td } from "@/components/ui/table";
+import { Table, Thead, Tbody, Tr, Th, Td, PhoneLine } from "@/components/ui/table";
 import { redirect } from "next/navigation";
 import { requireProfile, currentWorkshop } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -12,18 +12,21 @@ import {
   AGEING_BUCKETS, EMPTY_AGEING, type StatementRow, type Ageing,
 } from "@/lib/statement";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
-import { Stat } from "@/components/ui/stat";
-import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { AllClear, GetStarted } from "@/components/ui/empty-state";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { DownloadIcon } from "@/components/ui/icons";
-import { StatementPicker } from "./picker";
+import { StatementCustomer } from "./picker";
 import { SendStatement } from "@/components/statements/send-statement";
 import { DownloadLink } from "@/components/ui/download-link";
 import { downloadLabels } from "@/lib/interaction-labels";
 import { must, mustAll, soft } from "@/lib/supabase/must";
-import { isoDateOrNull } from "@/lib/supplier-statement";
+import { isoDateOrNull, supplierStatementPeriods } from "@/lib/supplier-statement";
+import { OwedNow } from "@/components/books/owed-now";
+import { ChangeDates } from "@/components/books/change-dates";
+import { dateWords } from "@/components/books/date-words";
+import { Sum, SumRow } from "@/components/ui/sum";
+import { keepWords } from "@/components/ui/keep-words";
 
 export const dynamic = "force-dynamic";
 
@@ -163,7 +166,7 @@ export default async function StatementsPage({
   const lines = withRunningBalance(rows);
   const totals = statementTotals(rows);
   const csvHref = selected
-    ? `/api/statements/csv?party=${encodeURIComponent(selected.key)}&from=${from}&to=${to}`
+    ? `/api/statements/csv?party=${encodeURIComponent(selected.key)}&from=${from}&to=${to}&as=xlsx`
     : "#";
   const pdfHref = selected
     ? `/api/statements/pdf?party=${encodeURIComponent(selected.key)}&from=${from}&to=${to}`
@@ -176,27 +179,11 @@ export default async function StatementsPage({
         lead={t("statement.tagline", locale)}
         infoKey="statements"
         locale={locale}
+        // The last step of the monthly-account workflow. Without it a customer who pays off a statement could be emailed
+        // six invoices and no statement. The two files stand under the statement itself.
         actions={selected ? (
-          <>
-            {/* The last step of the monthly-account workflow. Without it a customer who
-                pays off a statement could be emailed six invoices and no statement. First on a phone,
-                where the first button takes the whole row; the two files share the next one. */}
-            <div className="sm:order-last [&>*]:w-full sm:[&>*]:w-auto">
-              <SendStatement
-                party={selected.key}
-                from={from}
-                to={to}
-                defaultEmail={recipientEmail}
-                locale={locale}
-              />
-            </div>
-            <DownloadLink href={pdfHref} className={buttonVariants({ variant: "secondary" })} labels={downloadLabels(locale)}>
-              <DownloadIcon className="text-lg" /> {t("statement.pdf", locale)}
-            </DownloadLink>
-            <DownloadLink href={csvHref} className={buttonVariants({ variant: "secondary" })} labels={downloadLabels(locale)}>
-              <DownloadIcon className="text-lg" /> {t("statement.csv", locale)}
-            </DownloadLink>
-          </>
+          // Its own form for each customer: one half filled in for the last customer must never go to this one.
+          <SendStatement key={selected.key} party={selected.key} from={from} to={to} defaultEmail={recipientEmail} locale={locale} />
         ) : undefined}
       />
 
@@ -212,44 +199,31 @@ export default async function StatementsPage({
         />
       ) : (
         <>
-          <StatementPicker parties={parties} selected={selected?.key ?? ""} from={from} to={to} locale={locale} />
+          {/* Whose account, what they owe and how old it is: the question. The list under it is the answer. */}
+          <OwedNow
+            label={t("statement.owedNow", locale)}
+            hint={t("statement.ageingHint", locale)}
+            totalCents={ageing.total_cents}
+            ages={AGEING_BUCKETS.map((b) => ({ key: b.key, label: t(`statement.age.${b.key}`, locale), cents: ageing[b.field], late: b.key !== "current" }))}
+            none={t("statement.nothingOwed", locale)}
+          >
+            <StatementCustomer parties={parties} selected={selected?.key ?? ""} label={t("statement.customer", locale)} />
+          </OwedNow>
 
-          {/* Ageing first: "how much is late" is the question, and the ledger is the answer. */}
-          <Card>
-            <CardHeader>
-              <CardTitle>{t("statement.owedNow", locale)}</CardTitle>
-            </CardHeader>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 [&>*:first-child]:col-span-2 sm:[&>*:first-child]:col-span-1">
-              <Stat
-                size="md"
-                label={t("statement.totalOwed", locale)}
-                value={rands(ageing.total_cents)}
-                tone={ageing.total_cents > 0 ? "brand" : "default"}
-              />
-              {AGEING_BUCKETS.map((b) => {
-                const cents = ageing[b.field];
-                return (
-                  <Stat
-                    key={b.key}
-                    size="md"
-                    label={t(`statement.age.${b.key}`, locale)}
-                    value={rands(cents)}
-                    tone={cents > 0 && b.key !== "current" ? "due" : "default"}
-                  />
-                );
-              })}
-            </div>
-            <p className="mt-2 text-sm text-sand-500">{t("statement.ageingHint", locale)}</p>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>
-                {selected?.label}
-                <Badge tone="neutral" wrap className="ml-2 align-middle">
-                  {t("books.range", locale).replace("{from}", shortDate(from, locale)).replace("{to}", shortDate(to, locale))}
-                </Badge>
-              </CardTitle>
+          <Card data-span="full">
+            <CardHeader
+              action={
+                <ChangeDates
+                  path="/statements" keep={selected ? { party: selected.key } : undefined} from={from} to={to}
+                  quick={supplierStatementPeriods().map((p) => ({ ...p, label: t(`supplierStatement.period.${p.key}`, locale) }))}
+                  words={dateWords(locale)}
+                />
+              }
+            >
+              <CardTitle>{t("statement.ledgerTitle", locale)}</CardTitle>
+              <p className="mt-1 text-sm text-ink-muted">
+                {keepWords(t("books.range", locale).replace("{from}", shortDate(from, locale)).replace("{to}", shortDate(to, locale)))}
+              </p>
             </CardHeader>
 
             {lines.length === 0 ? (
@@ -269,7 +243,7 @@ export default async function StatementsPage({
                     <Tbody>
                       {lines.map((l, i) => (
                         <Tr key={`${l.kind}-${l.document_id ?? i}`}>
-                          <Td label={t("statement.date", locale)} className="whitespace-nowrap text-sand-600">{shortDate(l.entry_date, locale)}</Td>
+                          <Td laptop label={t("statement.date", locale)} className="whitespace-nowrap text-sand-600">{shortDate(l.entry_date, locale)}</Td>
                           <Td lead label={t("statement.what", locale)}>
                             <span className="text-sand-900">{statementLabel(l, locale)}</span>
                             {l.reference ? (
@@ -284,14 +258,15 @@ export default async function StatementsPage({
                                 <span className="ml-2 text-sand-500">{l.reference}</span>
                               )
                             ) : null}
+                            <PhoneLine>{shortDate(l.entry_date, locale)} · {t("statement.balance", locale)} {rands(l.balance_cents)}</PhoneLine>
                           </Td>
-                          <Td label={t("statement.charged", locale)} className="text-right tabular-nums text-sand-900">
+                          <Td figure label={t("statement.charged", locale)} className="text-right tabular-nums text-sand-900">
                             {l.debit_cents ? rands(l.debit_cents) : ""}
                           </Td>
-                          <Td label={t("statement.paidOff", locale)} className="text-right tabular-nums text-sand-900">
-                            {l.credit_cents ? rands(l.credit_cents) : ""}
+                          <Td figure label={t("statement.paidOff", locale)} className="text-right tabular-nums text-sand-900">
+                            {l.credit_cents ? <><span aria-hidden className="lg:hidden">−</span>{rands(l.credit_cents)}</> : ""}
                           </Td>
-                          <Td label={t("statement.balance", locale)} className="text-right font-medium tabular-nums text-sand-900">
+                          <Td laptop label={t("statement.balance", locale)} className="text-right font-medium tabular-nums text-sand-900">
                             {rands(l.balance_cents)}
                           </Td>
                         </Tr>
@@ -299,30 +274,22 @@ export default async function StatementsPage({
                     </Tbody>
                   </Table>
 
-                <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-1.5 border-t border-sand-200 pt-3 text-sm sm:max-w-sm">
-                  <dt className="text-sand-600">{t("statement.opening", locale)}</dt>
-                  <dd className="text-right tabular-nums text-sand-900">{rands(totals.openingCents)}</dd>
-                  <dt className="text-sand-600">{t("statement.invoiced", locale)}</dt>
-                  <dd className="text-right tabular-nums text-sand-900">{rands(totals.invoicedCents)}</dd>
-                  {totals.creditedCents > 0 ? (
-                    <>
-                      <dt className="text-sand-600">{t("statement.credited", locale)}</dt>
-                      <dd className="text-right tabular-nums text-sand-900">{lessRands(totals.creditedCents)}</dd>
-                    </>
-                  ) : null}
-                  <dt className="text-sand-600">{t("statement.received", locale)}</dt>
-                  <dd className="text-right tabular-nums text-sand-900">{lessRands(totals.paidCents)}</dd>
-                  {totals.writtenOffCents > 0 ? (
-                    <>
-                      <dt className="text-sand-600">{t("statement.writtenOff", locale)}</dt>
-                      <dd className="text-right tabular-nums text-sand-900">{lessRands(totals.writtenOffCents)}</dd>
-                    </>
-                  ) : null}
-                  <dt className="pt-1 font-semibold text-sand-900">{t("statement.closing", locale)}</dt>
-                  <dd className="pt-1 text-right font-semibold tabular-nums text-sand-900">
-                    {rands(totals.closingCents)}
-                  </dd>
-                </dl>
+                <Sum className="mt-4 ml-auto border-t border-sand-200 pt-3 sm:max-w-sm">
+                  <SumRow label={t("statement.opening", locale)}>{rands(totals.openingCents)}</SumRow>
+                  <SumRow label={t("statement.invoiced", locale)}>{rands(totals.invoicedCents)}</SumRow>
+                  {totals.creditedCents > 0 ? <SumRow label={t("statement.credited", locale)}>{lessRands(totals.creditedCents)}</SumRow> : null}
+                  <SumRow label={t("statement.received", locale)}>{lessRands(totals.paidCents)}</SumRow>
+                  {totals.writtenOffCents > 0 ? <SumRow label={t("statement.writtenOff", locale)}>{lessRands(totals.writtenOffCents)}</SumRow> : null}
+                  <SumRow total label={t("statement.closing", locale)}>{rands(totals.closingCents)}</SumRow>
+                </Sum>
+                <div className="mt-4 flex flex-wrap gap-2 max-sm:[&>*]:grow">
+                  <DownloadLink href={pdfHref} className={buttonVariants({ variant: "secondary", size: "sm" })} labels={downloadLabels(locale)}>
+                    <DownloadIcon className="text-lg" /> {t("statement.pdf", locale)}
+                  </DownloadLink>
+                  <DownloadLink href={csvHref} className={buttonVariants({ variant: "secondary", size: "sm" })} labels={downloadLabels(locale)}>
+                    <DownloadIcon className="text-lg" /> {t("statement.csv", locale)}
+                  </DownloadLink>
+                </div>
               </>
             )}
           </Card>

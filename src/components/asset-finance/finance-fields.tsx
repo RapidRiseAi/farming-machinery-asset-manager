@@ -14,12 +14,12 @@ import {
   DEFAULT_CONTRACT_LEAD_DAYS,
   DEFAULT_INSTALMENT_LEAD_DAYS,
   bpsToPercentInput,
-  centsToInput,
   lenderKnown,
 } from "@/lib/asset-finance";
 import type { AgreementRow, ContractRow } from "@/lib/asset-finance-read";
 import { agreementKindLabel, contractKindLabel, frequencyLabel } from "./labels";
 import { SchedulePreview } from "./schedule-preview";
+import { amountBox } from "@/lib/typed-number";
 
 export type MachineOption = { id: string; name: string };
 
@@ -76,7 +76,7 @@ export function AgreementFields({
           name="principal"
           inputMode="decimal"
           required
-          defaultValue={centsToInput(a?.principal_cents)}
+          defaultValue={amountBox(a?.principal_cents)}
         />
       </Field>
       <DialogPair>
@@ -92,10 +92,10 @@ export function AgreementFields({
       {/* Either one is enough, so the two stand together and one line says it. */}
       <DialogPair>
         <Field label={L("fieldRate")} htmlFor={fid("rate")}>
-          <Input id={fid("rate")} name="interest_rate" inputMode="decimal" aria-describedby={fid("either")} defaultValue={bpsToPercentInput(a?.interest_rate_bps)} />
+          <Input id={fid("rate")} name="interest_rate" inputMode="decimal" step="0.0001" max={100} aria-describedby={fid("either")} defaultValue={bpsToPercentInput(a?.interest_rate_bps)} />
         </Field>
         <Field label={L("fieldInstalment")} htmlFor={fid("instalment")}>
-          <Input id={fid("instalment")} name="instalment" inputMode="decimal" aria-describedby={fid("either")} defaultValue={centsToInput(a?.instalment_cents)} />
+          <Input id={fid("instalment")} name="instalment" inputMode="decimal" aria-describedby={fid("either")} defaultValue={amountBox(a?.instalment_cents)} />
         </Field>
       </DialogPair>
       <p id={fid("either")} className="-mt-1.5 text-sm text-ink-muted sm:col-span-2">{L("fieldEitherHint")}</p>
@@ -108,7 +108,7 @@ export function AgreementFields({
         </Field>
       </DialogPair>
       <Field label={L("fieldBalloon")} htmlFor={fid("balloon")} hint={L("fieldBalloonHint")}>
-        <Input id={fid("balloon")} name="balloon" inputMode="decimal" defaultValue={a && a.balloon_cents > 0 ? centsToInput(a.balloon_cents) : ""} />
+        <Input id={fid("balloon")} name="balloon" inputMode="decimal" defaultValue={a && a.balloon_cents > 0 ? amountBox(a.balloon_cents) : ""} />
       </Field>
       <SchedulePreview locale={locale} />
       {isNew ? (
@@ -131,10 +131,10 @@ export function AgreementFields({
           <Input id={fid("number")} name="agreement_number" maxLength={80} defaultValue={a?.agreement_number ?? ""} />
         </Field>
         <Field label={L("fieldDeposit")} htmlFor={fid("deposit")} hint={L("fieldDepositHint")}>
-          <Input id={fid("deposit")} name="deposit" inputMode="decimal" defaultValue={a && a.deposit_cents > 0 ? centsToInput(a.deposit_cents) : ""} />
+          <Input id={fid("deposit")} name="deposit" inputMode="decimal" defaultValue={a && a.deposit_cents > 0 ? amountBox(a.deposit_cents) : ""} />
         </Field>
         <Field label={L("fieldFee")} htmlFor={fid("fee")} hint={L("fieldFeeHint")}>
-          <Input id={fid("fee")} name="fee" inputMode="decimal" defaultValue={a && a.fee_cents > 0 ? centsToInput(a.fee_cents) : ""} />
+          <Input id={fid("fee")} name="fee" inputMode="decimal" defaultValue={a && a.fee_cents > 0 ? amountBox(a.fee_cents) : ""} />
         </Field>
         <Field label={L("fieldLead")} htmlFor={fid("lead")}>
           <Input
@@ -216,7 +216,7 @@ export function ContractFields({
       </Field>
       <DialogPair>
         <Field label={L("fieldAmount")} htmlFor={fid("amount")}>
-          <Input id={fid("amount")} name="amount" inputMode="decimal" aria-describedby={fid("vat-hint")} defaultValue={centsToInput(c?.amount_cents)} />
+          <Input id={fid("amount")} name="amount" inputMode="decimal" aria-describedby={fid("vat-hint")} defaultValue={amountBox(c?.amount_cents)} />
         </Field>
         <Field label={L("fieldFrequency")} htmlFor={fid("frequency")}>
           <Select id={fid("frequency")} name="frequency" defaultValue={c?.frequency ?? "monthly"}>

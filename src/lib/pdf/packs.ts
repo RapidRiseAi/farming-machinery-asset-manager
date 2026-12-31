@@ -57,7 +57,8 @@ import { Pdf } from "./doc";
 import { rands } from "@/lib/money";
 import { t, type Lang } from "@/lib/i18n";
 import { num, shortDate, enumLabel, meterReading, meterUnit } from "@/lib/format";
-import { COST_TYPES, summariseCosts, costPerMeter } from "@/lib/cost";
+import { COST_KINDS, summariseCosts, costPerMeter } from "@/lib/cost";
+import { lifetimeReading, type MeterReplacement } from "@/lib/meter-life";
 import {
   warrantyStatus,
   dateExpiryStatus,
@@ -169,7 +170,7 @@ export type PackPhoto = {
   is_primary: boolean;
 };
 
-export type PackCost = { type: string; amount_cents: number | null };
+export type PackCost = { type: string; source_type?: string | null; amount_cents: number | null };
 
 /** Who generated it and for whom, printed on the face of every pack. */
 export type PackIssuer = {
@@ -392,6 +393,8 @@ export type SaleInput = {
   readings: PackReading[];
   photos: PackPhoto[];
   costs: PackCost[];
+  /** Meters that were replaced, so a cost per hour or km is over the whole life. */
+  replacements?: MeterReplacement[];
   /** F5 `tco` is Professional+. Denied → the cost section says so; it never vanishes. */
   costsAllowed: boolean;
   issuer: PackIssuer;
@@ -913,13 +916,13 @@ export async function buildSalePack(input: SaleInput, locale: Lang): Promise<Uin
   } else {
     const { total, breakdown } = summariseCosts(input.costs);
     const perMeter =
-      m.meter_type === "hours" || m.meter_type === "km" ? costPerMeter(total, m.current_reading) : null;
+      m.meter_type === "hours" || m.meter_type === "km" ? costPerMeter(total, lifetimeReading(m.current_reading, input.replacements ?? [])) : null;
     pdf.kv(t("packs.tco", locale), rands(total));
     pdf.kv(
       m.meter_type === "km" ? t("packs.costPerKm", locale) : t("packs.costPerHour", locale),
       perMeter != null ? rands(perMeter) : t("packs.notOnFile", locale),
     );
-    const rows = COST_TYPES.filter((ct) => breakdown[ct] > 0).map((ct) => [
+    const rows = COST_KINDS.filter((ct) => breakdown[ct] > 0).map((ct) => [
       enumLabel("costType", ct, locale),
       rands(breakdown[ct]),
     ]);

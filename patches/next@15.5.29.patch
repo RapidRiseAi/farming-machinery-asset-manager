@@ -82,7 +82,7 @@ index 1772852695d935a15cebf41d22a8110396b5ecc3..8bd2c3013f23dd4ea17173ff764602a9
              resolve(actionResult);
          }
 diff --git a/dist/compiled/react-dom/cjs/react-dom-client.development.js b/dist/compiled/react-dom/cjs/react-dom-client.development.js
-index 4376913076151ad78dcc4059ad4152fad25478da..2f60bf37a8569751ee594c9618f50a12c0da816f 100644
+index 4376913076151ad78dcc4059ad4152fad25478da..e97b43190e04e236299a881d867dca429f31cc7a 100644
 --- a/dist/compiled/react-dom/cjs/react-dom-client.development.js
 +++ b/dist/compiled/react-dom/cjs/react-dom-client.development.js
 @@ -4679,6 +4679,16 @@
@@ -110,8 +110,22 @@ index 4376913076151ad78dcc4059ad4152fad25478da..2f60bf37a8569751ee594c9618f50a12
          default:
            unwindInterruptedWork(current, unitOfWork),
              (unitOfWork = workInProgress =
+@@ -16469,8 +16480,11 @@
+           (workInProgressRootRenderLanes & 62914560) ===
+             workInProgressRootRenderLanes &&
+           now$1() - globalMostRecentFallbackTime < FALLBACK_THROTTLE_MS)
+-          ? (executionContext & RenderContext) === NoContext &&
+-            prepareFreshStack(root, 0)
++          ? (executionContext & RenderContext) === NoContext
++            ? prepareFreshStack(root, 0)
++            : // FLEETWISE: React's own fix (facebook/react #36134). A part that arrives while React is drawing was
++        // neither started again nor noted, so the page waited for ever for something it already had.
++              (workInProgressRootPingedLanes |= pingedLanes)
+           : (workInProgressRootPingedLanes |= pingedLanes),
+         workInProgressSuspendedRetryLanes === workInProgressRootRenderLanes &&
+           (workInProgressSuspendedRetryLanes = 0));
 diff --git a/dist/compiled/react-dom/cjs/react-dom-client.production.js b/dist/compiled/react-dom/cjs/react-dom-client.production.js
-index 755076a5cf15273f024c18fdc6a8805f1e36860b..4d4cb15c76d8ec38f5ca0d9ac3988acd4be43cb7 100644
+index 755076a5cf15273f024c18fdc6a8805f1e36860b..23d2e0b254c3cf26682800bc738687cdaf2c106d 100644
 --- a/dist/compiled/react-dom/cjs/react-dom-client.production.js
 +++ b/dist/compiled/react-dom/cjs/react-dom-client.production.js
 @@ -2880,6 +2880,16 @@ function resetHydrationState() {
@@ -139,6 +153,19 @@ index 755076a5cf15273f024c18fdc6a8805f1e36860b..4d4cb15c76d8ec38f5ca0d9ac3988acd
      default:
        unwindInterruptedWork(current, next),
          (next = workInProgress =
+@@ -11733,7 +11744,11 @@ function pingSuspendedRoot(root, wakeable, pingedLanes) {
+       (workInProgressRootRenderLanes & 62914560) ===
+         workInProgressRootRenderLanes &&
+       300 > now() - globalMostRecentFallbackTime)
+-      ? 0 === (executionContext & 2) && prepareFreshStack(root, 0)
++      ? 0 === (executionContext & 2)
++        ? prepareFreshStack(root, 0)
++        : // FLEETWISE: React's own fix (facebook/react #36134). A part that arrives while React is drawing was
++        // neither started again nor noted, so the page waited for ever for something it already had.
++          (workInProgressRootPingedLanes |= pingedLanes)
+       : (workInProgressRootPingedLanes |= pingedLanes),
+     workInProgressSuspendedRetryLanes === workInProgressRootRenderLanes &&
+       (workInProgressSuspendedRetryLanes = 0));
 diff --git a/dist/esm/client/components/redirect-boundary.js b/dist/esm/client/components/redirect-boundary.js
 index 28c8c6b9c63c9ddc773e837aa1a935a1d00cb35c..d927d9985c8e8de825d937d71c976de977625223 100644
 --- a/dist/esm/client/components/redirect-boundary.js

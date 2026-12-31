@@ -11,6 +11,7 @@ import { readRequestId, REQUEST_FIELD } from "@/lib/request-id";
 import { dfyPriceRefusal, isServiceCode, WORK_ACTIVITIES } from "@/lib/service-orders";
 import { createServiceClient } from "@/lib/supabase/service";
 import { randsToCents } from "@/lib/trips";
+import { typedNumber } from "@/lib/typed-number";
 
 /**
  * Rapid Rise offers a Done-For-You agreement or an optional service order, invoices an accepted
@@ -119,15 +120,15 @@ export async function offerOrder(formData: FormData) {
     const request = requestOf(formData, farmId);
     const code = text(formData, "code", 40);
     if (!isServiceCode(code)) return back(farmId, "error=service-not-orderable");
-    const quantity = Number(text(formData, "quantity", 12).replace(",", "."));
-    const machines = text(formData, "machine_ids", 20000).split(/[\s,]+/).filter(Boolean);
+    const quantity = typedNumber(text(formData, "quantity", 12)) ?? 0;
+    const machines = formData.getAll("machine_ids").map((v) => String(v).trim()).filter(Boolean);
     if (machines.some((m) => !isUuid(m))) return back(farmId, "error=service-invalid");
     const { error } = await createServiceClient().rpc("service_order_offer", {
       p_by: admin.id,
       p_farm: farmId,
       p_request: request,
       p_code: code,
-      p_quantity: Number.isFinite(quantity) ? quantity : 0,
+      p_quantity: quantity,
       p_quoted: randsToCents(text(formData, "quoted", 20)),
       p_travel: randsToCents(text(formData, "travel", 20)) ?? 0,
       p_scope: text(formData, "scope", 2000),

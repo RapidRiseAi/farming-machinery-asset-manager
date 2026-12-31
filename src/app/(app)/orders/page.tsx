@@ -1,5 +1,3 @@
-import Link from "next/link";
-import { Table, Thead, Tbody, Tr, Th, Td } from "@/components/ui/table";
 import { redirect } from "next/navigation";
 import { requireProfile, currentWorkshop, checkWorkshopEntitlement } from "@/lib/auth";
 import { UpgradeNotice } from "@/components/entitlement/upgrade-notice";
@@ -9,28 +7,33 @@ import { must, mustAll } from "@/lib/supabase/must";
 import { t } from "@/lib/i18n";
 import { rands } from "@/lib/money";
 import { num, shortDate } from "@/lib/format";
-import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Stat, StatGrid } from "@/components/ui/stat";
 import { Badge } from "@/components/ui/badge";
 import { Flash } from "@/components/ui/flash";
-import { GetStarted } from "@/components/ui/empty-state";
+import { GetStarted, NoMatches } from "@/components/ui/empty-state";
+import { FilterBar } from "@/components/ui/filter-bar";
+import { filterState, hrefWithParams, type FilterGroup } from "@/components/ui/filter-state";
+import { LinkRow, RowList } from "@/components/ui/link-row";
 import { OrderStatus } from "@/components/ui/status";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { DialogForm } from "@/components/ui/dialog-form";
 import { PlusIcon } from "@/components/ui/icons";
 import { OrderForm } from "@/components/orders/order-form";
 import { poErrorMessage } from "@/components/orders/po-error";
+import type { SupplierOption } from "@/lib/suppliers";
 import {
-  receivedSummary,
-  isOpen,
-  isLate,
-  formatQty,
-  type PurchaseOrder,
-  type PurchaseOrderLine,
+  receivedSummary, isOpen, isLate, formatQty, nextOrderNumber, orderInvoiced, type PurchaseOrder, type PurchaseOrderLine,
 } from "@/lib/purchase-orders";
-import { createOrder } from "./actions";
 
 export const dynamic = "force-dynamic";
+
+/** The newest orders listed; every open order and every one waiting for an invoice is
+ *  listed as well, however old. */
+const LIST_ROWS = 200;
+
+/** The three questions of the figures above the list; each one is also a filter of it. */
+const SHOWS = ["open", "late", "invoice"] as const;
+type Show = (typeof SHOWS)[number];
 
 /**
  * What is on order (G16).
@@ -44,12 +47,8 @@ export const dynamic = "force-dynamic";
  * recent. The three figures at the top are the ones a workshop actually worries about: how
  * much is committed but not yet delivered, what is late, and what has arrived and not been
  * invoiced yet, the last one being where money goes missing, because an invoice nobody is
- * expecting is an invoice nobody checks.
+ * expecting is an invoice nobody checks. Each opens its own orders (30 Dec 2026).
  */
-/** The newest orders listed; every open order and every one waiting for an invoice is
- *  listed as well, however old. */
-const LIST_ROWS = 200;
-
 export default async function OrdersPage({
   searchParams,
 }: {
@@ -97,56 +96,76 @@ export default async function OrdersPage({
       .select("*")
       .is("deleted_at", null)
       .in("status", ["sent", "part_received", "received"])),
+    // Who the workshop buys from, for the new order.
+    supabase.from("suppliers").select("id, name").is("deleted_at", null).eq("active", true).order("name"),
   ]);
   mustAll(results, "orders:list");
-  const [{ data }, { data: activeData }] = results;
+  const [{ data }, { data: activeData }, { data: supplierData }] = results;
   const recent = (data ?? []) as PurchaseOrder[];
   const capped = recent.length >= LIST_ROWS;
   const orders = [...new Map([...recent, ...((activeData ?? []) as PurchaseOrder[])].map((o) => [o.id, o])).values()]
     .sort((a, b) => b.order_date.localeCompare(a.order_date) || a.id.localeCompare(b.id));
 
-  // The lines of every order on the page, a hundred orders a request (an id list in the URL
-  // is refused once it is long enough). RLS scopes both reads to this workshop, so the
-  // `in` list cannot widen anything.
+  // The lines of every order on the page and what the supplier has billed of it, a hundred
+  // orders a request (an id list in the URL is refused once it is long enough). RLS scopes
+  // both reads to this workshop, so the `in` list cannot widen anything.
+  type Line = Pick<PurchaseOrderLine, "qty_ordered" | "qty_received" | "unit_price_cents">;
   const ids = orders.map((o) => o.id);
-  const lineRows = must(await readByIds(ids, (chunk) => supabase
-    .from("purchase_order_lines")
-    .select("id, purchase_order_id, qty_ordered, qty_received")
-    .in("purchase_order_id", chunk)
-    .is("deleted_at", null)), "orders:lines");
+  const [lineRows, billRows] = await Promise.all([
+    readByIds(ids, (chunk) => supabase
+      .from("purchase_order_lines")
+      .select("id, purchase_order_id, qty_ordered, qty_received, unit_price_cents")
+      .in("purchase_order_id", chunk)
+      .is("deleted_at", null)),
+    readByIds(ids, (chunk) => supabase
+      .from("partner_expenses")
+      .select("purchase_order_id, amount_cents")
+      .in("purchase_order_id", chunk)
+      .is("deleted_at", null)),
+  ]);
+  const byOrder = <T extends { purchase_order_id: string }>(rows: T[]) => {
+    const map = new Map<string, T[]>();
+    for (const r of rows) map.set(r.purchase_order_id, [...(map.get(r.purchase_order_id) ?? []), r]);
+    return map;
+  };
+  const linesOf = byOrder((must(lineRows, "orders:lines") ?? []) as (Line & { purchase_order_id: string })[]);
+  const billsOf = byOrder((must(billRows, "orders:invoiced") ?? []) as { purchase_order_id: string; amount_cents: number }[]);
 
-  const byOrder = new Map<string, Pick<PurchaseOrderLine, "qty_ordered" | "qty_received">[]>();
-  for (const l of (lineRows ?? []) as (Pick<PurchaseOrderLine, "qty_ordered" | "qty_received"> & {
-    purchase_order_id: string;
-  })[]) {
-    const list = byOrder.get(l.purchase_order_id) ?? [];
-    list.push(l);
-    byOrder.set(l.purchase_order_id, list);
-  }
+  const rows = orders.map((order) => {
+    const lines = linesOf.get(order.id) ?? [];
+    return { order, arrived: receivedSummary(lines), billed: orderInvoiced(order, lines, billsOf.get(order.id) ?? []), late: isLate(order) };
+  });
+  type Row = (typeof rows)[number];
+  const is: Record<Show, (r: Row) => boolean> = {
+    open: (r) => isOpen(r.order.status),
+    late: (r) => r.late,
+    // With the supplier or here already, and not all of it billed yet.
+    invoice: (r) => (isOpen(r.order.status) || r.order.status === "received") && !r.billed.complete,
+  };
+  const held = { open: rows.filter(is.open), late: rows.filter(is.late), invoice: rows.filter(is.invoice) };
+  const onOrderCents = held.open.reduce((sum, r) => sum + r.order.total_cents, 0);
+  // What is still to be billed, VAT in like the figure beside it.
+  const toInvoiceCents = held.invoice.reduce((sum, r) => {
+    const left = r.billed.compared ? Math.max(0, r.billed.leftCents) : r.order.subtotal_cents;
+    return sum + left + Math.round((left * r.order.vat_rate_bps) / 10000);
+  }, 0);
 
-  // Which of these orders the supplier has already invoiced. The link lives on the expense
-  // (0475); asked only for the orders on the page, not every converted order ever.
-  const expenseRows = must(await readByIds(ids, (chunk) => supabase
-    .from("partner_expenses")
-    .select("purchase_order_id")
-    .in("purchase_order_id", chunk)
-    .is("deleted_at", null)), "orders:invoiced");
-  const invoiced = new Set(
-    ((expenseRows ?? []) as { purchase_order_id: string }[]).map((e) => e.purchase_order_id),
-  );
+  const show = SHOWS.find((v) => v === sp.show);
+  const q = (sp.q ?? "").trim().toLowerCase();
+  const listed = rows.filter((r) => (!show || is[show](r)) && (!q || `${r.order.reference ?? ""} ${r.order.supplier_name}`.toLowerCase().includes(q)));
 
-  const open = orders.filter((o) => isOpen(o.status));
-  const onOrderCents = open.reduce((sum, o) => sum + o.total_cents, 0);
-  const late = orders.filter((o) => isLate(o));
-  const toInvoice = orders.filter(
-    (o) => !invoiced.has(o.id) && (isOpen(o.status) || o.status === "received"),
-  );
-  const toInvoiceCents = toInvoice.reduce((sum, o) => sum + o.total_cents, 0);
+  const filters: FilterGroup[] = [{
+    paramName: "show",
+    label: t("po.filterShow", locale),
+    current: show,
+    options: SHOWS.map((v) => ({ value: v, label: t(`po.show.${v}`, locale), count: held[v].length })),
+  }];
+  const search = new URLSearchParams(Object.entries(sp).filter(([, v]) => typeof v === "string" && v !== "") as [string, string][]).toString();
+  const filtered = filterState("/orders", search, filters, { searchParam: "q" });
+  const only = (v: Show) => (held[v].length > 0 ? hrefWithParams("/orders", "", { show: v }) : undefined);
 
-  // "New order" was a six-field form in a card above the list, so the list started
-  // below a phone's first screen. It is one button now, rendered ONCE: in the header
-  // when there are orders, as the empty state's only action when there are none (two
-  // copies would also give the page two sets of the same field ids).
+  // Drawn once: in the header when there are orders, as the empty list's only action when there are none. Two copies
+  // would give the page two sets of the same field ids.
   const newOrder = (
     <DialogForm
       trigger={t("po.newTitle", locale)}
@@ -155,7 +174,7 @@ export default async function OrdersPage({
       description={t("po.newHint", locale)}
       closeLabel={t("ui.close", locale)}
     >
-      <OrderForm locale={locale} action={createOrder} requestAction="orders:create" submitLabel={t("po.newSubmit", locale)} />
+      <OrderForm locale={locale} suppliers={(supplierData ?? []) as SupplierOption[]} nextNumber={nextOrderNumber(recent.map((o) => o.reference))} />
     </DialogForm>
   );
 
@@ -172,110 +191,71 @@ export default async function OrdersPage({
       <Flash tone="error" message={poErrorMessage(sp.error, locale)} />
       <Flash tone="success" message={sp.deleted ? t("po.deletedFlash", locale) : undefined} />
 
-      {/* The three figures only once there is something to count: three zero tiles above
-          an empty list say nothing the empty list does not. */}
-      {orders.length > 0 ? (
-        <StatGrid columns={3}>
-          <Stat
-            label={t("po.statOnOrder", locale)}
-            value={rands(onOrderCents)}
-            delta={`${num(open.length, 0)} ${t("po.statOnOrderHint", locale)}`}
-            size="md"
-          />
-          <Stat
-            label={t("po.statLate", locale)}
-            value={num(late.length, 0)}
-            delta={t("po.statLateHint", locale)}
-            tone={late.length > 0 ? "overdue" : "default"}
-            size="md"
-          />
-          <Stat
-            label={t("po.statToInvoice", locale)}
-            value={rands(toInvoiceCents)}
-            delta={`${num(toInvoice.length, 0)} ${t("po.statToInvoiceHint", locale)}`}
-            tone={toInvoice.length > 0 ? "due" : "default"}
-            size="md"
-          />
-        </StatGrid>
-      ) : null}
+      {orders.length === 0 ? (
+        <GetStarted title={t("po.emptyTitle", locale)} hint={t("po.emptyBody", locale)} action={newOrder} />
+      ) : (
+        <>
+          <StatGrid columns={3}>
+            <Stat
+              size="md" label={t("po.statOnOrder", locale)} value={rands(onOrderCents)} href={only("open")}
+              delta={`${num(held.open.length, 0)} ${t("po.statOnOrderHint", locale)}`}
+            />
+            <Stat
+              size="md" label={t("po.statLate", locale)} value={num(held.late.length, 0)} href={only("late")}
+              delta={t("po.statLateHint", locale)} tone={held.late.length > 0 ? "overdue" : "default"}
+            />
+            <Stat
+              size="md" label={t("po.statToInvoice", locale)} value={rands(toInvoiceCents)} href={only("invoice")}
+              delta={`${num(held.invoice.length, 0)} ${t("po.statToInvoiceHint", locale)}`} tone={held.invoice.length > 0 ? "due" : "default"}
+            />
+          </StatGrid>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("po.listTitle", locale)}</CardTitle>
-        </CardHeader>
+          <FilterBar
+            path="/orders"
+            search={search}
+            groups={filters}
+            filtersLabel={t("filters.filters", locale)}
+            clearLabel={t("filters.clearAll", locale)}
+            rememberKey="orders"
+            searchField={{ label: t("po.search", locale), clearLabel: t("common.clearSearch", locale), placeholder: t("po.searchHint", locale) }}
+          />
 
-        {orders.length === 0 ? (
-          <GetStarted title={t("po.emptyTitle", locale)} hint={t("po.emptyBody", locale)} action={newOrder} />
-        ) : (
-            <Table stacked className="lg:min-w-[46rem]">
-              <Thead>
-                <Tr className="text-left text-sand-500">
-                  <Th className="font-medium">{t("po.colOrder", locale)}</Th>
-                  <Th className="font-medium">{t("po.colStatus", locale)}</Th>
-                  <Th className="font-medium">{t("po.colExpected", locale)}</Th>
-                  <Th className="font-medium">{t("po.colArrived", locale)}</Th>
-                  <Th className="text-right font-medium">{t("po.colTotal", locale)}</Th>
-                  <Th className="font-medium">{t("po.colInvoice", locale)}</Th>
-                </Tr>
-              </Thead>
-              <Tbody>
-                {orders.map((o) => {
-                  const summary = receivedSummary(byOrder.get(o.id) ?? []);
-                  const overdue = isLate(o);
-                  return (
-                    <Tr key={o.id}>
-                      <Td label={t("po.colOrder", locale)}>
-                        <Link
-                          href={`/orders/${o.id}`}
-                          className="focus-ring font-medium text-brand-ink underline-offset-2 hover:underline"
-                        >
-                          {o.reference ?? o.supplier_name}
-                        </Link>
-                        <span className="block text-xs text-sand-500">
-                          {o.reference ? `${o.supplier_name} · ` : ""}
-                          {shortDate(o.order_date, locale)}
-                        </span>
-                      </Td>
-                      <Td label={t("po.colStatus", locale)}>
-                        <OrderStatus value={o.status} locale={locale} />
-                      </Td>
-                      <Td label={t("po.colExpected", locale)} className="whitespace-nowrap">
-                        {o.expected_date ? (
-                          <span className={overdue ? "font-medium text-status-overdue" : "text-sand-600"}>
-                            {shortDate(o.expected_date, locale)}
-                            {overdue ? (
-                              <span className="block text-xs">{t("po.lateHint", locale)}</span>
-                            ) : null}
-                          </span>
-                        ) : (
-                          <span className="text-sand-400">{t("po.noDate", locale)}</span>
-                        )}
-                      </Td>
-                      <Td label={t("po.colArrived", locale)} className="whitespace-nowrap text-sand-600">
-                        {summary.ordered > 0
-                          ? `${formatQty(summary.received)} / ${formatQty(summary.ordered)}`
-                          : t("po.noLines", locale)}
-                      </Td>
-                      <Td label={t("po.colTotal", locale)} className="text-right font-medium tabular-nums text-sand-900">
-                        {rands(o.total_cents)}
-                      </Td>
-                      <Td label={t("po.colInvoice", locale)}>
-                        {invoiced.has(o.id) ? (
-                          <Badge tone="ok">{t("po.invoiced", locale)}</Badge>
-                        ) : (
-                          <span className="text-xs text-sand-500">{t("po.notInvoiced", locale)}</span>
-                        )}
-                      </Td>
-                    </Tr>
-                  );
-                })}
-              </Tbody>
-            </Table>
-        )}
-        {capped ? (
-          <p className="mt-3 text-sm text-sand-500">{t("po.listCapped", locale).replace("{n}", num(LIST_ROWS, 0))}</p>
-        ) : null}
-      </Card>
+          {listed.length === 0 ? (
+            <NoMatches
+              clearHref={filtered.clearHref}
+              title={t("empty.noMatchTitle", locale)}
+              hint={t("empty.noMatchHint", locale)}
+              clearLabel={t("empty.clearFilters", locale)}
+            />
+          ) : (
+            <RowList>
+              {listed.map(({ order: o, arrived, billed, late }) => (
+                <LinkRow
+                  key={o.id}
+                  href={`/orders/${o.id}`}
+                  title={o.reference ?? o.supplier_name}
+                  figure={o.total_cents > 0 ? rands(o.total_cents) : undefined}
+                  sub={o.reference ? o.supplier_name : undefined}
+                  badges={
+                    <>
+                      <OrderStatus value={o.status} locale={locale} />
+                      {late ? <Badge tone="danger">{t("po.late", locale)}</Badge> : null}
+                      {o.status === "received" && !billed.complete ? <Badge tone="warning">{t("po.notInvoicedYet", locale)}</Badge> : null}
+                    </>
+                  }
+                  meta={[
+                    isOpen(o.status) && o.expected_date ? `${t("po.expected", locale)} ${shortDate(o.expected_date, locale)}` : shortDate(o.order_date, locale),
+                    arrived.ordered === 0 ? t("po.noLines", locale)
+                      : o.status === "part_received" ? t("po.arrivedOf", locale).replace("{a}", formatQty(arrived.received)).replace("{b}", formatQty(arrived.ordered))
+                      : null,
+                  ].filter(Boolean).join(" · ")}
+                />
+              ))}
+            </RowList>
+          )}
+          {capped ? <p className="text-sm text-ink-muted">{t("po.listCapped", locale).replace("{n}", num(LIST_ROWS, 0))}</p> : null}
+        </>
+      )}
     </PageContainer>
   );
 }

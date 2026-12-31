@@ -73,6 +73,7 @@ declare
     'select public.update_farm_settings(%L, ''{"pay_gate_test": true}''::jsonb)'];
   v_reads text[] := array[
     'select count(*) from public.fuel_tank_balances(%L)',
+    'select count(*) from public.fuel_tank_ledger(%L)',
     'select count(*) from public.machine_financials(%2$L)',
     'select count(*) from public.driving_vehicles(%L)',
     'select public.ai_farm_usage(%L)'];

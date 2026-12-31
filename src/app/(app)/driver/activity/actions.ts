@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { manualDriveArgs, type ManualDriveDraft, type ManualDriveContext } from "@/lib/manual-driving";
 import { captureError } from "@/lib/observability";
 
-export async function saveManualActivity(draft:ManualDriveDraft,context:ManualDriveContext):Promise<{ok:boolean;reason?:"invalid"|"changed"|"forbidden"|"backwards"|"stale"|"ended"}> {
+export async function saveManualActivity(draft:ManualDriveDraft,context:ManualDriveContext):Promise<{ok:boolean;reason?:"invalid"|"changed"|"forbidden"|"backwards"|"stale"|"ended"|"driving"|"order"}> {
   await requireProfile();
   // Revalidate at the boundary; the database independently checks current membership and plan.
   let args:ReturnType<typeof manualDriveArgs>;
@@ -23,6 +23,10 @@ export async function saveManualActivity(draft:ManualDriveDraft,context:ManualDr
     // The drive this screen was showing was finished or changed meanwhile (another phone, the
     // office). The screen is out of date, not our fault: it was Sentry FLEET-WISE-P, 9 times.
     if(error.message==="session_changed")return {ok:false,reason:"ended"};
+    // Somebody forgot to finish the last drive: the commonest refusal there is, and it read "check it and try again"
+    // and mailed us an issue each time (31 Dec 2026).
+    if(error.message==="already_driving")return {ok:false,reason:"driving"};
+    if(error.message==="overlapping_session"||error.message==="out_of_order")return {ok:false,reason:"order"};
     // The database's own "that does not fit this drive" (a time before its start, a stop on an
     // ended drive) is the person's to fix, and the dialog says so; reporting it emailed Rapid
     // Rise a new Sentry issue for an input mistake (6 Dec 2026). Anything else is ours.

@@ -9,12 +9,16 @@ import { siteUrl } from "@/lib/env";
 import { CLOSURE_LINK_HOURS, exportIsFresh, newClosureToken } from "@/lib/farm-closure";
 import { captureError } from "@/lib/observability";
 import { createServiceClient } from "@/lib/supabase/service";
+import { farmLifecycle } from "@/lib/billing/service";
+import { mayExport } from "@/components/billing/records-card";
+import { createClient } from "@/lib/supabase/server";
 
 const HERE = "/close-account";
 
 /**
  * Ask for the confirmation email. Nothing is deleted here: this only proves the export was
- * taken and sends the one link that can finish the job, to the address on the owner's login.
+ * taken, while it still can be, and sends the one link that can finish the job, to the address
+ * on the owner's login.
  *
  * Not behind the billing gate (see the page), so the owner is checked here, on the home
  * account, rather than through requireRole, which would turn a cancelled account away.
@@ -34,7 +38,11 @@ export async function requestClosure(formData: FormData) {
     .maybeSingle();
   if (farmError) redirect(`${HERE}?error=${errorCode(farmError, "app/close-account:farm")}`);
   if (!farm) redirect(`${HERE}?error=closure-failed`);
-  if (!exportIsFresh(farm.last_export_at as string | null)) redirect(`${HERE}?error=closure-export-first`);
+  // A copy first, while one can still be made: after the owner's 90 days nobody can take one, and that must not keep
+  // somebody from deleting what is left (31 Dec 2026: they were sent back for a download that was refused to them).
+  if (!exportIsFresh(farm.last_export_at as string | null) && mayExport(await farmLifecycle(await createClient(), farmId), true)) {
+    redirect(`${HERE}?error=closure-export-first`);
+  }
 
   const origin = siteUrl();
   if (!origin) redirect(`${HERE}?error=closure-failed`);

@@ -31,8 +31,9 @@ import { Tabs } from "@/components/ui/tabs";
 import { readTab } from "@/components/ui/tabs-url";
 import { ActionBar, GoToLinks } from "@/components/ui/action-bar";
 import { AddPartsForm } from "@/components/parts/add-parts-form";
-import { qtyLabel, stockTone } from "@/lib/stock";
+import { leftWords, stockTone } from "@/lib/stock";
 import { keepWords } from "@/components/ui/keep-words";
+import { amountBox } from "@/lib/typed-number";
 
 type Part = {
   id: string;
@@ -223,7 +224,7 @@ export default async function PartsPage({ searchParams }: { searchParams: Promis
                 <div className="min-w-0">
                   <p className="break-words font-semibold leading-snug text-ink">{keepWords(p.description || p.part_no)}</p>
                   <p className="mt-0.5 break-words text-xs text-ink-muted">
-                    {[p.description ? p.part_no : null, ...facts].filter(Boolean).join(" · ")}
+                    {keepWords([p.description ? p.part_no : null, ...facts].filter(Boolean).join(" · "))}
                     {p.farm_id == null ? <span className="block">{t("parts.scopeGlobalNote", locale)}</span> : null}
                   </p>
                 </div>
@@ -231,7 +232,7 @@ export default async function PartsPage({ searchParams }: { searchParams: Promis
                   {showStore ? (
                     stocked ? (
                       <StatusBadge tone={stockTone(stocked) === "ok" ? "ok" : "warning"} shape={stockTone(stocked) === "ok" ? "dot" : "half"}
-                        label={qtyLabel(Number(stocked.on_hand), stocked.unit)} />
+                        label={leftWords(Number(stocked.on_hand), stocked.unit, locale)} />
                     ) : (
                       <span className="text-xs text-ink-subtle">{t("stock.notTracked", locale)}</span>
                     )
@@ -263,7 +264,7 @@ export default async function PartsPage({ searchParams }: { searchParams: Promis
                               </Field>
                               <Field label={t("parts.costLabel", locale)} htmlFor={`e_cost_${p.id}`}>
                                 <Input id={`e_cost_${p.id}`} name="typical_cost" inputMode="decimal"
-                                  defaultValue={p.typical_cost_cents != null ? (p.typical_cost_cents / 100).toFixed(2) : ""} />
+                                  defaultValue={amountBox(p.typical_cost_cents)} />
                               </Field>
                             </DialogFields>
                             <DialogActions cancelLabel={cancelLabel}>

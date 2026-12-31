@@ -7,6 +7,7 @@ import { errorCode } from "@/lib/action-errors";
 import { requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { randsToCents } from "@/lib/trips";
+import { typedNumber } from "@/lib/typed-number";
 
 const HERE = "/admin/usage";
 
@@ -24,8 +25,8 @@ export async function saveUsageRates(formData: FormData) {
     const raw = String(formData.get(key) ?? "").trim();
     return raw === "" ? null : randsToCents(raw);
   };
-  const markup = Number(String(formData.get("markup_percent") ?? "30").trim());
-  if (!Number.isFinite(markup) || markup < 0 || markup > 200) redirect(`${HERE}?error=usage-bad`);
+  const markup = typedNumber(formData.get("markup_percent") ?? "30");
+  if (markup == null || markup < 0 || markup > 200) redirect(`${HERE}?error=usage-bad`);
 
   const supabase = await createClient();
   const { error } = await supabase

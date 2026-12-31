@@ -83,10 +83,10 @@ export default async function StockCountPage({ searchParams }: { searchParams: P
                         <label htmlFor={`count-${r.id}`} className="min-w-0">
                           <span className="block break-words font-semibold leading-snug text-ink">{keepWords(name)}</span>
                           <span className="mt-0.5 block break-words text-xs text-ink-muted">
-                            {[r.part?.description ? r.part.part_no : null, t("stock.countBooks", locale).replace("{qty}", qtyLabel(Number(r.on_hand), r.unit))].filter(Boolean).join(" · ")}
+                            {keepWords([r.part?.description ? r.part.part_no : null, t("stock.countBooks", locale).replace("{qty}", qtyLabel(Number(r.on_hand), r.unit))].filter(Boolean).join(" · "))}
                           </span>
                         </label>
-                        <Input id={`count-${r.id}`} name={`count__${r.id}`} inputMode="decimal" autoComplete="off" className="text-right tabular-nums" />
+                        <Input id={`count-${r.id}`} name={`count__${r.id}`} inputMode="decimal" step="0.001" autoComplete="off" className="text-right tabular-nums" />
                       </li>
                     );
                   })}

@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { requireFarmRole, requireProfile } from "@/lib/auth";
 import { summariseDrive, thinSegments } from "@/lib/drive";
 import { stopVisits, type DrivingEvent } from "@/lib/driving";
-import { num } from "@/lib/format";
+import { num, minutesText } from "@/lib/format";
 import { t, type Lang } from "@/lib/i18n";
 import { isUuid } from "@/lib/ids";
 import { drivingDistance } from "@/lib/manual-driving";
@@ -17,6 +17,10 @@ import { buttonVariants } from "@/components/ui/button";
 import { ArrowUpRightIcon, ChevronRightIcon, NavigateIcon, WorkIcon } from "@/components/ui/icons";
 import { RouteKey, SheetHeader } from "@/components/map/hub-ui";
 import { SheetAt, ShowOnMap, directionsTo, type HubLine, type HubPin } from "@/components/map/map-stage";
+import { addPeopleOnRecord } from "@/lib/people";
+import { addVehiclesOnRecord } from "@/lib/trip-vehicles";
+import { dateTag } from "@/lib/days";
+import { keepWords } from "@/components/ui/keep-words";
 
 /**
  * One drive, a panel of the map (27 Dec 2026, open request 45: "route histories"): the route the
@@ -30,13 +34,7 @@ type Session = { id: string; farm_id: string; machine_id: string; driver_id: str
 type Named = { id: string; name: string };
 
 const clock = (value: string, locale: Lang) =>
-  new Intl.DateTimeFormat(locale.startsWith("af") ? "af-ZA" : "en-ZA", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Johannesburg" }).format(new Date(value));
-
-function minutesText(minutes: number, locale: Lang): string {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return h > 0 ? t("drive.hm", locale).replace("{h}", String(h)).replace("{m}", String(m)) : t("drive.m", locale).replace("{m}", String(m));
-}
+  new Intl.DateTimeFormat(dateTag(locale), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Johannesburg" }).format(new Date(value));
 
 export default async function MapDrivePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -65,8 +63,9 @@ export default async function MapDrivePage({ params }: { params: Promise<{ id: s
     ),
     "map:drive-positions",
   ) ?? [];
-  const vehicle = ((vehicleRes.data ?? []) as Named[]).find((v) => v.id === session.machine_id)?.name ?? "";
-  const driver = ((peopleRes.data ?? []) as Named[]).find((p) => p.id === session.driver_id)?.name ?? "";
+  // A vehicle sold since, or a driver who has left, still has its name on the drive.
+  const vehicle = (await addVehiclesOnRecord(session.farm_id, new Map(((vehicleRes.data ?? []) as Named[]).map((v) => [v.id, v.name])), [session.machine_id])).get(session.machine_id) ?? "";
+  const driver = (await addPeopleOnRecord(db, new Map(((peopleRes.data ?? []) as Named[]).map((p) => [p.id, p.name])), [session.driver_id])).get(session.driver_id) ?? "";
   const trip = (tripRes.data as { id: string; number: number } | null) ?? null;
   const detail = ((detailRes.data ?? []) as { stop_events: DrivingEvent[] }[])[0];
   const visits = stopVisits(detail?.stop_events ?? []);
@@ -74,11 +73,17 @@ export default async function MapDrivePage({ params }: { params: Promise<{ id: s
   const summary = summariseDrive(positions.map((p) => ({ lat: p.lat, lng: p.lng, at: p.recorded_at, speed: p.speed_kmh })));
   const drawn = thinSegments(summary.segments);
   const running = !session.ended_at;
+  // Nothing recorded on this drive: the map shows where this vehicle was last seen, not the routes of the others.
+  const seen = drawn.length > 0 ? null : must(
+    await db.from("asset_positions").select("lat, lng, recorded_at").eq("machine_id", session.machine_id).order("recorded_at", { ascending: false }).limit(1).maybeSingle(),
+    "map:drive-last-seen",
+  ) as { lat: number; lng: number; recorded_at: string } | null;
   const first = drawn[0]?.[0];
   const last = drawn.at(-1)?.at(-1);
 
   // == The map: the route as driven, where it started and where it ended (or where it is now) =======
   const pins: HubPin[] = [
+    ...(seen ? [{ id: session.machine_id, lat: seen.lat, lng: seen.lng, label: vehicle, detail: driver, tone: "old" as const, href: `/machines/${session.machine_id}`, openLabel: t("map.openVehicle", locale), age: shortAge(seen.recorded_at, new Date(), locale) }] : []),
     ...(first ? [{ id: "drive-start", lat: first[1], lng: first[0], label: "A", detail: t("routes.start", locale), tone: "stop" as const }] : []),
     ...(last && running
       ? [{ id: session.machine_id, lat: last[1], lng: last[0], label: vehicle, detail: driver, tone: "live" as const, href: `/machines/${session.machine_id}`, openLabel: t("map.openVehicle", locale), age: summary.lastAt ? shortAge(summary.lastAt, new Date(), locale) : undefined }]
@@ -113,11 +118,11 @@ export default async function MapDrivePage({ params }: { params: Promise<{ id: s
   return (
     <>
       <SheetAt size="peek" />
-      {/* Nothing recorded: the map keeps showing the fleet rather than going blank. */}
+      {/* A vehicle never seen anywhere: the map keeps showing the fleet rather than going blank. */}
       {pins.length + lines.length > 0 ? <ShowOnMap pins={pins} lines={lines} /> : null}
       <SheetHeader
         title={vehicle || t("road.drive", locale)}
-        sub={[driver, clock(session.started_at, locale)].filter(Boolean).join(" · ")}
+        sub={driver || undefined}
         back={{ href: running ? "/map" : "/map/history", label: t("road.back", locale) }}
         aside={running ? <Badge tone="ok">{t("road.drivingNowBadge", locale)}</Badge> : null}
       />
@@ -130,11 +135,11 @@ export default async function MapDrivePage({ params }: { params: Promise<{ id: s
           </p>
         )}
         <p className="text-sm text-ink-muted">
-          {[
+          {keepWords([
             t("road.started", locale).replace("{time}", clock(session.started_at, locale)),
             session.ended_at ? t("road.ended", locale).replace("{time}", clock(session.ended_at, locale)) : t("road.stillDriving", locale),
             visits.length > 0 ? t(visits.length === 1 ? "road.oneStop" : "road.stops", locale).replace("{n}", String(visits.length)) : null,
-          ].filter(Boolean).join(" · ")}
+          ].filter(Boolean).join(" · "))}
         </p>
         {buttons.length > 0 ? (
           <div className="grid grid-cols-2 gap-2">

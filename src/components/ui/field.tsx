@@ -1,6 +1,6 @@
-import { cloneElement, Fragment, isValidElement, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { cloneElement, Fragment, isValidElement, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { cn } from "./cn";
-import { Input } from "./input";
+import { Input, type InputProps } from "./input";
 import { Select } from "./select";
 import { Textarea } from "./textarea";
 
@@ -46,7 +46,7 @@ export function Field({
       ? cloneElement(children, { "aria-describedby": saysId })
       : children;
   return (
-    <div className={cn("flex flex-col gap-1.5", className)}>
+    <div data-field="" className={cn("flex flex-col gap-1.5", className)}>
       {label || labelAction ? (
         <div className="flex items-baseline justify-between gap-3">
           {label ? (
@@ -92,7 +92,7 @@ function controlId(name: string | undefined, id: string | undefined): string | u
   return id ?? (name ? `f-${name}` : undefined);
 }
 
-export type TextFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, "id"> & {
+export type TextFieldProps = Omit<InputProps, "id" | "invalid"> & {
   label: ReactNode;
   id?: string;
   hint?: ReactNode;

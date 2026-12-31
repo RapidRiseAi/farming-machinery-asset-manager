@@ -8,12 +8,14 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { captureError } from "@/lib/observability";
 import { requireRole, requireProfile, requireFarmRole, currentWorkshop, checkWorkshopEntitlement } from "@/lib/auth";
 import type { Role } from "@/lib/auth";
-import { parseRandsToCents, exVatCents } from "@/lib/money";
+import { centsOrNothing, parseRandsToCents, exVatCents } from "@/lib/money";
 import { percentToBps, todayLocal } from "@/lib/format";
 import { brandingFrom, snapshotOf } from "@/lib/branding";
-import { defaultDueDate, dueAfterIssueChange, newDocumentLines, type DocKind, type DocLineKind } from "@/lib/partner-docs";
+import { defaultDueDate, dueAfterIssueChange, newDocumentLines, type DocKind, type DocLineKind, typedLinesOf, changedLine } from "@/lib/partner-docs";
 import { runOnce } from "@/lib/request-claim";
 import { errorCode } from "@/lib/action-errors";
+import { typedNumber, typedQty } from "@/lib/typed-number";
+import { t } from "@/lib/i18n";
 
 /**
  * Quotes and invoices (F14b/F14c).
@@ -245,6 +247,15 @@ async function resolveRecipient(
   return { farm_id: null, partner_client_id: null };
 }
 
+/**
+ * Who a document is made out to, as it prints. What is made FROM a document is made out as that one was: a part bill,
+ * the invoice from a quote, a note on an invoice. For a one-time customer there is no record to fill it in from, so
+ * their accepted quote could never become an invoice at all: the database refuses one made out to nobody (29 Dec 2026).
+ * What was left blank is still filled in from the customer's record (0410).
+ */
+const BILL_TO =
+  "bill_to_name, bill_to_contact, bill_to_email, bill_to_phone, bill_to_address, bill_to_vat_number, bill_to_reg_number, bill_to_reference";
+
 /** The bill-to block off the form. Blank fields fall through to the 0410 seed trigger. */
 function billToFields(formData: FormData) {
   return {
@@ -364,10 +375,10 @@ export async function createDocument(formData: FormData) {
 // == Lines ====================================================================
 
 /**
- * Add a line. Prices are typed the way a partner quotes them, the form says whether the
- * figure is VAT-inclusive, and stored ex-VAT, so the ledger stays consistent with every
- * other cost in the system. The line total and the document totals are computed by the
- * 0381 triggers; nothing here types a total.
+ * Add lines to a draft, one or many in one save (29 Dec 2026, open request 48: they went on one at a time, each with a
+ * page load). Prices are typed the way a partner quotes them, the form says whether the figures are VAT-inclusive, and
+ * stored ex-VAT, so the ledger stays consistent with every other cost in the system. The line totals and the document
+ * totals are computed by the 0381 triggers; nothing here types a total.
  */
 export async function addDocumentLine(formData: FormData) {
   return runOnce(
@@ -384,14 +395,9 @@ export async function addDocumentLine(formData: FormData) {
       if (!doc) redirect("/documents?error=not-found");
       if (doc.status !== "draft") redirect(`/documents/${id}?error=locked`);
 
-      const kindRaw = String(formData.get("kind") ?? "part");
-      const kind: DocLineKind = kindRaw === "labour" || kindRaw === "other" ? kindRaw : "part";
-      const description = String(formData.get("description") ?? "").trim();
-      if (!description) redirect(`/documents/${id}?error=need-description`);
-
-      const qty = Number.parseFloat(String(formData.get("qty") ?? "1"));
-      const priceCents = parseRandsToCents(String(formData.get("unit_price") ?? ""));
-      const inclVat = formData.get("incl_vat") != null;
+      const typed = newDocumentLines(typedLinesOf(formData), doc.vat_rate_bps, parseRandsToCents, exVatCents);
+      if ("error" in typed) redirect(`/documents/${id}?error=${typed.error}`);
+      if (typed.lines.length === 0) redirect(`/documents/${id}?error=need-description`);
 
       const { count, error: countError } = await supabase
         .from("partner_document_lines")
@@ -400,16 +406,10 @@ export async function addDocumentLine(formData: FormData) {
         .is("deleted_at", null);
       if (countError) redirect(`/documents/${id}?error=${errorCode(countError, "app/documents/actions:addDocumentLine")}`);
 
-      const { error } = await supabase.from("partner_document_lines").insert({
-        farm_id: doc.farm_id,
-        document_id: id,
-        sort_order: count ?? 0,
-        kind,
-        part_no: s(formData, "part_no"),
-        description,
-        qty: Number.isFinite(qty) && qty > 0 ? qty : 1,
-        unit_price_cents: priceCents == null ? 0 : inclVat ? exVatCents(priceCents, doc.vat_rate_bps) : priceCents,
-      });
+      // One insert, so they go on together or not at all.
+      const { error } = await supabase.from("partner_document_lines").insert(
+        typed.lines.map((line, i) => ({ ...line, farm_id: doc.farm_id, document_id: id, sort_order: (count ?? 0) + i })),
+      );
 
       if (error) redirect(`/documents/${id}?error=${errorCode(error, "app/documents/actions:addDocumentLine")}`);
       revalidatePath(`/documents/${id}`);
@@ -434,24 +434,12 @@ export async function updateDocumentLine(formData: FormData) {
   if (!doc) redirect("/documents?error=not-found");
   if (doc.status !== "draft") redirect(`/documents/${id}?error=locked`);
 
-  const kindRaw = String(formData.get("kind") ?? "part");
-  const kind: DocLineKind = kindRaw === "labour" || kindRaw === "other" ? kindRaw : "part";
-  const description = String(formData.get("description") ?? "").trim();
-  if (!description) redirect(`/documents/${id}?error=need-description`);
-  const qty = Number.parseFloat(String(formData.get("qty") ?? "1"));
-  const priceCents = parseRandsToCents(String(formData.get("unit_price") ?? ""));
-  if (priceCents == null) redirect(`/documents/${id}?error=bad-request`);
-  const inclVat = formData.get("incl_vat") != null;
+  const typed = changedLine(formData, doc.vat_rate_bps, parseRandsToCents, exVatCents);
+  if ("error" in typed) redirect(`/documents/${id}?error=${typed.error}`);
 
   const { data, error } = await supabase
     .from("partner_document_lines")
-    .update({
-      kind,
-      description,
-      part_no: s(formData, "part_no"),
-      qty: Number.isFinite(qty) && qty >= 0 ? qty : 1,
-      unit_price_cents: inclVat ? exVatCents(priceCents, doc.vat_rate_bps) : priceCents,
-    })
+    .update(typed.line)
     .eq("id", lineId)
     .eq("document_id", id)
     .is("deleted_at", null)
@@ -505,7 +493,8 @@ export async function updateDocument(formData: FormData) {
     vehicle = { partner_client_vehicle_id: vehicleId };
   }
 
-  const discount = parseRandsToCents(String(formData.get("discount") ?? ""));
+  const discount = centsOrNothing(String(formData.get("discount") ?? ""));
+  if (discount == null) redirect(`/documents/${id}?error=discount-unclear`);
   const { error } = await supabase
     .from("partner_documents")
     .update({
@@ -513,7 +502,7 @@ export async function updateDocument(formData: FormData) {
       subject: s(formData, "subject"),
       issue_date: s(formData, "issue_date") ?? undefined,
       due_date: dueAfterIssueChange(doc.issue_date, s(formData, "issue_date"), doc.due_date, s(formData, "due_date")),
-      discount_cents: discount ?? 0,
+      discount_cents: discount,
       notes: s(formData, "notes"),
       terms: s(formData, "terms"),
       updated_at: new Date().toISOString(),
@@ -522,6 +511,25 @@ export async function updateDocument(formData: FormData) {
 
   if (error) redirect(`/documents/${id}?error=${errorCode(error, "app/documents/actions:updateDocument")}`);
   revalidatePath(`/documents/${id}`);
+  redirect(`/documents/${id}?saved=1`);
+}
+
+/** Who a draft is made out to: the customer's details as they will print. Their own record is left as it is. */
+export async function updateBillTo(formData: FormData) {
+  await requireRole(["workshop"]);
+  const id = String(formData.get("document_id") ?? "");
+  const supabase = await createClient();
+  const doc = await loadDoc(supabase, id);
+  if (!doc) redirect("/documents?error=not-found");
+  if (doc.status !== "draft") redirect(`/documents/${id}?error=locked`);
+
+  const bill = billToFields(formData);
+  if (!bill.bill_to_name) redirect(`/documents/${id}?error=missing-name`);
+  const { error } = await supabase.from("partner_documents")
+    .update({ ...bill, updated_at: new Date().toISOString() }).eq("id", id);
+  if (error) redirect(`/documents/${id}?error=${errorCode(error, "app/documents/actions:updateBillTo")}`);
+  revalidatePath(`/documents/${id}`);
+  revalidatePath("/documents");
   redirect(`/documents/${id}?saved=1`);
 }
 
@@ -611,18 +619,17 @@ export async function convertQuoteToInvoice(formData: FormData) {
 
       const { data: full, error: fullError } = await supabase
         .from("partner_documents")
-        .select("subject, notes, terms, discount_cents, vat_rate_bps")
+        .select(`subject, notes, terms, discount_cents, vat_rate_bps, ${BILL_TO}`)
         .eq("id", id)
-        .maybeSingle();
-      // A failed read would raise the invoice on default terms, no discount and the wrong VAT.
+        .single();
+      // A failed read would raise the invoice on default terms, no discount and the wrong VAT. loadDoc has just
+      // found this quote, so no row here is a failure too.
       if (fullError) redirect(`/documents/${id}?error=${errorCode(fullError, "app/documents/actions:convertQuoteToInvoice")}`);
-      const src = (full ?? {}) as { subject?: string | null; notes?: string | null; terms?: string | null; discount_cents?: number; vat_rate_bps?: number };
+      const { subject, notes, terms, discount_cents, vat_rate_bps, ...madeOutTo } = full as unknown as
+        Record<string, unknown> & { subject: string | null; notes: string | null; terms: string | null; discount_cents: number | null; vat_rate_bps: number | null };
 
-      // The recipient must come across too. This previously copied `farm_id` alone, so
-      // converting a quote raised for a CLIENT produced an invoice with neither farm nor
-      // client, permitted by the 0410 constraint (that is the one-time-customer case), so it
-      // failed silently. The document still printed, because bill_to_* is snapshotted, but it
-      // never reached that client's statement, ageing, debtors or credit limit.
+      // The recipient must come across too, whichever of the three it is: `farm_id` alone left a CLIENT's invoice off
+      // that client's statement, ageing, debtors and credit limit.
       const termsDays = await termsDaysFor(
         supabase,
         doc.workshop_id,
@@ -635,6 +642,7 @@ export async function convertQuoteToInvoice(formData: FormData) {
       const { data: created, error } = await supabase
         .from("partner_documents")
         .insert({
+          ...madeOutTo,
           farm_id: doc.farm_id,
           partner_client_id: doc.partner_client_id,
           workshop_id: doc.workshop_id,
@@ -645,11 +653,11 @@ export async function convertQuoteToInvoice(formData: FormData) {
           kind: "invoice",
           status: "draft",
           source: "built",
-          subject: src.subject ?? null,
-          notes: src.notes ?? null,
-          terms: src.terms ?? branding.terms,
-          discount_cents: src.discount_cents ?? 0,
-          vat_rate_bps: src.vat_rate_bps ?? branding.defaultVatRateBps,
+          subject,
+          notes,
+          terms: terms ?? branding.terms,
+          discount_cents: discount_cents ?? 0,
+          vat_rate_bps: vat_rate_bps ?? branding.defaultVatRateBps,
           issue_date: todayLocal(),
           due_date: defaultDueDate("invoice", new Date(), branding.quoteValidityDays, termsDays),
           created_by: profile.id,
@@ -731,19 +739,22 @@ export async function billQuoteStage(formData: FormData) {
       // amount is what gets stored, because a percentage of a quote that is later revised
       // would silently restate an invoice that has already gone out.
       const rateBps = quote.vat_rate_bps ?? 1500;
-      const percent = Number.parseFloat(String(formData.get("percent") ?? ""));
+      const percent = typedNumber(formData.get("percent"));
       const typedIncl = parseRandsToCents(String(formData.get("amount") ?? ""));
 
       let inclCents: number | null = null;
       if (typedIncl != null && typedIncl > 0) inclCents = typedIncl;
-      else if (Number.isFinite(percent) && percent > 0) {
+      else if (percent != null && percent > 0) {
         inclCents = Math.round((quote.total_cents * percent) / 100);
       }
       if (inclCents == null || inclCents <= 0) redirect(`/documents/${quoteId}?error=need-amount`);
 
-      const { workshop } = await currentWorkshop(profile);
+      const [{ workshop }, { data: madeOutTo, error: madeOutError }] = await Promise.all([
+        currentWorkshop(profile),
+        supabase.from("partner_documents").select(BILL_TO).eq("id", quoteId).single(),
+      ]);
+      if (madeOutError) redirect(`/documents/${quoteId}?error=${errorCode(madeOutError, "app/documents/actions:billQuoteStage")}`);
       const branding = brandingFrom(workshop);
-
 
       const label = s(formData, "stage_label");
       const stageTermsDays = await termsDaysFor(
@@ -757,6 +768,7 @@ export async function billQuoteStage(formData: FormData) {
       const { data: created, error } = await supabase
         .from("partner_documents")
         .insert({
+          ...(madeOutTo as unknown as Record<string, unknown>),
           farm_id: quote.farm_id,
           partner_client_id: quote.partner_client_id,
           workshop_id: quote.workshop_id,
@@ -832,6 +844,155 @@ export async function acceptDocument(formData: FormData) {
   if (doc.work_request_id) revalidatePath(`/work/${doc.work_request_id}`);
   revalidatePath("/inbox");
   redirect(`${back(formData, `/documents/${id}`)}?accepted=1`);
+}
+
+/**
+ * A customer who is not on FLEETWISE said yes or no by phone or in person, and the contractor writes it down (29 Dec
+ * 2026). Only the customer's own link could answer, so a quote agreed to out loud stayed "waiting" and could not be made
+ * an invoice. Never for a farm on FLEETWISE: that answer is the farm's own to give.
+ */
+export async function recordCustomerAnswer(formData: FormData) {
+  await requireRole(["workshop"]);
+  const id = String(formData.get("document_id") ?? "");
+  const yes = formData.get("answer") === "yes";
+  const supabase = await createClient();
+  const doc = await loadDoc(supabase, id);
+  if (!doc || doc.kind !== "quote") redirect("/documents?error=not-found");
+  if (doc.farm_id) redirect(`/documents/${id}?error=forbidden`);
+  if (doc.status !== "sent") redirect(`/documents/${id}?error=locked`);
+  const now = new Date().toISOString();
+  const { data: updated, error } = await supabase
+    .from("partner_documents")
+    .update(yes
+      ? { status: "accepted", accepted_at: now, accepted_by_name: doc.bill_to_name, updated_at: now }
+      : { status: "declined", declined_at: now, declined_reason: s(formData, "reason"), updated_at: now })
+    .eq("id", id).eq("status", "sent").select("id").maybeSingle();
+  if (error || !updated) redirect(`/documents/${id}?error=${errorCode(error, "app/documents/actions:recordCustomerAnswer", "work-changed")}`);
+  revalidatePath("/documents");
+  revalidatePath(`/documents/${id}`);
+  redirect(`/documents/${id}?answered=${yes ? "yes" : "no"}`);
+}
+
+/**
+ * A quote that ran out gets a new last day and waits for an answer again (29 Dec 2026). It goes through
+ * `revise_document` like every change to a document that was sent, so the version before stays on file.
+ */
+export async function extendQuote(formData: FormData) {
+  const profile = await requireRole(["workshop"]);
+  const id = String(formData.get("document_id") ?? "");
+  const until = String(formData.get("due_date") ?? "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(until) || until < todayLocal()) redirect(`/documents/${id}?error=quote-date`);
+  const supabase = await createClient();
+  const doc = await loadDoc(supabase, id);
+  if (!doc || doc.kind !== "quote") redirect("/documents?error=not-found");
+  if (doc.status !== "sent" && doc.status !== "expired") redirect(`/documents/${id}?error=locked`);
+  const { error } = await supabase.rpc("revise_document", {
+    p_document: id,
+    p_reason: t("docAnswer.extendReason", profile.lang),
+    p_patch: { due_date: until },
+    p_lines: null,
+  });
+  if (error) redirect(`/documents/${id}?error=${errorCode(error, "app/documents/actions:extendQuote")}`);
+  if (doc.status === "expired") {
+    const { error: reopenError } = await supabase
+      .from("partner_documents")
+      .update({ status: "sent", updated_at: new Date().toISOString() })
+      .eq("id", id).eq("status", "expired");
+    if (reopenError) redirect(`/documents/${id}?error=${errorCode(reopenError, "app/documents/actions:extendQuote")}`);
+  }
+  revalidatePath("/documents");
+  revalidatePath(`/documents/${id}`);
+  if (doc.work_request_id) revalidatePath(`/work/${doc.work_request_id}`);
+  redirect(`/documents/${id}?saved=1`);
+}
+
+/**
+ * The same quote or invoice again, as a new draft: customer, vehicle, lines, discount, notes, dated today (29 Dec 2026).
+ * A quote that was turned down could not be offered again at another price without typing every line anew, and neither
+ * could a job that comes back every month.
+ */
+export async function copyDocument(formData: FormData) {
+  return runOnce(
+    formData,
+    "documents:copy",
+    async () => {
+      const profile = await requireRole(["workshop"]);
+      const gate = await checkWorkshopEntitlement("build_documents", profile);
+      if (!gate.allowed) redirect("/documents?error=upgrade");
+
+      const id = String(formData.get("document_id") ?? "");
+      const supabase = await createClient();
+      const doc = await loadDoc(supabase, id);
+      if (!doc || doc.source !== "built" || (doc.kind !== "quote" && doc.kind !== "invoice")) redirect("/documents?error=not-found");
+
+      const [{ data: full, error: fullError }, { data: lines, error: linesReadError }, { data: request, error: requestError }] = await Promise.all([
+        supabase.from("partner_documents")
+          .select("notes, terms, discount_cents, vat_rate_bps, bill_to_name, bill_to_contact, bill_to_email, bill_to_phone, bill_to_address, bill_to_vat_number, bill_to_reg_number")
+          .eq("id", id).maybeSingle(),
+        supabase.from("partner_document_lines")
+          .select("sort_order, kind, part_no, description, qty, unit_price_cents, discount_cents")
+          .eq("document_id", id).is("deleted_at", null).order("sort_order"),
+        doc.kind === "quote" && doc.work_request_id
+          ? supabase.from("work_requests").select("status").eq("id", doc.work_request_id).is("deleted_at", null).maybeSingle()
+          : Promise.resolve({ data: null, error: null }),
+      ]);
+      // Read whole before anything is written: a copy without its lines is not a copy.
+      const readError = fullError ?? linesReadError ?? requestError;
+      if (readError || !full) redirect(`/documents/${id}?error=${errorCode(readError, "app/documents/actions:copyDocument")}`);
+      const { notes, terms, discount_cents, vat_rate_bps, ...typedOn } = full as Record<string, unknown> & { vat_rate_bps: number };
+
+      const { workshop } = await currentWorkshop(profile);
+      const branding = brandingFrom(workshop);
+      const termsDays = await termsDaysFor(
+        supabase, doc.workshop_id, doc.kind,
+        { farm_id: doc.farm_id, partner_client_id: doc.partner_client_id }, branding, `/documents/${id}`,
+      );
+      const { data: created, error } = await supabase
+        .from("partner_documents")
+        .insert({
+          farm_id: doc.farm_id,
+          partner_client_id: doc.partner_client_id,
+          // A customer in the book is written as they are filed today; one typed for a single job as it was typed.
+          ...(doc.farm_id || doc.partner_client_id ? {} : typedOn),
+          workshop_id: doc.workshop_id,
+          machine_id: doc.machine_id,
+          partner_client_vehicle_id: doc.partner_client_vehicle_id,
+          // Another price for the same job stands on that job, while the job is still open.
+          work_request_id: request && request.status !== "closed" ? doc.work_request_id : null,
+          kind: doc.kind,
+          status: "draft",
+          source: "built",
+          subject: doc.subject,
+          issue_date: todayLocal(),
+          due_date: defaultDueDate(doc.kind, new Date(), termsDays, termsDays),
+          vat_rate_bps: vat_rate_bps > 0 ? vat_rate_bps : branding.defaultVatRateBps,
+          discount_cents,
+          notes,
+          terms: terms ?? branding.terms,
+          created_by: profile.id,
+        })
+        .select("id")
+        .single();
+      if (error) redirect(`/documents/${id}?error=${errorCode(error, "app/documents/actions:copyDocument")}`);
+      const copyId = (created as { id: string }).id;
+      const rows = (lines ?? []) as Record<string, unknown>[];
+      if (rows.length) {
+        const { error: linesError } = await supabase.from("partner_document_lines")
+          .insert(rows.map((line) => ({ ...line, farm_id: doc.farm_id, document_id: copyId })));
+        if (linesError) {
+          // It has no number yet, so it goes again without leaving a gap, and the copy can simply be made once more.
+          const { error: undoError } = await supabase.from("partner_documents")
+            .update({ deleted_at: new Date().toISOString(), deleted_by: profile.id }).eq("id", copyId);
+          if (undoError) return `/documents/${copyId}?error=lines-not-saved`;
+          redirect(`/documents/${id}?error=${errorCode(linesError, "app/documents/actions:copyDocument")}`);
+        }
+      }
+      revalidatePath("/documents");
+      if (request && doc.work_request_id) revalidatePath(`/work/${doc.work_request_id}`);
+      return `/documents/${copyId}?copied=1`;
+    },
+    { whileRunning: `/documents/${String(formData.get("document_id") ?? "")}?error=still-saving` },
+  );
 }
 
 /** Decline a quote, with the reason the partner will read. */
@@ -1035,11 +1196,7 @@ async function createNote(formData: FormData, noteKind: "credit_note" | "debit_n
 
       const { data: full, error: fullError } = await supabase
         .from("partner_documents")
-        .select(
-          "farm_id, partner_client_id, machine_id, partner_client_vehicle_id, terms, vat_rate_bps, subject, " +
-          "bill_to_name, bill_to_contact, bill_to_email, bill_to_phone, bill_to_address, " +
-          "bill_to_vat_number, bill_to_reg_number, bill_to_reference",
-        )
+        .select(`farm_id, partner_client_id, machine_id, partner_client_vehicle_id, terms, vat_rate_bps, subject, ${BILL_TO}`)
         .eq("id", id)
         .single();
       // loadDoc has just found this invoice, so no row here is a failure too (PGRST116), not
@@ -1056,7 +1213,7 @@ async function createNote(formData: FormData, noteKind: "credit_note" | "debit_n
           kind: noteKind,
           status: "draft",
           source: "built",
-          subject: String(formData.get("reason") ?? "").trim() || `Correction to ${invoice.number}`,
+          subject: String(formData.get("reason") ?? "").trim() || t("correct.noteSubject", profile.lang).replace("{number}", invoice.number),
           issue_date: todayLocal(),
           due_date: null,
           created_by: profile.id,
@@ -1158,10 +1315,16 @@ export async function reviseDocument(formData: FormData) {
                      "bill_to_name", "bill_to_contact", "bill_to_email", "bill_to_phone",
                      "bill_to_address", "bill_to_vat_number", "bill_to_reg_number",
                      "bill_to_reference"]) {
-    if (formData.has(key)) put(key, String(formData.get(key) ?? "").trim());
+    if (!formData.has(key)) continue;
+    const value = String(formData.get(key) ?? "").trim();
+    if (key === "bill_to_name" && !value) redirect(`/documents/${id}?error=missing-name`);
+    // The function keeps the subject it had when it is sent nothing, so an emptied one goes as an empty line.
+    put(key, value || (key === "subject" ? "" : null));
   }
   if (formData.has("discount")) {
-    put("discount_cents", parseRandsToCents(String(formData.get("discount") ?? "")) ?? 0);
+    const discount = centsOrNothing(String(formData.get("discount") ?? ""));
+    if (discount == null) redirect(`/documents/${id}?error=discount-unclear`);
+    put("discount_cents", discount);
   }
   if (formData.has("vat_percent")) {
     put("vat_rate_bps", percentToBps(String(formData.get("vat_percent") ?? "")) ?? undefined);
@@ -1175,19 +1338,19 @@ export async function reviseDocument(formData: FormData) {
     const kinds = formData.getAll("line_kind").map(String);
     const partNos = formData.getAll("line_part_no").map(String);
     const qtys = formData.getAll("line_qty").map(String);
-    const prices = formData.getAll("line_price").map(String);
+    const prices = formData.getAll("line_price").map((typed) => centsOrNothing(String(typed)));
     const inclusive = formData.get("prices_incl_vat") != null;
     const rateBps = (patch.vat_rate_bps as number | undefined)
       ?? Number(formData.get("current_vat_rate_bps") ?? 1500);
 
     lines = descriptions
       .map((description, i) => {
-        const typed = parseRandsToCents(prices[i] ?? "") ?? 0;
+        const typed = prices[i] ?? 0;
         return {
           kind: (kinds[i] ?? "part") as DocLineKind,
           part_no: (partNos[i] ?? "").trim() || null,
           description: description.trim(),
-          qty: Number(qtys[i] ?? 1) || 0,
+          qty: typedQty(qtys[i]) ?? 0,
           // Prices are typed the way the partner quotes them and stored ex-VAT, exactly as
           // on the draft line form, otherwise a correction would silently change the
           // basis of every figure on the document.
@@ -1198,6 +1361,9 @@ export async function reviseDocument(formData: FormData) {
       .filter((l) => l.description !== "");
 
     if (lines.length === 0) redirect(`/documents/${id}?error=revise-empty`);
+    // "2,5" was read as nothing and saved as 0, while the pop-up showed the right total (29 Dec 2026).
+    if (lines.some((l) => !(Number(l.qty) > 0))) redirect(`/documents/${id}?error=stock-need-qty`);
+    if (prices.includes(null)) redirect(`/documents/${id}?error=line-price`);
   }
 
   const { error } = await supabase.rpc("revise_document", {

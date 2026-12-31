@@ -53,6 +53,7 @@ import { cn } from "./cn";
 import { PendingGuardProvider, usePendingContainer } from "./pending-guard";
 import { heldFields, heldLine } from "./fold-holds";
 import { restoreFields, useFieldsRestored } from "./fields-restored";
+import { KeptNote } from "./kept-note";
 
 /**
  * A form that lives in a dialog instead of on the page.
@@ -186,16 +187,39 @@ export function DialogForm({
   children,
 }: DialogFormProps) {
   const [open, setOpen] = useState(defaultOpen);
+  /** Something was filled in since it was opened; a ref, because typing must not draw the dialog again. */
+  const touchedRef = useRef(false);
+  const touched = () => {
+    touchedRef.current = true;
+  };
+  const [kept, setKept] = useState(false);
+  /** "Start over" puts a fresh form in the place of this one. */
+  const [round, setRound] = useState(0);
   const uid = useId();
   const titleId = `dialog-form-title-${uid}`;
   const descId = `dialog-form-desc-${uid}`;
   // Not while its form is saving: closing would unmount the form mid-request, and the
   // dialog reopened would offer a fresh, unlocked Save (pending-guard.tsx).
   const { busyRef, rootRef, value: guard } = usePendingContainer();
+  // Closed on purpose (Cancel, Close) or because it was saved: the next time it opens it is empty.
   const close = useCallback(() => {
     if (busyRef.current) return;
+    touchedRef.current = false;
+    setKept(false);
     setOpen(false);
   }, [busyRef]);
+  // Closed by a tap beside it, Back or Esc, which is easily done by accident: a form somebody had begun to fill in
+  // stays as it was, out of sight, and says so when it is opened again (29 Dec 2026, open request 48).
+  const dismiss = useCallback(() => {
+    if (busyRef.current) return;
+    setKept(touchedRef.current);
+    setOpen(false);
+  }, [busyRef]);
+  const startOver = () => {
+    touchedRef.current = false;
+    setKept(false);
+    setRound((n) => n + 1);
+  };
   const openDialog = () => setOpen(true);
   const restoreRef = useRef<Restore | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -290,7 +314,8 @@ export function DialogForm({
 
       <Overlay
         open={open}
-        onClose={close}
+        kept={kept}
+        onClose={dismiss}
         align="responsive"
         wide={size === "lg"}
         labelledBy={titleId}
@@ -328,7 +353,8 @@ export function DialogForm({
                 {/* Under the title and Close, not beside Close: four words a line made it six lines tall. */}
                 {description ? <p id={descId} className="pb-1 text-sm text-sand-600">{description}</p> : null}
               </div>
-              <div className="px-5 py-4">{children}</div>
+              {kept ? <KeptNote className="border-b" onStartOver={startOver} /> : null}
+              <div key={round} className="px-5 py-4" onInputCapture={touched} onChangeCapture={touched}>{children}</div>
             </div>
           </DialogFormContext.Provider>
         </PendingGuardProvider>
@@ -426,7 +452,7 @@ export function DialogActions({
   }, [restoreRef]);
 
   return (
-    <div ref={bar} className="sticky bottom-0 -mx-5 mt-1 flex flex-wrap items-center justify-end gap-2 border-t border-sand-100 bg-surface px-5 py-3">
+    <div ref={bar} className="sticky bottom-0 -mx-5 mt-4 flex flex-wrap [.flex-col>&]:mt-1 items-center justify-end gap-2 border-t border-sand-100 bg-surface px-5 py-3">
       {failure ? (
         <p role="alert" className="w-full rounded-lg bg-callout-danger-bg px-3 py-2 text-sm font-medium text-callout-danger-ink">
           {failure}
@@ -515,8 +541,8 @@ function pageErrorMessage(): string {
  * (29 Dec 2026: opening every fold with a value in it made Edit machine five screens long). Open it
  * by default only when its fields are what the person came for.
  *
- * A field inside that the browser refuses opens the fold: it cannot point at a box it does not
- * show, and the Save did nothing at all.
+ * A field inside that the form still needs opens the fold (`FieldChecks`): a Save that pointed at a
+ * box nobody could see did nothing at all.
  */
 export function DialogSection({
   title,
@@ -533,17 +559,9 @@ export function DialogSection({
     const root = ref.current;
     if (!root) return;
     const read = () => setHolds(heldLine(heldFields(root), document.documentElement.lang));
-    const show = () => {
-      const fold = root.querySelector("details");
-      if (fold) fold.open = true;
-    };
     read();
     root.addEventListener("toggle", read, true);
-    root.addEventListener("invalid", show, true);
-    return () => {
-      root.removeEventListener("toggle", read, true);
-      root.removeEventListener("invalid", show, true);
-    };
+    return () => root.removeEventListener("toggle", read, true);
   }, []);
   useFieldsRestored(ref, () => {
     if (ref.current) setHolds(heldLine(heldFields(ref.current), document.documentElement.lang));
@@ -571,7 +589,7 @@ export function DialogSection({
  * are two ordinary cells of `DialogFields`. Not for a field with a long hint under it, which would be four lines tall.
  */
 export function DialogPair({ children }: { children: ReactNode }) {
-  return <div className="grid grid-cols-2 gap-3 sm:contents [&>*]:min-w-0 max-sm:[&>*]:justify-end">{children}</div>;
+  return <div className="field-pair grid grid-cols-2 gap-3 sm:contents [&>*]:min-w-0">{children}</div>;
 }
 
 /** Grid for the fields inside a dialog form. One column on a phone, two from `sm`. */

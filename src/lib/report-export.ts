@@ -61,13 +61,15 @@ const withUnit = (v: number, t: string) => `${v.toFixed(meterDp(t))} ${meterUnit
 
 // == CSV grids, one per family (moved verbatim from the routes) ================
 
+const COST_HEADINGS = ["Machine", "Fuel (R)", "Parts (R)", "Labour (R)", "Other (R)", "Spend in period (R)", "TCO (R)", "Cost per hour (R)", "Cost per km (R)"];
+
 function costGrid(d: ReportData): ReportGrid {
   const rows: (string | number)[][] = [
-    ["Machine", "Parts (R)", "Labour (R)", "Other (R)", "Spend in period (R)", "TCO (R)", "Cost per hour (R)", "Cost per km (R)"],
+    COST_HEADINGS,
   ];
   for (const r of d.costPerMachine) {
     rows.push([
-      r.name, centsToR(r.parts), centsToR(r.labour), centsToR(r.other), centsToR(r.total), centsToR(r.tco),
+      r.name, centsToR(r.fuel), centsToR(r.parts), centsToR(r.labour), centsToR(r.other), centsToR(r.total), centsToR(r.tco),
       r.perHour != null ? centsToR(r.perHour) : "",
       r.perKm != null ? centsToR(r.perKm) : "",
     ]);
@@ -122,8 +124,8 @@ function fuelGrid(d: ReportData): ReportGrid {
     ]);
   }
   rows.push([]);
-  rows.push(["Purchased (deliveries) litres", d.fuel.purchasedLitres, "spend (R)", centsToR(d.fuel.purchasedSpend)]);
-  rows.push(["Used by machines (draws) litres", d.fuel.totalLitres, "spend (R)", centsToR(d.fuel.totalSpend)]);
+  rows.push(["Bought (deliveries and cards) litres", d.fuel.purchasedLitres, "spend (R)", centsToR(d.fuel.purchasedSpend)]);
+  rows.push(["Used by machines (tanks and cards) litres", d.fuel.totalLitres, "spend (R)", centsToR(d.fuel.totalSpend)]);
   return { family: "fuel", title: "Fuel", filename: "fuel.csv", rows, count: d.fuel.perMachine.length };
 }
 
@@ -236,12 +238,12 @@ function reportSheets(data: ReportData, key: ReportKey = "all"): XlsxSheet[] {
 
   if (want("cost")) {
     const rows: XlsxCell[][] = [
-      ["Machine", "Parts (R)", "Labour (R)", "Other (R)", "Spend in period (R)", "TCO (R)", "Cost per hour (R)", "Cost per km (R)"].map(heading),
+      COST_HEADINGS.map(heading),
     ];
     for (const r of data.costPerMachine) {
       rows.push([
         text(r.name),
-        moneyCell(r.parts), moneyCell(r.labour), moneyCell(r.other), moneyCell(r.total), moneyCell(r.tco),
+        moneyCell(r.fuel), moneyCell(r.parts), moneyCell(r.labour), moneyCell(r.other), moneyCell(r.total), moneyCell(r.tco),
         moneyCell(r.perHour), moneyCell(r.perKm),
       ]);
     }
@@ -290,8 +292,8 @@ function reportSheets(data: ReportData, key: ReportKey = "all"): XlsxSheet[] {
     }
     rows.push(
       [],
-      [text("Purchased (deliveries) litres"), num(data.fuel.purchasedLitres), text("spend (R)"), moneyCell(data.fuel.purchasedSpend)],
-      [text("Used by machines (draws) litres"), num(data.fuel.totalLitres), text("spend (R)"), moneyCell(data.fuel.totalSpend)],
+      [text("Bought (deliveries and cards) litres"), num(data.fuel.purchasedLitres), text("spend (R)"), moneyCell(data.fuel.purchasedSpend)],
+      [text("Used by machines (tanks and cards) litres"), num(data.fuel.totalLitres), text("spend (R)"), moneyCell(data.fuel.totalSpend)],
     );
     sheets.push({ name: "Fuel", rows });
   }

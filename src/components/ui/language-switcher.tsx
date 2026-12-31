@@ -32,7 +32,7 @@ export function LanguageSwitcher({ current, label }: { current: Locale; label: s
             // 48px on a phone (the More sheet footer), stepping down once there is a mouse.
             "focus-ring inline-flex min-h-[48px] min-w-[52px] items-center justify-center rounded-lg px-3 text-xs font-semibold uppercase transition-colors sm:min-h-[32px] sm:min-w-0",
             current === lng
-              ? "bg-surface text-ink shadow-xs ring-1 ring-sand-200 dark:bg-sand-200"
+              ? "bg-surface text-ink shadow-xs ring-1 ring-sand-200 dark:bg-edge-mid"
               : "text-ink-muted hover:text-ink",
           )}
         >

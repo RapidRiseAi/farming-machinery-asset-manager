@@ -6,7 +6,7 @@ import { errorMessage } from "@/lib/errors";
 import { t } from "@/lib/i18n";
 import { deviceLocale } from "@/lib/locale";
 import { turnstileWidget } from "@/lib/security/turnstile";
-import { HeroAside, PublicShell, SplitLayout } from "@/components/public-shell";
+import { HeroAside, PublicShell, SplitLayout, PublicHeading } from "@/components/public-shell";
 import { TurnstileWidget } from "@/components/turnstile-widget";
 import { buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -63,8 +63,7 @@ export default async function BecomeAPartnerPage({
           <div className="flex items-start gap-3">
             <CheckIcon className="mt-1 shrink-0 text-2xl text-status-ok" />
             <div className="min-w-0">
-              <h2 className="text-3xl font-bold tracking-tight text-ink">{say("sentTitle")}</h2>
-              <p className="mt-2 text-lg text-ink-muted">{say("sentBody")}</p>
+              <PublicHeading title={say("sentTitle")}>{say("sentBody")}</PublicHeading>
               <Link href="/login" className={`mt-6 ${buttonVariants({ variant: "secondary" })}`}>
                 {t("publicNav.signIn", locale)}
               </Link>
@@ -72,31 +71,31 @@ export default async function BecomeAPartnerPage({
           </div>
         ) : (
           <>
-            <h2 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">{say("title")}</h2>
-            <p className="mt-2 text-lg text-ink-muted">{say("intro")}</p>
-            <p className="mt-2 text-lg text-ink-muted lg:hidden">{say("lead")}</p>
+            <PublicHeading title={say("title")}>{say("intro")}</PublicHeading>
+            <p className="mt-2 text-ink-muted sm:text-lg lg:hidden">{say("lead")}</p>
             <Flash tone="error" message={errorMessage(sp.error, locale)} className="mt-5" />
 
-            <form action={applyToPartner} className="mt-8 space-y-5">
+            <form action={applyToPartner} className="mt-6 space-y-5 sm:mt-8">
               {/* Not for people: see `applyToPartner`. */}
               <input type="text" name="company_site" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
 
               <div className="grid gap-5 sm:grid-cols-2">
-                <Field label={say("businessName")} htmlFor="ap_business">
+                <Field label={say("businessName")} htmlFor="ap_business" required>
                   <Input id="ap_business" name="business_name" required minLength={2} maxLength={120} autoComplete="organization" />
                 </Field>
-                <SelectField name="kind" id="ap_kind" label={say("trade")} defaultValue="mechanic">
+                <SelectField name="kind" id="ap_kind" label={say("trade")} defaultValue="" required>
+                  <option value="" disabled>{say("tradeChoose")}</option>
                   {KINDS.map((k) => (
                     <option key={k} value={k}>{t(`partnerKind.${k}`, locale)}</option>
                   ))}
                 </SelectField>
-                <Field label={say("contactName")} htmlFor="ap_contact">
+                <Field label={say("contactName")} htmlFor="ap_contact" required>
                   <Input id="ap_contact" name="contact_name" required minLength={2} maxLength={120} autoComplete="name" />
                 </Field>
-                <Field label={say("email")} htmlFor="ap_email">
+                <Field label={say("email")} htmlFor="ap_email" required>
                   <Input id="ap_email" name="email" type="email" inputMode="email" required maxLength={200} autoComplete="email" />
                 </Field>
-                <Field label={say("phone")} htmlFor="ap_phone">
+                <Field label={say("phone")} htmlFor="ap_phone" required>
                   <Input id="ap_phone" name="phone" inputMode="tel" required minLength={6} maxLength={40} autoComplete="tel" />
                 </Field>
                 <Field label={say("website")} htmlFor="ap_website">
@@ -104,10 +103,10 @@ export default async function BecomeAPartnerPage({
                 </Field>
               </div>
 
-              <Field label={say("area")} htmlFor="ap_area" hint={say("areaHint")}>
+              <Field label={say("area")} htmlFor="ap_area" hint={say("areaHint")} required>
                 <Input id="ap_area" name="area" required minLength={2} maxLength={200} />
               </Field>
-              <Field label={say("offer")} htmlFor="ap_offer" hint={say("offerHint")}>
+              <Field label={say("offer")} htmlFor="ap_offer" hint={say("offerHint")} required>
                 <Textarea id="ap_offer" name="offer" rows={4} required minLength={2} maxLength={2000} />
               </Field>
               <Field label={say("vouch")} htmlFor="ap_vouch" hint={say("vouchHint")}>

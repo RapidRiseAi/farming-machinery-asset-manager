@@ -6,6 +6,7 @@
 // turn that into words; the people's names are looked up by the page, as the signed-in person.
 import { t, type Lang } from "@/lib/i18n";
 import { num, shortDate } from "@/lib/format";
+import { fuelLitres } from "@/lib/fuel";
 
 export const FLAG_KINDS = [
   "tank_below_zero",
@@ -64,7 +65,7 @@ function fill(key: string, locale: Lang, values: Record<string, string>): string
 
 /** "76 L", "-76 L": litres as the fuel page writes them. */
 export function flagLitres(value: number | null, locale: Lang): string {
-  return `${num(value ?? 0, 0)} ${t("fuel.litresShort", locale)}`;
+  return fuelLitres(value, locale);
 }
 
 function meter(value: number | null, unit: string, locale: Lang): string {
@@ -97,6 +98,12 @@ export function flagTitle(f: Pick<FlagRow, "kind" | "entity" | "detail">, locale
 }
 
 /** What happened, in one sentence, with the numbers that make it wrong. */
+/** "less than a minute apart", never "0 minutes apart". */
+function apart(minutes: number, locale: Lang): string {
+  if (minutes < 1) return t("flags.apartNone", locale);
+  return minutes === 1 ? t("flags.apartOne", locale) : fill("flags.apartMany", locale, { n: num(minutes, 0) });
+}
+
 export function flagSentence(
   f: Pick<FlagRow, "kind" | "entity" | "detail" | "by_user">,
   locale: Lang,
@@ -112,7 +119,7 @@ export function flagSentence(
     litres: flagLitres(number(d, "litres"), locale),
     otherLitres: flagLitres(number(d, "other_litres"), locale),
     balance: flagLitres(number(d, "balance"), locale),
-    minutes: num(number(d, "minutes") ?? 0, 0),
+    apart: apart(Math.round(number(d, "minutes") ?? 0), locale),
   };
   switch (f.kind) {
     case "tank_below_zero":
@@ -169,13 +176,20 @@ export function flagHint(f: Pick<FlagRow, "kind">, locale: Lang): string {
   return t(`flags.hint.${isFlagKind(f.kind) ? f.kind : "possible_duplicate"}`, locale);
 }
 
-/** Where the record lives: a fault has a page; a vehicle's reading or fill is on its page; diesel on /fuel. */
-export function flagHref(f: Pick<FlagRow, "entity" | "entity_id" | "machine_id">): string {
+/** The kinds of the list on /fuel (lib/fuel-activity.ts) the four fuel tables are. */
+const IN_FUEL_LIST: Record<string, string> = { fuel_deliveries: "in", fuel_issues: "out", fuel_transfers: "move", fuel_dips: "dip" };
+
+/**
+ * Where the record lives and can be put right: a fault has a page, a reading is on its vehicle's, and diesel is in the list
+ * on /fuel. Two alike are looked for among their own kind; a tank that does not add up among everything that moved in it.
+ */
+export function flagHref(f: Pick<FlagRow, "kind" | "entity" | "entity_id" | "machine_id" | "tank_id">): string {
   if (f.entity === "faults" && UUID.test(f.entity_id)) return `/faults/${f.entity_id}`;
-  if ((f.entity === "meter_readings" || f.entity === "fuel_issues") && f.machine_id && UUID.test(f.machine_id)) {
-    return `/machines/${f.machine_id}`;
-  }
-  return "/fuel";
+  if (f.entity === "meter_readings" && f.machine_id && UUID.test(f.machine_id)) return `/machines/${f.machine_id}?tab=history#meter-reading`;
+  const list = new URLSearchParams({ view: "activity" });
+  if (IN_FUEL_LIST[f.entity] && (f.kind === "possible_duplicate" || f.kind === "draw_over_machine_tank")) list.set("kind", IN_FUEL_LIST[f.entity]);
+  if (f.tank_id && UUID.test(f.tank_id)) list.set("tank", f.tank_id);
+  return `/fuel?${list}`;
 }
 
 /** The notification's one line: no people's names (they are looked up on the screen), the numbers. */

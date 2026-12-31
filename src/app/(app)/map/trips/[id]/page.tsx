@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { effectiveFarmRole, farmAllows, requireProfile } from "@/lib/auth";
-import { num } from "@/lib/format";
+import { num, lastReadingLine } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { isUuid } from "@/lib/ids";
 import { routeSegments, segmentsKm } from "@/lib/map-data";
@@ -20,6 +20,8 @@ import { TripWorkDialog } from "@/components/trips/trip-work-dialog";
 import { tripDuration } from "@/components/driving/drive-hub";
 import { RouteKey, SheetHeader } from "@/components/map/hub-ui";
 import { SheetAt, ShowOnMap, type HubLine, type HubPin } from "@/components/map/map-stage";
+import { tripVehicles } from "@/lib/trip-vehicles";
+import { addPeopleOnRecord } from "@/lib/people";
 
 /**
  * One trip, a panel of the map (27 Dec 2026, open request 45: "see a route, start a route"). The map
@@ -60,7 +62,6 @@ export default async function MapTripPage({ params, searchParams }: { params: Pr
 
   const results = await Promise.all([
     supabase.from("trip_routes").select("waypoints, geometry, distance_m, duration_s").eq("trip_id", trip.id).maybeSingle(),
-    supabase.from("machines").select("name").eq("id", trip.machine_id).maybeSingle(),
     supabase.rpc("driving_people", { p_farm: trip.farm_id }),
     supabase.from("trip_jobs").select("customer, status").eq("trip_id", trip.id).is("deleted_at", null),
     trip.started_at
@@ -69,10 +70,13 @@ export default async function MapTripPage({ params, searchParams }: { params: Pr
       : Promise.resolve({ data: [], error: null }),
   ]);
   mustAll(results, "map:trip-more");
-  const [routeRes, machineRes, peopleRes, jobsRes, trailRes] = results;
+  const [routeRes, peopleRes, jobsRes, trailRes] = results;
+  const clock = (await tripVehicles(trip.farm_id, [trip])).get(trip.machine_id);
   const route = (routeRes.data as Route | null) ?? null;
-  const vehicle = (machineRes.data as { name: string } | null)?.name ?? "";
-  const driver = trip.driver_id ? ((peopleRes.data ?? []) as { id: string; name: string }[]).find((p) => p.id === trip.driver_id)?.name ?? null : null;
+  const vehicle = clock?.name ?? "";
+  const last = clock ? lastReadingLine(clock.current_reading, clock.meter_type, clock.current_reading_date, locale) : null;
+  const people = await addPeopleOnRecord(supabase, new Map(((peopleRes.data ?? []) as { id: string; name: string }[]).map((p) => [p.id, p.name])), [trip.driver_id]);
+  const driver = trip.driver_id ? people.get(trip.driver_id) ?? null : null;
   const waiting = ((jobsRes.data ?? []) as { customer: string; status: string }[]).filter((j) => j.status === "pending").map((j) => j.customer);
   const trail = ((trailRes.data ?? []) as { lat: number; lng: number; recorded_at: string }[]).map((p) => ({ lat: p.lat, lng: p.lng, at: p.recorded_at }));
   const driven = routeSegments(trail);
@@ -123,8 +127,8 @@ export default async function MapTripPage({ params, searchParams }: { params: Pr
         <RouteLine from={trip.origin} to={trip.destination} size="lg" labels={{ from: t("trips.from", locale), to: t("trips.to", locale) }} />
         <RouteKey planned={plannedText} driven={drivenText} />
         <div className="grid grid-cols-2 gap-2">
-          {canStart ? <TripWorkDialog trip={trip} vehicle={vehicle} mode="start" back={back} locale={locale} /> : null}
-          {canFinish ? <TripWorkDialog trip={trip} vehicle={vehicle} mode="finish" back={back} locale={locale} waiting={waiting} /> : null}
+          {canStart ? <TripWorkDialog trip={trip} vehicle={vehicle} last={last} records={trip.driver_id === profile.id} mode="start" back={back} locale={locale} /> : null}
+          {canFinish ? <TripWorkDialog trip={trip} vehicle={vehicle} last={last} mode="finish" back={back} locale={locale} waiting={waiting} /> : null}
           {directions ? (
             <a href={directions} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: canStart || canFinish ? "secondary" : "primary", fullWidth: true, className: canStart || canFinish ? undefined : "col-span-2" })}>
               <NavigateIcon aria-hidden /> {t("driveHub.directions", locale)} <ArrowUpRightIcon aria-hidden />

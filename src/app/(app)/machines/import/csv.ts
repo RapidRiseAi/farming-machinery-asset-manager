@@ -3,6 +3,9 @@
 
 import { MACHINE_TYPES, MACHINE_STATUSES, METER_TYPES, defaultMeterFor as defaultMeterOf, isEquipmentEligible } from "@/lib/machine-options";
 import { MACHINE_IMPORT_MAX_ROWS } from "@/lib/limits";
+import { isBlankRow, parseCsv } from "@/lib/csv";
+import { typedNumber } from "@/lib/typed-number";
+import { t, type Lang } from "@/lib/i18n";
 
 export const IMPORT_COLUMNS = [
   "name",
@@ -26,51 +29,6 @@ export const IMPORT_COLUMNS = [
 
 export const MAX_IMPORT_ROWS = MACHINE_IMPORT_MAX_ROWS;
 
-/** Parse CSV text into rows of string cells. Handles quotes, escaped quotes,
- *  commas/newlines inside quotes, CRLF, and a leading BOM. Blank lines are dropped unless
- *  keepBlank is set (the readings import numbers rows as the spreadsheet does). */
-export function parseCsv(text: string, { keepBlank = false }: { keepBlank?: boolean } = {}): string[][] {
-  const s = text.replace(/^﻿/, "");
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let cell = "";
-  let inQuotes = false;
-  for (let i = 0; i < s.length; i++) {
-    const c = s[i];
-    if (inQuotes) {
-      if (c === '"') {
-        if (s[i + 1] === '"') {
-          cell += '"';
-          i++;
-        } else {
-          inQuotes = false;
-        }
-      } else {
-        cell += c;
-      }
-    } else if (c === '"') {
-      inQuotes = true;
-    } else if (c === ",") {
-      row.push(cell);
-      cell = "";
-    } else if (c === "\n" || c === "\r") {
-      if (c === "\r" && s[i + 1] === "\n") i++;
-      row.push(cell);
-      rows.push(row);
-      row = [];
-      cell = "";
-    } else {
-      cell += c;
-    }
-  }
-  // trailing cell/row (unless file ended exactly on a newline with nothing pending)
-  if (cell !== "" || row.length > 0) {
-    row.push(cell);
-    rows.push(row);
-  }
-  return keepBlank ? rows : rows.filter((r) => r.some((c) => c.trim() !== ""));
-}
-
 type MachineInsert = {
   name: string;
   type: string;
@@ -91,7 +49,8 @@ type MachineInsert = {
 };
 
 type RowResult = {
-  line: number; // 1-based data row number (excludes header)
+  /** Its row in the sheet, as Excel numbers it, so somebody can go and find it. */
+  line: number;
   cells: Record<string, string>;
   errors: string[];
   warnings: string[];
@@ -109,6 +68,43 @@ export type ParseResult = {
 };
 
 const norm = (h: string) => h.trim().toLowerCase().replace(/\s+/g, "_");
+
+/** What people write for a kind of vehicle, a meter or a status, besides our own words for them. */
+const ALSO: Record<"type" | "meter" | "status", Record<string, string>> = {
+  type: {
+    combineharvester: "harvester", stropers: "harvester", ldv: "bakkie", pickup: "bakkie", ute: "bakkie", lorry: "truck", trok: "truck", lorrie: "truck",
+    pump: "pump_generator", generator: "pump_generator", genset: "pump_generator", pomp: "pump_generator", waterpomp: "pump_generator", waterpump: "pump_generator", kragopwekker: "pump_generator",
+    atv: "atv_other", quad: "atv_other", quadbike: "atv_other", vierwiel: "atv_other", vierwielmotorfiets: "atv_other", other: "atv_other", ander: "atv_other",
+    suv: "car", sedan: "car", motor: "car", kar: "car", paneelwa: "van", panelvan: "van", taxi: "minibus", shuttle: "minibus", kombi: "minibus",
+    horse: "truck_tractor", mechanicalhorse: "truck_tractor", perd: "truck_tractor", voorhaker: "truck_tractor", semitrailer: "trailer", wa: "trailer", bike: "motorcycle", motorbike: "motorcycle",
+    tlb: "earthmoving", digger: "earthmoving", excavator: "earthmoving", grader: "earthmoving", plant: "earthmoving", slootgrawer: "earthmoving",
+    plough: "implement", planter: "implement", ploeg: "implement", spuit: "implement", sprayer: "implement", tool: "workshop_tool", gereedskap: "workshop_tool",
+  },
+  meter: { h: "hours", hr: "hours", hrs: "hours", hour: "hours", uur: "hours", ure: "hours", kms: "km", kilometer: "km", kilometers: "km", kilometre: "km", kilometres: "km", odometer: "km", no: "none", geen: "none", nee: "none" },
+  status: { inuse: "active", ingebruik: "active", yes: "active", ja: "active", working: "active", spare: "standby", reserve: "standby", broken: "out_of_service", stukkend: "out_of_service", workshop: "in_workshop", werkswinkel: "in_workshop" },
+};
+const CODES: Record<"type" | "meter" | "status", { codes: readonly string[]; label: (code: string, lang: Lang) => string }> = {
+  type: { codes: MACHINE_TYPES, label: (code, lang) => t(`machineType.${code}`, lang) },
+  meter: { codes: METER_TYPES, label: (code, lang) => t(`meterType.${code}`, lang) },
+  status: { codes: MACHINE_STATUSES, label: (code, lang) => t(`machineStatus.${code}`, lang) },
+};
+
+/**
+ * Our code for what a sheet says in a column of ours: the code itself, the word on our screens in either language, or
+ * what people write for it. A farm's own list says "Trekker" and "ure", and was refused line by line (29 Dec 2026). What
+ * is not known comes back as it was, for the row to say so.
+ */
+export function importWord(kind: "type" | "meter" | "status", raw: string): string {
+  const said = key(raw);
+  if (!said) return "";
+  const { codes, label } = CODES[kind];
+  // "Pump / Generator" and "Truck tractor (horse)" answer to each of their words.
+  const names = (code: string) => (["en", "af"] as const).flatMap((lang) => {
+    const shown = label(code, lang);
+    return [shown, ...shown.split(/[/()]/)].map(key);
+  });
+  return codes.find((c) => key(c) === said) ?? codes.find((c) => names(c)[0] === said || names(c).includes(said)) ?? ALSO[kind][said] ?? raw.toLowerCase();
+}
 
 /**
  * A column for one of the business's own fields (B5): headed "field:<key>" (the key shown on
@@ -193,13 +189,14 @@ export function validateCsv(
   const seenRegs = new Set<string>();
   const onFarmKeys = new Set(existing.keys ?? []);
   const seenKeys = new Set<string>();
-  const grid = parseCsv(text);
-  if (grid.length === 0) {
+  const grid = parseCsv(text, { keepBlank: true });
+  const top = grid.findIndex((r) => !isBlankRow(r));
+  if (top < 0) {
     return { headerError: "empty", headerFound: [], rows: [], validCount: 0, invalidCount: 0 };
   }
-  const header = grid[0].map(norm);
+  const header = grid[top].map(norm);
   // Report the header back in the user's own spelling, the normalised form is ours.
-  const headerFound = grid[0].map((h) => h.trim()).filter((h) => h !== "");
+  const headerFound = grid[top].map((h) => h.trim()).filter((h) => h !== "");
   if (!header.includes("name")) {
     return {
       headerError: "missing_name_column",
@@ -214,8 +211,9 @@ export function validateCsv(
 
   const seen = new Map<string, number>();
   const rows: RowResult[] = [];
-  for (let r = 1; r < grid.length; r++) {
+  for (let r = top + 1; r < grid.length; r++) {
     const raw = grid[r];
+    if (isBlankRow(raw)) continue;
     const get = (col: string) => {
       const i = idx(col);
       return i >= 0 && i < raw.length ? raw[i].trim() : "";
@@ -229,19 +227,19 @@ export function validateCsv(
     const name = get("name");
     if (!name) errors.push("name_required");
 
-    const type = get("type").toLowerCase();
+    const type = importWord("type", get("type"));
     if (!type) errors.push("type_required");
     else if (!MACHINE_TYPES.includes(type as (typeof MACHINE_TYPES)[number])) errors.push("type_invalid");
 
     // A blank meter type follows the machine type (a bakkie is in kilometres), and a blank
     // status is active; both are shown on the row so a kilometre truck is not imported as
     // hours without anybody seeing it.
-    const meterRaw = get("meter_type").toLowerCase();
+    const meterRaw = importWord("meter", get("meter_type"));
     const meter_type = meterRaw || defaultMeterFor(type);
     if (!meterRaw) warnings.push(meter_type === "km" ? "meter_defaulted_km" : "meter_defaulted_hours");
     if (!METER_TYPES.includes(meter_type as (typeof METER_TYPES)[number])) errors.push("meter_invalid");
 
-    const statusRaw = get("status").toLowerCase();
+    const statusRaw = importWord("status", get("status"));
     const status = statusRaw || "active";
     if (!statusRaw) warnings.push("status_defaulted");
     if (!MACHINE_STATUSES.includes(status as (typeof MACHINE_STATUSES)[number])) errors.push("status_invalid");
@@ -252,7 +250,7 @@ export function validateCsv(
     const profile: "full" | "equipment" | null =
       profileRaw === "" || ["full", "fleet", "fleetasset", "vol", "vloot", "vlootbate"].includes(profileRaw)
         ? "full"
-        : ["equipment", "supportequipment", "support", "toerusting", "ondersteuningstoerusting"].includes(profileRaw)
+        : ["equipment", "supportequipment", "support", "toerusting", "ondersteuningstoerusting", "ondersteuning"].includes(profileRaw)
           ? "equipment"
           : null;
     if (profile === null) errors.push("profile_invalid");
@@ -270,8 +268,8 @@ export function validateCsv(
     const readingStr = get("current_reading");
     let current_reading: number | null = null;
     if (readingStr) {
-      const n = Number(readingStr);
-      if (!Number.isFinite(n) || n < 0) errors.push("reading_invalid");
+      const n = typedNumber(readingStr);
+      if (n === null || n < 0) errors.push("reading_invalid");
       else current_reading = n;
     }
     // "none" is a machine without a meter, not an unknown reading.
@@ -323,7 +321,7 @@ export function validateCsv(
 
     const valid = errors.length === 0;
     rows.push({
-      line: r,
+      line: r + 1,
       cells,
       errors,
       warnings,
@@ -359,17 +357,6 @@ export function validateCsv(
   };
 }
 
-/** The template CSV a user downloads, fills in, and re-uploads. */
-export function templateCsv(): string {
-  const header = IMPORT_COLUMNS.join(",");
-  const example = [
-    "Groen John Deere,tractor,John Deere,6155M,2019,1LV6155MABC123,CA123456,hours,4200,2026-10-01,active,Main tractor,full",
-    "Rooi Massey,tractor,Massey Ferguson,5710,2016,,,hours,7800,15/09/2026,active,,full",
-    "Waterpomp Noord,pump_generator,Honda,WB30,2021,,,none,,,standby,Borehole 3,equipment",
-  ].join("\n");
-  return `${header}\n${example}\n`;
-}
-
 // == Column mapping ===========================================================
 //
 // Headers used to be validated against a fixed set, so a real farm's spreadsheet -
@@ -391,7 +378,7 @@ export const SKIP_COLUMN = "";
 const ALIASES: Record<(typeof IMPORT_COLUMNS)[number], string[]> = {
   name: ["name", "naam", "machine", "masjien", "voertuig", "vehicle", "asset", "bate", "beskrywing", "description", "item"],
   type: ["type", "tipe", "soort", "kind", "category", "kategorie", "klas", "class"],
-  make: ["make", "merk", "brand", "handelsmerk", "manufacturer", "vervaardiger"],
+  make: ["make", "fabrikaat", "merk", "brand", "handelsmerk", "manufacturer", "vervaardiger"],
   model: ["model", "modelnommer", "modelno", "variant"],
   year: ["year", "jaar", "modelyear", "jaarmodel", "yearmodel"],
   serial_no: ["serialno", "serial", "serialnumber", "serienommer", "serienr", "vin", "chassis", "chassisno", "engineno"],
@@ -461,8 +448,10 @@ export function guessMapping(headers: string[]): string[] {
  * `importMachines` read exactly as if the farm had used our template.
  */
 export function applyMapping(text: string, mapping: string[]): string {
-  const grid = parseCsv(text);
-  if (grid.length === 0) return "";
+  // Blank lines stay, so a row keeps the number it has in the sheet.
+  const grid = parseCsv(text, { keepBlank: true });
+  const top = grid.findIndex((r) => !isBlankRow(r));
+  if (top < 0) return "";
 
   const sourceFor = new Map<string, number>();
   mapping.forEach((col, i) => {
@@ -473,8 +462,8 @@ export function applyMapping(text: string, mapping: string[]): string {
   // The business's own fields follow our columns, in the sheet's order (B5).
   const fields = [...sourceFor.keys()].filter((c) => fieldColumn(c) === c);
   const columns = [...IMPORT_COLUMNS, ...fields];
-  const out: string[] = [columns.join(",")];
-  for (let r = 1; r < grid.length; r++) {
+  const out: string[] = [...grid.slice(0, top).map(() => ""), columns.join(",")];
+  for (let r = top + 1; r < grid.length; r++) {
     const row = grid[r];
     out.push(
       columns.map((col) => {
@@ -490,9 +479,4 @@ export function applyMapping(text: string, mapping: string[]): string {
 export function readHeaders(text: string): string[] {
   const grid = parseCsv(text);
   return grid.length === 0 ? [] : grid[0].map((h) => h.trim());
-}
-
-/** How many data rows the file has, for "31 of your 34 rows are ready". */
-export function countDataRows(text: string): number {
-  return Math.max(0, parseCsv(text).length - 1);
 }

@@ -7,6 +7,8 @@ import { requireRole, checkEntitlement } from "@/lib/auth";
 import { parseRandsToCents } from "@/lib/money";
 import { todayLocal } from "@/lib/format";
 import { isFineStatus, nominationPending, type FineStatus } from "@/lib/fines";
+import { backToList } from "@/lib/back-to-list";
+import { safePath } from "@/lib/safe-path";
 
 /**
  * Back to /fines with an error CODE, never a Postgres message: the page renders
@@ -73,8 +75,7 @@ export async function createFine(formData: FormData) {
   });
   if (error) failSave("fine", error);
   revalidatePath("/fines");
-  const back = String(formData.get("redirect_to") ?? "/fines?saved=fine");
-  redirect(back);
+  redirect(safePath(String(formData.get("redirect_to") ?? ""), "/fines?saved=fine"));
 }
 
 /** Identify (or re-assign) the responsible driver on an existing fine. */
@@ -96,7 +97,7 @@ export async function identifyDriver(formData: FormData) {
     .eq("id", id);
   if (error) failSave("fine", error);
   revalidatePath("/fines");
-  redirect("/fines?saved=fine");
+  redirect((await backToList("/fines", { without: ["sm", "sd"] }))("?saved=fine"));
 }
 
 /**
@@ -119,7 +120,7 @@ export async function updateFineStatus(formData: FormData) {
   const { error } = await supabase.from("fines").update(patch).eq("id", id);
   if (error) failSave("fine", error);
   revalidatePath("/fines");
-  redirect("/fines?saved=fine");
+  redirect((await backToList("/fines", { without: ["sm", "sd"] }))("?saved=fine"));
 }
 
 /** Soft-delete a fine. */
@@ -134,5 +135,5 @@ export async function deleteFine(formData: FormData) {
     .eq("id", id);
   if (error) failSave("fine", error);
   revalidatePath("/fines");
-  redirect("/fines?saved=fine");
+  redirect((await backToList("/fines", { without: ["sm", "sd"] }))("?saved=fine"));
 }

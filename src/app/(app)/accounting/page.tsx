@@ -159,13 +159,33 @@ export default async function AccountingPage({
         }))}
       />
 
-      {/* The finding, said before anything is downloaded rather than after. Its title
-          says it in one line; the why and the how are there to open, not a card of
-          prose in front of the figures on every visit. */}
-      <Disclosure summary={t("accounting.genericTitle", locale)}>
-        <p className="text-sm text-sand-600">{t("accounting.genericBody", locale)}</p>
-        <p className="mt-2 text-sm text-sand-600">{t("accounting.genericHow", locale)}</p>
-      </Disclosure>
+      <Card>
+        <CardHeader><CardTitle>{t("accounting.downloadTitle", locale)}</CardTitle></CardHeader>
+        <p className="text-sm text-sand-600">{t("accounting.layoutBody", locale)}</p>
+        <div className="mt-3 grid gap-2 sm:flex sm:flex-wrap">
+          <DownloadLink
+            href={`/api/accounting/journal.csv?${q}&layout=dc`}
+            className={buttonVariants({ variant: "primary", size: "sm" })}
+            labels={downloadLabels(locale)}
+          >
+            <DownloadIcon /> {t("accounting.downloadDc", locale)}
+          </DownloadLink>
+          <DownloadLink
+            href={`/api/accounting/journal.csv?${q}&layout=signed`}
+            className={buttonVariants({ variant: "secondary", size: "sm" })}
+            labels={downloadLabels(locale)}
+          >
+            <DownloadIcon /> {t("accounting.downloadSigned", locale)}
+          </DownloadLink>
+          <DownloadLink
+            href={`/api/accounting/chart.csv?scope=${scope}`}
+            className={buttonVariants({ variant: "secondary", size: "sm" })}
+            labels={downloadLabels(locale)}
+          >
+            <DownloadIcon /> {t("accounting.downloadChart", locale)}
+          </DownloadLink>
+        </div>
+      </Card>
 
       {totals.lines === 0 ? (
         <AllClear title={t("accounting.emptyTitle", locale)} hint={t("accounting.emptyHint", locale)} />
@@ -173,7 +193,7 @@ export default async function AccountingPage({
         <>
           <Card>
             <CardHeader><CardTitle>{t("accounting.totalsTitle", locale)}</CardTitle></CardHeader>
-            <StatGrid columns={4}>
+            <StatGrid columns={2}>
               <Stat size="md" label={t("accounting.totalDebit", locale)} value={rands(totals.debit)} />
               <Stat size="md" label={t("accounting.totalCredit", locale)} value={rands(totals.credit)} />
               <Stat size="md" label={t("accounting.entries", locale)} value={num(totals.entries)} />
@@ -185,11 +205,7 @@ export default async function AccountingPage({
               <p className="mt-3 rounded-lg border border-status-overdue/40 bg-status-overdue/10 px-3 py-2 text-sm text-sand-800">
                 {t("accounting.unbalanced", locale).replace("{count}", String(totals.unbalancedCount))}
               </p>
-            ) : (
-              <p className="mt-3 rounded-lg bg-sand-50 px-3 py-2 text-sm text-sand-600">
-                {t("accounting.balanced", locale)}
-              </p>
-            )}
+            ) : null}
             <p className="mt-2 text-sm text-sand-600">{t("accounting.basisNote", locale)}</p>
           </Card>
 
@@ -228,33 +244,11 @@ export default async function AccountingPage({
         </>
       )}
 
-      <Card>
-        <CardHeader><CardTitle>{t("accounting.downloadTitle", locale)}</CardTitle></CardHeader>
-        <p className="text-sm text-sand-600">{t("accounting.layoutBody", locale)}</p>
-        <div className="mt-3 grid gap-2 sm:flex sm:flex-wrap">
-          <DownloadLink
-            href={`/api/accounting/journal.csv?${q}&layout=dc`}
-            className={buttonVariants({ variant: "primary", size: "sm" })}
-            labels={downloadLabels(locale)}
-          >
-            <DownloadIcon /> {t("accounting.downloadDc", locale)}
-          </DownloadLink>
-          <DownloadLink
-            href={`/api/accounting/journal.csv?${q}&layout=signed`}
-            className={buttonVariants({ variant: "secondary", size: "sm" })}
-            labels={downloadLabels(locale)}
-          >
-            <DownloadIcon /> {t("accounting.downloadSigned", locale)}
-          </DownloadLink>
-          <DownloadLink
-            href={`/api/accounting/chart.csv?scope=${scope}`}
-            className={buttonVariants({ variant: "secondary", size: "sm" })}
-            labels={downloadLabels(locale)}
-          >
-            <DownloadIcon /> {t("accounting.downloadChart", locale)}
-          </DownloadLink>
-        </div>
-      </Card>
+      {/* What the file is, for whoever asks: to open, not prose in front of the figures on every visit. */}
+      <Disclosure summary={t("accounting.genericTitle", locale)}>
+        <p className="text-sm text-sand-600">{t("accounting.genericBody", locale)}</p>
+        <p className="mt-2 text-sm text-sand-600">{t("accounting.genericHow", locale)}</p>
+      </Disclosure>
 
       {/* For whoever sets up the import at the other end, once. A disclosure, not a
           twenty-row table at the foot of every visit. */}

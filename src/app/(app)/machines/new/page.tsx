@@ -15,6 +15,7 @@ import { createMachine } from "../actions";
 import { RequestIdInput } from "@/components/ui/request-id-input";
 import { AssetKindChooser } from "@/components/machines/asset-kind";
 import { readAssetView } from "@/components/machines/asset-views";
+import { teamOf } from "@/lib/team";
 
 /** Sorted distinct non-empty values, for the form's datalist suggestions. */
 function distinct(values: (string | null)[]): string[] {
@@ -43,13 +44,12 @@ export default async function NewMachinePage({
     .is("deleted_at", null);
   if (farmId) dimQuery = dimQuery.eq("farm_id", farmId);
   const [opRes, dimRes] = await Promise.all([
-    supabase.from("users").select("id, name").eq("active", true).is("deleted_at", null).order("name"),
+    teamOf(supabase, farmId),
     dimQuery,
   ]);
   // The operator list is the form's own; the suggestions can honestly be absent.
-  const opData = must(opRes, "machines-new:operators");
+  const operators: OperatorOption[] = must(opRes, "machines-new:operators");
   const dimData = soft(dimRes, "machines-new:dims");
-  const operators = (opData as OperatorOption[] | null) ?? [];
   const dims = (dimData as { cost_centre: string | null; department: string | null; location: string | null }[] | null) ?? [];
 
   return (
@@ -93,8 +93,8 @@ export default async function NewMachinePage({
           />
           {/* Save stays in reach on a phone once a section is open, sitting just above
               the tab bar; from lg it is simply the end of the form. */}
-          <div className="sticky bottom-[calc(var(--tabbar-h)+env(safe-area-inset-bottom,0px))] z-10 -mx-4 -mb-4 border-t border-sand-200 bg-surface/95 px-4 py-3 backdrop-blur sm:-mx-5 sm:-mb-5 sm:rounded-b-xl sm:px-5 lg:bottom-0">
-            <SubmitButton variant="primary" fullWidth>
+          <div className="sticky bottom-[calc(var(--tabbar-h)+env(safe-area-inset-bottom,0px))] z-10 -mx-4 -mb-4 border-t border-sand-200 bg-surface/95 px-4 py-3 backdrop-blur sm:-mx-5 sm:-mb-5 sm:rounded-b-xl sm:px-5 lg:bottom-0 lg:flex lg:justify-end">
+            <SubmitButton variant="primary" className="w-full lg:w-auto lg:min-w-48">
               {t("machines.add", locale)}
             </SubmitButton>
           </div>

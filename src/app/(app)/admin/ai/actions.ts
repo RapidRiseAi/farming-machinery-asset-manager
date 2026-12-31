@@ -7,6 +7,7 @@ import { requireProfile } from "@/lib/auth";
 import { createServiceClient } from "@/lib/supabase/service";
 import { captureError } from "@/lib/observability";
 import type { AiResult } from "@/lib/ai-usage/results";
+import { typedNumber } from "@/lib/typed-number";
 
 /**
  * Rapid Rise's own AI and voice controls (docs/AI_USAGE.md): the margin on provider cost,
@@ -36,8 +37,8 @@ async function requireRrAdmin(): Promise<string> {
 
 export async function setAiMargin(formData: FormData): Promise<void> {
   await requireRrAdmin();
-  const percent = Number(String(formData.get("percent") ?? "").replace(",", "."));
-  if (!Number.isFinite(percent) || percent < 0 || percent > 500) done("admin-invalid");
+  const percent = typedNumber(formData.get("percent"));
+  if (percent == null || percent < 0 || percent > 500) done("admin-invalid");
   const { error } = await createServiceClient()
     .from("billing_settings")
     .update({ ai_margin_bps: Math.round(percent * 100) })
@@ -55,9 +56,9 @@ export async function setAiMargin(formData: FormData): Promise<void> {
 export async function setAiInvoicing(formData: FormData): Promise<void> {
   await requireRrAdmin();
   const startsRaw = String(formData.get("starts") ?? "").trim();
-  const minimum = Number(String(formData.get("minimum") ?? "").replace(",", "."));
+  const minimum = typedNumber(formData.get("minimum")) ?? 0;
   if (startsRaw !== "" && !/^\d{4}-\d{2}-\d{2}$/.test(startsRaw)) done("admin-invalid");
-  if (!Number.isFinite(minimum) || minimum < 0 || minimum > 100_000) done("admin-invalid");
+  if (minimum < 0 || minimum > 100_000) done("admin-invalid");
   const service = createServiceClient();
   const { data: current, error: currentError } = await service.from("billing_settings").select("ai_billing_starts_on").eq("singleton", true).maybeSingle();
   // Unread, the date in force could not be told apart from a new one reaching back.
@@ -94,10 +95,10 @@ export async function setWhatsappBilling(formData: FormData): Promise<void> {
   if (!(SUPPLIER_TAX as readonly string[]).includes(tax)) done("admin-invalid");
   const rates: { model: string; usd: number }[] = [];
   for (const category of WHATSAPP_CATEGORIES) {
-    const raw = String(formData.get(`rate_${category}`) ?? "").trim().replace(",", ".");
+    const raw = String(formData.get(`rate_${category}`) ?? "").trim();
     if (raw === "") continue;
-    const usd = Number(raw);
-    if (!Number.isFinite(usd) || usd < 0 || usd > 5) done("admin-invalid");
+    const usd = typedNumber(raw, 6);
+    if (usd == null || usd < 0 || usd > 5) done("admin-invalid");
     rates.push({ model: `whatsapp/${category}`, usd });
   }
   const service = createServiceClient();
@@ -129,8 +130,8 @@ export async function setWhatsappBilling(formData: FormData): Promise<void> {
 
 export async function setManualFxRate(formData: FormData): Promise<void> {
   await requireRrAdmin();
-  const rate = Number(String(formData.get("rate") ?? "").replace(",", "."));
-  if (!Number.isFinite(rate) || rate <= 0 || rate > 1_000) done("admin-invalid");
+  const rate = typedNumber(formData.get("rate"), 4);
+  if (rate == null || rate <= 0 || rate > 1_000) done("admin-invalid");
   const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Johannesburg" }).format(new Date());
   const service = createServiceClient();
   const { error } = await service

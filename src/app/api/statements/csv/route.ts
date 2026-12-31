@@ -1,6 +1,6 @@
 import { requireRole, currentWorkshop } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { toCsv, csvResponse, centsToR } from "@/app/(app)/reports/data";
+import { spreadsheetResponse, centsToR } from "@/app/(app)/reports/data";
 import { withRunningBalance, statementLabel, type StatementRow } from "@/lib/statement";
 import { parseStatementParty } from "@/lib/statement-party";
 import { readPartnerStatement } from "@/lib/statement-read";
@@ -53,5 +53,5 @@ export async function GET(request: Request) {
     ]);
   }
 
-  return csvResponse(`statement-${from}-to-${to}.csv`, toCsv(rows));
+  return spreadsheetResponse(request, `statement-${from}-to-${to}`, "Statement", rows);
 }

@@ -20,7 +20,7 @@ export const TYRE_STATUSES = ["in_stock", "fitted", "removed", "scrapped"] as co
 export const TYRE_AXLES = ["steer", "drive", "trailer", "implement", "spare", "other"] as const;
 
 export type TyreStatus = (typeof TYRE_STATUSES)[number];
-type TyreAxle = (typeof TYRE_AXLES)[number];
+export type TyreAxle = (typeof TYRE_AXLES)[number];
 
 /** One row of `public.tyre_life`. */
 export type TyreLifeRow = {
@@ -30,10 +30,12 @@ export type TyreLifeRow = {
   size: string | null;
   serial_no: string | null;
   status: TyreStatus;
+  /** Null for somebody who may not see what things cost. */
   purchase_cost_cents: number | null;
   new_tread_mm: number | null;
   latest_tread_mm: number | null;
   latest_checked_on: string | null;
+  latest_pressure_kpa: number | null;
   machine_id: string | null;
   machine_name: string | null;
   position_label: string | null;
@@ -42,6 +44,12 @@ export type TyreLifeRow = {
   units_run: number | null;
   meter_type: "hours" | "km" | "none" | null;
   cost_per_unit_cents: number | null;
+};
+
+/** One stretch of a tyre on one vehicle; still on it while `removed_on` is empty. */
+export type TyreFitment = {
+  id: string; machine_id: string; axle: TyreAxle; position_label: string | null; fitted_on: string; fitted_reading: number | null;
+  removed_on: string | null; removed_reading: number | null; removal_reason: string | null;
 };
 
 /**
@@ -55,57 +63,86 @@ export const LEGAL_MIN_TREAD_MM = 1;
 
 /** Below this a tyre is worth planning to replace rather than reacting to. */
 export const WATCH_TREAD_MM = 4;
+/** And with a quarter left of what it had: a tractor tyre starts at 40 mm and more, and is spent long before 4. */
+export const WATCH_SHARE = 0.25;
 
 export type TreadVerdict = "replace" | "watch" | "ok" | "unknown";
 
 /**
- * What the tread reading means.
+ * What the tread reading means, for the screens and the assistant alike.
  *
- * `unknown` when nobody has checked, which is NOT the same as fine. A tyre with no check is
- * the one a farm should go and look at, so it is amber rather than silent.
+ * `unknown` when nobody has measured it, which is NOT the same as fine. A tyre with no reading is
+ * the one a farm should go and look at, so it is said rather than left silent.
  */
-export function treadVerdict(row: Pick<TyreLifeRow, "latest_tread_mm">): TreadVerdict {
+export function treadVerdict(row: Pick<TyreLifeRow, "latest_tread_mm" | "new_tread_mm">): TreadVerdict {
   const mm = row.latest_tread_mm;
   if (mm == null) return "unknown";
   if (mm <= LEGAL_MIN_TREAD_MM) return "replace";
-  if (mm <= WATCH_TREAD_MM) return "watch";
+  if (mm <= WATCH_TREAD_MM || (row.new_tread_mm != null && mm <= row.new_tread_mm * WATCH_SHARE)) return "watch";
   return "ok";
 }
 
-export function treadLook(v: TreadVerdict): { tone: BadgeTone; labelKey: string } {
+export function treadLook(v: TreadVerdict): { tone: BadgeTone; shape: "square" | "triangle" | "dot" | "ring"; labelKey: string } {
   switch (v) {
     case "replace":
-      return { tone: "danger", labelKey: "tyres.treadReplace" };
+      return { tone: "danger", shape: "square", labelKey: "tyres.treadReplace" };
     case "watch":
-      return { tone: "warning", labelKey: "tyres.treadWatch" };
+      return { tone: "warning", shape: "triangle", labelKey: "tyres.treadWatch" };
     case "ok":
-      return { tone: "ok", labelKey: "tyres.treadOk" };
+      return { tone: "ok", shape: "dot", labelKey: "tyres.treadOk" };
     default:
-      return { tone: "neutral", labelKey: "tyres.treadUnknown" };
+      return { tone: "neutral", shape: "ring", labelKey: "tyres.treadUnknown" };
   }
 }
 
 /**
- * How much of the tread is gone, as a percentage, or null when it cannot be known.
+ * How much of the tread is LEFT, as a percentage, or null when it cannot be known.
  *
  * Needs both the baseline and a reading: 9mm means nothing without the 20 it started at.
  * Clamped to 0-100 so a reading taken on the wrong tyre cannot render a bar off the end
  * of its track.
  */
-export function treadUsedPct(
-  row: Pick<TyreLifeRow, "new_tread_mm" | "latest_tread_mm">,
-): number | null {
+export function treadLeftPct(row: Pick<TyreLifeRow, "new_tread_mm" | "latest_tread_mm">): number | null {
   const { new_tread_mm: base, latest_tread_mm: now } = row;
   if (base == null || now == null || base <= 0) return null;
-  const used = ((base - now) / base) * 100;
-  return Math.max(0, Math.min(100, Math.round(used)));
+  return Math.max(0, Math.min(100, Math.round((now / base) * 100)));
 }
 
-/** Badge shape for a tyre's own status. */
+/**
+ * How much further a tyre goes before the legal minimum, by how it has worn on this vehicle; null when that cannot be
+ * said. `points` are what the tread and the meter read together, oldest first. A meter that went backwards was replaced
+ * or typed wrong, and less than half a millimetre is less than a gauge tells: neither is a rate.
+ */
+export function treadForecast(
+  points: readonly { reading: number | null; tread: number | null }[],
+  now: number | null,
+): number | null {
+  const known = points.filter((p): p is { reading: number; tread: number } => p.reading != null && p.tread != null);
+  const first = known[0];
+  const last = known.at(-1);
+  if (!first || !last || known.some((p, i) => i > 0 && p.reading < known[i - 1].reading)) return null;
+  const worn = first.tread - last.tread;
+  if (worn < 0.5 || last.reading <= first.reading) return null;
+  const perMm = (last.reading - first.reading) / worn;
+  const since = Math.max(0, (now ?? last.reading) - last.reading);
+  return Math.max(0, (last.tread - LEGAL_MIN_TREAD_MM) * perMm - since);
+}
+
+/** What a tyre is called: "Bridgestone Dueler A/T 001", else its size; null when nothing was written down. */
+export function tyreName(row: Pick<TyreLifeRow, "brand" | "pattern" | "size">): string | null {
+  return [row.brand, row.pattern].filter(Boolean).join(" ") || row.size || null;
+}
+
+/** What to write under the name: the size, unless the size is the name. */
+export function tyreSize(row: Pick<TyreLifeRow, "brand" | "pattern" | "size">): string | null {
+  return row.brand || row.pattern ? row.size : null;
+}
+
+/** Badge for a tyre that is on nothing. One that is "fitted" to nothing was on a vehicle that has been removed since. */
 export function statusLook(s: TyreStatus): { tone: BadgeTone; labelKey: string } {
   switch (s) {
     case "fitted":
-      return { tone: "brand", labelKey: "tyres.statusFitted" };
+      return { tone: "warning", labelKey: "tyres.gone" };
     case "in_stock":
       return { tone: "info", labelKey: "tyres.statusInStock" };
     case "removed":
@@ -113,21 +150,6 @@ export function statusLook(s: TyreStatus): { tone: BadgeTone; labelKey: string }
     default:
       return { tone: "neutral", labelKey: "tyres.statusScrapped" };
   }
-}
-
-/** Where a tyre is, in words: "Rooi Massey, LR" or "In the store". */
-export function whereKey(row: Pick<TyreLifeRow, "machine_name" | "position_label">): {
-  key: string;
-  vars: Record<string, string>;
-} {
-  if (!row.machine_name) return { key: "tyres.whereStore", vars: {} };
-  if (!row.position_label) {
-    return { key: "tyres.whereMachine", vars: { machine: row.machine_name } };
-  }
-  return {
-    key: "tyres.whereMachinePosition",
-    vars: { machine: row.machine_name, position: row.position_label },
-  };
 }
 
 /**
@@ -147,7 +169,48 @@ export function ratePhrase(
   return null;
 }
 
-/** Group fitted tyres by machine, keeping the store and the shelf separate. */
+// == Places on a vehicle ===========================================================================================
+
+/** What the form sends for "no vehicle yet", and for a place there is no word for. */
+export const IN_STORE = "store";
+export const OTHER_PLACE = "other";
+
+/** A place somebody can tap instead of typing. `key` is its word under `tyrePlace.*`. */
+export type WheelPlace = { key: string; axle: TyreAxle };
+
+const at = (axle: TyreAxle, ...keys: string[]): WheelPlace[] => keys.map((key) => ({ key, axle }));
+const FOUR = ["leftFront", "rightFront", "leftRear", "rightRear"];
+const DUALS = ["leftRearOuter", "leftRearInner", "rightRearInner", "rightRearOuter"];
+const SPARE: WheelPlace = { key: "spare", axle: "spare" };
+
+/**
+ * The places a kind of vehicle has, in the order somebody walks round it. Only a start: a rig with five axles names its
+ * own, and the place is kept as words.
+ */
+export function wheelPlaces(machineType: string | null | undefined): WheelPlace[] {
+  switch (machineType) {
+    case "motorcycle":
+      return [...at("steer", "front"), ...at("drive", "rear")];
+    case "truck":
+    case "truck_tractor":
+    case "bus":
+      return [...at("steer", "leftFront", "rightFront"), ...at("drive", ...DUALS), SPARE];
+    case "trailer":
+      return [...at("trailer", ...FOUR), SPARE];
+    case "implement":
+      return [...at("implement", "left", "right"), SPARE];
+    default:
+      return [...at("steer", "leftFront", "rightFront"), ...at("drive", "leftRear", "rightRear"), SPARE];
+  }
+}
+
+/** Every place there is a word for. */
+export const PLACE_KEYS: readonly string[] = ["leftFront", "rightFront", "leftRear", "rightRear", ...DUALS, "front", "rear", "left", "right", "spare"];
+
+/** Front to back, the spare last: the order somebody walks round a vehicle. */
+const WALK: readonly TyreAxle[] = ["steer", "drive", "trailer", "implement", "other", "spare"];
+
+/** The tyres that are ON a vehicle, vehicle by vehicle, and those that are not. */
 export function groupByMachine(rows: readonly TyreLifeRow[]): {
   machines: { id: string; name: string; tyres: TyreLifeRow[] }[];
   unfitted: TyreLifeRow[];
@@ -164,33 +227,38 @@ export function groupByMachine(rows: readonly TyreLifeRow[]): {
     machines.set(r.machine_id, entry);
   }
   for (const m of machines.values()) {
-    m.tyres.sort((a, b) => (a.position_label ?? "").localeCompare(b.position_label ?? ""));
+    m.tyres.sort((a, b) =>
+      WALK.indexOf(a.axle ?? "other") - WALK.indexOf(b.axle ?? "other")
+      || (a.position_label ?? "").localeCompare(b.position_label ?? "", undefined, { numeric: true }));
   }
   return {
     machines: [...machines.values()].sort((a, b) => a.name.localeCompare(b.name)),
-    unfitted: unfitted.sort((a, b) => a.status.localeCompare(b.status)),
+    unfitted: unfitted.sort((a, b) => TYRE_STATUSES.indexOf(a.status) - TYRE_STATUSES.indexOf(b.status)
+      || (tyreName(a) ?? "").localeCompare(tyreName(b) ?? "")),
   };
 }
 
-/** The three figures above the list. */
-export function tyreTotals(rows: readonly TyreLifeRow[]): {
-  fitted: number;
-  replace: number;
-  unchecked: number;
-  spendCents: number;
-} {
-  let fitted = 0;
-  let replace = 0;
-  let unchecked = 0;
-  let spendCents = 0;
+/** The figures above the list. Only a tyre that is on something is a job: one that was scrapped needs no replacing. */
+export function tyreTotals(rows: readonly TyreLifeRow[]): { fitted: number; replace: number; watch: number; unknown: number; spendCents: number } {
+  const totals = { fitted: 0, replace: 0, watch: 0, unknown: 0, spendCents: 0 };
   for (const r of rows) {
-    if (r.status === "fitted") fitted += 1;
+    totals.spendCents += r.purchase_cost_cents ?? 0;
+    if (r.status !== "fitted") continue;
+    totals.fitted += 1;
     const v = treadVerdict(r);
-    if (v === "replace") replace += 1;
-    // Only counted for tyres actually ON something: an unchecked tyre in the store is not
-    // a job, and counting it would make the number one nobody acts on.
-    if (v === "unknown" && r.status === "fitted") unchecked += 1;
-    spendCents += r.purchase_cost_cents ?? 0;
+    if (v !== "ok") totals[v] += 1;
   }
-  return { fitted, replace, unchecked, spendCents };
+  return totals;
+}
+
+/** What the list can be cut down to; `machine` is one vehicle's. */
+export const TYRE_SHOWS = ["replace", "watch", "unknown", "on", "off", "scrapped"] as const;
+export type TyreShow = (typeof TYRE_SHOWS)[number];
+
+export function tyreShown(row: TyreLifeRow, show: TyreShow | undefined): boolean {
+  if (show === "scrapped") return row.status === "scrapped";
+  if (row.status === "scrapped") return false;
+  if (show === "off") return row.status !== "fitted";
+  if (show === "on") return row.status === "fitted";
+  return show ? row.status === "fitted" && treadVerdict(row) === show : true;
 }

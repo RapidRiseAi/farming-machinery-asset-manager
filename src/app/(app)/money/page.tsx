@@ -1,4 +1,4 @@
-import { Table, Thead, Tbody, Tr, Th, Td } from "@/components/ui/table";
+import { Table, Thead, Tbody, Tr, Th, Td, PhoneLine } from "@/components/ui/table";
 import { redirect } from "next/navigation";
 import { requireProfile, currentWorkshop, checkWorkshopEntitlement } from "@/lib/auth";
 import { UpgradeNotice } from "@/components/entitlement/upgrade-notice";
@@ -20,6 +20,7 @@ import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { PeriodChips } from "@/components/books/period-chips";
 import { RememberView } from "@/components/books/remember-view";
 import { isIsoDate } from "@/lib/ids";
+import { Sum, SumRow } from "@/components/ui/sum";
 
 export const dynamic = "force-dynamic";
 
@@ -144,34 +145,13 @@ export default async function MoneyPage({
         <p className={`text-3xl font-bold tabular-nums ${profitable ? "text-sand-900" : "text-status-overdue"}`}>
           {rands(Math.abs(pl.profit_cents))}
         </p>
-        <dl className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 text-sm sm:max-w-md">
-          <dt className="text-sand-600">{t("money.revenue", locale)}</dt>
-          <dd className="text-right tabular-nums text-sand-900">{rands(pl.revenue_ex_cents)}</dd>
-
-          {pl.bad_debt_ex_cents > 0 ? (
-            <>
-              <dt className="text-sand-600">{t("money.badDebt", locale)}</dt>
-              <dd className="text-right tabular-nums text-status-warn">{lessRands(pl.bad_debt_ex_cents)}</dd>
-            </>
-          ) : null}
-
-          <dt className="text-sand-600">{t("money.costs", locale)}</dt>
-          <dd className="text-right tabular-nums text-sand-900">{lessRands(pl.cost_cents)}</dd>
-
-          {pl.blocked_vat_cents > 0 ? (
-            <>
-              <dt className="pl-4 text-xs text-sand-500">{t("money.blockedVat", locale)}</dt>
-              <dd className="text-right text-xs tabular-nums text-sand-500">{rands(pl.blocked_vat_cents)}</dd>
-            </>
-          ) : null}
-
-          <dt className="mt-1 border-t border-sand-200 pt-1 font-medium text-sand-900">
-            {profitable ? t("money.profit", locale) : t("money.loss", locale)}
-          </dt>
-          <dd className="mt-1 border-t border-sand-200 pt-1 text-right font-semibold tabular-nums text-sand-900">
-            {rands(pl.profit_cents)}
-          </dd>
-        </dl>
+        <Sum className="mt-3 sm:max-w-md">
+          <SumRow label={t("money.revenue", locale)}>{rands(pl.revenue_ex_cents)}</SumRow>
+          {pl.bad_debt_ex_cents > 0 ? <SumRow tone="due" label={t("money.badDebt", locale)}>{lessRands(pl.bad_debt_ex_cents)}</SumRow> : null}
+          <SumRow label={t("money.costs", locale)}>{lessRands(pl.cost_cents)}</SumRow>
+          {pl.blocked_vat_cents > 0 ? <SumRow quiet label={t("money.blockedVat", locale)}>{rands(pl.blocked_vat_cents)}</SumRow> : null}
+          <SumRow total label={profitable ? t("money.profit", locale) : t("money.loss", locale)}>{rands(pl.profit_cents)}</SumRow>
+        </Sum>
 
         {breakdown.length > 0 ? (
           <div className="mt-4 sm:max-w-md">
@@ -202,7 +182,8 @@ export default async function MoneyPage({
       </StatGrid>
 
       {/* Who owes me, then who I owe: the two lists that turn into phone calls. */}
-      <Card>
+      {/* Six columns need the page's width on a laptop: at half of it the total, the one people read, was cut off. */}
+      <Card data-span={debtors.length > 0 ? "full" : undefined}>
         <CardHeader><CardTitle>{t("money.owedTitle", locale)}</CardTitle></CardHeader>
         {debtors.length === 0 ? (
           <AllClear title={t("money.owedNoneTitle", locale)} hint={t("money.owedNoneBody", locale)} />
@@ -223,7 +204,7 @@ export default async function MoneyPage({
         )}
       </Card>
 
-      <Card>
+      <Card data-span={creditors.length > 0 ? "full" : undefined}>
         <CardHeader><CardTitle>{t("money.owingTitle", locale)}</CardTitle></CardHeader>
         {creditors.length === 0 ? (
           <AllClear title={t("money.owingNoneTitle", locale)} hint={t("money.owingNoneBody", locale)} />
@@ -259,24 +240,14 @@ export default async function MoneyPage({
           <p className="mt-1 text-sm text-sand-600">
             {t("money.quotesDecidedHint", locale).replace("{rate}", ratePercent(conv.decided_rate_bps))}
           </p>
-          <dl className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 text-sm sm:max-w-md">
-            <dt className="text-sand-600">{t("money.quotesConverted", locale)}</dt>
-            <dd className="text-right tabular-nums text-sand-900">
-              {conv.converted_count} · {rands(conv.converted_cents)}
-            </dd>
-            <dt className="text-sand-600">{t("money.quotesOpen", locale)}</dt>
-            <dd className="text-right tabular-nums text-sand-900">
-              {conv.open_count} · {rands(conv.open_cents)}
-            </dd>
-            <dt className="text-sand-600">{t("money.quotesDeclined", locale)}</dt>
-            <dd className="text-right tabular-nums text-sand-700">
-              {conv.declined_count} · {rands(conv.declined_cents)}
-            </dd>
-            <dt className="text-sand-600">{t("money.quotesExpired", locale)}</dt>
-            <dd className="text-right tabular-nums text-status-warn">
+          <Sum className="mt-3 sm:max-w-md">
+            <SumRow label={t("money.quotesConverted", locale)}>{conv.converted_count} · {rands(conv.converted_cents)}</SumRow>
+            <SumRow label={t("money.quotesOpen", locale)}>{conv.open_count} · {rands(conv.open_cents)}</SumRow>
+            <SumRow label={t("money.quotesDeclined", locale)}>{conv.declined_count} · {rands(conv.declined_cents)}</SumRow>
+            <SumRow tone={conv.expired_count > 0 ? "due" : undefined} label={t("money.quotesExpired", locale)}>
               {conv.expired_count} · {rands(conv.expired_cents)}
-            </dd>
-          </dl>
+            </SumRow>
+          </Sum>
           {conv.expired_count > 0 ? (
             <p className="mt-2 text-xs text-sand-500">{t("money.quotesExpiredNote", locale)}</p>
           ) : null}
@@ -311,17 +282,29 @@ function AgeingTable({
           </Tr>
         </Thead>
         <Tbody>
-          {rows.map((r) => (
-            <Tr key={r.label}>
-              <Td label={nameHeader} className="text-sand-900">{r.label}</Td>
-              {/* A bucket with nothing in it is a dash, left out on a phone: "R0,00" in red read as money that is late. */}
-              <Td label={t("money.bucketCurrent", locale)} className="text-right tabular-nums text-sand-700">{owedOrDash(r.current_cents)}</Td>
-              <Td label={t("money.bucket30", locale)} className="text-right tabular-nums text-sand-700">{owedOrDash(r.d30_cents)}</Td>
-              <Td label={t("money.bucket60", locale)} className={cn("text-right tabular-nums", r.d60_cents > 0 ? "text-status-warn" : "text-sand-700")}>{owedOrDash(r.d60_cents)}</Td>
-              <Td label={t("money.bucket90", locale)} className={cn("text-right tabular-nums", r.d90_cents > 0 ? "text-status-overdue" : "text-sand-700")}>{owedOrDash(r.d90_cents)}</Td>
-              <Td label={t("money.bucketTotal", locale)} className="text-right font-medium tabular-nums text-sand-900">{rands(r.total_cents)}</Td>
-            </Tr>
-          ))}
+          {rows.map((r) => {
+            const buckets = [
+              { name: t("money.bucketCurrent", locale), cents: r.current_cents, tone: "text-ink-muted" },
+              { name: t("money.bucket30", locale), cents: r.d30_cents, tone: "text-ink-muted" },
+              { name: t("money.bucket60", locale), cents: r.d60_cents, tone: "text-status-warn" },
+              { name: t("money.bucket90", locale), cents: r.d90_cents, tone: "text-status-overdue" },
+            ];
+            // All of it in one bucket: on a phone that bucket's name under the customer, not the same amount again.
+            const only = buckets.filter((b) => b.cents > 0).length === 1 ? buckets.find((b) => b.cents > 0) : undefined;
+            return (
+              <Tr key={r.label}>
+                <Td label={nameHeader} className="text-ink">
+                  {r.label}
+                  {only ? <PhoneLine className={only.tone}>{only.name}</PhoneLine> : null}
+                </Td>
+                {/* A bucket with nothing in it is a dash, left out on a phone: "R0,00" in red read as money that is late. */}
+                {buckets.map((b) => (
+                  <Td key={b.name} laptop={only != null} label={b.name} className={cn("text-right tabular-nums", b.cents > 0 ? b.tone : "text-ink-muted")}>{owedOrDash(b.cents)}</Td>
+                ))}
+                <Td figure label={t("money.bucketTotal", locale)} className="text-right font-medium tabular-nums text-ink">{rands(r.total_cents)}</Td>
+              </Tr>
+            );
+          })}
         </Tbody>
       </Table>
   );

@@ -17,7 +17,7 @@ export function FileInput({
 }: Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & { chooseLabel: string }) {
   const [name, setName] = useState("");
   return (
-    <div className={cn("relative flex min-h-[48px] items-center gap-2.5 rounded-lg border border-sand-300 bg-surface px-3.5 text-sm font-medium text-ink focus-within:ring-2 focus-within:ring-brand-500/40 hover:bg-sand-50 sm:min-h-[44px]", className)}>
+    <div className={cn("relative flex min-h-[48px] items-center gap-2.5 rounded-xl border border-sand-300 bg-surface px-3.5 text-sm font-medium text-ink focus-within:ring-2 focus-within:ring-brand-500/40 hover:bg-sand-50 sm:min-h-[44px]", className)}>
       <PaperclipIcon className="shrink-0 text-base text-ink-muted" aria-hidden />
       <span className="min-w-0 break-words">{name || chooseLabel}</span>
       <input

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { errorMessage } from "@/lib/errors";
 import { Photo } from "@/components/ui/photo";
 import { notFound } from "next/navigation";
-import { accessibleFarms, currentPlan, effectiveFarmRole, machineAllows } from "@/lib/auth";
+import { accessibleFarms, currentPlan, effectiveFarmRole, machineAllows, currentFarmId } from "@/lib/auth";
 import { planAllows, profileRefuses, requiredPlan } from "@/lib/entitlements";
 import { UpgradeNotice } from "@/components/entitlement/upgrade-notice";
 import { createClient } from "@/lib/supabase/server";
@@ -16,16 +16,17 @@ import { EquipmentProfileNote } from "@/components/machines/asset-views";
 import { ConversionReview, type ConversionPreview } from "@/components/machines/conversion-review";
 import { convertAssetProfile, requestClassificationReview } from "./profile-actions";
 import { rands } from "@/lib/money";
-import { summariseCosts, costPerMeter, COST_TYPES } from "@/lib/cost";
+import { summariseCosts, spentCents, costPerMeter, COST_KINDS, COST_TYPES } from "@/lib/cost";
+import { lifetimeReading, onOneMeter, type MeterReplacement } from "@/lib/meter-life";
 import {
   computeUtilisation, repairVsReplace, addDaysYmd, UTILISATION_WINDOW_DAYS,
   DEFAULT_HOURS_PER_DAY, DEFAULT_KM_PER_DAY, DEFAULT_REPAIR_REPLACE_PCT,
 } from "@/lib/analytics";
 import {
-  budgetProgress, budgetTone, budgetPeriodLabel, budgetCategoryLabel,
+  budgetProgress, budgetStatusLabel, budgetTone, budgetPeriodLabel, budgetCategoryLabel,
   BUDGET_PERIODS, type Budget, type BudgetCostRow,
 } from "@/lib/budgets";
-import { computeConsumption, formatConsumption, activityLabel, latestInterval, fuelActivitiesFor } from "@/lib/fuel";
+import { computeConsumption, formatConsumption, activityLabel, highFillOf, latestInterval, fuelActivitiesFor } from "@/lib/fuel";
 import { addFuelIssue } from "@/app/(app)/fuel/actions";
 import { FuelTrend } from "@/components/fuel-trend";
 import { t } from "@/lib/i18n";
@@ -35,7 +36,7 @@ import { MachinePhotos } from "@/components/machine-photos";
 import { DocumentPacks } from "@/components/machines/document-packs";
 import { MeterGraph } from "./meter-graph";
 import { moveMachineToSite, updateMachine, returnMachineToService } from "../actions";
-import { addReading, correctReading, replaceMeter } from "./reading-actions";
+import { correctReading, replaceMeter } from "./reading-actions";
 import { setWatchStatus } from "./watch-actions";
 import { addServiceLine, updateServiceLine, deleteServiceLine, applyTemplate, recordServiceDone } from "./service-actions";
 import { createServiceKit, deleteServiceKit, addKitItem, updateKitItem, deleteKitItem } from "./kit-actions";
@@ -75,11 +76,11 @@ import { RowFacts, RowHead } from "@/components/ui/row-head";
 import { menuItemClass } from "@/components/ui/menu-item";
 import { DialogActions, DialogFields, DialogForm, DialogSection, DialogPair } from "@/components/ui/dialog-form";
 import { Checkbox } from "@/components/ui/checkbox";
-import { PlusIcon, TrashIcon, CheckIcon, ChevronRightIcon, CloseIcon } from "@/components/ui/icons";
+import { PlusIcon, TrashIcon, CheckIcon, ChevronRightIcon } from "@/components/ui/icons";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { kitReadiness, type KitReadiness, type ShelfRow } from "@/lib/kit-readiness";
 import { GoToLinks } from "@/components/ui/action-bar";
-import { dateTime, daysAgo, meterReading, meterUnit, num, relativeDate, shortDate, todayLocal, localDay, whenText, lastReadingLine } from "@/lib/format";
+import { dateTime, daysAgo, meterReading, meterUnit, num, relativeDate, shortDate, todayLocal, localDay, whenText, lastReadingLine, countLabel } from "@/lib/format";
 import { SETTING_NUMBERS } from "@/lib/settings";
 import { meterDueAround, serviceDueText, usualPerDay, worstServiceLine } from "./service-due";
 import { setMachineStatus } from "./status-actions";
@@ -89,12 +90,9 @@ import { buildTimeline, readTimelineFilter, type TimelineEvent } from "@/lib/mac
 import { MachineDashboard, MachineHero } from "@/components/machine/machine-overview";
 import type { CostPeriod } from "@/components/machine/cost-breakdown";
 import { lastMonths } from "@/lib/dashboard/compute";
-import { ExpiryStatus, FineStatus, JobStatus, WorkStatus, MachineStatus } from "@/components/ui/status";
+import { ExpiryStatus, FineStatus, WorkStatus, MachineStatus } from "@/components/ui/status";
 import { WorkRequestIntakeForm } from "@/app/(app)/work/work-request-intake-form";
-import {
-  WORK_KINDS, WORK_PRIORITIES, workKindLabel, workPriorityLabel,
-  workStatusLabel,
-} from "@/lib/work";
+import { WORK_KINDS, WORK_PRIORITIES, workKindLabel, workPriorityLabel, workStatusLabel, workAsked } from "@/lib/work";
 import { DownloadLink } from "@/components/ui/download-link";
 import { downloadLabels } from "@/lib/interaction-labels";
 import { RequestIdInput } from "@/components/ui/request-id-input";
@@ -105,6 +103,26 @@ import { FuelCost } from "@/components/fuel/fuel-cost";
 import { keepWords } from "@/components/ui/keep-words";
 import { MachineTypeIcon } from "@/components/ui/machine-icons";
 import { FuelMeterField } from "@/components/fuel/fuel-draw-machine-fields";
+import { LogReadingDialog } from "@/components/machine/log-reading";
+import { droveLines, onDriveText, whoDrove, type HadIt } from "@/lib/who-drove";
+import { HadItList } from "@/components/machine/had-it-list";
+import { addPeopleOnRecord } from "@/lib/people";
+import { qtyText } from "@/lib/num";
+import { amountBox } from "@/lib/typed-number";
+import { checklistOutcome } from "@/components/checklists/outcome";
+import { AddTyresDialog } from "@/components/tyres/tyre-forms";
+import { VehicleTyres } from "@/components/tyres/vehicle-tyres";
+import { tyreVehicles, vehicleGone } from "@/lib/tyre-read";
+import { groupByMachine, type TyreLifeRow } from "@/lib/tyres";
+import { moduleOn } from "@/lib/modules";
+import { JobRow, type JobRowCard } from "@/components/jobcards/job-row";
+import { jobWords } from "@/lib/job-list";
+import { NewestRows } from "@/components/ui/newest-rows";
+import { teamOf } from "@/lib/team";
+import { shiftDay } from "@/lib/days";
+import { signedUrlsByPath } from "@/lib/signed-urls";
+import { captureError } from "@/lib/observability";
+import { fill } from "@/lib/fill";
 
 type Machine = {
   id: string; farm_id: string; name: string; type: string; make: string | null; model: string | null;
@@ -123,8 +141,8 @@ type Machine = {
 };
 type Reading = { id: string; reading: number; reading_date: string; source: string };
 type Usage = { id: string; driver_user_id: string | null; driver_name: string | null; occurred_on: string; meter_reading: number | null; source: string };
-type JobCard = { id: string; type: string; status: string; total_cents: number; date_out: string | null; created_at: string };
-type Fault = { id: string; description: string | null; urgency: string | null; status: string; created_at: string };
+type JobCard = JobRowCard & { date_out: string | null; created_at: string };
+type Fault = { id: string; description: string | null; urgency: string | null; status: string; created_at: string; checklist_instance_id: string | null };
 type Watch = { id: string; text: string; status: string; created_at: string; source_job_card_id: string | null };
 type PlanLine = {
   id: string; task: string; interval_hours: number | null; interval_months: number | null;
@@ -155,6 +173,7 @@ const savedMsg: Record<string, string> = {
   created: "machines.created",
   profile: "assets.converted",
   review: "assets.reviewSent",
+  "photo-removed": "machine.photoRemoved",
   // A service recorded: where it went, so nobody wonders why a job card appeared (open request 47).
   "service-done": "machine.savedServiceDone",
   reading: "ui.saved", status: "ui.saved", watch: "ui.saved", service: "ui.saved", template: "ui.saved", licence: "ui.saved", kit: "ui.saved", checklist: "ui.saved", budget: "ui.saved", "1": "ui.saved",
@@ -231,71 +250,69 @@ export default async function MachineDetailPage({
     finance_interest_bps: financials?.finance_interest_bps ?? null,
   };
 
-  // Primary vehicle image (0280): resolve its storage path → signed URL for the header.
-  let primaryPhotoUrl: string | null = null;
-  if (machine.primary_attachment_id) {
-    // The header photo is decoration: without it the header shows its placeholder icon.
-    const pa = soft(await supabase
-      .from("attachments")
-      .select("storage_path")
-      .eq("id", machine.primary_attachment_id)
-      .is("deleted_at", null)
-      .maybeSingle(), "machine:primary-photo");
-    const storagePath = (pa as { storage_path: string | null } | null)?.storage_path ?? null;
-    if (storagePath) {
-      const signed = soft(await supabase.storage.from("machine-photos").createSignedUrl(storagePath, 3600), "machine:primary-photo-url");
-      primaryPhotoUrl = signed?.signedUrl ?? null;
-    }
-  }
-
   const results = await Promise.all([
     supabase.from("meter_readings").select("id, reading, reading_date, source").eq("machine_id", id).is("deleted_at", null).order("reading_date", { ascending: false }).limit(24),
     // The machine's whole history: the lifetime spend below is summed from these.
-    readAll(() => supabase.from("job_cards_visible").select("id, type, status, total_cents, date_out, created_at").eq("machine_id", id).is("deleted_at", null).order("created_at", { ascending: false })),
-    readAll(() => supabase.from("faults").select("id, description, urgency, status, created_at").eq("machine_id", id).is("deleted_at", null).order("created_at", { ascending: false })),
+    readAll(() => supabase.from("job_cards_visible").select("id, type, status, total_cents, date_in, date_out, reported_problem, work_performed, created_at").eq("machine_id", id).is("deleted_at", null).order("created_at", { ascending: false })),
+    readAll(() => supabase.from("faults").select("id, description, urgency, status, created_at, checklist_instance_id").eq("machine_id", id).is("deleted_at", null).order("created_at", { ascending: false })),
     supabase.from("watch_items").select("id, text, status, created_at, source_job_card_id").eq("machine_id", id).order("created_at", { ascending: false }),
     supabase.from("service_plan_lines").select("id, task, interval_hours, interval_months, last_done_reading, last_done_date, next_due_reading, next_due_date, status").eq("machine_id", id).is("deleted_at", null).order("created_at"),
-    supabase.from("service_templates").select("id, name, machine_type").is("deleted_at", null).or(`machine_type.eq.${machine.type},machine_type.is.null`),
-    supabase.from("usage_logs").select("id, driver_user_id, driver_name, occurred_on, meter_reading, source").eq("machine_id", id).is("deleted_at", null).order("occurred_on", { ascending: false }).limit(20),
-    supabase.from("users").select("id, name").eq("active", true).is("deleted_at", null).order("name"),
+    supabase.from("service_templates").select("id, name, machine_type").is("deleted_at", null).or(`farm_id.is.null,farm_id.eq.${machine.farm_id}`).or(`machine_type.eq.${machine.type},machine_type.is.null`),
+    supabase.from("usage_logs").select("id, driver_user_id, driver_name, occurred_on, meter_reading, source").eq("machine_id", id).is("deleted_at", null).gte("occurred_on", shiftDay(todayLocal(), -365)).order("occurred_on", { ascending: false }).order("created_at", { ascending: false }).limit(400),
+    teamOf(supabase, machine.farm_id),
     costsVisible
-      ? readAll(() => supabase.from("cost_entries").select("type, amount_cents, occurred_on, machine_id").eq("machine_id", id).is("deleted_at", null))
+      ? readAll(() => supabase.from("cost_entries").select("type, source_type, amount_cents, occurred_on, machine_id").eq("machine_id", id).is("deleted_at", null))
       : Promise.resolve({ data: [], error: null }),
-    supabase.from("fuel_issues_visible").select("id, date, litres, meter_reading, cost_cents, cost_estimated, activity, anomaly_notified_at").eq("machine_id", id).is("deleted_at", null).order("date", { ascending: false }).limit(200),
-    supabase.from("fuel_tanks").select("id, name").is("deleted_at", null).order("name"),
+    // From the business's own tanks and bought on a card (20261229130000).
+    supabase.from("vehicle_fuel").select("id, date, litres, meter_reading, cost_cents, cost_estimated, activity, anomaly_notified_at, source, place").eq("machine_id", id).order("date", { ascending: false }).limit(200),
+    supabase.from("fuel_tanks").select("id, name").eq("farm_id", machine.farm_id).is("deleted_at", null).order("name"),
     supabase.from("licences").select("id, type, number, expiry_date, reminder_lead_days, notes").eq("machine_id", id).is("deleted_at", null).order("expiry_date"),
     supabase.from("farms").select("settings").eq("id", machine.farm_id).maybeSingle(),
     // Service kits (F9): this machine's part BOMs + their items.
     supabase.from("service_kits").select("id, name, notes").eq("machine_id", id).is("deleted_at", null).order("created_at"),
     // Catalogue parts visible to this user (global + own farm) for the kit-item picker.
-    supabase.from("parts_catalogue_visible").select("id, part_no, description, typical_cost_cents").is("deleted_at", null).order("part_no"),
+    supabase.from("parts_catalogue_visible").select("id, part_no, description, typical_cost_cents").or(`farm_id.is.null,farm_id.eq.${machine.farm_id}`).is("deleted_at", null).order("part_no"),
     // Vehicle checklists (F11): filled inspections/sign-offs/condition reports for this machine.
     supabase.from("checklist_instances").select("id, template_name, status, completed_at, created_at").eq("machine_id", id).is("deleted_at", null).order("created_at", { ascending: false }).limit(20),
     // Budgets (G1): this machine's spend targets → budget-vs-actual.
     costsVisible
       ? supabase.from("budgets").select("id, machine_id, category, period_type, period_start, period_end, amount_cents, note").eq("machine_id", id).is("deleted_at", null).order("period_start", { ascending: false })
       : Promise.resolve({ data: [], error: null }),
+    // Meters that were replaced: the vehicle's life and its use go on over them (lib/meter-life.ts).
+    supabase.from("meter_replacements").select("replaced_on, previous_reading, new_reading").eq("machine_id", id).is("deleted_at", null),
+    // What is on its wheels now; detailed tyre fitment is a full asset's (20261114090200).
+    isEquipment ? Promise.resolve({ data: [], error: null }) : supabase.rpc("tyre_life", { p_farm: machine.farm_id }).eq("machine_id", id).limit(100),
     // The values the farm already uses, as the Edit dialog's suggestions (same as Add machine).
     supabase.from("machines").select("cost_centre, department, location").eq("farm_id", machine.farm_id).is("deleted_at", null),
+    // Its photos, newest first. The header's picture is the main one of them.
+    supabase.from("attachments").select("id, storage_path").eq("parent_type", "machine").eq("parent_id", id).eq("kind", "photo").is("deleted_at", null).order("created_at", { ascending: false }).limit(60),
   ]);
-  const [readingsRes, jcRes, faultsRes, watchRes, planRes, tplRes, usageRes, opRes, costRes, fuelRes, fuelTankRes, licenceRes, farmRes, kitRes, catalogueRes, checklistRes, budgetRes, dimsRes] = results;
-  // Every read but the last: a failed one showed R0 spend, nothing due and no faults, which
-  // is the error screen's job to deny. The Edit dialog's suggestions can honestly be absent.
-  mustAll(results.slice(0, -1), "machine");
+  const [readingsRes, jcRes, faultsRes, watchRes, planRes, tplRes, usageRes, opRes, costRes, fuelRes, fuelTankRes, licenceRes, farmRes, kitRes, catalogueRes, checklistRes, budgetRes, replacedRes, tyreRes, dimsRes, photosRes] = results;
+  // Every read but the last two: a failed one showed R0 spend, nothing due and no faults, which is the error screen's
+  // job to deny. The Edit dialog's suggestions and the photos can honestly be absent, and the photos say so.
+  mustAll(results.slice(0, -2), "machine");
+  const photoRows = soft(photosRes, "machine:photos") as { id: string; storage_path: string | null }[] | null;
+  // One request for them all; a photo whose file is gone is left out and the rest still show.
+  const signedPhotos = await signedUrlsByPath(supabase, "machine-photos", (photoRows ?? []).map((p) => p.storage_path), 3600);
+  if (signedPhotos.error) captureError(new Error(signedPhotos.error.message ?? "not signed"), { where: "machine:photo-urls" });
+  const photos = photoRows?.map((p) => ({ id: p.id, url: (p.storage_path && signedPhotos.urls.get(p.storage_path)) || null })) ?? null;
+  const primaryPhotoUrl = photos?.find((p) => p.id === machine.primary_attachment_id)?.url ?? null;
   const dims = (soft(dimsRes, "machine:dims") as { cost_centre: string | null; department: string | null; location: string | null }[] | null) ?? [];
   const distinctValues = (values: (string | null)[]) =>
     [...new Set(values.map((v) => v?.trim() ?? "").filter((v) => v !== ""))].sort((a, b) => a.localeCompare(b));
 
   const readings = (readingsRes.data as Reading[] | null) ?? [];
   // How far the meter moves on an ordinary day, for "around 7 Jan at your usual use" (open request 47).
-  const perDay = usualPerDay(readings.map((r) => ({ reading: Number(r.reading), reading_date: r.reading_date })), todayLocal());
+  const replacements = (replacedRes.data as MeterReplacement[] | null) ?? [];
+  const wholeLife = onOneMeter(readings.map((r) => ({ reading: Number(r.reading), reading_date: r.reading_date })), replacements);
+  const perDay = usualPerDay(wholeLife, todayLocal());
   const jobCards = (jcRes.data as JobCard[] | null) ?? [];
   const faults = (faultsRes.data as Fault[] | null) ?? [];
   const watchAll = (watchRes.data as Watch[] | null) ?? [];
   const planLines = (planRes.data as PlanLine[] | null) ?? [];
   const templates = (tplRes.data as Template[] | null) ?? [];
   const usage = (usageRes.data as Usage[] | null) ?? [];
-  const operators = (opRes.data as OperatorOption[] | null) ?? [];
+  const operators: OperatorOption[] = opRes.data;
   const operatorName = new Map(operators.map((o) => [o.id, o.name]));
   // Out on a drive right now (post 8, 20261211100000). A failed read shows the plain status,
   // never a false "Available".
@@ -306,28 +323,45 @@ export default async function MachineDetailPage({
   const openWatch = watchAll.filter((w) => w.status === "open");
 
   // Fuel & consumption (F4). L/hr or L/100km from this machine's metered draws (0242).
-  type FuelDraw = { id: string; date: string; litres: number | null; meter_reading: number | null; cost_cents: number | null; cost_estimated?: boolean | null; activity: string | null; anomaly_notified_at: string | null };
+  type FuelDraw = { id: string; date: string; litres: number | null; meter_reading: number | null; cost_cents: number | null; cost_estimated?: boolean | null; activity: string | null; anomaly_notified_at: string | null; source: "tank" | "card"; place: string | null };
   const fuelDraws = (fuelRes.data as FuelDraw[] | null) ?? [];
+  /** Where it came from, when that was not one of the business's own tanks. */
+  const fuelFrom = (f: FuelDraw) => (f.source === "card" ? [t("fuel.onCard", locale), f.place] : [f.activity ? activityLabel(f.activity, locale) : null]);
   const fuelTanks = (fuelTankRes.data as { id: string; name: string }[] | null) ?? [];
   const fuelConsumption = computeConsumption(fuelDraws, machine.meter_type);
   const canFuel = resourceRole != null && ["owner", "manager", "mechanic", "operator"].includes(resourceRole);
 
   // Driver-on-date lookup (AARTO nomination basis, FR-13.1): usage on a chosen date.
   const usageDate = isIsoDate(sp.usageDate) ? sp.usageDate : null;
-  // Asked of the database, not of the 20 rows the log below shows: a fine arrives weeks
-  // later, and "no usage recorded" for a date past that window was simply wrong.
-  const usageDayData = usageDate
-    ? must(await supabase.from("usage_logs").select("id, driver_user_id, driver_name, occurred_on, meter_reading, source").eq("machine_id", id).eq("occurred_on", usageDate).is("deleted_at", null), "machine:usage-on-date")
-    : [];
-  const usageOnDate = (usageDayData as Usage[] | null) ?? [];
-  const driverLabel = (u: Usage) =>
+  // Asked of the database, not of the rows the list below shows: a fine arrives weeks later, and "nobody" for a date
+  // past that window was simply wrong. Only that day here: the fines page also looks at the day before and after.
+  const usageOnDate = usageDate ? (await whoDrove(supabase, id, usageDate)).filter((d) => d.when !== "before" && d.when !== "after") : [];
+  const driverLabel = (u: Pick<Usage, "driver_user_id" | "driver_name">) =>
     (u.driver_user_id ? operatorName.get(u.driver_user_id) : null) ?? u.driver_name ?? t("machine.unknownDriver", locale);
+  // Where a reading came from, in the reader's language (the column holds "manual").
+  const sourceLabel = (src: string) => {
+    const key = `meterSource.${src}`;
+    const label = t(key, locale);
+    return label === key ? src : label;
+  };
+  /** When a reading was taken, and where it came from when nobody typed it in FLEETWISE. */
+  const readingFrom = (r: Pick<Reading, "reading_date" | "source">) =>
+    [shortDate(r.reading_date, locale), r.source === "manual" || r.source === "app" ? null : sourceLabel(r.source)].filter(Boolean).join(" · ");
   const isOutOfService = machine.status === "out_of_service";
   const assignedOperatorName = machine.assigned_operator_id ? operatorName.get(machine.assigned_operator_id) : null;
 
   // AARTO fines on this vehicle (G2, FR-13.2). Only fetched when the plan unlocks AARTO.
   let machineFines: MachineFine[] = [];
+  // Who had it, newest first: its drives, and whoever wrote down a reading or fuel (29 Dec 2026).
+  let hadIt: HadIt[] = [];
   if (aartoAllowed) {
+    const drives = (must(await supabase
+      .from("driving_sessions")
+      .select("id, driver_id, started_at, ended_at")
+      .eq("machine_id", id)
+      .gte("started_at", `${shiftDay(todayLocal(), -365)}T00:00:00+02:00`)
+      .order("started_at", { ascending: false })
+      .limit(400), "machine:drives") as { id: string; driver_id: string; started_at: string; ended_at: string | null }[] | null) ?? [];
     const fineData = must(await supabase
       .from("fines")
       .select("id, notice_number, authority, offence, offence_date, amount_cents, nomination_deadline, status, driver_user_id, driver_name")
@@ -336,6 +370,16 @@ export default async function MachineDetailPage({
       .order("created_at", { ascending: false })
       .limit(12), "machine:fines");
     machineFines = (fineData as MachineFine[] | null) ?? [];
+    await addPeopleOnRecord(supabase, operatorName, [
+      ...drives.map((d) => d.driver_id), ...usage.map((u) => u.driver_user_id), ...usageOnDate.map((d) => d.userId), ...machineFines.map((f) => f.driver_user_id),
+    ]);
+    hadIt = [
+      ...drives.map((d) => ({
+        key: d.id, day: localDay(d.started_at), reading: null, how: onDriveText(d.started_at, d.ended_at, locale),
+        name: driverLabel({ driver_user_id: d.driver_id, driver_name: null }),
+      })),
+      ...usage.map((u) => ({ key: u.id, day: u.occurred_on, reading: u.meter_reading, how: sourceLabel(u.source), name: driverLabel(u) })),
+    ].sort((a, b) => b.day.localeCompare(a.day));
   }
   const fineDriverLabel = (f: MachineFine) =>
     (f.driver_user_id ? operatorName.get(f.driver_user_id) : null) ?? f.driver_name ?? t("fines.driverUnknown", locale);
@@ -373,16 +417,22 @@ export default async function MachineDetailPage({
   const aartoLeadDays = Number(farmSettings.aarto_nomination_lead_days) || DEFAULT_AARTO_LEAD_DAYS;
   const hasWarranty = machine.warranty_expiry_date != null || machine.warranty_expiry_hours != null;
   const wStatus = warrantyStatus(machine, warrantyLeadDays, warrantyHoursLead);
+  const warrantyUntil = fill(
+    t(`compliance.${machine.warranty_expiry_hours == null ? "untilDate" : machine.warranty_expiry_date == null ? "untilReading" : "untilEither"}`, locale),
+    {
+      date: machine.warranty_expiry_date ? shortDate(machine.warranty_expiry_date, locale) : "",
+      reading: machine.warranty_expiry_hours != null ? meterReading(machine.warranty_expiry_hours, machine.meter_type, locale) : "",
+    },
+  );
 
   // Lifetime stats. TCO = every cost_entry for this asset (purchase + finance + fuel +
   // parts + labour + invoices + other). cost-per-hour / cost-per-km are TCO ÷ lifetime
   // meter on a consistent basis (fixes D-2/D-3); the same helper drives the reports page.
-  const costRows = (costRes.data as BudgetCostRow[] | null) ?? [];
+  const costRows = (costRes.data as (BudgetCostRow & { source_type: string | null })[] | null) ?? [];
   const { total: tco, breakdown } = summariseCosts(costRows);
-  const totalSpend = jobCards.reduce((a, j) => a + (j.total_cents || 0), 0);
   const perMeter =
     machine.meter_type === "hours" || machine.meter_type === "km"
-      ? costPerMeter(tco, machine.current_reading)
+      ? costPerMeter(tco, lifetimeReading(machine.current_reading, replacements))
       : null;
   const perMeterLabel = machine.meter_type === "km" ? t("machine.costPerKm", locale) : t("machine.costPerHour", locale);
 
@@ -395,7 +445,7 @@ export default async function MachineDetailPage({
   const hoursPerDay = Number(farmSettings.utilisation_hours_per_day) || DEFAULT_HOURS_PER_DAY;
   const kmPerDay = Number(farmSettings.utilisation_km_per_day) || DEFAULT_KM_PER_DAY;
   const repairPct = Number(farmSettings.repair_replace_pct) || DEFAULT_REPAIR_REPLACE_PCT;
-  const utilisation = computeUtilisation(readings, machine.meter_type, winFrom, todayYmd, hoursPerDay, kmPerDay);
+  const utilisation = computeUtilisation(wholeLife, machine.meter_type, winFrom, todayYmd, hoursPerDay, kmPerDay);
   const repair = repairVsReplace(breakdown, machine.purchase_price_cents, repairPct);
   // A failed call would show "0 days down", the most reassuring number there is.
   const downtimeData = must(await supabase.rpc("machine_downtime_days", { p_machine: id, p_from: winFrom, p_to: todayYmd }), "machine:downtime");
@@ -411,15 +461,18 @@ export default async function MachineDetailPage({
   type ChecklistRow = { id: string; template_name: string; status: string; completed_at: string | null; created_at: string };
   const checklists = (checklistRes.data as ChecklistRow[] | null) ?? [];
   const canFill = resourceRole != null && ["owner", "manager", "mechanic", "workshop", "operator"].includes(resourceRole);
-  const checklistStatusLabel = (s: string) =>
-    s === "completed" ? t("checklists.statusCompleted", locale) : t("checklists.statusDraft", locale);
+  const checklistFound = (c: ChecklistRow) => faults.filter((f) => f.checklist_instance_id === c.id).length;
+  const checklistStatusLabel = (c: ChecklistRow) =>
+    c.status !== "completed" ? t("checklists.statusDraft", locale)
+      : checklistFound(c) > 0 ? countLabel(checklistFound(c), "checklists.foundOne", "checklists.foundMany", locale)
+        : t("checklists.statusCompleted", locale);
 
   // Work requests (F12b): this machine's contractor requests + the farm's linked
   // contractors (RLS returns workshops linked to farms the user can access).
   const canWorkReq = resourceRole != null && ["owner", "manager", "rr_admin"].includes(resourceRole);
   type WR = { id: string; kind: string; status: string; priority: string; title: string | null; workshop_id: string | null; quote_amount_cents: number | null; invoice_amount_cents: number | null; updated_at: string };
   const workResults = await Promise.all([
-    readAll(() => supabase.from("work_requests_visible").select("id, kind, status, priority, title, workshop_id, quote_amount_cents, invoice_amount_cents, updated_at").eq("machine_id", id).is("deleted_at", null).order("updated_at", { ascending: false })),
+    readAll(() => supabase.from("work_requests_visible").select("id, kind, status, priority, title, description, workshop_id, quote_amount_cents, invoice_amount_cents, updated_at").eq("machine_id", id).is("deleted_at", null).order("updated_at", { ascending: false })),
     supabase.from("workshops").select("id, name, kind"),
     supabase.from("workshop_links").select("workshop_id").eq("farm_id", machine.farm_id).eq("status", "active").is("deleted_at", null),
   ]);
@@ -446,7 +499,9 @@ export default async function MachineDetailPage({
   // after, so this is the heaviest query on the page per row. Postgres cannot be asked
   // "only rows that changed something a person chose" without reading the diff, so the
   // filtering happens here and the window is kept small enough to pay for.
-  const auditData = must(await supabase
+  // Not for a contractor: who edited the record, from which place and phone, is the business's own affair, and
+  // without its people's names every change read "Automatic" (29 Dec 2026).
+  const auditData = profile.role === "workshop" ? [] : must(await supabase
     .from("audit_log")
     .select("id, user_id, action, at, diff, ip, geo_country, geo_region, geo_city, user_agent")
     .eq("entity", "machines")
@@ -473,21 +528,25 @@ export default async function MachineDetailPage({
     const place = auditPlaceLabel(c, locale);
     const device = auditDevice(c, locale);
     events.push({
-      date: c.at.slice(0, 10),
+      date: localDay(c.at),
       kind: "audit",
       title: t(`machine.evAudit${c.action === "insert" ? "Added" : c.action === "delete" ? "Removed" : "Edited"}`, locale),
       sub: [who, place, device].filter(Boolean).join(" · "),
     });
   }
-  for (const j of jobCards)
+  for (const j of jobCards) {
+    // What it was about, as the job card list says it; the kind of job only where nobody wrote anything.
+    const words = jobWords(j);
+    const kind = t(`jobType.${j.type}`, locale);
     events.push({
       date: j.date_out ?? localDay(j.created_at),
       kind: "jobcard",
-      title: `${t(`jobType.${j.type}`, locale)} · ${t(`jobStatus.${j.status}`, locale)}`,
-      sub: costsVisible ? rands(j.total_cents) : "",
+      title: words ?? kind,
+      sub: [words ? kind : null, t(`jobStatus.${j.status}`, locale), costsVisible && j.total_cents ? rands(j.total_cents) : null].filter(Boolean).join(" · "),
       href: `/jobcards/${j.id}`,
       open: j.status !== "completed" && j.status !== "approved",
     });
+  }
   for (const f of faults)
     events.push({
       date: localDay(f.created_at),
@@ -511,7 +570,7 @@ export default async function MachineDetailPage({
       date: localDay(c.completed_at ?? c.created_at),
       kind: "checklist",
       title: c.template_name,
-      sub: checklistStatusLabel(c.status),
+      sub: checklistStatusLabel(c),
       href: `/machines/${machine.id}/checklists/${c.id}`,
     });
   // Contractor work requests (F12b) + their quotes/invoices (F13) on the timeline.
@@ -527,8 +586,8 @@ export default async function MachineDetailPage({
     events.push({
       date: localDay(w.updated_at),
       kind: "work",
-      title: `${workKindLabel(w.kind, locale)} · ${workStatusLabel(w.status, locale)}`,
-      sub: amountLabel,
+      title: workAsked(w, locale),
+      sub: [workStatusLabel(w.status, locale), amountLabel].join(" · "),
       href: `/work/${w.id}`,
     });
   }
@@ -545,8 +604,8 @@ export default async function MachineDetailPage({
     events.push({
       date: card?.date_out ?? localDay(p.created_at),
       kind: "part",
-      title: p.description?.trim() || p.part_no || t("machine.evPart", locale),
-      sub: [p.part_no && p.description ? p.part_no : null, p.qty != null ? `${num(Number(p.qty), 2)} ×` : null, costsVisible && p.total_cents != null ? rands(p.total_cents) : null]
+      title: `${p.qty != null && Number(p.qty) !== 1 ? `${qtyText(Number(p.qty))} × ` : ""}${p.description?.trim() || p.part_no || t("machine.evPart", locale)}`,
+      sub: [p.part_no && p.description ? p.part_no : null, costsVisible && p.total_cents != null ? rands(p.total_cents) : null]
         .filter(Boolean).join(" · "),
       href: `/jobcards/${p.job_card_id}`,
     });
@@ -557,7 +616,7 @@ export default async function MachineDetailPage({
       date: f.date,
       kind: "fuel",
       title: t("machine.evFuel", locale).replace("{litres}", num(Number(f.litres), 0)),
-      sub: [f.activity ? activityLabel(f.activity, locale) : null, costsVisible && f.cost_cents != null ? `${rands(f.cost_cents)}${f.cost_estimated ? ` (${t("fuel.estimated", locale)})` : ""}` : null].filter(Boolean).join(" · "),
+      sub: [...fuelFrom(f), costsVisible && f.cost_cents != null ? `${rands(f.cost_cents)}${f.cost_estimated ? ` (${t("fuel.estimated", locale)})` : ""}` : null].filter(Boolean).join(" · "),
       href: `/fuel?machine=${machine.id}`,
     });
   }
@@ -598,6 +657,9 @@ export default async function MachineDetailPage({
   const statusBar: Record<string, string> = { ok: "bg-status-ok", due_soon: "bg-status-due", overdue: "bg-status-overdue" };
   const statusPillLabel = (s: string) => t(`ui.status${s === "due_soon" ? "DueSoon" : s === "overdue" ? "Overdue" : "Ok"}`, locale);
 
+  const tyresHere = groupByMachine((tyreRes.data as TyreLifeRow[] | null) ?? []).machines[0]?.tyres ?? [];
+  // As on /tyres: fitting a tyre is workshop work, and its saves are for the business that is open.
+  const canTyres = resourceRole != null && ["owner", "manager", "mechanic"].includes(resourceRole) && !vehicleGone(machine) && (await currentFarmId(profile)) === machine.farm_id;
   const staleSetting = Number(farmSettings.stale_reading_days);
   const staleDays = Number.isFinite(staleSetting) && staleSetting > 0
     ? Math.round(staleSetting)
@@ -621,12 +683,6 @@ export default async function MachineDetailPage({
     ].filter(Boolean).join(" · ") || "-";
   const dueTone: Record<string, string> = { overdue: "text-status-overdue", due_soon: "text-status-due" };
 
-  // Where a reading came from, in the reader's language (the column holds "manual").
-  const sourceLabel = (src: string) => {
-    const key = `meterSource.${src}`;
-    const label = t(key, locale);
-    return label === key ? src : label;
-  };
   const readingText = (value: number | null | undefined) => meterReading(value, machine.meter_type, locale);
 
   // The header's "Next service": the plan line that needs attention first.
@@ -642,14 +698,15 @@ export default async function MachineDetailPage({
     return months12.map((x) => ({ ...x, value: Math.round(m.get(x.key) ?? 0) }));
   };
   const costPeriod = (key: CostPeriod["key"], from: string | null): CostPeriod => {
-    const rows = costRows.filter((r) => !from || (r.occurred_on ?? "") >= from);
+    // What was paid for it belongs to its whole life, not to the month or year it was bought in.
+    const rows = costRows.filter((r) => !from || ((r.occurred_on ?? "") >= from && r.type !== "purchase"));
     const { total, breakdown: b } = summariseCosts(rows);
-    return { key, total, items: COST_TYPES.map((type) => ({ key: type, label: t(`costType.${type}`, locale), value: b[type] })) };
+    return { key, total, items: COST_KINDS.map((type) => ({ key: type, label: t(`costType.${type}`, locale), value: b[type] })) };
   };
-  const costMonthly = sumByMonth(costRows.map((r) => ({ day: r.occurred_on, value: r.amount_cents ?? 0 })));
+  const costMonthly = sumByMonth(costRows.filter((r) => r.type !== "purchase").map((r) => ({ day: r.occurred_on, value: r.amount_cents ?? 0 })));
   const fuelMonthly = sumByMonth(fuelDraws.map((f) => ({ day: f.date, value: Number(f.litres ?? 0) })));
   // Hours or km by month: each reading's gain over the one before, in the month it was read.
-  const ascReadings = [...readings].sort((a, b) => a.reading_date.localeCompare(b.reading_date));
+  const ascReadings = [...wholeLife].sort((a, b) => a.reading_date.localeCompare(b.reading_date) || a.reading - b.reading);
   const usageMonthly = sumByMonth(ascReadings.slice(1).map((r, i) => ({ day: r.reading_date, value: Math.max(0, r.reading - ascReadings[i].reading) })));
   const openJobCount = jobCards.filter((j) => ["reported", "open", "in_progress", "waiting_parts"].includes(j.status)).length;
   const fuelThisMonth = fuelDraws.filter((f) => f.date.startsWith(thisMonthKey)).reduce((a, f) => a + Number(f.litres ?? 0), 0);
@@ -674,9 +731,9 @@ export default async function MachineDetailPage({
       due: nextLineText,
       progress: lineProgress(nextLine as PlanLine),
       href: `/machines/${machine.id}?tab=servicing`,
-    } : canEdit ? { setupHref: `/machines/${machine.id}?tab=servicing` } : null,
+    } : null,
     cost: analyticsVisible ? {
-      thisMonth: costRows.filter((r) => (r.occurred_on ?? "").startsWith(thisMonthKey)).reduce((a, r) => a + (r.amount_cents ?? 0), 0),
+      thisMonth: spentCents(costRows.filter((r) => (r.occurred_on ?? "").startsWith(thisMonthKey))),
       lifetime: tco,
       perMeter: perMeter != null ? `${rands(perMeter)} ${perMeterLabel.toLocaleLowerCase()}` : null,
       periods: [costPeriod("month", `${thisMonthKey}-01`), costPeriod("year", `${months12[0].key}-01`), costPeriod("life", null)],
@@ -695,14 +752,15 @@ export default async function MachineDetailPage({
       { label: t("machine.openFaults", locale), value: String(openFaultCount), tone: openFaultCount > 0 ? "bad" as const : "ok" as const, href: `/machines/${machine.id}?tab=history&tl=problems#timeline` },
       { label: t("machine.dash.openJobCards", locale), value: String(openJobCount), href: `/jobcards?machine=${machine.id}` },
       ...(analyticsVisible ? [
-        { label: t("machine.utilisation", locale), value: utilisation.pct != null ? `${utilisation.pct.toFixed(0)}%` : "-", href: `/machines/${machine.id}?tab=history#utilisation` },
-        { label: t("machine.dash.downtime", locale), value: t("machine.dash.days", locale).replace("{n}", String(downtimeDays)) },
+        { label: t("machine.dash.used", locale).replace("{n}", String(UTILISATION_WINDOW_DAYS)), value: utilisation.pct != null ? `${utilisation.pct.toFixed(0)}%` : "-", href: `/machines/${machine.id}?tab=history#utilisation` },
+        { label: t("machine.dash.downtime", locale), value: countLabel(downtimeDays, "machine.dash.dayOne", "machine.dash.days", locale) },
       ] : [
         { label: t("machine.watchItems", locale), value: String(openWatch.length) },
         { label: t("machine.checklists", locale), value: String(checklists.length) },
       ]),
     ],
-    recent: timeline,
+    // What happened to it: edits of its record are under History, Changes.
+    recent: timeline.filter((e) => e.kind !== "audit"),
   };
 
   // The tab to open on: ?tab= from a save or a link, or History for a driver lookup.
@@ -978,47 +1036,8 @@ export default async function MachineDetailPage({
   );
 
   // Log km or hours, one dialog: in the banner (the thing people do most here) and with the meter's history.
-  const logReading = (variant: "primary" | "secondary") => (
-                <DialogForm
-                  trigger={t(machine.meter_type === "km" ? "machines.logKm" : "machines.logHours", locale)}
-                  triggerVariant={variant}
-                  title={t(machine.meter_type === "km" ? "machines.logKm" : "machines.logHours", locale)}
-                  description={machine.name}
-                  closeLabel={closeLabel}
-                  size="md"
-                >
-                <OfflineForm action={addReading} type="log_reading" scope="app" locale={locale}>
-                  <RequestIdInput action="readings:add" />
-                  <input type="hidden" name="machine_id" value={machine.id} />
-                  <input type="hidden" name="farm_id" value={machine.farm_id} />
-                  <DialogFields columns={1}>
-                  <Field
-                    label={`${t("machine.newReading", locale)} (${meterUnit(machine.meter_type, locale)})`}
-                    htmlFor="reading"
-                    required
-                    hint={lastReadingLine(machine.current_reading, machine.meter_type, machine.current_reading_date, locale) ?? undefined}
-                  >
-                    <Input id="reading" name="reading" type="number" inputMode="decimal" step="0.1" min={readingMin} required />
-                  </Field>
-                  <Field label={t("machine.date", locale)} htmlFor="reading_date">
-                    <Input id="reading_date" name="reading_date" type="date" defaultValue={todayYmd} max={todayYmd} />
-                  </Field>
-                  {operators.length > 0 ? (
-                    <Field label={t("machine.driver", locale)} htmlFor="driver_user_id">
-                      <Select id="driver_user_id" name="driver_user_id" defaultValue={defaultDriver}>
-                        <option value="">{t("machines.noOperator", locale)}</option>
-                        {operators.map((op) => (
-                          <option key={op.id} value={op.id}>{op.name}</option>
-                        ))}
-                      </Select>
-                    </Field>
-                  ) : null}
-                  </DialogFields>
-                  <DialogActions cancelLabel={cancelLabel}>
-                    <SubmitButton variant="primary">{t("machine.log", locale)}</SubmitButton>
-                  </DialogActions>
-                </OfflineForm>
-                </DialogForm>
+  const logReading = (variant: "primary" | "secondary", size?: "sm") => (
+    <LogReadingDialog machine={machine} locale={locale} id={`page-${variant}${size ?? ""}`} variant={variant} size={size} operators={operators} driver={defaultDriver} />
   );
 
   return (
@@ -1057,10 +1076,7 @@ export default async function MachineDetailPage({
         )}
         chips={[
           inUseNow ? t("machines.inUseSince", locale).replace("{when}", dateTime(inUseNow.started_at, locale)) : null,
-          machine.meter_type !== "none" && machine.current_reading != null ? readingText(machine.current_reading) : null,
           machine.assigned_operator_id ? operatorName.get(machine.assigned_operator_id) ?? null : null,
-          openFaultCount === 1 ? t("machine.dash.openProblemChip", locale)
-            : openFaultCount > 1 ? t("machine.dash.openProblemsChip", locale).replace("{n}", String(openFaultCount)) : null,
         ]}
         note={isOutOfService ? t("machine.outOfServiceHint", locale) : null}
         actions={
@@ -1205,13 +1221,9 @@ export default async function MachineDetailPage({
               key: "overview",
               label: t("machine.tabOverview", locale),
               content: (
-                <div className="flex flex-col gap-4 xl:block xl:columns-2 xl:gap-4 xl:[&>*]:mb-4 xl:[&>*]:break-inside-avoid">
-              <div className="xl:[column-span:all]">
-                <MachineDashboard {...dashboardProps} />
-              </div>
+                <div className="flex flex-col gap-4">
               {/* A machine with no plan yet: the two jobs that make it useful, until done. */}
               {canEdit && planLines.length === 0 ? (
-                <div className="xl:[column-span:all]">
                 <GetStarted
                   title={t("machine.setupTitle", locale)}
                   hint={t("machine.setupHint", locale)}
@@ -1226,25 +1238,25 @@ export default async function MachineDetailPage({
                     </Link>
                   }
                 />
-                </div>
               ) : null}
-              {/* Watch items */}
+              <MachineDashboard {...dashboardProps}>
+              {/* What somebody asked to keep an eye on: something to do, so before the charts. */}
               {openWatch.length > 0 ? (
                 <Card>
                   <CardHeader><CardTitle>{t("machine.watchItems", locale)}</CardTitle></CardHeader>
-                  <ul className="flex flex-col gap-2 text-sm">
+                  <ul className="flex flex-col divide-y divide-edge-soft">
                     {openWatch.map((w) => (
-                      <li key={w.id} className="flex items-start justify-between gap-2">
-                        <span className="min-w-0 text-sand-800">{w.text}</span>
+                      <li key={w.id} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                        <span className="min-w-0 break-words text-ink">{w.text}</span>
                         {canAddReading ? (
-                          <span className="flex shrink-0 gap-1">
+                          <span className="flex shrink-0 gap-2">
                             <form action={setWatchStatus}>
                               <input type="hidden" name="id" value={w.id} />
                               <input type="hidden" name="machine_id" value={machine.id} />
                               <input type="hidden" name="status" value="done" />
                               <SubmitButton variant="secondary" size="sm">
                                 <CheckIcon />
-                                {t("machine.done", locale)}
+                                {t("machine.watchDone", locale)}
                               </SubmitButton>
                             </form>
                             <form action={setWatchStatus}>
@@ -1252,8 +1264,7 @@ export default async function MachineDetailPage({
                               <input type="hidden" name="machine_id" value={machine.id} />
                               <input type="hidden" name="status" value="dismissed" />
                               <SubmitButton variant="ghost" size="sm">
-                                <CloseIcon />
-                                {t("machine.dismiss", locale)}
+                                {t("machine.watchDismiss", locale)}
                               </SubmitButton>
                             </form>
                           </span>
@@ -1263,8 +1274,7 @@ export default async function MachineDetailPage({
                   </ul>
                 </Card>
               ) : null}
-
-
+              </MachineDashboard>
                 </div>
               ),
             },
@@ -1280,7 +1290,7 @@ export default async function MachineDetailPage({
                   <CardTitle>{t("machine.servicePlan", locale)}</CardTitle>
                 </CardHeader>
                 {planLines.length === 0 ? (
-                  <p className="text-sm text-sand-500">{t("machine.noServiceLines", locale)}</p>
+                  <p className="text-sm text-sand-500">{t(templates.length > 0 ? "machine.noServiceLines" : "machine.noServiceLinesOwn", locale)}</p>
                 ) : (
                   <ul className="flex flex-col divide-y divide-edge-soft">
                     {planLines.map((l) => {
@@ -1518,11 +1528,11 @@ export default async function MachineDetailPage({
                                   <span className="min-w-0 flex-1">
                                     <span className="block break-words text-sm font-medium text-ink">{keepWords(partName)}</span>
                                     <span className="block text-xs text-ink-muted">
-                                      {[
+                                      {keepWords([
                                         item.description ? item.part_no : null,
-                                        `${t("machine.qtyShort", locale)} ${num(item.qty ?? 1, 2)}`,
+                                        `${t("machine.qtyShort", locale)} ${qtyText(item.qty ?? 1)}`,
                                         costsVisible && item.unit_cost_cents != null ? rands(item.unit_cost_cents) : null,
-                                      ].filter(Boolean).join(" · ")}
+                                      ].filter(Boolean).join(" · "))}
                                     </span>
                                   </span>
                                   {canKit ? (
@@ -1555,7 +1565,7 @@ export default async function MachineDetailPage({
                                                 </Field>
                                               </div>
                                               <Field label={t("machine.kitUnitCost", locale)} htmlFor={`ki-cost-${item.id}`}>
-                                                <Input id={`ki-cost-${item.id}`} name="unit_cost" inputMode="decimal" defaultValue={item.unit_cost_cents != null ? (item.unit_cost_cents / 100).toFixed(2) : ""} />
+                                                <Input id={`ki-cost-${item.id}`} name="unit_cost" inputMode="decimal" defaultValue={amountBox(item.unit_cost_cents)} />
                                               </Field>
                                             </DialogFields>
                                             <DialogActions cancelLabel={cancelLabel}>
@@ -1621,9 +1631,23 @@ export default async function MachineDetailPage({
                 ) : null}
               </Card>
 
+              {/* Its tyres, front to back, once they are written down (30 Dec 2026: nothing here said there were any). */}
+              {tyresHere.length > 0 ? (
+                <VehicleTyres
+                  name={machine.name} machine={machine} tyres={tyresHere} canManage={canTyres} locale={locale} from={`/machines/${machine.id}`} title={t("tyres.title", locale)}
+                  extra={canTyres ? (
+                    <AddTyresDialog
+                      {...tyreVehicles({ rows: tyresHere, machines: [machine] }, locale)} vehicleId={machine.id} seesCosts={costsVisible} locale={locale} from={`/machines/${machine.id}`}
+                      triggerLook="menuItem" triggerIcon={<PlusIcon />}
+                    />
+                  ) : undefined}
+                />
+              ) : null}
+
               {/* Where the next step usually is, one tap away (founder, 12 Dec 2026: "smart buttons
                   for if someone gets lost", e.g. from a service list to taking stock). */}
               <GoToLinks label={t("goTo.label", locale)} links={[
+                ...(!isEquipment && tyresHere.length === 0 && canTyres && moduleOn(farmSettings, "tyres") ? [{ href: "/tyres", label: t("tyres.title", locale) }] : []),
                 ...(canKit ? [
                   { href: "/parts?view=needed", label: t("goTo.partsNeeded", locale) },
                   { href: "/parts?view=shelf", label: t("goTo.partsShelf", locale) },
@@ -1667,11 +1691,11 @@ export default async function MachineDetailPage({
                 <div className="grid grid-cols-2 gap-3">
                   <Stat size="md" className="col-span-2" label={t("machine.tco", locale)} value={rands(tco)} />
                   <Stat size="md" label={perMeterLabel} value={perMeter != null ? rands(perMeter) : "-"} />
-                  <Stat size="md" label={t("machine.maintenanceSpend", locale)} value={rands(totalSpend)} />
+                  <Stat size="md" label={t("machine.maintenanceSpend", locale)} value={rands(repair.maintCents)} />
                 </div>
                 {tco > 0 ? (
                   <ul className="mt-3 flex flex-col divide-y divide-sand-100 border-t border-sand-100 pt-3 text-sm">
-                    {COST_TYPES.filter((ct) => breakdown[ct] > 0).map((ct) => (
+                    {COST_KINDS.filter((ct) => breakdown[ct] > 0).map((ct) => (
                       <li key={ct} className="flex justify-between py-1">
                         <span className="text-sand-600">{t(`costType.${ct}`, locale)}</span>
                         <span className="font-medium tabular-nums text-sand-900">{rands(breakdown[ct])}</span>
@@ -1686,7 +1710,7 @@ export default async function MachineDetailPage({
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-sm text-sand-600">{t("machine.repairRatio", locale)}</span>
                       <span className={`text-sm font-semibold tabular-nums ${repair.flagged ? "text-status-overdue" : "text-sand-900"}`}>
-                        {repair.ratioPct.toFixed(0)}%
+                        {num(repair.ratioPct, repair.ratioPct < 10 ? 1 : 0)}%
                       </span>
                     </div>
                     <p className="mt-0.5 text-xs text-sand-400">{t("machine.repairRatioHint", locale).replace("{pct}", String(repair.thresholdPct))}</p>
@@ -1709,15 +1733,14 @@ export default async function MachineDetailPage({
               {/* Budgets & budget-vs-actual (FR-10.4) */}
               <Card>
                 <CardHeader><CardTitle>{t("budget.title", locale)}</CardTitle></CardHeader>
-                <p className="mb-2 text-xs text-sand-500">{t("budget.hint", locale)}</p>
                 {budgetRows.length === 0 ? (
-                  <p className="text-sm text-sand-500">{t("budget.none", locale)}</p>
+                  <p className="text-sm text-ink-muted">{t("budget.none", locale)} {t("budget.hint", locale)}</p>
                 ) : (
                   <ul className="divide-y divide-edge-soft">
                     {budgetRows.map((bp) => (
                       <li key={bp.budget.id} className="py-3.5 first:pt-1 last:pb-0">
                         <RowHead
-                          badges={<Badge tone={budgetTone(bp.status)}>{bp.status === "over" ? t("budget.over", locale) : t("budget.under", locale)}</Badge>}
+                          badges={<Badge tone={budgetTone(bp.status)}>{budgetStatusLabel(bp.status, locale)}</Badge>}
                           menu={canBudget ? (
                             <ActionMenu
                               title={bp.budget.category ? t(`costType.${bp.budget.category}`, locale) : t("budget.allCategories", locale)}
@@ -1750,7 +1773,7 @@ export default async function MachineDetailPage({
                                       <Input id={`bu-anc-${bp.budget.id}`} name="anchor" type="date" defaultValue={bp.budget.period_start} />
                                     </Field>
                                     <Field label={t("budget.amount", locale)} htmlFor={`bu-amt-${bp.budget.id}`}>
-                                      <Input id={`bu-amt-${bp.budget.id}`} name="amount" inputMode="decimal" defaultValue={(bp.budget.amount_cents / 100).toFixed(2)} />
+                                      <Input id={`bu-amt-${bp.budget.id}`} name="amount" inputMode="decimal" defaultValue={amountBox(bp.budget.amount_cents)} />
                                     </Field>
                                     <div className="sm:col-span-2">
                                       <Field label={t("machines.notes", locale)} htmlFor={`bu-note-${bp.budget.id}`}>
@@ -1874,20 +1897,21 @@ export default async function MachineDetailPage({
               {/* Meter history */}
               {machine.meter_type !== "none" ? (
                 <Card id="meter-reading" className="scroll-mt-24">
-                  <CardHeader><CardTitle>{t("machine.meterHistory", locale)}</CardTitle></CardHeader>
-                  <MeterGraph readings={readings} unit={machine.meter_type} title={t("machine.meterHistory", locale)} locale={locale} />
                   {/* A dialog, like every other capture form (5 Dec 2026): three fields sat open
                       on the page at rest. Same offline-capable form and action. */}
-                  {canAddReading ? <div className="mt-3">{logReading("secondary")}</div> : null}
+                  <CardHeader action={canAddReading ? logReading("secondary", "sm") : undefined}><CardTitle>{t("machine.meterHistory", locale)}</CardTitle></CardHeader>
+                  <MeterGraph readings={readings} unit={machine.meter_type} title={t("machine.meterHistory", locale)} locale={locale} />
                   {readings.length > 0 ? (
+                    <NewestRows rows={readings} first={8} locale={locale} list={(some) => (
                     <ul className="mt-3 flex flex-col divide-y divide-sand-100 text-sm">
-                      {readings.slice(0, 8).map((r) => (
+                      {some.map((r) => (
                         <li key={r.id} className="flex flex-wrap justify-between gap-x-3 py-1.5">
                           <span className="tabular-nums">{readingText(r.reading)}</span>
-                          <span className="text-sand-500">{shortDate(r.reading_date, locale)} · {sourceLabel(r.source)}</span>
+                          <span className="text-ink-muted">{readingFrom(r)}</span>
                         </li>
                       ))}
                     </ul>
+                    )} />
                   ) : <p className="mt-3 text-sm text-sand-400">{t("machine.noReadings", locale)}</p>}
 
                   {/* == When the number is wrong, or the meter itself changed =====
@@ -1900,14 +1924,10 @@ export default async function MachineDetailPage({
                       one `<details>` divided by a hairline rule, which is how somebody
                       corrects a typo in the form meant for a physically new meter. */}
                   {canEdit ? (
-                    <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-sand-200 pt-3">
-                      <span className="mr-auto text-sm font-medium text-sand-700">
-                        {t("machine.meterFixTitle", locale)}
-                      </span>
-
+                    <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-edge-soft pt-3">
                       {readings.length > 0 ? (
                         <DialogForm
-                          trigger={t("machine.correctReadingSubmit", locale)}
+                          trigger={t("machine.correctReadingTitle", locale)}
                           triggerVariant="secondary"
                           triggerSize="sm"
                           title={t("machine.correctReadingTitle", locale)}
@@ -1929,7 +1949,7 @@ export default async function MachineDetailPage({
                                   </option>
                                   {readings.slice(0, 8).map((r) => (
                                     <option key={r.id} value={r.id}>
-                                      {readingText(r.reading)} · {shortDate(r.reading_date, locale)} · {sourceLabel(r.source)}
+                                      {readingText(r.reading)} · {readingFrom(r)}
                                     </option>
                                   ))}
                                 </Select>
@@ -2078,7 +2098,7 @@ export default async function MachineDetailPage({
                       <p className="flex flex-wrap items-center gap-2">
                         <span className="text-2xl font-bold tabular-nums text-sand-900">{formatConsumption(fuelConsumption, locale)}</span>
                         {/* The same rule as the sparkline's last bar, so the two never disagree. */}
-                        {latestInterval(fuelConsumption.trend)?.high ? (
+                        {latestInterval(fuelConsumption.trend, highFillOf(farmSettings))?.high ? (
                           <StatusBadge tone="danger" shape="triangle" label={t("fuel.highLatest", locale)} />
                         ) : null}
                       </p>
@@ -2088,7 +2108,7 @@ export default async function MachineDetailPage({
                     </div>
                     {fuelConsumption.trend.length > 1 ? (
                       <div className="w-40">
-                        <FuelTrend trend={fuelConsumption.trend} unit={machine.meter_type === "km" ? t("fuel.perKm", locale) : t("fuel.perHr", locale)} title={t("fuel.trend", locale)} locale={locale} />
+                        <FuelTrend className="h-14" when={highFillOf(farmSettings)} trend={fuelConsumption.trend} unit={machine.meter_type === "km" ? t("fuel.perKm", locale) : t("fuel.perHr", locale)} title={t("fuel.trend", locale)} locale={locale} />
                       </div>
                     ) : null}
                   </div>
@@ -2098,17 +2118,18 @@ export default async function MachineDetailPage({
                 )}
 
                 {fuelDraws.length > 0 ? (
+                  <NewestRows rows={fuelDraws.slice(0, 40)} first={8} locale={locale} list={(some) => (
                   <ul className="mt-3 flex flex-col divide-y divide-sand-100 text-sm">
-                    {fuelDraws.slice(0, 8).map((d) => (
+                    {some.map((d) => (
                       <li key={d.id} className="flex items-start justify-between gap-3 py-2.5">
                         <span className="min-w-0">
                           <span className="block font-semibold tabular-nums text-ink">{num(d.litres)} {t("fuel.litresShort", locale)}</span>
                           <span className="block break-words text-xs text-ink-muted">
-                            {[
+                            {keepWords([
                               shortDate(d.date, locale),
-                              d.activity ? activityLabel(d.activity, locale) : null,
+                              ...fuelFrom(d),
                               d.meter_reading != null ? readingText(d.meter_reading) : null,
-                            ].filter(Boolean).join(" · ")}
+                            ].filter(Boolean).join(" · "))}
                           </span>
                         </span>
                         <span className="flex shrink-0 flex-col items-end gap-1 text-sm">
@@ -2118,19 +2139,18 @@ export default async function MachineDetailPage({
                       </li>
                     ))}
                   </ul>
+                  )} />
                 ) : (
                   <p className="mt-3 text-sm text-sand-500">{t("machine.noFuel", locale)}</p>
                 )}
               </Card>
               ) : (
+                isEquipment ? null : (
                 <Card>
                   <CardHeader><CardTitle>{t("machine.fuelTitle", locale)}</CardTitle></CardHeader>
-                  {isEquipment ? (
-                    <EquipmentProfileNote locale={locale} />
-                  ) : (
-                    <UpgradeNotice feature="fuel" requiredPlan={requiredPlan("fuel")} currentPlan={plan} locale={locale} compact />
-                  )}
+                  <UpgradeNotice feature="fuel" requiredPlan={requiredPlan("fuel")} currentPlan={plan} locale={locale} compact canUpgrade={resourceRole === "owner"} />
                 </Card>
+                )
               )}
 
               {/* Utilisation & downtime (§23), trailing window. */}
@@ -2194,18 +2214,9 @@ export default async function MachineDetailPage({
                 {jobCards.length === 0 ? (
                   <p className="text-sm text-sand-500">{t("machine.none", locale)}</p>
                 ) : (
-                  <RowList bleed>
-                    {jobCards.slice(0, 6).map((j) => (
-                      <LinkRow
-                        key={j.id}
-                        href={`/jobcards/${j.id}`}
-                        title={t(`jobType.${j.type}`, locale)}
-                        figure={costsVisible && j.total_cents ? rands(j.total_cents) : undefined}
-                        badges={<JobStatus value={j.status} locale={locale} />}
-                        meta={shortDate(j.date_out ?? j.created_at, locale)}
-                      />
-                    ))}
-                  </RowList>
+                  <NewestRows rows={jobCards} first={6} locale={locale} list={(some, lie) => (
+                    <RowList {...lie}>{some.map((j) => <JobRow key={j.id} card={j} showStatus locale={locale} />)}</RowList>
+                  )} />
                 )}
               </Card>
 
@@ -2223,43 +2234,46 @@ export default async function MachineDetailPage({
                 {checklists.length === 0 ? (
                   <p className="text-sm text-sand-500">{t("machine.noChecklists", locale)}</p>
                 ) : (
-                  <RowList bleed>
-                    {checklists.slice(0, 6).map((c) => (
-                      <LinkRow
-                        key={c.id}
-                        href={`/machines/${machine.id}/checklists/${c.id}`}
-                        title={c.template_name}
-                        // Nearly every one is finished, so only a draft says what it is.
-                        badges={c.status !== "completed" ? <Badge tone="warning">{checklistStatusLabel(c.status)}</Badge> : undefined}
-                        meta={relativeDate(c.completed_at ?? c.created_at, locale)}
-                      />
-                    ))}
-                  </RowList>
+                  <NewestRows rows={checklists} first={6} locale={locale} list={(some, lie) => (
+                    <RowList {...lie}>
+                      {some.map((c) => (
+                        <LinkRow
+                          key={c.id}
+                          href={`/machines/${machine.id}/checklists/${c.id}`}
+                          title={c.template_name}
+                          badges={checklistOutcome(c.status, checklistFound(c), locale)}
+                          meta={relativeDate(c.completed_at ?? c.created_at, locale)}
+                        />
+                      ))}
+                    </RowList>
+                  )} />
                 )}
               </Card>
 
               {/* Get something done, contractor work requests (F12b) */}
               <Card>
-                <CardHeader><CardTitle>{t("work.getSomethingDone", locale)}</CardTitle></CardHeader>
+                <CardHeader><CardTitle>{t("work.title", locale)}</CardTitle></CardHeader>
                 {workRequests.length > 0 ? (
-                  <RowList bleed className={canWorkReq ? "mb-3" : undefined}>
-                    {workRequests.slice(0, 6).map((w) => (
-                      <LinkRow
-                        key={w.id}
-                        href={`/work/${w.id}`}
-                        title={w.title || workKindLabel(w.kind, locale)}
-                        figure={costsVisible && (w.invoice_amount_cents ?? w.quote_amount_cents) != null ? rands(w.invoice_amount_cents ?? w.quote_amount_cents) : undefined}
-                        sub={w.workshop_id ? workshopNameById.get(w.workshop_id) : undefined}
-                        badges={<WorkStatus value={w.status} locale={locale} />}
-                      />
-                    ))}
-                  </RowList>
+                  <NewestRows rows={workRequests} first={6} locale={locale} list={(some, lie) => (
+                    <RowList {...lie}>
+                      {some.map((w) => (
+                        <LinkRow
+                          key={w.id}
+                          href={`/work/${w.id}`}
+                          title={workAsked(w, locale)}
+                          figure={costsVisible && (w.invoice_amount_cents ?? w.quote_amount_cents) != null ? rands(w.invoice_amount_cents ?? w.quote_amount_cents) : undefined}
+                          sub={w.workshop_id ? workshopNameById.get(w.workshop_id) : undefined}
+                          badges={<WorkStatus value={w.status} locale={locale} />}
+                        />
+                      ))}
+                    </RowList>
+                  )} />
                 ) : (
                   <p className="mb-2 text-sm text-sand-500">{t("work.machineNone", locale)}</p>
                 )}
                 {canWorkReq ? (
                   linkedWorkshops.length > 0 ? (
-                    <div className="flex border-t border-sand-100 pt-3">
+                    <div className={cn("flex", workRequests.length > 0 && "mt-3")}>
                       <DialogForm
                         trigger={t("work.getSomethingDone", locale)}
                         triggerIcon={<PlusIcon />}
@@ -2324,12 +2338,10 @@ export default async function MachineDetailPage({
               {/* Who operated / when, AARTO driver-usage log (FR-13.1), Complete+ (F5 gate) */}
               {aartoAllowed ? (
               <Card>
-                <CardHeader><CardTitle>{t("machine.whoOperated", locale)}</CardTitle></CardHeader>
-
                 {/* Driver-on-date lookup (the AARTO nomination question). A GET form, so it
                     sits in a dialog rather than on the page at rest; it reloads onto this tab
                     (tab=history) and the answer is stated below as a fact. */}
-                <div className="mb-3 flex">
+                <CardHeader action={
                   <DialogForm
                     trigger={t("machine.whoWasDriving", locale)}
                     triggerVariant="secondary"
@@ -2351,34 +2363,25 @@ export default async function MachineDetailPage({
                       </DialogActions>
                     </form>
                   </DialogForm>
-                </div>
+                }>
+                  <CardTitle>{t("machine.whoOperated", locale)}</CardTitle>
+                </CardHeader>
                 {usageDate ? (
                   <FactList className="mb-3 rounded-lg bg-sand-50 px-3">
                     <Fact
                       label={t("machine.operatedOn", locale).replace("{date}", shortDate(usageDate, locale))}
-                      value={usageOnDate.length > 0 ? usageOnDate.map(driverLabel).join(", ") : t("machine.noDriverOn", locale)}
+                      value={usageOnDate.length > 0
+                        ? droveLines(usageOnDate, (d) => driverLabel({ driver_user_id: d.userId, driver_name: d.name }), locale).join(", ")
+                        : t("machine.noDriverOn", locale)}
                       muted={usageOnDate.length === 0}
                     />
                   </FactList>
                 ) : null}
 
-                {usage.length === 0 ? (
+                {hadIt.length === 0 ? (
                   <p className="text-sm text-sand-500">{t("machine.noUsage", locale)}</p>
                 ) : (
-                  <ul className="flex flex-col divide-y divide-sand-100 text-sm">
-                    {usage.slice(0, 12).map((u) => (
-                      <li key={u.id} className="flex items-start justify-between gap-3 py-2.5">
-                        <span className="min-w-0">
-                          <span className="block break-words font-medium text-ink">{driverLabel(u)}</span>
-                          <span className="block text-xs text-ink-muted">{sourceLabel(u.source)}</span>
-                        </span>
-                        <span className="shrink-0 text-right">
-                          {u.meter_reading != null ? <span className="block font-medium tabular-nums text-ink">{readingText(u.meter_reading)}</span> : null}
-                          <span className="block text-xs tabular-nums text-ink-muted">{shortDate(u.occurred_on, locale)}</span>
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
+                  <HadItList rows={hadIt} readingText={readingText} locale={locale} />
                 )}
 
                 {/* AARTO fines on this vehicle (FR-13.2), capture lives on the fines workflow,
@@ -2421,7 +2424,7 @@ export default async function MachineDetailPage({
               ) : (
                 <Card>
                   <CardHeader><CardTitle>{t("machine.whoOperated", locale)}</CardTitle></CardHeader>
-                  <UpgradeNotice feature="aarto" requiredPlan={requiredPlan("aarto")} currentPlan={plan} locale={locale} compact />
+                  <UpgradeNotice feature="aarto" requiredPlan={requiredPlan("aarto")} currentPlan={plan} locale={locale} compact canUpgrade={resourceRole === "owner"} />
                 </Card>
               )}
                 </div>
@@ -2451,39 +2454,65 @@ export default async function MachineDetailPage({
                 </Card>
               ) : null}
 
-              {/* Compliance, warranty + licences (F6) */}
+              {/* What runs out, warranty and licences (F6): one list, each with its chip. */}
               <Card>
-                <CardHeader><CardTitle>{t("compliance.title", locale)}</CardTitle></CardHeader>
-
-                {/* Warranty (stored on the machine) */}
-                <div className="flex flex-col gap-1.5">
-                  <p className="text-sm font-medium text-sand-700">{t("compliance.warranty", locale)}</p>
-                  {hasWarranty ? (
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-sand-700">
-                      {machine.warranty_expiry_date ? (
-                        <span>{t("compliance.warrantyDate", locale)}: <span className="font-medium tabular-nums text-sand-900">{shortDate(machine.warranty_expiry_date, locale)}</span></span>
-                      ) : null}
-                      {machine.warranty_expiry_hours != null ? (
-                        <span>{t("compliance.warrantyHours", locale)}: <span className="font-medium tabular-nums text-sand-900">{readingText(machine.warranty_expiry_hours)}</span></span>
-                      ) : null}
-                      <ExpiryStatus value={wStatus} locale={locale} />
-                    </div>
-                  ) : (
-                    <p className="text-sm text-sand-400">{t("compliance.noWarranty", locale)}</p>
-                  )}
-                </div>
-
-                {/* Licences / renewals */}
-                <div className="mt-4 border-t border-sand-100 pt-3">
-                  <p className="text-sm font-medium text-sand-700">{t("compliance.licences", locale)}</p>
-                  {licences.length === 0 ? (
-                    <p className="mt-1 text-sm text-sand-400">{t("compliance.noLicences", locale)}</p>
-                  ) : (
+                <CardHeader action={canEdit ? (
+                      <DialogForm
+                        trigger={t("compliance.addShort", locale)}
+                        triggerIcon={<PlusIcon />}
+                        triggerVariant="secondary"
+                        triggerSize="sm"
+                        title={t("compliance.addLicence", locale)}
+                        closeLabel={closeLabel}
+                      >
+                        <form action={addLicence}>
+                          <input type="hidden" name="machine_id" value={machine.id} />
+                          <input type="hidden" name="farm_id" value={machine.farm_id} />
+                          <DialogFields>
+                            <Field label={t("compliance.type", locale)} htmlFor="lc-new-type">
+                              <Select id="lc-new-type" name="type" defaultValue={licenceTypes[0]}>
+                                {licenceTypes.map((lt) => <option key={lt} value={lt}>{licenceTypeLabel(lt, locale)}</option>)}
+                              </Select>
+                            </Field>
+                            <Field label={t("compliance.number", locale)} htmlFor="lc-new-no">
+                              <Input id="lc-new-no" name="number" />
+                            </Field>
+                            <Field label={t("compliance.expires", locale)} htmlFor="lc-new-exp" required>
+                              <Input id="lc-new-exp" name="expiry_date" type="date" required />
+                            </Field>
+                            <Field label={t("compliance.leadDays", locale)} htmlFor="lc-new-lead">
+                              <Input id="lc-new-lead" name="reminder_lead_days" type="number" min={0} defaultValue={30} />
+                            </Field>
+                            <div className="sm:col-span-2">
+                              <Field label={t("machines.notes", locale)} htmlFor="lc-new-note">
+                                <Input id="lc-new-note" name="notes" />
+                              </Field>
+                            </div>
+                          </DialogFields>
+                          <DialogActions cancelLabel={cancelLabel}>
+                            <SubmitButton variant="primary">{t("common.add", locale)}</SubmitButton>
+                          </DialogActions>
+                        </form>
+                      </DialogForm>
+                ) : undefined}>
+                  <CardTitle>{t("compliance.cardTitle", locale)}</CardTitle>
+                </CardHeader>
+                {!hasWarranty && licences.length === 0 ? (
+                  <p className="text-sm text-ink-muted">{t("compliance.nothingYet", locale)}</p>
+                ) : (
                     <ul className="flex flex-col divide-y divide-edge-soft">
+                      {hasWarranty ? (
+                        <li className="py-3 first:pt-0 last:pb-0">
+                          <RowHead badges={<ExpiryStatus value={wStatus} locale={locale} />}>
+                            <p className="font-semibold text-ink">{t("compliance.warranty", locale)}</p>
+                            <p className="mt-0.5 text-sm text-ink-muted">{warrantyUntil}</p>
+                          </RowHead>
+                        </li>
+                      ) : null}
                       {licences.map((l) => {
                         const s = dateExpiryStatus(l.expiry_date, l.reminder_lead_days);
                         return (
-                          <li key={l.id} className="py-3">
+                          <li key={l.id} className="py-3 first:pt-0 last:pb-0">
                             <RowHead
                               badges={<ExpiryStatus value={s} locale={locale} />}
                               menu={canEdit ? (
@@ -2555,60 +2584,16 @@ export default async function MachineDetailPage({
                               ) : undefined}
                             >
                               <p className="break-words font-semibold text-ink">{licenceTypeLabel(l.type, locale)}</p>
-                              {l.number ? <p className="mt-0.5 break-words text-sm text-ink-muted">{l.number}</p> : null}
+                              <p className="mt-0.5 break-words text-sm text-ink-muted">
+                                {keepWords([fill(t("compliance.untilDate", locale), { date: shortDate(l.expiry_date, locale) }), l.number].filter(Boolean).join(" · "))}
+                              </p>
+                              {l.notes ? <p className="mt-0.5 break-words text-sm text-ink-muted">{l.notes}</p> : null}
                             </RowHead>
-                            <RowFacts items={[
-                              { label: t("compliance.expires", locale), value: shortDate(l.expiry_date, locale) },
-                              { label: t("compliance.leadDays", locale), value: String(l.reminder_lead_days) },
-                              { label: t("machines.notes", locale), value: l.notes },
-                            ]} />
                           </li>
                         );
                       })}
                     </ul>
-                  )}
-                  {canEdit ? (
-                    <div className="mt-3 flex">
-                      <DialogForm
-                        trigger={t("compliance.addLicence", locale)}
-                        triggerIcon={<PlusIcon />}
-                        triggerVariant="secondary"
-                        triggerSize="sm"
-                        title={t("compliance.addLicence", locale)}
-                        closeLabel={closeLabel}
-                      >
-                        <form action={addLicence}>
-                          <input type="hidden" name="machine_id" value={machine.id} />
-                          <input type="hidden" name="farm_id" value={machine.farm_id} />
-                          <DialogFields>
-                            <Field label={t("compliance.type", locale)} htmlFor="lc-new-type">
-                              <Select id="lc-new-type" name="type" defaultValue="vehicle_licence">
-                                {licenceTypes.map((lt) => <option key={lt} value={lt}>{licenceTypeLabel(lt, locale)}</option>)}
-                              </Select>
-                            </Field>
-                            <Field label={t("compliance.number", locale)} htmlFor="lc-new-no">
-                              <Input id="lc-new-no" name="number" />
-                            </Field>
-                            <Field label={t("compliance.expires", locale)} htmlFor="lc-new-exp" required>
-                              <Input id="lc-new-exp" name="expiry_date" type="date" required />
-                            </Field>
-                            <Field label={t("compliance.leadDays", locale)} htmlFor="lc-new-lead">
-                              <Input id="lc-new-lead" name="reminder_lead_days" type="number" min={0} defaultValue={30} />
-                            </Field>
-                            <div className="sm:col-span-2">
-                              <Field label={t("machines.notes", locale)} htmlFor="lc-new-note">
-                                <Input id="lc-new-note" name="notes" />
-                              </Field>
-                            </div>
-                          </DialogFields>
-                          <DialogActions cancelLabel={cancelLabel}>
-                            <SubmitButton variant="primary">{t("common.add", locale)}</SubmitButton>
-                          </DialogActions>
-                        </form>
-                      </DialogForm>
-                    </div>
-                  ) : null}
-                </div>
+                )}
               </Card>
 
               {/*
@@ -2630,7 +2615,7 @@ export default async function MachineDetailPage({
 
               {/* Photos */}
               <Card>
-                <MachinePhotos farmId={machine.farm_id} machineId={machine.id} canEdit={canEdit} primaryAttachmentId={machine.primary_attachment_id} locale={locale} />
+                <MachinePhotos farmId={machine.farm_id} machineId={machine.id} machineName={machine.name} photos={photos} canEdit={canEdit} primaryAttachmentId={machine.primary_attachment_id} locale={locale} />
               </Card>
 
                 </div>

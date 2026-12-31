@@ -11,7 +11,8 @@
  * A bare `YYYY-MM-DD` is read as noon UTC, which is the same calendar day in
  * Johannesburg, so a date string can never slide a day either way.
  */
-import { localeOf, type Lang } from "./i18n";
+import { dateTag } from "./days";
+import type { Lang } from "./i18n";
 
 const SA_TIME_ZONE = "Africa/Johannesburg";
 
@@ -22,29 +23,25 @@ function toDate(value: string | Date | null | undefined): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-function tag(locale: Lang): string {
-  return localeOf(locale) === "af" ? "af-ZA" : "en-ZA";
-}
-
 /** "May" / "Mei": a chart axis, or "{amount} more than {month}". */
 export function shortMonth(value: string | Date | null | undefined, locale: Lang): string {
   const d = toDate(value);
   if (!d) return "-";
-  return d.toLocaleDateString(tag(locale), { month: "short", timeZone: SA_TIME_ZONE });
+  return d.toLocaleDateString(dateTag(locale), { month: "short", timeZone: SA_TIME_ZONE });
 }
 
 /** "September 2026" / "September 2026": the heading above a month grid. */
 export function longMonthYear(value: string | Date | null | undefined, locale: Lang): string {
   const d = toDate(value);
   if (!d) return "-";
-  return d.toLocaleDateString(tag(locale), { month: "long", year: "numeric", timeZone: SA_TIME_ZONE });
+  return d.toLocaleDateString(dateTag(locale), { month: "long", year: "numeric", timeZone: SA_TIME_ZONE });
 }
 
 /** "Wednesday 30 September" / "Woensdag 30 September": today, said as a person would. */
 export function weekdayDayMonth(value: string | Date | null | undefined, locale: Lang): string {
   const d = toDate(value);
   if (!d) return "-";
-  return d.toLocaleDateString(tag(locale), {
+  return d.toLocaleDateString(dateTag(locale), {
     weekday: "long",
     day: "numeric",
     month: "long",

@@ -700,10 +700,10 @@ function FrameHeader({
       <span aria-hidden="true" data-frame-icon className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg text-base", tile && "max-lg:hidden", accent ? "viz-c viz-icon" : "bg-brand-tint text-brand-ink")}>
         {look.icon}
       </span>
-      {/* A number tile on a phone (7 Dec 2026): the title keeps two lines' room so the figures of
-          a row line up, the arrow sits in the corner instead of eating the title's width
+      {/* A number tile (7 Dec 2026): the title keeps two lines' room so the figures of a row line up (on a laptop
+          too, 31 Dec: one title of two lines pushed its figure below its neighbours'), the arrow sits in the corner instead of eating the title's width
           ("Machines with problems" ran to three lines), and the whole tile is the link. */}
-      <h2 className={cn("min-w-0 flex-1 text-sm font-bold text-ink", tile ? "line-clamp-3 max-lg:min-h-11" : "line-clamp-2")}>
+      <h2 className={cn("min-w-0 flex-1 text-sm font-bold text-ink", tile ? "min-h-11 lg:flex lg:flex-col lg:justify-center" : "line-clamp-2")}>
         {href ? (
           <Link
             href={href}

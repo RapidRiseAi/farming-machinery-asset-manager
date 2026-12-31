@@ -12,7 +12,9 @@
  *                     cancelled for not paying
  *   awaiting_payment  signed up and never paid (pending), or on a trial, which the launch
  *                     offer does not have (founder decision 9)
- *   no_subscription   no subscription row: onboarded before billing existed
+ *   not_charged       Rapid Rise lets it use FLEETWISE for nothing (farms.billing_exempt)
+ *   billed_through    its bill is part of another site's (farms.billed_through)
+ *   no_subscription   nobody pays for it and nothing says that is on purpose
  *
  * The seven-day grace rule and recording a payment made outside the app belong to the
  * billing work; when it lands, this is the one place to teach the new states.
@@ -20,7 +22,7 @@
  * Plain module so the overview, the client page and the unit test share it.
  */
 
-export type ClientState = "paying" | "grace" | "suspended" | "awaiting_payment" | "no_subscription";
+export type ClientState = "paying" | "grace" | "suspended" | "awaiting_payment" | "no_subscription" | "not_charged" | "billed_through";
 
 export const CLIENT_STATES: readonly ClientState[] = [
   "paying",
@@ -28,14 +30,24 @@ export const CLIENT_STATES: readonly ClientState[] = [
   "awaiting_payment",
   "suspended",
   "no_subscription",
+  "not_charged",
+  "billed_through",
 ];
 
-export type ClientFarm = { id: string; status: string; is_test: boolean; deleted_at?: string | null };
+export type ClientFarm = {
+  id: string; status: string; is_test: boolean; deleted_at?: string | null; billing_exempt?: boolean | null; billed_through?: string | null;
+};
 export type ClientSubscription = { farm_id: string; status: string; created_at: string };
 
-export function clientState(farm: Pick<ClientFarm, "status" | "deleted_at">, sub: Pick<ClientSubscription, "status"> | null): ClientState {
+export function clientState(
+  farm: Pick<ClientFarm, "status" | "deleted_at" | "billing_exempt" | "billed_through">,
+  sub: Pick<ClientSubscription, "status"> | null,
+): ClientState {
   if (farm.deleted_at || farm.status === "suspended" || farm.status === "cancelled") return "suspended";
-  if (!sub) return "no_subscription";
+  // Until 31 Dec 2026 one that is not charged counted among the paying customers, and a site another site pays for among
+  // those without a subscription.
+  if (farm.billing_exempt) return "not_charged";
+  if (!sub) return farm.billed_through ? "billed_through" : "no_subscription";
   switch (sub.status) {
     case "active":
     case "non_renewing":
@@ -43,6 +55,8 @@ export function clientState(farm: Pick<ClientFarm, "status" | "deleted_at">, sub
     case "past_due":
     case "grace":
       return "grace";
+    // Paused for an unpaid bill; its farm works only while Rapid Rise keeps it open.
+    case "suspended":
     case "downgraded":
     case "cancelled":
       return "suspended";
@@ -75,6 +89,8 @@ export function countClientStates(
     suspended: 0,
     awaiting_payment: 0,
     no_subscription: 0,
+    not_charged: 0,
+    billed_through: 0,
   };
   for (const f of farms) {
     if (f.is_test && !includeTest) continue;

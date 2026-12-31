@@ -2,7 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { canViewFarmCosts, readMachineFinancials } from "@/lib/cost-visibility";
+import { canViewFarmCosts } from "@/lib/cost-visibility";
 import { captureError } from "@/lib/observability";
 import { PAGE_ROWS } from "@/lib/supabase/read-all";
 
@@ -11,13 +11,17 @@ import {
   missingReason, partName, recordsEntryName, sha256Hex, zipPart,
   type FileEntry, type MissingEntry, type PartMeta, type TableMeta,
 } from "./archive";
+import { addWithheldCosts } from "./costs";
+import { exportNames } from "./names";
 import { EXPORT_TABLES, type ExportTable } from "./tables";
+import { READ_ME, recordWorkbooks } from "./workbook";
 
 /**
  * The complete export job (20261120110000), in bounded steps.
  *
  * RECORDS are read with the requester's own session, page by page, exactly as the streamed
- * export reads them (row security decides every row), and written as numbered ZIP parts.
+ * export reads them (row security decides every row), and written as numbered ZIP parts: twice,
+ * as one JSON line for each record and as Excel workbooks for the person who asked (31 Dec 2026).
  * FILES are the authorised inventory taken with the requester's session at the start; their
  * bytes are read through that session when the requester's page drives the step, or by the
  * nightly worker with the service role after `export_job_allowed` says the requester may still
@@ -178,6 +182,9 @@ async function readPage(session: SupabaseClient, spec: ExportTable, farmId: stri
   return { rows: (res.data ?? []) as unknown as Record<string, unknown>[] };
 }
 
+/** What the Excel copy adds to a part, packed: about a fifth of the JSON lines it stands beside, and a part has a ceiling. */
+const WITH_WORKBOOKS = 1.25;
+
 /** One records step: tables from the cursor until a part's worth or the time is up. */
 export async function recordsStep(
   session: SupabaseClient, svc: SupabaseClient, job: ExportJob, token: string, deadline: number,
@@ -187,6 +194,7 @@ export async function recordsStep(
   const tables: TableMeta[] = [...(job.tables ?? [])];
   const costsVisible = await canViewFarmCosts(session, job.farm_id);
   const chunks = new Map<string, { table: string; chunk: number; text: string[] }>();
+  const read = new Map<string, Record<string, unknown>[]>();
   let size = 0;
   let t = cursor.t ?? 0;
   while (t < EXPORT_TABLES.length && Date.now() < deadline && size < partBytes) {
@@ -203,28 +211,16 @@ export async function recordsStep(
     if ("error" in page) throw new Error(`export: ${spec.name} failed part-way`);
     meta.cutoff = cursor.filter === "created_at" ? "created_at" : "none";
     const rows = page.rows ?? [];
-    if (spec.name === "machines" && costsVisible) {
-      for (let i = 0; i < rows.length; i += 10) {
-        const batch = rows.slice(i, i + 10);
-        const figures = await Promise.all(batch.map((m) => readMachineFinancials(session, String(m.id))));
-        batch.forEach((m, j) => {
-          const f = figures[j];
-          if (!f) return;
-          const money: Record<string, unknown> = { ...f };
-          delete money.machine_id;
-          delete money.farm_id;
-          Object.assign(m, money);
-        });
-      }
-    }
+    if (costsVisible) await addWithheldCosts(session, spec.name, job.farm_id, rows);
     if (rows.length) {
       const label = `${spec.name}:${cursor.chunk ?? 1}`;
       const entry = chunks.get(label) ?? { table: spec.name, chunk: cursor.chunk ?? 1, text: [] };
       for (const row of rows) {
         const line = `${JSON.stringify(row)}\n`;
         entry.text.push(line);
-        size += line.length;
+        size += line.length * WITH_WORKBOOKS;
       }
+      read.set(spec.name, [...(read.get(spec.name) ?? []), ...rows]);
       chunks.set(label, entry);
       meta.rows += rows.length;
       const last = rows[rows.length - 1];
@@ -240,9 +236,14 @@ export async function recordsStep(
   const parts = [...(job.parts ?? [])];
   if (chunks.size) {
     const encoder = new TextEncoder();
-    const entries = [...chunks.values()].map((c) => ({ name: recordsEntryName(c.table, c.chunk), bytes: encoder.encode(c.text.join("")) }));
-    const bytes = await zipPart(entries);
     const n = parts.length + 1;
+    const names = await exportNames(session, svc, job.farm_id, read.values());
+    const entries = [
+      ...(n === 1 ? [{ name: READ_ME.name, bytes: encoder.encode(READ_ME.text) }] : []),
+      ...recordWorkbooks(read, n, names),
+      ...[...chunks.values()].map((c) => ({ name: recordsEntryName(c.table, c.chunk), bytes: encoder.encode(c.text.join("")) })),
+    ];
+    const bytes = await zipPart(entries);
     await storeObject(svc, exportObjectPath(job.farm_id, job.id, partName(n)), bytes, "application/zip");
     parts.push({ n, name: partName(n), bytes: bytes.length, sha256: sha256Hex(bytes), entries: entries.length, kind: "records" });
     // The table this part stopped inside continues in its next chunk.

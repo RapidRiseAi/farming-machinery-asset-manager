@@ -7,27 +7,25 @@ import { errorCode } from "@/lib/action-errors";
 import { farmAllows, requireFarmRole, requireProfile, requireRole, requireUsableFarm } from "@/lib/auth";
 import { runOnce } from "@/lib/request-claim";
 import { tripBack } from "@/lib/trip-back";
-import { recordMeterReading } from "@/lib/domain/fleet-commands";
-import { todayLocal } from "@/lib/format";
 import { isUuid } from "@/lib/ids";
 import { captureError } from "@/lib/observability";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { mapsAvailable } from "@/lib/features";
 import { planRoutes, RouteError, validPoints } from "@/lib/routing";
-import { EXPENSE_KINDS, plannedStartIso, randsToCents } from "@/lib/trips";
+import { EXPENSE_KINDS, randsToCents } from "@/lib/trips";
 import { PHOTO_MAX_BYTES as MAX_PHOTO_BYTES } from "@/lib/limits";
 import { commitUpload, verifiedIntentFor } from "@/lib/upload/server";
+import { typedNumber } from "@/lib/typed-number";
+import { typedTimeIso } from "@/lib/days";
 
 const text = (fd: FormData, key: string, max = 200): string | null => {
   const v = String(fd.get(key) ?? "").trim().slice(0, max);
   return v === "" ? null : v;
 };
 const number = (fd: FormData, key: string): number | null => {
-  const raw = String(fd.get(key) ?? "").trim().replace(/\s/g, "").replace(",", ".");
-  if (raw === "") return null;
-  const n = Number(raw);
-  return Number.isFinite(n) && n >= 0 ? n : null;
+  const n = typedNumber(fd.get(key));
+  return n != null && n >= 0 ? n : null;
 };
 const uuid = (fd: FormData, key: string): string | null => {
   const v = String(fd.get(key) ?? "");
@@ -55,7 +53,7 @@ export async function createTrip(formData: FormData) {
       driver_id: uuid(formData, "driver_id"),
       origin: text(formData, "origin"),
       destination: text(formData, "destination"),
-      planned_start: plannedStartIso(text(formData, "planned_start")),
+      planned_start: typedTimeIso(text(formData, "planned_start")),
       notes: text(formData, "notes", 2000),
       created_by: profile.id,
     })
@@ -80,7 +78,7 @@ export async function cancelTrip(formData: FormData) {
     .eq("status", "planned");
   if (error) redirect(`/trips/${id}?error=${errorCode(error, "app/trips/actions:cancelTrip", "trip-failed")}`);
   revalidatePath("/trips");
-  redirect(`/trips/${id}`);
+  redirect(`/trips/${id}?saved=1`);
 }
 
 export async function startTrip(formData: FormData) {
@@ -95,10 +93,14 @@ export async function startTrip(formData: FormData) {
 }
 
 export async function finishTrip(formData: FormData) {
-  const profile = await requireRole(["owner", "manager", "mechanic", "operator"]);
+  await requireRole(["owner", "manager", "mechanic", "operator"]);
   const id = uuid(formData, "id");
   if (!id) redirect("/trips?error=trip-failed");
   const reading = number(formData, "reading");
+  // When it was over, for one finished later; empty is now.
+  const typed = text(formData, "ended");
+  const ended = typedTimeIso(typed);
+  if (typed && !ended) redirect(`/trips/${id}?error=trip-ended-time`);
 
   const supabase = await createClient();
   // A trip that started with a reading needs one at the end, or its distance is lost.
@@ -106,23 +108,11 @@ export async function finishTrip(formData: FormData) {
     const { data: started } = await supabase.from("trips").select("opening_reading").eq("id", id).maybeSingle();
     if ((started as { opening_reading: number | null } | null)?.opening_reading != null) redirect(`/trips/${id}?error=trip-closing-required`);
   }
-  const { error } = await supabase.rpc("trip_finish", { p_trip: id, p_reading: reading });
+  const { error } = await supabase.rpc("trip_finish", { p_trip: id, p_reading: reading, ...(ended ? { p_ended: ended } : {}) });
   if (error) redirect(`/trips/${id}?error=${errorCode(error, "app/trips/actions:finishTrip", "trip-reading")}`);
 
-  // The odometer in one place: the service plan runs off the vehicle's reading.
-  if (reading != null) {
-    const { data: trip, error: tripError } = await supabase.from("trips").select("farm_id, machine_id").eq("id", id).maybeSingle();
-    if (tripError) captureError(tripError, { where: "trips:finish-read" });
-    if (trip) {
-      await recordMeterReading(supabase, {
-        farmId: trip.farm_id as string,
-        machineId: trip.machine_id as string,
-        reading,
-        readingDate: todayLocal(),
-        driverUserId: profile.id,
-      }).catch((failure) => captureError(failure, { where: "trips:finish-reading" }));
-    }
-  }
+  // The vehicle's own reading moves with it, in the database (20261229100000): here it was refused to the driver of a
+  // vehicle that is not assigned to him.
   revalidatePath(`/trips/${id}`);
   redirect(tripBack(formData, id));
 }
@@ -149,7 +139,7 @@ export async function addTripJob(formData: FormData) {
   });
   if (error) redirect(`/trips/${tripId}?error=${errorCode(error, "app/trips/actions:addTripJob", "trip-failed")}`);
   revalidatePath(`/trips/${tripId}`);
-  redirect(`/trips/${tripId}`);
+  redirect(`/trips/${tripId}?saved=1`);
 }
 
 function imageFrom(dataUrl: string): Buffer | null {
@@ -237,7 +227,7 @@ export async function deliverTripJob(formData: FormData) {
     if (committed.state === "refused") captureError(new Error(committed.code), { where: "trips:pod-photo-commit" });
   }
   revalidatePath(`/trips/${tripId}`);
-  redirect(`/trips/${tripId}`);
+  redirect(`/trips/${tripId}?saved=1`);
 }
 
 export async function saveTripIncome(formData: FormData) {
@@ -258,7 +248,7 @@ export async function saveTripIncome(formData: FormData) {
   });
   if (error) redirect(`/trips/${tripId}?error=${errorCode(error, "app/trips/actions:saveTripIncome", "trip-failed")}`);
   revalidatePath(`/trips/${tripId}`);
-  redirect(`/trips/${tripId}`);
+  redirect(`/trips/${tripId}?saved=1`);
 }
 
 export async function addTripExpense(formData: FormData) {
@@ -280,7 +270,7 @@ export async function addTripExpense(formData: FormData) {
   });
   if (error) redirect(`/trips/${tripId}?error=${errorCode(error, "app/trips/actions:addTripExpense", "trip-failed")}`);
   revalidatePath(`/trips/${tripId}`);
-  redirect(`/trips/${tripId}`);
+  redirect(`/trips/${tripId}?saved=1`);
 }
 
 /** A route service's refusal, as a code the planner page explains. */
@@ -385,7 +375,7 @@ export async function clearTripRoute(formData: FormData) {
   const { error } = await supabase.from("trip_routes").delete().eq("trip_id", tripId);
   if (error) redirect(`/trips/${tripId}?error=${errorCode(error, "app/trips/actions:clearTripRoute", "trip-failed")}`);
   revalidatePath(`/trips/${tripId}`);
-  redirect(`/trips/${tripId}`);
+  redirect(`/trips/${tripId}?saved=1`);
 }
 
 /**
@@ -431,7 +421,7 @@ export async function createTripWithRoute(formData: FormData) {
           driver_id: uuid(formData, "driver_id"),
           origin: stops[0].label.slice(0, 200) || null,
           destination: stops[stops.length - 1].label.slice(0, 200) || null,
-          planned_start: plannedStartIso(text(formData, "planned_start")),
+          planned_start: typedTimeIso(text(formData, "planned_start")),
           created_by: profile.id,
         })
         .select("id")

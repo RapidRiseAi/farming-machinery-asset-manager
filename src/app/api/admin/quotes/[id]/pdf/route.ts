@@ -35,7 +35,7 @@ export async function GET(
   }).format(new Date(row.created_at));
   const response = pdfResponse(
     await quotePdf(parseQuote(row.document), row.locale, date),
-    `Fleetwise-${id}.pdf`,
+    `FLEETWISE-${id}.pdf`,
   );
   response.headers.set("Cache-Control", "private, no-store");
   return response;

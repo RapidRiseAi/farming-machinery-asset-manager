@@ -8,6 +8,7 @@ import { withTab } from "@/components/ui/tabs-url";
 import type { Role } from "@/lib/auth";
 import { parseRandsToCents } from "@/lib/money";
 import { errorCode } from "@/lib/action-errors";
+import { typedNumber } from "@/lib/typed-number";
 
 // Owner/manager/mechanic maintain a machine's service kit (the parts BOM). Operators
 // and external workshops are read-only here.
@@ -17,12 +18,7 @@ function s(fd: FormData, k: string): string | null {
   const v = String(fd.get(k) ?? "").trim();
   return v === "" ? null : v;
 }
-function num(fd: FormData, k: string): number | null {
-  const v = s(fd, k);
-  if (v == null) return null;
-  const n = Number(v);
-  return Number.isFinite(n) ? n : null;
-}
+const num = (fd: FormData, k: string): number | null => typedNumber(fd.get(k));
 
 /** Create a machine-level service kit (the parts needed at a service). */
 export async function createServiceKit(formData: FormData) {

@@ -16,6 +16,7 @@ import { RoutePlanner, type SaveAsTrip } from "@/components/map/route-planner";
 import { MapScreenTitle } from "@/components/map/map-screen";
 import { createTripWithRoute } from "../trips/actions";
 import { TRAILER_TYPES } from "@/lib/trips";
+import { teamOf } from "@/lib/team";
 
 /**
  * Plan a route (26 Dec 2026, the founder: "I kept struggling to find things like the route planner
@@ -47,18 +48,17 @@ export default async function PlanRoutePage({ searchParams }: { searchParams: Pr
     // The same pickers as Trips, New trip.
     const [vehicleRes, driverRes] = await Promise.all([
       supabase.from("machines").select("id, name, type, profile").eq("farm_id", farmId).is("deleted_at", null).neq("status", "retired").order("name").limit(2000),
-      supabase.from("users").select("id, name").eq("farm_id", farmId).eq("active", true).is("deleted_at", null).order("name").limit(1000),
+      teamOf(supabase, farmId),
     ]);
     mustAll([vehicleRes, driverRes], "routes:pickers");
     // As Trips, New trip: a trailer or support equipment does not make a trip of its own.
     const vehicles = ((vehicleRes.data ?? []) as { id: string; name: string; type: string; profile: string }[])
       .filter((m) => !TRAILER_TYPES.includes(m.type) && m.profile !== "equipment")
       .map(({ id, name }) => ({ id, name }));
-    const drivers = (driverRes.data ?? []) as { id: string; name: string | null }[];
     saveAsTrip = {
       action: createTripWithRoute,
       vehicles,
-      drivers: drivers.filter((d) => d.name).map((d) => ({ id: d.id, name: d.name as string })),
+      drivers: driverRes.data.map(({ id, name }) => ({ id, name })),
     };
   }
 

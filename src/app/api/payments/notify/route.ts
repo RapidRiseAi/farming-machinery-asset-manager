@@ -4,6 +4,8 @@ import { payfastConfig, verifyItn } from "@/lib/payments/payfast";
 import { activeProvider } from "@/lib/payments";
 import { captureError } from "@/lib/observability";
 import { todayLocal } from "@/lib/format";
+import { notesByInvoice } from "@/lib/invoice-notes";
+import { invoiceOwedCents, type InvoiceNote } from "@/lib/partner-docs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -58,7 +60,14 @@ export async function POST(request: Request) {
     if (readError) throw new OurFailure("read-document", readError);
     const d = data as { total_cents: number; amount_paid_cents: number; kind: string; status: string } | null;
     if (!d || d.kind !== "invoice") return null;
-    return Math.max(0, d.total_cents - (d.amount_paid_cents ?? 0));
+    // The customer's page asked for this same figure: payments, credit notes and debit notes all counted.
+    let notes: InvoiceNote[];
+    try {
+      notes = (await notesByInvoice(svc, [documentId])).get(documentId) ?? [];
+    } catch (cause) {
+      throw new OurFailure("read-notes", cause as { code?: string });
+    }
+    return invoiceOwedCents(d as Parameters<typeof invoiceOwedCents>[0], notes);
   };
 
   let result: Awaited<ReturnType<typeof verifyItn>>;

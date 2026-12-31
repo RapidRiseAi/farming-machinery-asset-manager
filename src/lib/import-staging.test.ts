@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { IMPORT_ISSUES, issueField, normaliseDate, readingsSheet, readingsTemplate, sheetColumns, sortIssues } from "./import-staging";
+import { arrivedDay, IMPORT_ISSUES, issueField, normaliseDate, readingsSheet, reviewOrder, sheetColumns, sheetDay, sortIssues } from "./import-staging";
 import { READINGS_IMPORT_MAX_ROWS } from "./limits";
 
 test("headers are found in English and Afrikaans, whatever their case and spacing", () => {
@@ -9,12 +9,12 @@ test("headers are found in English and Afrikaans, whatever their case and spacin
   assert.deepEqual(sheetColumns(["datum", "Bate", "Lesing", "Eenheid"]), { asset: 1, date: 0, reading: 2, unit: 3 });
 });
 
-test("a sheet becomes rows numbered as the spreadsheet numbers them, cells as typed", () => {
+test("a sheet becomes rows numbered as the spreadsheet numbers them, a figure without its gaps", () => {
   const r = readingsSheet("asset,date,reading,unit\nTractor 1,2026-11-10,120,hours\n\n Bakkie ,10/11/2026,\"85 400\",km\n");
   assert.ok(r.ok);
   assert.deepEqual(r.rows.map((x) => [x.row_no, x.asset, x.date, x.reading, x.unit]), [
     [2, "Tractor 1", "2026-11-10", "120", "hours"],
-    [4, "Bakkie", "10/11/2026", "85 400", "km"],
+    [4, "Bakkie", "10/11/2026", "85400", "km"],
   ]);
   assert.match(r.rows[1].source_text, /Bakkie/);
 });
@@ -44,12 +44,6 @@ test("an empty sheet, a sheet without the needed headers, and one too long are r
   assert.deepEqual(readingsSheet(padded), { ok: false, error: "import-too-many" });
 });
 
-test("the template reads back as two rows", () => {
-  const r = readingsSheet(readingsTemplate());
-  assert.ok(r.ok);
-  assert.equal(r.rows.length, 2);
-});
-
 test("issue codes match the database's, and each doubt names the field that clears it", () => {
   const sql = readFileSync("supabase/migrations/20261121110000_import_staging.sql", "utf8");
   const named = new Set([...sql.matchAll(/v_issues \|\| '([a-z_]+)'::text/g)].map((m) => m[1]));
@@ -70,4 +64,20 @@ test("issue codes match the database's, and each doubt names the field that clea
 
 test("issues sort into reading order and unknown codes stay at the end", () => {
   assert.deepEqual(sortIssues(["uncertain_reading", "something_new", "asset_unknown"]), ["asset_unknown", "uncertain_reading", "something_new"]);
+});
+
+test("a date that has come since is offered, a doubtful one is not", () => {
+  assert.equal(sheetDay("2026-12-17"), "2026-12-17");
+  assert.equal(sheetDay("7/2/2026"), "2026-02-07");
+  assert.equal(sheetDay("30/02/2026"), null);
+  assert.equal(sheetDay("17 Des"), null);
+  assert.equal(arrivedDay(["date_future"], "17/12/2026", "2026-12-31"), "2026-12-17");
+  assert.equal(arrivedDay(["date_future"], "17/12/2026", "2026-12-16"), null);
+  assert.equal(arrivedDay(["date_future", "date_conflict"], "17/12/2026", "2026-12-31"), null);
+  assert.equal(arrivedDay(["reading_backwards"], "17/12/2026", "2026-12-31"), null);
+});
+
+test("rows with a problem are looked at first, each group as in the sheet", () => {
+  const rows = [{ row_no: 1, issues: [] }, { row_no: 3, issues: ["date_invalid"] }, { row_no: 2, issues: [] }, { row_no: 0, issues: ["x"] }];
+  assert.deepEqual(reviewOrder(rows).map((r) => r.row_no), [0, 3, 1, 2]);
 });

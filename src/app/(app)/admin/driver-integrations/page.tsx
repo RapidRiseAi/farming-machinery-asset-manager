@@ -167,7 +167,7 @@ export default async function DriverIntegrations({
                 ?.filter((l) => l.connection_id === c.id)
                 .map((l) => (
                   <p key={l.id} className="break-words">
-                    {l.external_id} →{" "}
+                    <span className="font-medium text-ink">{l.external_id}:</span>{" "}
                     {l.machine_id
                       ? machines.data?.find((m) => m.id === l.machine_id)?.name
                       : drivers.find((d) => d.id === l.driver_id)?.name}

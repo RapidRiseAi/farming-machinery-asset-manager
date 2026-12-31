@@ -17,6 +17,8 @@ export type BoardEntry = {
   day: string;
   state: CalendarState;
   title: string;
+  /** What a square on the month says, where a few letters fit: whose it is. Three times "Repair" said nothing. */
+  short: string;
   /** The line under the title: what it is, which vehicle, who. */
   line: string;
   href: string;
@@ -116,6 +118,7 @@ export function boardEntries(items: readonly CalendarItem[], x: BoardExtras, r: 
       day: i.on_date,
       state: i.state,
       title: calendarItemTitle(i, locale),
+      short: (i.kind !== "task" && i.kind !== "trip" && i.machine_name) || calendarItemTitle(i, locale),
       line: task ? taskLine(task, i, r) : lineOf(i, x, locale),
       href: itemHref(i),
       badge: trip?.status === "underway" ? { tone: "brand", label: t("calendar.onTheRoad", locale) } : i.state === "overdue" ? overdue : null,

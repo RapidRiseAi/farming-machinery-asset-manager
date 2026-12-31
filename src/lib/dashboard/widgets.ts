@@ -25,7 +25,7 @@ type WidgetOption = { choices: readonly string[]; default: string; custom?: true
 type Segment = { key: string; labelKey: string; status?: "ok" | "warn" | "bad" | "neutral" };
 
 /** The data each widget reads; the page fetches only what the board on screen needs. */
-export type SourceKey = "machines" | "service" | "faults" | "jobCards" | "fuel" | "licences" | "fines";
+export type SourceKey = "machines" | "service" | "faults" | "jobCards" | "costs" | "fuel" | "licences" | "fines" | "tyres";
 
 export type WidgetDef = {
   type: string;
@@ -113,14 +113,14 @@ export const WIDGETS: WidgetDef[] = [
 
   // == Costs (Professional, and only for people who may see money) ===============
   { type: "spend_month", category: "costs", ...KPI, options: { compare: COMPARE, colour: KPI_COLOUR },
-    needs: { costs: true, feature: "tco" }, sources: ["machines", "jobCards"], href: () => "/reports?tab=costs&period=thisMonth" },
+    needs: { costs: true, feature: "tco" }, sources: ["machines", "costs"], href: () => "/reports?tab=costs&period=thisMonth" },
   { type: "spend_trend", category: "costs", ...SERIES, options: { months: MONTHS, chart: SERIES_CHART, colour: LINE_COLOUR },
-    needs: { costs: true, feature: "tco" }, sources: ["machines", "jobCards"], href: () => "/reports?tab=costs&period=thisYear" },
+    needs: { costs: true, feature: "tco" }, sources: ["machines", "costs"], href: () => "/reports?tab=costs&period=thisYear" },
   { type: "spend_by_type", category: "costs", ...BREAKDOWN, options: { months: MONTHS, chart: BREAKDOWN_CHART, colours: CATEGORY_COLOURS },
     needs: { costs: true, feature: "tco" }, sources: ["machines", "jobCards"], href: () => "/reports?tab=costs&period=thisYear" },
   { type: "top_cost_machines", category: "costs", ...BREAKDOWN, size: { w: 6, h: 4 },
     options: { months: MONTHS, rows: ROWS, chart: { choices: ["bars", "donut", "pie", "list"], default: "bars" }, colours: CATEGORY_COLOURS },
-    needs: { costs: true, feature: "tco" }, sources: ["machines", "jobCards"], href: () => "/reports?tab=costs&period=thisYear" },
+    needs: { costs: true, feature: "tco" }, sources: ["machines", "costs"], href: () => "/reports?tab=costs&period=thisYear" },
 
   // == Fuel ======================================================================
   { type: "fuel_litres_month", category: "fuel", ...KPI, options: { compare: COMPARE, colour: KPI_COLOUR },
@@ -179,7 +179,7 @@ const SEG: Record<string, Segment[]> = {
     { key: "in_workshop", labelKey: "machineStatus.in_workshop", status: "warn" },
     { key: "out_of_service", labelKey: "machineStatus.out_of_service", status: "bad" },
   ],
-  job_cards_by_status: ["reported", "open", "in_progress", "waiting_parts"].map((k) => ({ key: k, labelKey: `jobStatus.${k}` })),
+  job_cards_by_status: ["open", "in_progress", "waiting_parts"].map((k) => ({ key: k, labelKey: `jobStatus.${k}` })),
   spend_by_type: [...["scheduled_service", "repair", "inspection"].map((k) => ({ key: k, labelKey: `jobType.${k}` })), { key: "other", labelKey: "dash.other" }],
   // Machines change; their colours go by rank, largest first.
   top_cost_machines: [...[1, 2, 3, 4, 5].map((n) => ({ key: `r${n}`, labelKey: `dash.rank.${n}` })), { key: "other", labelKey: "dash.other" }],

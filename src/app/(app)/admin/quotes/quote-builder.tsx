@@ -80,7 +80,9 @@ import {
   totals,
   taxLabel,
 } from "@/lib/dfy-quotes/presentation";
-const getNumber = (f: FormData, k: string) => Number(f.get(k));
+import { typedNumber } from "@/lib/typed-number";
+/** What is no figure stops the form ("Check the values"): the model refuses NaN. */
+const getNumber = (f: FormData, k: string) => typedNumber(f.get(k)) ?? Number.NaN;
 const getText = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 
 function NumberField({
@@ -255,8 +257,8 @@ function CustomFields({
     [scope, setScope] = useState(""),
     [qty, setQty] = useState("1");
   const [frequency, setFrequency] = useState<QuoteLine["frequency"]>("monthly");
-  const quantity = Number(qty.replace(",", "."));
-  const valid = Number.isFinite(quantity) && quantity > 0 && quantity <= 100000;
+  const quantity = typedNumber(qty) ?? 0;
+  const valid = quantity > 0 && quantity <= 100000;
   return (
     <div className="space-y-3">
       <label className="block text-sm font-semibold">
@@ -529,7 +531,7 @@ function Summary({
   locale: Lang;
 }) {
   return (
-    <Card className="border-brand-200 bg-brand-50/40">
+    <Card tone="brand">
       <p className="text-sm font-semibold text-brand-800">
         {t(r.discountCents ? "dfy.offer.before" : "dfy.monthlyTotal", locale)}
       </p>

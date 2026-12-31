@@ -1,4 +1,5 @@
 
+import { shiftDay } from "@/lib/days";
 import { parseRandsToCents } from "@/lib/money";
 
 /** One row per bucket, in the order money arrives at them. Mirrors `app.partner_cashflow`. */
@@ -133,6 +134,20 @@ export function cashflowTotals(rows: readonly CashflowBucket[]): {
     }),
     { in_cents: 0, out_cents: 0, net_cents: 0, item_count: 0 }
   );
+}
+
+/**
+ * The first day of "After that": the day after the last window that has days in it. `app.partner_cashflow` answers the
+ * first of next month, which in the last days of a month lies inside next week: "Next week" ran to 10 January and "After
+ * that" began on the 1st (31 Dec 2026).
+ */
+export function laterFrom(rows: readonly CashflowBucket[]): string | null {
+  const ends = rows
+    .filter((r) => r.bucket !== "overdue" && r.bucket !== "later" && r.from_date && r.to_date && r.from_date <= r.to_date)
+    .map((r) => r.to_date as string)
+    .sort();
+  const last = ends.at(-1);
+  return last ? shiftDay(last, 1) : rows.find((r) => r.bucket === "later")?.from_date ?? null;
 }
 
 /** Group the movements by bucket once, so each bucket's card does not re-scan the list. */

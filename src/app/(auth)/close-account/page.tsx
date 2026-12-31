@@ -5,22 +5,25 @@ import { effectiveFarmRole, requireProfile } from "@/lib/auth";
 import { APP_NAME } from "@/lib/env";
 import { errorMessage } from "@/lib/errors";
 import { exportIsFresh } from "@/lib/farm-closure";
-import { dateTime, num } from "@/lib/format";
+import { dateTime } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { downloadLabels } from "@/lib/interaction-labels";
 import { must } from "@/lib/supabase/must";
-import { MB } from "@/lib/limits";
 import { createServiceClient } from "@/lib/supabase/service";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { DownloadLink } from "@/components/ui/download-link";
 import { CompleteExport } from "@/components/export/complete-export";
 import { Flash } from "@/components/ui/flash";
 import { BrandMark, Wordmark } from "@/components/ui/brand-mark";
 import { PageHeader } from "@/components/ui/page-header";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requestClosure } from "./actions";
+import { farmLifecycle } from "@/lib/billing/service";
+import { mayExport } from "@/components/billing/records-card";
+import { createClient } from "@/lib/supabase/server";
+import { CheckIcon } from "@/components/ui/icons";
+import { keepWords } from "@/components/ui/keep-words";
 
 /**
  * Closing an account for good. The owner alone, and it deletes nothing: the last step is a
@@ -33,8 +36,6 @@ import { requestClosure } from "./actions";
  * the closure deletes.
  */
 export const dynamic = "force-dynamic";
-
-type StoredFile = { bucket_id: string; name: string; size: number };
 
 export default async function CloseAccountPage({
   searchParams,
@@ -52,15 +53,10 @@ export default async function CloseAccountPage({
     await svc.from("farms").select("name, last_export_at").eq("id", farmId).maybeSingle(),
     "close:farm",
   ) as { name: string; last_export_at: string | null } | null;
-  const files = (must(await svc.rpc("farm_file_objects", { p_farm: farmId }), "close:files") ?? []) as StoredFile[];
-
-  const buckets = [...new Set(files.map((f) => f.bucket_id))].map((bucket) => {
-    const mine = files.filter((f) => f.bucket_id === bucket);
-    const megabytes = mine.reduce((sum, f) => sum + Number(f.size), 0) / MB;
-    return { bucket, count: mine.length, megabytes };
-  });
+  // Once the owner's 90 days are over no copy can be made, and that may not keep them from deleting what is left.
+  const life = await farmLifecycle(await createClient(), farmId);
+  const canTake = mayExport(life, true);
   const exported = exportIsFresh(farm?.last_export_at);
-  const labels = downloadLabels(locale);
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 p-4 sm:p-6">
@@ -80,62 +76,46 @@ export default async function CloseAccountPage({
       <Flash inline tone="success" message={sp.sent ? t("closure.sentFlash", locale) : undefined} />
 
       <Card>
-        <CardHeader><CardTitle as="h3">{t("closure.whatGoes", locale)}</CardTitle></CardHeader>
-        <ul className="list-disc space-y-1 pl-5 text-sm text-sand-700">
-          <li>{t("closure.goes1", locale)}</li>
-          <li>{t("closure.goes2", locale)}</li>
-          <li>{t("closure.goes3", locale)}</li>
-          <li>{t("closure.goes4", locale)}</li>
+        <CardHeader><CardTitle>{t("closure.whatGoes", locale)}</CardTitle></CardHeader>
+        <ul className="list-disc space-y-1 pl-5 text-sm text-ink marker:text-ink-muted">
+          {["closure.goes1", "closure.goes2", "closure.goes3", "closure.goes4"].map((key) => <li key={key}>{t(key, locale)}</li>)}
         </ul>
-        <h4 className="mt-4 text-sm font-semibold text-sand-900">{t("closure.whatStays", locale)}</h4>
-        <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-sand-700">
-          <li>{t("closure.stays1", locale)}</li>
-          <li>{t("closure.stays2", locale)}</li>
-          <li>{t("closure.stays3", locale)}</li>
+        <h3 className="mt-4 text-sm font-semibold text-ink">{t("closure.whatStays", locale)}</h3>
+        <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-ink-muted">
+          {["closure.stays1", "closure.stays2", "closure.stays3"].map((key) => <li key={key}>{t(key, locale)}</li>)}
         </ul>
       </Card>
 
       <Card>
-        <CardHeader><CardTitle as="h3">{t("closure.step1", locale)}</CardTitle></CardHeader>
-        <p className="mb-3 text-sm text-sand-600">{t("closure.step1Hint", locale)}</p>
-        <div className="flex flex-wrap gap-2">
-          <DownloadLink
-            href={`/api/farm/export?farm=${farmId}`}
-            className={buttonVariants({ variant: "secondary", size: "sm" })}
-            labels={labels}
-          >
-            {t("closure.downloadRecords", locale)}
-          </DownloadLink>
-          {buckets.map((b) => (
-            <DownloadLink
-              key={b.bucket}
-              href={`/api/farm/export/files?farm=${farmId}&bucket=${encodeURIComponent(b.bucket)}`}
-              className={buttonVariants({ variant: "secondary", size: "sm" })}
-              labels={labels}
-            >
-              {t(`closure.bucket.${b.bucket}`, locale)} ({num(b.count)}, {num(b.megabytes)} MB)
-            </DownloadLink>
-          ))}
-        </div>
-        <div className="mt-4">
-          <CompleteExport farmId={farmId} locale={locale} labels={labels} />
-        </div>
-        <p className="mt-3 text-sm text-sand-600">
-          {exported && farm?.last_export_at
-            ? t("closure.exportedAt", locale).replace("{date}", () => dateTime(farm.last_export_at, locale))
-            : t("closure.exportNeeded", locale)}
-        </p>
+        <CardHeader><CardTitle>{t("closure.step1", locale)}</CardTitle></CardHeader>
+        {canTake ? (
+          <>
+            <p className="mb-4 text-sm text-ink">{keepWords(t("closure.step1Hint", locale))}</p>
+            <CompleteExport farmId={farmId} locale={locale} labels={downloadLabels(locale)} />
+            {exported && farm?.last_export_at ? (
+              <p className="mt-4 flex items-start gap-2 border-t border-edge-soft pt-4 text-sm font-medium text-status-ok">
+                <CheckIcon className="mt-0.5 shrink-0" aria-hidden />
+                {t("closure.exportedAt", locale).replace("{date}", () => dateTime(farm.last_export_at, locale))}
+              </p>
+            ) : null}
+          </>
+        ) : <p className="text-sm text-ink">{t("closure.exportOver", locale)}</p>}
       </Card>
 
       <Card>
-        <CardHeader><CardTitle as="h3">{t("closure.step2", locale)}</CardTitle></CardHeader>
-        <p className="mb-3 text-sm text-sand-600">
+        <CardHeader><CardTitle>{t("closure.step2", locale)}</CardTitle></CardHeader>
+        <p className="mb-4 text-sm text-ink-muted">
           {t("closure.step2Hint", locale).replace("{email}", () => profile.email ?? "")}
         </p>
-        <form action={requestClosure} className="space-y-3">
-          <Checkbox name="understood" required label={t("closure.understood", locale)} />
-          <SubmitButton variant="danger">{t("closure.send", locale)}</SubmitButton>
-        </form>
+        {/* Said here and not after the press: the button could only have answered that the copy comes first. */}
+        {canTake && !exported ? (
+          <p className="rounded-xl bg-callout-warn-bg px-3 py-2.5 text-sm font-medium text-callout-warn-ink">{t("closure.exportNeeded", locale)}</p>
+        ) : (
+          <form action={requestClosure} className="space-y-3">
+            <Checkbox name="understood" required label={t("closure.understood", locale)} />
+            <SubmitButton variant="danger">{t("closure.send", locale)}</SubmitButton>
+          </form>
+        )}
       </Card>
     </main>
   );

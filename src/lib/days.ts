@@ -6,6 +6,26 @@
  * service due on the 1st to the 30th for anybody west of it.
  */
 
+/** The language a day is written in: "2 Dec 2026", "2 Des. 2026". English for South Africa says "02 Dec 2026", with a nought nobody says. */
+export const dateTag = (locale: string): string => (locale.startsWith("af") ? "af-ZA" : "en-GB");
+
+/**
+ * A time as a time box sends it ("2026-12-29T14:00", no zone) to the moment it means in South Africa. Stored as it was, it
+ * was read as UTC: a trip planned for 07:00 told its driver 09:00 (28 Dec 2026). South Africa is +02:00 all year. Null for
+ * nothing, or for what is not a time.
+ */
+export function typedTimeIso(raw: string | null | undefined): string | null {
+  const value = (raw ?? "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(value)) return null;
+  const at = new Date(`${value}+02:00`);
+  return Number.isNaN(at.getTime()) ? null : at.toISOString();
+}
+
+/** The other way round: a moment as a time box holds it, "2026-11-30T05:59" by the South African clock. */
+export function timeBox(at: string | Date): string {
+  return new Date(new Date(at).getTime() + 2 * 3_600_000).toISOString().slice(0, 16);
+}
+
 /** Is this a `YYYY-MM` we can work with? Anything else falls back to the current month. */
 export function isMonth(value: string | null | undefined): value is string {
   return typeof value === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);

@@ -38,3 +38,11 @@ test("a queued capture goes by the online attempt's request id, so a lost online
   assert.equal(queuedCaptureId({ reading: "10" }, () => "fresh"), "fresh");
   assert.equal(queuedCaptureId({ reading: "10", request_id: "not-an-id" }, () => "fresh"), "fresh");
 });
+
+test("a figure reaches the database with a dot, however it was typed (29 Dec 2026)", () => {
+  assert.equal(parseSyncEnvelope(form({ reading: "69 029,5" }))?.fields.reading, "69029.5");
+  assert.equal(parseSyncEnvelope(form({ reading: "1,500", litres: "45,5" }))?.fields.reading, "1500");
+  assert.equal(parseSyncEnvelope(form({ litres: "45,5" }))?.fields.litres, "45.5");
+  // What is no figure goes on as it was, for the database to refuse.
+  assert.equal(parseSyncEnvelope(form({ reading: "ten" }))?.fields.reading, "ten");
+});

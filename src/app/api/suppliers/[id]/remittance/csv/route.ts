@@ -1,6 +1,6 @@
 import { requireRole, currentWorkshop, workshopEntitlementOr403 } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { toCsv, csvResponse, centsToR } from "@/app/(app)/reports/data";
+import { spreadsheetResponse, centsToR } from "@/app/(app)/reports/data";
 import { remittanceTotals, isoDateOrNull, isUuid, type RemittanceRow } from "@/lib/supplier-statement";
 import { mustAll } from "@/lib/supabase/must";
 
@@ -74,5 +74,5 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     ["Paid (R)", centsToR(totals.totalCents)],
   );
 
-  return csvResponse(`remittance-${paidOn}.csv`, toCsv(out));
+  return spreadsheetResponse(request, `remittance-${paidOn}`, "Remittance", out);
 }

@@ -30,7 +30,7 @@ const src = readFileSync("src/lib/errors.ts", "utf8");
 const body = src.slice(src.indexOf("const CODE_KEYS"), src.indexOf("\n};", src.indexOf("const CODE_KEYS")));
 const FALLBACK = (src.match(/const FALLBACK = "([^"]+)"/) ?? [])[1];
 // Values are either a quoted key or the FALLBACK identifier.
-const pairs = [...body.matchAll(/^\s*"?([A-Za-z0-9-]+)"?:\s*(?:"([a-zA-Z.]+)"|(FALLBACK)),/gm)]
+const pairs = [...body.matchAll(/^\s*"?([A-Za-z0-9-]+)"?:\s*(?:"([\w.]+)"|(FALLBACK)),/gm)]
   .map((m) => [m[1], m[3] ? FALLBACK : m[2]]);
 
 const problems = [];

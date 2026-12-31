@@ -18,6 +18,9 @@ import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-
 import { Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui/table";
 import { Select } from "@/components/ui/select";
 import { acceptHeldPrice, resolveAiHealthEvent, setAiInvoicing, setAiMargin, setManualFxRate, setWhatsappBilling } from "./actions";
+import { amountBox } from "@/lib/typed-number";
+import { healthLine } from "@/lib/ai-usage/health-words";
+import { keepWords } from "@/components/ui/keep-words";
 
 export const dynamic = "force-dynamic";
 
@@ -111,7 +114,7 @@ export default async function AdminAiPage({ searchParams }: { searchParams: Prom
             <form action={setAiMargin}>
               <DialogFields>
                 <Field label={t("aiUsage.admin.marginField", locale)} htmlFor="ai-margin">
-                  <Input id="ai-margin" name="percent" inputMode="decimal" required defaultValue={String(marginBps / 100)} />
+                  <Input id="ai-margin" name="percent" inputMode="decimal" required defaultValue={marginBps / 100} />
                 </Field>
               </DialogFields>
               <DialogActions cancelLabel={t("common.cancel", locale)}>
@@ -124,7 +127,7 @@ export default async function AdminAiPage({ searchParams }: { searchParams: Prom
             <form action={setManualFxRate}>
               <DialogFields>
                 <Field label={t("aiUsage.admin.fxField", locale)} htmlFor="ai-fx">
-                  <Input id="ai-fx" name="rate" inputMode="decimal" required defaultValue={fx === null ? "" : String(fx)} />
+                  <Input id="ai-fx" name="rate" inputMode="decimal" step="0.0001" required defaultValue={fx === null ? "" : String(fx)} />
                 </Field>
               </DialogFields>
               <DialogActions cancelLabel={t("common.cancel", locale)}>
@@ -158,7 +161,7 @@ export default async function AdminAiPage({ searchParams }: { searchParams: Prom
                   <Input id="ai-invoicing-starts" name="starts" type="date" defaultValue={billingStarts ?? ""} />
                 </Field>
                 <Field label={t("aiUsage.admin.invoicingMinimumField", locale)} htmlFor="ai-invoicing-minimum">
-                  <Input id="ai-invoicing-minimum" name="minimum" inputMode="decimal" required defaultValue={String(minInvoiceCents / 100)} />
+                  <Input id="ai-invoicing-minimum" name="minimum" inputMode="decimal" required defaultValue={amountBox(minInvoiceCents)} />
                 </Field>
               </DialogFields>
               <DialogActions cancelLabel={t("common.cancel", locale)}>
@@ -201,7 +204,7 @@ export default async function AdminAiPage({ searchParams }: { searchParams: Prom
                 </Field>
                 {(["utility", "service", "marketing", "authentication"] as const).map((category) => (
                   <Field key={category} label={t(`aiUsage.admin.whatsappRate_${category}`, locale)} htmlFor={`wa-rate-${category}`}>
-                    <Input id={`wa-rate-${category}`} name={`rate_${category}`} inputMode="decimal" />
+                    <Input id={`wa-rate-${category}`} name={`rate_${category}`} inputMode="decimal" step="0.000001" />
                   </Field>
                 ))}
                 <Field label={t("aiUsage.admin.supplierTax", locale)} htmlFor="wa-tax">
@@ -227,12 +230,11 @@ export default async function AdminAiPage({ searchParams }: { searchParams: Prom
         ) : (
           <ul className="mt-3 divide-y divide-edge-soft">
             {health.map((event) => (
-              <li key={event.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-sand-900">
-                    <Badge tone="warning">{t(`aiUsage.admin.kind.${event.kind}`, locale)}</Badge> {event.subject}
-                  </p>
-                  <p className="break-words font-mono text-xs text-ink-muted">{JSON.stringify(event.detail)}</p>
+              <li key={event.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0">
+                <div className="min-w-0 flex-1 basis-64">
+                  <p className="font-semibold text-ink">{t(`aiUsage.admin.kind.${event.kind}`, locale)}</p>
+                  <p className="mt-0.5 break-words text-sm text-ink">{healthLine(event.kind, event.detail, locale)}</p>
+                  <p className="mt-0.5 break-words text-xs text-ink-muted">{keepWords([event.subject, shortDate(event.created_at, locale)].filter(Boolean).join(" · "))}</p>
                 </div>
                 <div className="flex gap-2">
                   {event.kind === "price_pending" ? (

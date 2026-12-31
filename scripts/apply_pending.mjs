@@ -46,6 +46,20 @@ const PROBES = {
   "20261208220000": "select to_regprocedure('app.workshop_link_connected()') is not null and exists (select 1 from pg_trigger where tgname = 'workshop_links_connected' and tgrelid = 'public.workshop_links'::regclass)",
   "20261214090000": "select to_regclass('app.paystack_test_signups') is not null and to_regprocedure('public.paystack_farm_mode(uuid)') is not null and exists (select 1 from pg_trigger where tgname = 'guard_paystack_attempt')",
   // Checks that add up, and "See every vehicle" opening a driver's field captures.
+  "20261229120000": "select to_regprocedure('app.unpaid_share(uuid)') is not null and position('app.unpaid_share' in pg_get_functiondef('app.partner_journal(uuid,date,date)'::regprocedure)) > 0 and position('debit_note' in pg_get_functiondef('app.partner_debtors(uuid,date)'::regprocedure)) > 0",
+  "20261231120000": "select coalesce(obj_description('app.enqueue_expiry_notifications()'::regprocedure, 'pg_proc') like '%20261231120000%', false)",
+  "20261231110000": "select coalesce(obj_description('app.whatsapp_fault_assigned()'::regprocedure, 'pg_proc') like '%20261231110000%', false)",
+  "20261231100000": "select to_regprocedure('public.trip_finish(uuid,numeric,timestamptz)') is not null",
+  "20261231090000": "select coalesce(obj_description('app.enqueue_billing_renewal_notices()'::regprocedure, 'pg_proc') like '%20261231090000%', false)",
+  "20261230140000": "select to_regprocedure('public.remove_job_card(uuid)') is not null and position('(20261230140000)' in pg_get_functiondef('public.app_guard_jobcard_workflow()'::regprocedure)) > 0",
+  "20261230130000": "select exists (select 1 from public.checklist_template_fields where id = 'c4ec0000-0000-4000-8000-000000000011' and fail_when = 'unchecked')",
+  "20261230120000": "select to_regprocedure('app.tyre_cost(uuid)') is not null and to_regprocedure('public.put_tyres(uuid,jsonb,integer,uuid,jsonb,date,numeric,uuid[],boolean)') is not null and to_regprocedure('public.swap_tyres(uuid,jsonb,date,numeric)') is not null and not has_column_privilege('authenticated', 'public.tyres', 'purchase_cost_cents', 'select') and position('row_visible_to_role' in pg_get_functiondef('public.machines_in_use(uuid)'::regprocedure)) > 0",
+  "20261230110000": "select exists (select 1 from pg_trigger where tgname = 'checklist_instances_reading_done' and tgrelid = 'public.checklist_instances'::regclass) and exists (select 1 from pg_trigger where tgname = 'tyre_fitments_meter_reading' and tgrelid = 'public.tyre_fitments'::regclass)",
+  "20261230100000": "select to_regprocedure('app.fuel_costs_as_paid()') is not null and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'fuel_deliveries_visible' and column_name = 'cost_cents') and position('farm_vat_rate_bps' in pg_get_functiondef('public.record_fuel_issue(uuid,uuid,uuid,date,numeric,numeric,bigint,text,uuid)'::regprocedure)) = 0",
+  "20261230090000": "select to_regprocedure('app.tank_moves(uuid,uuid,uuid)') is not null and to_regprocedure('public.fuel_tank_ledger(uuid,date,date)') is not null and coalesce(pg_get_function_result(to_regprocedure('public.fuel_tank_balances(uuid)')) like '%previous_dip_on%', false) and exists (select 1 from pg_policies where tablename = 'fuel_tanks' and policyname = 'soft_delete_own')",
+  "20261229130000": "select to_regclass('public.vehicle_fuel') is not null and to_regprocedure('public.fuel_card_memory(uuid)') is not null and exists (select 1 from pg_attribute where attrelid = 'public.meter_readings'::regclass and attname = 'source_fuel_card_id' and not attisdropped) and position('vehicle_fuel' in pg_get_functiondef('app.machine_fuel_consumption(uuid)'::regprocedure)) > 0",
+  "20261229110000": "select pg_get_functiondef('app.generate_recurring_invoices(uuid)'::regprocedure) like '%c.payment_terms_days%'",
+  "20261229100000": "select exists (select 1 from pg_trigger where tgname = 'driving_events_meter_reading' and tgrelid = 'public.driving_events'::regclass) and exists (select 1 from pg_trigger where tgname = 'trips_meter_reading' and tgrelid = 'public.trips'::regclass) and to_regprocedure('app.road_meter_reading(uuid,uuid,text,numeric,timestamptz,uuid)') is not null",
   "20261229090000": "select coalesce(obj_description('public.chat_list(uuid,integer)'::regprocedure, 'pg_proc') ~ '20261229090000', false)",
   "20261228140000": "select position('nomination_deadline' in pg_get_functiondef('app.farm_calendar(uuid,date,date)'::regprocedure)) > 0",
   "20261228130000": "select exists (select 1 from pg_enum where enumtypid = 'public.calendar_item_kind'::regtype and enumlabel = 'invoice_due')",
@@ -202,7 +216,7 @@ const PROBES = {
   // Fuel card statements.
   "20261107140000": "select to_regclass('public.fuel_card_transactions') is not null",
   // Trips, loads, proof of delivery and what a trip earned.
-  "20261107130000": "select to_regclass('public.trips') is not null and to_regprocedure('public.trip_finish(uuid,numeric)') is not null",
+  "20261107130000": "select to_regclass('public.trips') is not null and to_regprocedure('public.trip_start(uuid,numeric)') is not null",
   // Features in testing, and vehicle positions.
   "20261107120000": "select to_regclass('public.feature_flags') is not null and to_regclass('public.asset_positions') is not null",
   // Handing over a business, and moving a vehicle between sites.

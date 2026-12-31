@@ -4,6 +4,7 @@ import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from "react"
 import type { BoardEntry } from "@/lib/calendar-board";
 import { gridDays, shiftDay, shiftDayByMonths, weekdayIndex } from "@/lib/days";
 import { cn } from "@/components/ui/cn";
+import { KIND_ICON } from "./kind-icon";
 
 /** A dot in the colour of what it stands for; the words are in the day's list. */
 function markOf(e: BoardEntry): string {
@@ -24,7 +25,7 @@ const onGrid = (e: BoardEntry) => !(e.ahead && e.task?.repeat === "daily");
 /**
  * A month as whole weeks from Monday, every day of it a button (28 Dec 2026, open request 48: "when i click on a date
  * i want to see those items"). On a phone a day is its number and up to three dots; on a laptop there is room for the
- * first three things by name. Swipe for the month before or after, or use the arrows above it; the arrow keys walk the
+ * first three things, by the vehicle or the person they are about. Swipe for the month before or after, or use the arrows above it; the arrow keys walk the
  * days, Page Up and Page Down the months.
  */
 export function MonthGrid({
@@ -161,12 +162,16 @@ export function MonthGrid({
                   <span key={e.key} className={cn("size-1.5 rounded-full", markOf(e), outside && "opacity-50")} />
                 ))}
               </span>
-              <span aria-hidden className={cn("hidden min-w-0 flex-col gap-0.5 lg:flex", outside && "opacity-60")}>
-                {shown.slice(0, shown.length === 4 ? 4 : 3).map((e) => (
-                  <span key={e.key} className={cn("truncate rounded-md px-1.5 py-0.5 text-xs font-medium", lineOf(e))}>
-                    {e.time ? <span className="hidden tabular-nums 2xl:inline">{e.time} </span> : null}{e.title}
-                  </span>
-                ))}
+              <span aria-hidden className={cn("hidden min-w-0 flex-col gap-0.5 lg:flex", outside && "opacity-85")}>
+                {shown.slice(0, shown.length === 4 ? 4 : 3).map((e) => {
+                  const KindIcon = KIND_ICON[e.kind];
+                  return (
+                    <span key={e.key} title={[e.time, e.title, e.line].filter(Boolean).join(" · ")} className={cn("flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium", lineOf(e))}>
+                      <KindIcon className="hidden size-3.5 shrink-0 xl:block" />
+                      <span className="truncate">{e.time ? <span className="hidden tabular-nums 2xl:inline">{e.time} </span> : null}{e.short}</span>
+                    </span>
+                  );
+                })}
                 {shown.length > 4 ? <span className="pl-1.5 text-xs font-medium text-ink-muted">{moreWord.replace("{n}", String(shown.length - 3))}</span> : null}
               </span>
             </button>

@@ -10,7 +10,7 @@ import { moduleOn } from "@/lib/modules";
 import { mapsAvailable } from "@/lib/features";
 import { createClient } from "@/lib/supabase/server";
 import { t } from "@/lib/i18n";
-import { relativeDate, shortDate, todayLocal, whenText, lastReadingLine } from "@/lib/format";
+import { relativeDate, shortDate, todayLocal, whenText, lastReadingLine, greeting } from "@/lib/format";
 import { signOut } from "../actions";
 import { AssistantSafeSignOutForm } from "@/components/assistant/sign-out-form";
 import { AllClear } from "@/components/ui/empty-state";
@@ -18,16 +18,20 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { buttonVariants } from "@/components/ui/button";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { DateText } from "@/components/ui/date-text";
-import { FaultStatus } from "@/components/ui/status";
 import { ReportFaultDialog } from "@/components/report-fault-dialog";
 import { must, mustAll, soft } from "@/lib/supabase/must";
-import { MachinesIcon, FaultsIcon, FuelIcon, JobCardsIcon, SignOutIcon, ChevronRightIcon, CheckIcon, WorkIcon, ChecklistIcon, HistoryIcon, PinIcon } from "@/components/ui/icons";
+import { MachinesIcon, FaultsIcon, FuelIcon, SignOutIcon, ChevronRightIcon, WorkIcon, ChecklistIcon, HistoryIcon, PinIcon, GaugeIcon } from "@/components/ui/icons";
 import { LinkRow, RowList, ListHeading } from "@/components/ui/link-row";
 import { MachineTypeIcon } from "@/components/ui/machine-icons";
 import { TickCircle } from "@/components/ui/tick-circle";
+import { LogReadingDialog } from "@/components/machine/log-reading";
+import { DeniedNote } from "@/components/denied-note";
+import { StatusBadge } from "@/components/ui/badge";
+import { chipOf, faultStanding } from "@/lib/fault-standing";
 
 type MachineRow = {
   id: string;
+  farm_id: string;
   name: string;
   type: string | null;
   location: string | null;
@@ -35,6 +39,7 @@ type MachineRow = {
   meter_type: string | null;
   current_reading: number | null;
   current_reading_date: string | null;
+  assigned_operator_id: string | null;
 };
 
 type MyFault = {
@@ -62,7 +67,7 @@ const CARD_LIMIT = 6;
  *
  * Machine first. Every task a driver has needs a machine, so the screen starts with
  * his machines and puts the tasks under each one: "Problem" opens the fault report
- * with that machine already filled in, the reading button goes to its meter form.
+ * with that machine already filled in, the reading button its meter form, both right here.
  * The old first tile said "Scan a machine" and could not scan anything (there is no
  * scanner in the app; it opened the machines list), so it is gone; with more machines
  * than fit, a truthful "Pick a machine" opens that list instead.
@@ -95,7 +100,7 @@ export default async function DriverHomePage({
 
   let machinesQ = supabase
     .from("machines")
-    .select("id, name, type, location, primary_attachment_id, meter_type, current_reading, current_reading_date")
+    .select("id, farm_id, name, type, location, primary_attachment_id, meter_type, current_reading, current_reading_date, assigned_operator_id")
     .is("deleted_at", null)
     .not("status", "in", "(retired,sold)")
     .order("name");
@@ -134,7 +139,13 @@ export default async function DriverHomePage({
     "driver:tasks",
   ) as CalendarTask[] | null) ?? [];
 
-  const machines = (mData as MachineRow[] | null) ?? [];
+  // The vehicle being driven now comes first, then their own; by name after that. The one in use stood sixth of thirteen.
+  const driving = soft(
+    await supabase.from("driving_sessions").select("machine_id").eq("driver_id", profile.id).is("ended_at", null).limit(3),
+    "driver:driving",
+  ) as { machine_id: string }[] | null;
+  const nearness = (m: MachineRow) => (driving?.some((d) => d.machine_id === m.id) ? 0 : m.assigned_operator_id === profile.id ? 1 : 2);
+  const machines = ((mData as MachineRow[] | null) ?? []).sort((a, b) => nearness(a) - nearness(b));
   const openMine = (openData as MyFault[] | null) ?? [];
   const fixedMine = (fixedData as MyFault[] | null) ?? [];
   const hasReported = (everCount ?? 0) > 0 || openMine.length > 0 || fixedMine.length > 0;
@@ -194,10 +205,6 @@ export default async function DriverHomePage({
   }
   const hasChecklist = (m: MachineRow) => checklistAnyType || (!!m.type && checklistTypes.has(m.type));
 
-  const sastHour = new Date(Date.now() + 2 * 3_600_000).getUTCHours();
-  const firstName = profile.name.trim().split(/\s+/)[0] || profile.name;
-  const greeting = t(sastHour < 12 ? "driver.greeting" : "driver.greetingPm", locale).replace("{name}", firstName);
-
   // What is not tied to one card. "Pick a machine" and the general fault report only
   // earn a tile when some machines are not on screen as cards.
   const tiles = [
@@ -217,17 +224,10 @@ export default async function DriverHomePage({
 
   return (
     <PageContainer size="narrow">
-      {/* `?error=forbidden` was never rendered as anything a person could read, the
-          screen just changed. */}
-      {sp.denied ? (
-        <p className="rounded-xl border border-sand-200 bg-sand-100 p-3.5 text-sm text-sand-700" role="status">
-          <span className="font-semibold text-sand-900">{t("ui.deniedTitle", locale)}</span>{" "}
-          {t("ui.deniedBody", locale)}
-        </p>
-      ) : null}
+      <DeniedNote denied={sp.denied} role="operator" locale={locale} />
 
       <PageHeader
-        title={greeting}
+        title={greeting(profile.name, new Date(), locale)}
         meta={<DateText value={new Date()} locale={locale} format="day" />}
         infoKey="driver"
         locale={locale}
@@ -344,13 +344,15 @@ export default async function DriverHomePage({
                       triggerIcon={<FaultsIcon />}
                     />
                     {metered ? (
-                      <Link
-                        href={`/machines/${m.id}?tab=history#meter-reading`}
-                        className={buttonVariants({ variant: "secondary", fullWidth: true, className: "gap-2" })}
-                      >
-                        <JobCardsIcon aria-hidden />
-                        {m.meter_type === "km" ? t("driver.actKm", locale) : t("driver.actHours", locale)}
-                      </Link>
+                      <LogReadingDialog
+                        machine={m}
+                        locale={locale}
+                        id={`driver-${m.id}`}
+                        returnTo="/driver"
+                        fullWidth
+                        trigger={m.meter_type === "km" ? t("driver.actKm", locale) : t("driver.actHours", locale)}
+                        triggerIcon={<GaugeIcon />}
+                      />
                     ) : null}
                     {checklist ? (
                       <Link
@@ -404,28 +406,24 @@ export default async function DriverHomePage({
 
       {/* Closing the loop. */}
       {openMine.length > 0 ? (
-        <section aria-labelledby="driver-waiting" className="rounded-2xl border border-sand-200 bg-surface p-4">
-          <h2 id="driver-waiting" className="font-semibold text-sand-900">
+        <section aria-labelledby="driver-waiting">
+          <ListHeading id="driver-waiting">
             {openMine.length === 1
               ? t("driver.oneWaitingTitle", locale)
               : t("driver.waitingTitle", locale).replace("{n}", String(openMine.length))}
-          </h2>
-          <ul className="mt-2 flex flex-col divide-y divide-sand-100">
+          </ListHeading>
+          <RowList className="mt-3">
             {openMine.slice(0, 4).map((f) => (
-              <li key={f.id}>
-                <Link href={`/faults/${f.id}`} className="focus-ring flex min-h-[48px] items-center gap-3 rounded py-2.5">
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium text-sand-900">{nameById.get(f.machine_id) ?? "-"}</span>
-                    <span className="block truncate text-sm text-sand-500">
-                      {f.description ? `${f.description} · ` : ""}{relativeDate(f.created_at, locale)}
-                    </span>
-                  </span>
-                  <FaultStatus value={f.status} locale={locale} />
-                  <ChevronRightIcon className="shrink-0 text-sand-400" />
-                </Link>
-              </li>
+              <LinkRow
+                key={f.id}
+                href={`/faults/${f.id}`}
+                title={nameById.get(f.machine_id) ?? "-"}
+                sub={f.description ?? undefined}
+                badges={<StatusBadge {...chipOf(faultStanding(f, locale))} />}
+                meta={relativeDate(f.created_at, locale)}
+              />
             ))}
-          </ul>
+          </RowList>
         </section>
       ) : hasReported ? (
         <AllClear title={t("driver.seenTitle", locale)} hint={t("driver.seenHint", locale)} />
@@ -434,22 +432,20 @@ export default async function DriverHomePage({
       )}
 
       {fixedMine.length > 0 ? (
-        <section aria-labelledby="driver-fixed" className="rounded-2xl border border-sand-200 bg-surface p-4">
-          <h2 id="driver-fixed" className="font-semibold text-sand-900">{t("driver.fixedTitle", locale)}</h2>
-          <ul className="mt-2 flex flex-col divide-y divide-sand-100">
+        <section aria-labelledby="driver-fixed">
+          <ListHeading id="driver-fixed">{t("driver.fixedTitle", locale)}</ListHeading>
+          <RowList className="mt-3">
             {fixedMine.map((f) => (
-              <li key={f.id} className="flex items-start gap-3 py-2.5">
-                <CheckIcon className="mt-1 shrink-0 text-status-ok" aria-hidden />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium text-sand-900">{nameById.get(f.machine_id) ?? "-"}</span>
-                  <span className="block truncate text-sm text-sand-500">
-                    {t("driver.fixedWhen", locale).replace("{when}", whenText(f.resolved_at ?? f.created_at, locale))}
-                    {f.description ? ` · ${f.description}` : ""}
-                  </span>
-                </span>
-              </li>
+              <LinkRow
+                key={f.id}
+                href={`/faults/${f.id}`}
+                title={nameById.get(f.machine_id) ?? "-"}
+                sub={f.description ?? undefined}
+                badges={<StatusBadge {...chipOf(faultStanding(f, locale))} />}
+                meta={t("driver.fixedWhen", locale).replace("{when}", whenText(f.resolved_at ?? f.created_at, locale))}
+              />
             ))}
-          </ul>
+          </RowList>
         </section>
       ) : null}
 

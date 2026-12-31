@@ -5,7 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { effectiveFarmRole, farmAllows, homePathFor, requireProfile } from "@/lib/auth";
 import { errorMessage } from "@/lib/errors";
 import { mapsAvailable } from "@/lib/features";
-import { dateTime, num } from "@/lib/format";
+import { dateTime, num, lastReadingLine } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { rands } from "@/lib/money";
 import { must, soft } from "@/lib/supabase/must";
@@ -32,18 +32,13 @@ import { RouteLine } from "@/components/trips/route-line";
 import { buttonVariants } from "@/components/ui/button";
 import { CloseIcon, PinIcon, NavigateIcon } from "@/components/ui/icons";
 import { RowFacts, RowHead } from "@/components/ui/row-head";
-import {
-  addTripExpense,
-  addTripJob,
-  cancelTrip,
-  deliverTripJob,
-  finishTrip,
-  saveTripIncome,
-  startTrip,
-} from "../actions";
+import { addTripExpense, addTripJob, cancelTrip, deliverTripJob, saveTripIncome } from "../actions";
 import { TripRouteCard } from "./route-card";
 import { TripSavedTracking } from "./saved-tracking";
 import { UploadField } from "@/components/upload/upload-field";
+import { tripVehicles } from "@/lib/trip-vehicles";
+import { TripWorkDialog } from "@/components/trips/trip-work-dialog";
+import { amountBox } from "@/lib/typed-number";
 
 export const dynamic = "force-dynamic";
 
@@ -107,28 +102,18 @@ export default async function TripPage({
   const tripsOn = await farmAllows(trip.farm_id, "trips", profile);
   const canDeliver = canWork && (tripsOn ? trip.status !== "cancelled" : trip.status === "underway");
 
-  const [jobs, machines, driver, income, expenses] = await Promise.all([
+  const [jobs, vehicles, driver, income, expenses] = await Promise.all([
     supabase.from("trip_jobs").select("id, customer, reference, description, weight_kg, passengers, seal_no, pickup, dropoff, status, delivered_at, received_by, pod_note, pod_photo_path, pod_signature_path").eq("trip_id", id).is("deleted_at", null).order("created_at"),
-    supabase.from("machines").select("id, name, meter_type, current_reading").in("id", [trip.machine_id, trip.trailer_id, trip.second_trailer_id].filter(Boolean) as string[]),
+    tripVehicles(trip.farm_id, [trip]),
     trip.driver_id ? supabase.from("users").select("name").eq("id", trip.driver_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
     manager ? supabase.from("trip_income").select("amount_cents, invoice_ref").eq("trip_id", id).maybeSingle() : Promise.resolve({ data: null, error: null }),
     manager ? supabase.from("trip_expenses").select("id, kind, amount_cents, note").eq("trip_id", id).order("created_at") : Promise.resolve({ data: [], error: null }),
   ]);
   const jobRows = (must(jobs, "trip:jobs") ?? []) as Job[];
-  const machineRows = (must(machines, "trip:machines") ?? []) as { id: string; name: string; meter_type: string | null; current_reading: number | null }[];
-  const names = new Map(machineRows.map((m) => [m.id, m.name]));
-  // A driver sees only the vehicles assigned to them, so the trailer they are told to hitch
-  // read as "-" (6 Dec 2026). The trip itself was read under their own access above, so its
-  // trailers' NAMES, and nothing else, are read here for whoever may open the trip.
-  const unnamed = [trip.trailer_id, trip.second_trailer_id].filter((m): m is string => !!m && !names.has(m));
-  if (unnamed.length > 0) {
-    const { data: trailerNames, error: trailerError } = await createServiceClient()
-      .from("machines").select("id, name").in("id", unnamed).eq("farm_id", trip.farm_id);
-    if (!trailerError) for (const m of (trailerNames ?? []) as { id: string; name: string }[]) names.set(m.id, m.name);
-  }
-  const vehicleReading = machineRows.find((m) => m.id === trip.machine_id)?.current_reading ?? null;
+  const names = new Map([...vehicles.values()].map((m) => [m.id, m.name]));
+  const vehicle = vehicles.get(trip.machine_id);
   // An hour meter says nothing about distance, so only a km reading is held against the plan.
-  const kmMeter = machineRows.find((m) => m.id === trip.machine_id)?.meter_type === "km";
+  const kmMeter = vehicle?.meter_type === "km";
   const mapOn = await mapsAvailable(trip.farm_id, profile);
   const driverName = (must(driver, "trip:driver") as { name?: string } | null)?.name ?? null;
   const incomeRow = must(income, "trip:income") as { amount_cents: number; invoice_ref: string | null } | null;
@@ -182,7 +167,7 @@ export default async function TripPage({
         ) : undefined}
       />
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
-      <Flash tone="success" message={sp.saved === "route" ? t("routes.savedFlash", locale) : undefined} />
+      <Flash tone="success" message={sp.saved === "route" ? t("routes.savedFlash", locale) : sp.saved ? t("ui.saved", locale) : undefined} />
       {!tripsOn ? (
         <p role="status" className="rounded-xl border border-sand-200 bg-callout-warn-bg p-3 text-sm text-callout-warn-ink">
           {t("trips.historyNotice", locale)}
@@ -197,6 +182,7 @@ export default async function TripPage({
           {trip.second_trailer_id ? <Fact label={t("trips.secondTrailer", locale)} value={names.get(trip.second_trailer_id) ?? "-"} /> : null}
           <Fact label={t("trips.driver", locale)} value={driverName ?? "-"} />
           {!trip.origin && !trip.destination ? <Fact label={t("trips.route", locale)} value="-" /> : null}
+          {trip.planned_start && !trip.started_at ? <Fact label={t("trips.plannedStart", locale)} value={dateTime(trip.planned_start, locale)} /> : null}
           {trip.started_at ? <Fact label={t("trips.started", locale)} value={dateTime(trip.started_at, locale)} /> : null}
           {trip.ended_at ? <Fact label={t("trips.ended", locale)} value={dateTime(trip.ended_at, locale)} /> : null}
           {km != null ? <Fact label={t("trips.distance", locale)} value={`${num(km)} ${t(kmMeter ? "machine.kmShort" : "machine.hrs", locale)}`} /> : null}
@@ -207,43 +193,18 @@ export default async function TripPage({
             button, so one tap, even one that landed there while the page was still arriving,
             ended a trip with no closing reading and its loads still waiting. */}
         <div className="mt-4 flex flex-wrap gap-2 empty:hidden max-sm:[&>a]:flex-1">
-        {canWork && tripsOn && trip.status === "planned" ? (
+        {canWork && ((tripsOn && trip.status === "planned") || trip.status === "underway") ? (
           <div className="max-sm:basis-full">
-            <DialogForm trigger={t("trips.start", locale)} triggerVariant="primary" triggerFullWidth title={t("trips.start", locale)} description={label} closeLabel={close} size="md">
-              <form action={startTrip}>
-                <input type="hidden" name="id" value={trip.id} />
-                <DialogFields columns={1}>
-                  <Field label={t("trips.openingReading", locale)} htmlFor="t_open" hint={vehicleReading != null ? t("trips.openingReadingHint", locale) : undefined}>
-                    <Input id="t_open" name="reading" inputMode="decimal" defaultValue={vehicleReading ?? ""} />
-                  </Field>
-                </DialogFields>
-                <DialogActions cancelLabel={cancel}>
-                  <SubmitButton variant="primary">{t("trips.start", locale)}</SubmitButton>
-                </DialogActions>
-              </form>
-            </DialogForm>
-          </div>
-        ) : null}
-        {canWork && trip.status === "underway" ? (
-          <div className="max-sm:basis-full">
-            <DialogForm trigger={t("trips.finish", locale)} triggerVariant="primary" triggerFullWidth title={t("trips.finish", locale)} description={label} closeLabel={close} size="md">
-              <form action={finishTrip}>
-                <input type="hidden" name="id" value={trip.id} />
-                <DialogFields columns={1}>
-                  {waiting.length > 0 ? (
-                    <p role="status" className="rounded-xl border border-sand-200 bg-callout-warn-bg p-3 text-sm text-callout-warn-ink">
-                      {t("trips.finishWaiting", locale).replace("{loads}", waiting.map((j) => j.customer).join(", "))}
-                    </p>
-                  ) : null}
-                  <Field label={t("trips.closingReading", locale)} htmlFor="t_close" required={trip.opening_reading != null} hint={t("trips.closingReadingHint", locale)}>
-                    <Input id="t_close" name="reading" inputMode="decimal" required={trip.opening_reading != null} />
-                  </Field>
-                </DialogFields>
-                <DialogActions cancelLabel={cancel}>
-                  <SubmitButton variant="primary">{t("trips.finish", locale)}</SubmitButton>
-                </DialogActions>
-              </form>
-            </DialogForm>
+            <TripWorkDialog
+              trip={trip}
+              vehicle={vehicle?.name ?? "-"}
+              mode={trip.status === "planned" ? "start" : "finish"}
+              back={`/trips/${trip.id}`}
+              locale={locale}
+              last={vehicle ? lastReadingLine(vehicle.current_reading, vehicle.meter_type, vehicle.current_reading_date, locale) : null}
+              records={mapOn && trip.driver_id === profile.id}
+              waiting={waiting.map((j) => j.customer)}
+            />
           </div>
         ) : null}
         {directions && canWork ? (
@@ -435,7 +396,7 @@ export default async function TripPage({
                 <input type="hidden" name="trip_id" value={trip.id} />
                 <DialogFields columns={1}>
                   <Field label={t("trips.amount", locale)} htmlFor="i_amount" required>
-                    <Input id="i_amount" name="amount" inputMode="decimal" required defaultValue={incomeRow ? String(Number(incomeRow.amount_cents) / 100) : ""} />
+                    <Input id="i_amount" name="amount" inputMode="decimal" required defaultValue={incomeRow ? amountBox(incomeRow.amount_cents) : ""} />
                   </Field>
                   <Field label={t("trips.invoiceRef", locale)} htmlFor="i_ref">
                     <Input id="i_ref" name="invoice_ref" maxLength={100} defaultValue={incomeRow?.invoice_ref ?? ""} />

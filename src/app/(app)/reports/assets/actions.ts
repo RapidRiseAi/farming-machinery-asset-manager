@@ -5,6 +5,11 @@ import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
 import { currentFarmId, farmAllows, requireProfile, requireUsableFarm } from "@/lib/auth";
+import { typedNumber } from "@/lib/typed-number";
+import { parseRandsToCents } from "@/lib/money";
+import { backToList } from "@/lib/back-to-list";
+import { readBookValues } from "@/lib/depreciation";
+import { isUuid } from "@/lib/ids";
 
 /**
  * Set one machine's book-value policy.
@@ -29,13 +34,8 @@ function bounce(code: string): never {
   redirect(`/reports/assets?error=${encodeURIComponent(code)}`);
 }
 
-export async function setDepreciationPolicy(formData: FormData): Promise<void> {
-  const profile = await requireProfile();
-  await requireUsableFarm(await currentFarmId(profile), profile);
-
-  const machineId = String(formData.get("machine_id") ?? "").trim();
-  if (!/^[0-9a-f-]{36}$/i.test(machineId)) bounce("depreciation-missing");
-
+/** What the form asks for, refused here with the reason; the database checks the person and the vehicle. */
+function readPolicy(formData: FormData) {
   const method = String(formData.get("method") ?? "").trim();
   if (!(METHODS as readonly string[]).includes(method)) bounce("depreciation-bad-method");
 
@@ -43,8 +43,8 @@ export async function setDepreciationPolicy(formData: FormData): Promise<void> {
   // stores 2000, and neither has to know about the other.
   let rateBps: number | null = null;
   if (method === "reducing_balance") {
-    const n = Number(String(formData.get("rate") ?? "").trim().replace(",", "."));
-    if (!Number.isFinite(n) || n <= 0 || n > 100) bounce("depreciation-bad-rate");
+    const n = typedNumber(formData.get("rate"));
+    if (n == null || n <= 0 || n > 100) bounce("depreciation-bad-rate");
     rateBps = Math.round(n * 100);
     if (rateBps < 1) bounce("depreciation-bad-rate");
   }
@@ -52,18 +52,17 @@ export async function setDepreciationPolicy(formData: FormData): Promise<void> {
   let lifeMonths: number | null = null;
   if (method === "straight_line") {
     // Asked for in YEARS, because that is how a policy is written down and said out loud.
-    const n = Number(String(formData.get("years") ?? "").trim().replace(",", "."));
-    if (!Number.isFinite(n) || n <= 0 || n > 100) bounce("depreciation-bad-life");
+    const n = typedNumber(formData.get("years"));
+    if (n == null || n <= 0 || n > 100) bounce("depreciation-bad-life");
     lifeMonths = Math.round(n * 12);
     if (lifeMonths < 1) bounce("depreciation-bad-life");
   }
 
   let residualCents: number | null = null;
-  const residualRaw = String(formData.get("residual") ?? "").trim().replace(/\s/g, "").replace(",", ".");
+  const residualRaw = String(formData.get("residual") ?? "").trim();
   if (residualRaw !== "" && method !== "none") {
-    const n = Number(residualRaw);
-    if (!Number.isFinite(n) || n < 0) bounce("depreciation-bad-residual");
-    residualCents = Math.round(n * 100);
+    residualCents = parseRandsToCents(residualRaw);
+    if (residualCents == null || residualCents < 0) bounce("depreciation-bad-residual");
   }
 
   let start: string | null = null;
@@ -72,6 +71,16 @@ export async function setDepreciationPolicy(formData: FormData): Promise<void> {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(startRaw)) bounce("depreciation-bad-date");
     start = startRaw;
   }
+  return { p_method: method, p_rate_bps: rateBps, p_life_months: lifeMonths, p_residual_cents: residualCents, p_start: start };
+}
+
+export async function setDepreciationPolicy(formData: FormData): Promise<void> {
+  const profile = await requireProfile();
+  await requireUsableFarm(await currentFarmId(profile), profile);
+
+  const machineId = String(formData.get("machine_id") ?? "").trim();
+  if (!isUuid(machineId)) bounce("depreciation-missing");
+  const policy = readPolicy(formData);
 
   const supabase = await createClient();
   // The stop gate on the machine's own farm as well as the farm in use (review round 5,
@@ -89,14 +98,7 @@ export async function setDepreciationPolicy(formData: FormData): Promise<void> {
   // (20261104220000), on the machine's own farm.
   if (machineFarm && !(await farmAllows(machineFarm, "tco", profile))) bounce("upgrade-required");
 
-  const { error } = await supabase.rpc("set_machine_depreciation", {
-    p_machine: machineId,
-    p_method: method,
-    p_rate_bps: rateBps,
-    p_life_months: lifeMonths,
-    p_residual_cents: residualCents,
-    p_start: start,
-  });
+  const { error } = await supabase.rpc("set_machine_depreciation", { p_machine: machineId, ...policy });
   if (error) {
     // The RPC raises 42501 for "not your farm, or not your role". Told apart from a save
     // failure because the two need different sentences: one is "ask the owner", the other
@@ -105,5 +107,35 @@ export async function setDepreciationPolicy(formData: FormData): Promise<void> {
   }
 
   revalidatePath("/reports/assets");
-  redirect("/reports/assets?saved=1");
+  redirect((await backToList("/reports/assets", { without: ["edit"] }))("?saved=1"));
+}
+
+/**
+ * One answer for every vehicle that has a price and nothing set (31 Dec 2026, open request 48): the register said "five are
+ * still carried at what they cost" and left the owner to open five pop-ups. Each is written on its own, so when one is
+ * refused the rest are in, and pressing again does only what is left.
+ */
+export async function setDepreciationForAll(formData: FormData): Promise<void> {
+  const profile = await requireProfile();
+  const farmId = await currentFarmId(profile);
+  await requireUsableFarm(farmId, profile);
+  if (!(await farmAllows(farmId, "tco", profile))) bounce("upgrade-required");
+
+  const policy = readPolicy(formData);
+  if (policy.p_method === "none") bounce("depreciation-bad-method");
+
+  const supabase = await createClient();
+  const left = (await readBookValues(supabase, farmId)).filter((r) => r.method === "none" && (r.purchase_price_cents ?? 0) > 0);
+  let refused: string | null = null;
+  for (let i = 0; i < left.length; i += 8) {
+    const answers = await Promise.all(
+      left.slice(i, i + 8).map((r) => supabase.rpc("set_machine_depreciation", { p_machine: r.machine_id, ...policy })),
+    );
+    for (const { error } of answers) if (error) refused = error.code === "42501" ? "forbidden" : "depreciation-save-failed";
+    if (refused) break;
+  }
+
+  revalidatePath("/reports/assets");
+  if (refused) bounce(refused);
+  redirect((await backToList("/reports/assets", { without: ["edit"] }))("?saved=1"));
 }

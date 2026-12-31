@@ -92,7 +92,7 @@ export function ThemeToggle({
       <div
         role="group"
         aria-label={label}
-        className={cn("inline-flex max-w-full flex-wrap gap-1 rounded-xl bg-sand-100 p-1", className)}
+        className={cn("grid w-full grid-cols-3 gap-1 rounded-xl bg-sand-100 p-1 sm:inline-flex sm:w-auto", className)}
       >
         {ORDER.map((c) => {
           const I = icons[c];
@@ -104,8 +104,8 @@ export function ThemeToggle({
               aria-pressed={pressed}
               onClick={() => apply(c)}
               className={cn(
-                "focus-ring inline-flex min-h-[48px] items-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors sm:min-h-[40px]",
-                pressed ? "bg-surface text-ink shadow-xs ring-1 ring-sand-200 dark:bg-sand-200" : "text-ink-muted hover:text-ink",
+                "focus-ring inline-flex min-h-[48px] items-center justify-center gap-2 rounded-lg px-2 text-sm font-medium transition-colors sm:min-h-[40px] sm:px-3",
+                pressed ? "bg-surface text-ink shadow-xs ring-1 ring-sand-200 dark:bg-edge-mid" : "text-ink-muted hover:text-ink",
               )}
             >
               <I className="shrink-0 text-base" aria-hidden />

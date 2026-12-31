@@ -17,6 +17,7 @@ import { must, soft } from "@/lib/supabase/must";
 import { createClient } from "@/lib/supabase/server";
 import { RowHead } from "@/components/ui/row-head";
 import { Badge } from "@/components/ui/badge";
+import { fill } from "@/lib/fill";
 
 type Action = (formData: FormData) => Promise<void>;
 
@@ -88,8 +89,6 @@ const CATALOGUE_COLUMNS =
   "code, name_en, name_af, unit_en, unit_af, unit_price_incl_cents, pricing, minimum_incl_cents, min_quantity, " +
   "included_en, included_af, ready, requires_supplier_quote, sort";
 
-const fill = (s: string, vars: Record<string, string>) =>
-  Object.entries(vars).reduce((out, [k, v]) => out.split(`{${k}}`).join(v), s);
 
 /** How a catalogue row is priced, in words, from the row itself. */
 function ruleLine(row: CatalogueRow, locale: Lang): string {
@@ -345,7 +344,7 @@ export async function ServicesCard({
       </Disclosure>
 
       <FactList className="mt-4">
-        <Fact label={t("services.supportTitle", locale)} value={hoursLine(contact, locale)} hint={promiseLine(contact, locale)} />
+        <Fact label={t("services.supportTitle", locale)} value={hoursLine(contact, locale)} hint={promiseLine(locale)} />
       </FactList>
     </Card>
   );

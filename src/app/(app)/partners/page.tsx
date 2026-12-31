@@ -6,7 +6,7 @@ import { must } from "@/lib/supabase/must";
 import { APP_NAME } from "@/lib/env";
 import { t } from "@/lib/i18n";
 import type { Lang } from "@/lib/i18n";
-import { telHref, waHref, waShareHref, mailtoHref, shareMailHref } from "@/lib/contact";
+import { waHref, waShareHref, shareMailHref } from "@/lib/contact";
 import { shortDate } from "@/lib/format";
 import { partnerMatchKey } from "@/lib/partner-match";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,11 +21,11 @@ import { Flash } from "@/components/ui/flash";
 import { Disclosure } from "@/components/ui/disclosure";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { buttonVariants } from "@/components/ui/button";
-import { CheckIcon, PhoneIcon, ChatIcon, MailIcon, LinkIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
+import { CheckIcon, ChatIcon, MailIcon, LinkIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { DialogActions, DialogFields, DialogForm, DialogPair, DialogSection } from "@/components/ui/dialog-form";
-import { CopyButton, CopyField } from "./copy-field";
+import { CopyButton, CopyField } from "@/components/ui/copy-field";
 import {
   AccessDurationField,
   PartnerAccessDialog,
@@ -51,6 +51,8 @@ import {
   declineLinkRequest,
 } from "./actions";
 import { RowHead } from "@/components/ui/row-head";
+import { ContactButtons } from "@/components/contact-buttons";
+import { keepWords } from "@/components/ui/keep-words";
 
 type WorkshopBrief = {
   id: string;
@@ -98,50 +100,10 @@ type SP = {
   linkerror?: string;
 };
 
-/*
-  Call / WhatsApp / Email. On a phone they share one row in equal thirds, icon over the
-  word, so a card never wraps them onto two lines; from `sm` up they are ordinary small
-  buttons. Hand-built rather than `buttonVariants`, whose `flex-row` and `px-3` cannot be
-  overridden through `cn` (it does not de-duplicate conflicting utilities).
-*/
-const CONTACT_CLASS = buttonVariants({ variant: "ghost", size: "sm", className: "min-w-0 max-sm:px-2" });
-
 /** One column of rows on a phone (a frame round each inside the card was a box in a box), two framed columns on a laptop. */
 const PARTNER_LIST = "flex flex-col divide-y divide-sand-200 sm:grid sm:grid-cols-2 sm:gap-3 sm:divide-y-0";
 const PARTNER_ROW =
   "flex min-w-0 flex-col gap-3 py-4 max-sm:first:pt-0 max-sm:last:pb-0 sm:rounded-xl sm:border sm:border-sand-200 sm:p-4";
-
-/** Provider-free quick-contact buttons (tel / wa.me / mailto). */
-function ContactButtons({ p, locale }: { p: Partner; locale: Lang }) {
-  const tel = telHref(p.phone);
-  const wa = waHref(p.whatsapp ?? p.phone, t("contact.waPrefill", locale));
-  const mail = mailtoHref(p.email);
-  if (!tel && !wa && !mail) {
-    return <p className="text-xs text-sand-500">{t("contact.none", locale)}</p>;
-  }
-  return (
-    <div className="flex gap-2 max-sm:[&>*]:flex-auto sm:flex-wrap">
-      {tel ? (
-        <a href={tel} className={CONTACT_CLASS}>
-          <PhoneIcon className="shrink-0 text-base" />
-          <span className="truncate">{t("contact.call", locale)}</span>
-        </a>
-      ) : null}
-      {wa ? (
-        <a href={wa} target="_blank" rel="noopener noreferrer" className={CONTACT_CLASS}>
-          <ChatIcon className="shrink-0 text-base" />
-          <span className="truncate">{t("contact.whatsapp", locale)}</span>
-        </a>
-      ) : null}
-      {mail ? (
-        <a href={mail} className={CONTACT_CLASS}>
-          <MailIcon className="shrink-0 text-base" />
-          <span className="truncate">{t("contact.email", locale)}</span>
-        </a>
-      ) : null}
-    </div>
-  );
-}
 
 /** The add / edit form fields (shared markup). */
 function KindSelect({ id, locale, value }: { id: string; locale: Lang; value?: string }) {
@@ -362,18 +324,20 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
   const canGiveAccess = canInvite && !!viewingFarmId;
   const addVariant = requests.length > 0 || canGiveAccess ? "secondary" : "primary";
 
+  // Rapid Rise adds to the list every customer sees; a business to a list of its own.
+  const addWord = t(isAdmin ? "partners.addGlobal" : "partners.add", locale);
   const addPartner = canManageDirectory || isAdmin ? (
     <DialogForm
-      trigger={t("partners.add", locale)}
+      trigger={addWord}
       triggerIcon={<PlusIcon />}
       triggerVariant={addVariant}
-      title={t("partners.add", locale)}
+      title={addWord}
       description={isAdmin ? t("partners.addHintAdmin", locale) : t("partners.addHint", locale)}
       closeLabel={closeLabel}
     >
       <form action={createPartner}>
         <DialogFields>
-          <Field label={t("partners.name", locale)} htmlFor="new_name">
+          <Field label={t("partners.name", locale)} htmlFor="new_name" required>
             <Input id="new_name" name="name" required placeholder={t("partners.namePlaceholder", locale)} />
           </Field>
           <Field label={t("partners.kind", locale)} htmlFor="new_kind">
@@ -402,7 +366,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
           </DialogSection>
         </DialogFields>
         <DialogActions cancelLabel={cancelLabel}>
-          <SubmitButton variant="primary">{t("partners.add", locale)}</SubmitButton>
+          <SubmitButton variant="primary">{addWord}</SubmitButton>
         </DialogActions>
       </form>
     </DialogForm>
@@ -516,10 +480,10 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
             >
               <p className="break-words font-semibold text-ink">{p.name}</p>
               <p className="mt-0.5 text-sm text-ink-muted">
-                {[t(`partnerKind.${p.kind}`, locale), p.area].filter(Boolean).join(" · ")}
+                {keepWords([t(`partnerKind.${p.kind}`, locale), p.area].filter(Boolean).join(" · "))}
               </p>
             </RowHead>
-            <ContactButtons p={p} locale={locale} />
+            <ContactButtons name={p.name} phone={p.phone} whatsapp={p.whatsapp} email={p.email} prefill={t("contact.waPrefill", locale)} variant="ghost" locale={locale} />
             {canManageDirectory && !isAdmin ? (
               alreadyYours ? (
                 <p className="flex items-center gap-1.5 text-sm text-sand-500">
@@ -565,7 +529,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
 
       {/* A fresh access link. Shown once: the database keeps only its hashes. */}
       {pendingLink ? (
-        <Card className="border-brand-200 bg-brand-tint/40">
+        <Card tone="brand">
           <CardHeader>
             <CardTitle>
               {t("partners.linkReadyFor", locale).replace("{name}", () => linkPartner?.name ?? t("partners.thisContractor", locale))}
@@ -621,7 +585,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
                   {r.shop!.area ? <span className="text-sm text-sand-500">{r.shop!.area}</span> : null}
                 </div>
                 <p className="break-words text-sm text-sand-600">
-                  {[r.shop!.phone ?? r.shop!.whatsapp, r.shop!.email].filter(Boolean).join(" · ")}
+                  {keepWords([r.shop!.phone ?? r.shop!.whatsapp, r.shop!.email].filter(Boolean).join(" · "))}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <ConfirmDialog
@@ -686,7 +650,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
                     <div className="min-w-0">
                       <p className="break-words font-semibold text-ink">{p.name}</p>
                       <p className="mt-0.5 text-sm text-ink-muted">
-                        {[t(`partnerKind.${p.kind}`, locale), p.area].filter(Boolean).join(" · ")}
+                        {keepWords([t(`partnerKind.${p.kind}`, locale), p.area].filter(Boolean).join(" · "))}
                       </p>
                       {connected || access?.approved ? (
                         <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -860,7 +824,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
                     ) : null}
                   </div>
 
-                  <ContactButtons p={p} locale={locale} />
+                  <ContactButtons name={p.name} phone={p.phone} whatsapp={p.whatsapp} email={p.email} prefill={t("contact.waPrefill", locale)} variant="ghost" locale={locale} />
                 </li>
               );
             })}

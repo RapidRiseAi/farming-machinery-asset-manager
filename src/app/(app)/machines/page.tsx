@@ -9,7 +9,7 @@ import { errorMessage } from "@/lib/errors";
 import { localeOf, t } from "@/lib/i18n";
 import { rands } from "@/lib/money";
 import { costPerMeter } from "@/lib/cost";
-import { meterReading, meterUnit, num, todayLocal, whenText, lastReadingLine } from "@/lib/format";
+import { meterReading, num, todayLocal, whenText } from "@/lib/format";
 import { SETTING_NUMBERS } from "@/lib/settings";
 import {
   MACHINE_TYPES,
@@ -19,16 +19,13 @@ import {
   typeLabel,
   statusLabel,
 } from "@/lib/machine-options";
-import { AssetViews, CapacityFacts, readAssetView, type CapacitySummary } from "@/components/machines/asset-views";
+import { AssetViews, readAssetView, type CapacitySummary } from "@/components/machines/asset-views";
 import { Card } from "@/components/ui/card";
 import { Table, Thead, Tbody, Tr, Th, Td } from "@/components/ui/table";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { MachineStatus, ServiceStatus } from "@/components/ui/status";
-import { Input } from "@/components/ui/input";
-import { Field } from "@/components/ui/field";
 import { buttonVariants } from "@/components/ui/button";
-import { SubmitButton } from "@/components/ui/submit-button";
-import { GetStarted, NoMatches } from "@/components/ui/empty-state";
+import { GetStarted, NoMatches, AllClear, EmptyState } from "@/components/ui/empty-state";
 import { FilterBar, type ChipOption, type FilterGroup } from "@/components/ui/filter-bar";
 import { hrefWithParams } from "@/components/ui/filter-state";
 import { withTab } from "@/components/ui/tabs-url";
@@ -37,14 +34,15 @@ import { Photo } from "@/components/ui/photo";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { menuItemClass } from "@/components/ui/menu-item";
-import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
-import { OfflineForm } from "@/components/offline/offline-form";
-import { MachinesIcon, PlusIcon } from "@/components/ui/icons";
-import { addReading } from "./[id]/reading-actions";
-import { RequestIdInput } from "@/components/ui/request-id-input";
+import { MachinesIcon, PlusIcon, ChevronRightIcon } from "@/components/ui/icons";
 import { mustAll, soft } from "@/lib/supabase/must";
 import { MachineTypeIcon } from "@/components/ui/machine-icons";
 import { keepWords } from "@/components/ui/keep-words";
+import { LogReadingDialog } from "@/components/machine/log-reading";
+import { lifetimeReading, replacementsByMachine, type MeterReplacement } from "@/lib/meter-life";
+import { SetupCard } from "@/components/setup/setup-card";
+import { setupProgress, teamSize } from "@/lib/setup-progress";
+import { DeniedNote } from "@/components/denied-note";
 
 type MachineRow = {
   id: string;
@@ -80,8 +78,10 @@ type SP = {
   dept?: string;
   service?: string;
   problems?: string;
+  reading?: string;
   error?: string;
   saved?: string;
+  denied?: string;
 };
 
 const SERVICE_FILTERS = ["due", "overdue", "none"] as const;
@@ -116,6 +116,8 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
   // "With an open problem", the dashboard's "Machines with problems": at least one problem
   // not yet resolved, the same rule the widget counts by.
   const problemsOpen = sp.problems === "open";
+  // Nobody read the meter for longer than the farm's own limit: where the reminder about readings leads.
+  const readingOld = sp.reading === "old";
   // Fleet assets or support equipment (20261114090100): one register, two views.
   const view = readAssetView(raw.view);
   const viewProfile = view === "equipment" ? "equipment" : "full";
@@ -190,6 +192,13 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
           return farmId ? q.eq("farm_id", farmId) : q;
         })
       : Promise.resolve({ data: [] as { machine_id: string }[], error: null }),
+    // A replaced meter starts again at nought; the vehicle did not (lib/meter-life.ts).
+    costsVisible
+      ? readAll(() => {
+          const q = supabase.from("meter_replacements").select("id, machine_id, replaced_on, previous_reading, new_reading").is("deleted_at", null);
+          return farmId ? q.eq("farm_id", farmId) : q;
+        })
+      : Promise.resolve({ data: [], error: null }),
   ]);
   // A failed read showed a farm with a fleet "add your first machine". Fail honestly instead.
   mustAll(results, "machines:list");
@@ -216,7 +225,8 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
     if (outNow && m.status === "active") return <StatusBadge label={t("machines.available", locale)} tone="ok" shape="ring" />;
     return <MachineStatus value={m.status} locale={locale} />;
   };
-  const [{ data }, { data: dimData }, { data: splData }, costResult, farmResult, openFaultResult] = results;
+  const [{ data }, { data: dimData }, { data: splData }, costResult, farmResult, openFaultResult, replacedResult] = results;
+  const replaced = replacementsByMachine(replacedResult.data as (MeterReplacement & { machine_id: string })[] | null);
   const withProblems = new Set(((openFaultResult.data as { machine_id: string }[] | null) ?? []).map((f) => f.machine_id));
   const fetched = (data as MachineRow[] | null) ?? [];
 
@@ -256,6 +266,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
   // Service filter, in JS on the same map the cells read, so the two cannot disagree.
   const filtered = fetched.filter((m) => {
     if (problemsOpen && !withProblems.has(m.id)) return false;
+    if (readingOld && !isStale(m)) return false;
     const s = svcByMachine.get(m.id);
     if (service === "due") return s === "overdue" || s === "due_soon";
     if (service === "overdue") return s === "overdue";
@@ -343,7 +354,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
   const costPerUnit = (m: MachineRow): number | null => {
     if (m.meter_type === "none") return null;
     const tco = tcoByMachine.get(m.id);
-    return tco == null ? null : costPerMeter(tco, m.current_reading);
+    return tco == null ? null : costPerMeter(tco, lifetimeReading(m.current_reading, replaced.get(m.id) ?? []));
   };
 
   // The current query string, so chips, sort links and search preserve everything else.
@@ -356,6 +367,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
   if (sp.dept) currentParams.set("dept", sp.dept);
   if (service) currentParams.set("service", service);
   if (problemsOpen) currentParams.set("problems", "open");
+  if (readingOld) currentParams.set("reading", "old");
   if (showRetired) currentParams.set("retired", "1");
   if (sort) currentParams.set("sort", sort);
   if (sp.dir === "asc" || sp.dir === "desc") currentParams.set("dir", sp.dir);
@@ -407,6 +419,12 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
       current: problemsOpen ? "open" : undefined,
       options: [{ value: "", label: t("filters.all", locale) }, { value: "open", label: t("machines.problemsOpen", locale) }],
     },
+    {
+      paramName: "reading",
+      label: t("machines.readingFilter", locale),
+      current: readingOld ? "old" : undefined,
+      options: [{ value: "", label: t("filters.all", locale) }, { value: "old", label: t("machines.readingOld", locale) }],
+    },
     { paramName: "type", label: t("machines.filterType", locale), current: sp.type, options: typeOptions },
     { paramName: "status", label: t("machines.filterStatus", locale), current: sp.status, options: statusOptions },
     ...(costCentres.length > 0
@@ -428,13 +446,23 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
     { paramName: "sort", label: t("machines.sortLabel", locale), current: sort, options: sortOptions },
   ];
 
-  const hasFilter = !!(sp.type || sp.status || sp.q || sp.cc || sp.dept || service);
+  const chosen = [sp.type, sp.status, sp.q, sp.cc, sp.dept, service, problemsOpen ? "open" : "", readingOld ? "old" : ""].filter(Boolean);
+  const hasFilter = chosen.length > 0;
+  // Nothing in this view at all, retired and sold ones counted: the first run, whatever filter a link
+  // carried (set-up step 2 opens "without a service plan").
+  const nothingYet = allRows.length === 0;
+  // A list asked for because something is wrong, and nothing is: good news, not "no match".
+  const goodNews = chosen.length !== 1 ? null
+    : service === "none" ? "machines.allHavePlanTitle"
+      : service ? "machines.noneDueTitle"
+        : problemsOpen ? "machines.noneWithProblemsTitle"
+          : readingOld ? "machines.noneOldTitle" : null;
   // A driver with one or two machines gets the machines, not a search box, a Filters
   // button and "Showing 1 of 1". The tools come back as the fleet grows, and whenever
   // a link arrives already filtered (so the filter can be seen and cleared).
-  const showFilters = fleetTotal >= FILTERS_FROM || hasFilter || !!sort;
+  const showFilters = !nothingYet && (fleetTotal >= FILTERS_FROM || hasFilter || !!sort);
   const listTotal = showRetired ? allRows.length : fleetTotal;
-  const showCount = hasFilter || machines.length !== listTotal;
+  const showCount = !nothingYet && (hasFilter || machines.length !== listTotal);
   // Retired and sold machines are an office matter.
   const showRetiredToggle = canEdit && (hasRetired || showRetired);
   const canLog = (m: MachineRow) =>
@@ -442,7 +470,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
   const showReadingActions = machines.some(canLog);
   const closeLabel = t("ui.close", locale);
   const today = todayLocal();
-  const clearHref = hrefWithParams("/machines", search, { type: "", status: "", q: "", cc: "", dept: "", service: "" });
+  const clearHref = hrefWithParams("/machines", search, { type: "", status: "", q: "", cc: "", dept: "", service: "", problems: "", reading: "" });
   // The sticker sheet prints what the list is narrowed to (type, cost centre, department,
   // search), so "the bakkies" or "camp 3" can be done in one go; unfiltered, the fleet.
   const qrHref = hrefWithParams("/machines/qr", "", {
@@ -465,7 +493,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
     if (!s) {
       const look =
         // Neutral ink (3 Dec 2026): an invitation on every unplanned vehicle, not the page's main action.
-        "inline-flex items-center gap-1 rounded-full border border-dashed border-sand-300 px-2.5 py-1 text-xs font-medium text-ink-muted";
+        "inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-dashed border-sand-300 px-2.5 py-1 text-xs font-medium text-ink-muted";
       return linked ? (
         <Link
           href={withTab(detailHref(m.id), "servicing")}
@@ -499,9 +527,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
         {/* Stale is said in a word on the row it applies to; a legend under the list
             used to explain amber text that nothing labelled. */}
         <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-sand-500">
-          {m.current_reading_date
-            ? t("machines.readWhen", locale).replace("{when}", whenText(m.current_reading_date, locale))
-            : t("machines.neverRead", locale)}
+          <span className="whitespace-nowrap">{m.current_reading_date ? whenText(m.current_reading_date, locale) : t("machines.neverRead", locale)}</span>
           {/* "Never read" already says it; Stale is for a reading that has grown old. */}
           {isStale(m) && m.current_reading_date ? <Badge tone="warning">{t("machines.stale", locale)}</Badge> : null}
         </span>
@@ -513,55 +539,18 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
    * Log a reading without leaving the list: an operator's most frequent task. The same
    * offline-capable form as the machine page, so a reading taken out of signal is queued.
    */
-  const logReading = (m: MachineRow, where: "card" | "row") => {
-    const label = m.meter_type === "km" ? t("machines.logKm", locale) : t("machines.logHours", locale);
-    const fieldId = `${where}-${m.id}`;
-    const last = lastReadingLine(m.current_reading, m.meter_type, m.current_reading_date, locale) ?? undefined;
-    return (
-      <DialogForm
-        trigger={label}
-        triggerVariant="secondary"
-        triggerSize={where === "row" ? "sm" : "md"}
-        triggerFullWidth={where === "card"}
-        title={label}
-        description={m.name}
-        closeLabel={closeLabel}
-        size="md"
-      >
-        <OfflineForm action={addReading} type="log_reading" scope="app" locale={locale}>
-          <RequestIdInput action="readings:add" />
-          <input type="hidden" name="machine_id" value={m.id} />
-          <input type="hidden" name="farm_id" value={m.farm_id} />
-          {/* Back to this list, not off to the machine's page. */}
-          <input type="hidden" name="return_to" value={listHref} />
-          <DialogFields>
-            <Field
-              label={`${t("machine.newReading", locale)} (${meterUnit(m.meter_type, locale)})`}
-              htmlFor={`reading-${fieldId}`}
-              hint={last}
-              required
-            >
-              <Input
-                id={`reading-${fieldId}`}
-                name="reading"
-                type="number"
-                inputMode="decimal"
-                step="0.1"
-                min={m.current_reading ?? 0}
-                required
-              />
-            </Field>
-            <Field label={t("machine.date", locale)} htmlFor={`reading-date-${fieldId}`}>
-              <Input id={`reading-date-${fieldId}`} name="reading_date" type="date" defaultValue={today} max={today} />
-            </Field>
-          </DialogFields>
-          <DialogActions cancelLabel={t("common.cancel", locale)}>
-            <SubmitButton variant="primary">{t("machine.log", locale)}</SubmitButton>
-          </DialogActions>
-        </OfflineForm>
-      </DialogForm>
-    );
-  };
+  const logReading = (m: MachineRow, where: "phone" | "table") => (
+    <LogReadingDialog
+      machine={m}
+      locale={locale}
+      id={`${where}-${m.id}`}
+      // Back to this list, not off to the machine's page.
+      returnTo={listHref}
+      size="sm"
+      // Beside the reading itself on a phone, where "Log" says enough and leaves the words their room.
+      trigger={where === "phone" ? t("machine.log", locale) : undefined}
+    />
+  );
 
   /** The phone list's picture: the photo when there is one, else a quiet type tile. */
   const listThumb = (m: MachineRow) => (
@@ -579,9 +568,10 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
     if (m.meter_type === "none") return null;
     return (
       <span className="inline-flex min-w-0 items-center gap-1.5">
-        <span className="tabular-nums">
-          {m.current_reading != null ? meterReading(m.current_reading, m.meter_type, locale) : t("machines.noReading", locale)}
-          {m.current_reading_date ? `, ${whenText(m.current_reading_date, locale)}` : null}
+        {/* Next to the button there is room for one of the two: "6 000 uur, 2" broke before "weke gelede". */}
+        <span className="tabular-nums [&>span]:whitespace-nowrap">
+          <span>{m.current_reading != null ? meterReading(m.current_reading, m.meter_type, locale) : t("machines.noReading", locale)}{m.current_reading_date ? "," : null}</span>
+          {m.current_reading_date ? <>{" "}<span>{whenText(m.current_reading_date, locale)}</span></> : null}
         </span>
         {isStale(m) && m.current_reading_date ? <Badge tone="warning">{t("machines.stale", locale)}</Badge> : null}
       </span>
@@ -642,12 +632,25 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
     </span>
   );
 
-  const headerActions = canEdit ? (
-    <Link href={view === "equipment" ? "/machines/new?profile=equipment" : "/machines/new"} className={buttonVariants({ variant: "primary" })}>
+  const equipmentView = view === "equipment";
+  const addHref = equipmentView ? "/machines/new?profile=equipment" : "/machines/new";
+  // One green button on the page: with nothing in the list yet, the card below carries it.
+  const headerActions = canEdit && !nothingYet ? (
+    <Link href={addHref} className={buttonVariants({ variant: "primary" })}>
       <PlusIcon className="text-lg" />
-      {t("machines.add", locale)}
+      {t(equipmentView ? "assets.addEquipment" : "machines.add", locale)}
     </Link>
   ) : undefined;
+  // What the plan's spaces have left matters here only once they are used up; /billing says the rest.
+  const spaces = equipmentView ? capacity?.equipment : capacity?.full;
+  const spacesFull = Boolean(capacity?.subscription_id && capacity.ceiling && !nothingYet
+    && spaces?.free_now != null && spaces.free_now <= 0 && (!equipmentView || capacity.equipment_terms));
+  // The steps left of setting up, on the first screen of a plan without a dashboard (which carries them otherwise).
+  const startsHere = canEdit && farmId !== null && view === "fleet" && !hasFilter && fleetTotal > 0
+    && !farmSettings.setup_card_dismissed_at && !(await farmAllows(farmId, "dashboard", profile));
+  const setup = startsHere && farmId
+    ? setupProgress(farmSettings, { machines: everyRow.length, plans: svcByMachine.size, users: await teamSize(supabase, farmId) })
+    : null;
   // Bulk tools are occasional, so they share one menu instead of a row of buttons.
   const headerMenu = canEdit ? (
       <ActionMenu
@@ -693,7 +696,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
       {/* The header says how big the fleet is and what is wrong with it. */}
       <PageHeader
         title={t("machines.title", locale)}
-        meta={headerMeta}
+        meta={nothingYet ? undefined : headerMeta}
         leadAs="text"
         lead={hasFullFleetGrant ? t("permissions.fullFleetActive", locale) : undefined}
         infoKey="machines"
@@ -709,8 +712,15 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
         hrefFor={(v) => (v === "equipment" ? "/machines?view=equipment" : "/machines")}
         locale={locale}
       />
-      {view === "equipment" ? <p className="text-sm text-sand-600">{t("assets.equipmentLead", locale)}</p> : null}
-      <CapacityFacts summary={capacity} locale={locale} />
+      {setup ? <SetupCard setup={setup} from="/machines" locale={locale} /> : null}
+      {spacesFull ? (
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-ink-muted">
+          <span className="min-w-0">{t("machines.spacesFull", locale).replace("{n}", num(spaces?.active ?? 0, 0))}</span>
+          {permissionState.role === "owner" ? (
+            <Link href="/billing?manage=slots" className={buttonVariants({ variant: "secondary", size: "sm" })}>{t("machines.addSpaces", locale)}</Link>
+          ) : null}
+        </p>
+      ) : null}
 
       <Flash
         inline
@@ -724,6 +734,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
       {/* Imported, but some custom field values did not fit their fields (B5): say how many. */}
       <Flash tone="warning" message={sp.fields_skipped && /^\d+$/.test(sp.fields_skipped)
         ? t("machines.importFieldsSkipped", locale).replace("{n}", sp.fields_skipped) : undefined} />
+      <DeniedNote denied={sp.denied} role={permissionState.role ?? profile.role} locale={locale} />
       <Flash tone="success" message={sp.saved === "reading" ? t("ui.saved", locale) : undefined} />
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
 
@@ -740,7 +751,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
           filtersLabel={t("filters.filters", locale)}
           clearLabel={t("filters.clearAll", locale)}
           groups={groups}
-          searchField={{ label: t("machines.search", locale), clearLabel: t("common.clearSearch", locale) }}
+          searchField={{ label: t("machines.search", locale), clearLabel: t("common.clearSearch", locale), placeholder: t("machines.searchHint", locale) }}
           rememberKey="machines"
           extra={extra}
         />
@@ -748,32 +759,31 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
         <div className="flex flex-wrap items-center gap-3 text-sm text-sand-500">{extra}</div>
       ) : null}
 
-      {machines.length === 0 && !hasFilter && !showRetired ? (
-        /* Nothing on the farm yet, a warm first run, with a ghost of the filled list. */
+      {nothingYet ? (
+        /* Nothing on the farm yet, a warm first run, with a ghost of the filled list. Somebody who
+           cannot add one is told who does. */
         <GetStarted
           icon={<MachinesIcon />}
-          title={t("machines.firstRunTitle", locale)}
-          hint={t("machines.firstRunHint", locale)}
+          title={t(equipmentView ? "assets.firstRunEquipment" : canEdit ? "machines.firstRunTitle" : "machines.firstRunTitleOther", locale)}
+          hint={t(equipmentView ? "assets.equipmentLead" : canEdit ? "machines.firstRunHint" : permissionState.role === "operator" ? "machines.firstRunHintDriver" : "machines.firstRunHintOther", locale)}
           action={
             canEdit ? (
-              <Link href="/machines/new" className={buttonVariants({ variant: "primary", size: "lg" })}>
+              <Link href={addHref} className={buttonVariants({ variant: "primary", size: "lg" })}>
                 <PlusIcon className="text-lg" />
-                {t("machines.firstRunCta", locale)}
+                {t(equipmentView ? "assets.addEquipment" : "machines.firstRunCta", locale)}
               </Link>
             ) : undefined
           }
           secondaryAction={
-            canEdit ? (
+            canEdit && !equipmentView ? (
               <Link href="/machines/import" className={buttonVariants({ variant: "secondary", size: "lg" })}>
                 {t("machines.firstRunAlt", locale)}
               </Link>
             ) : undefined
           }
-          preview={
+          previewTitle={t("machines.firstRunPreview", locale)}
+          preview={!canEdit ? undefined :
             <div className="flex flex-col gap-2">
-              <p className="text-sm font-medium text-sand-700">
-                {t("machines.firstRunPreview", locale)}
-              </p>
               {[0, 1].map((i) => (
                 <div key={i} className="flex items-center gap-3 rounded-xl border border-sand-200 bg-surface p-3">
                   <div className="h-12 w-12 shrink-0 rounded-lg bg-sand-200" />
@@ -786,6 +796,18 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
               ))}
             </div>
           }
+        />
+      ) : machines.length === 0 && !hasFilter && !showRetired ? (
+        <EmptyState
+          icon={<MachinesIcon />}
+          title={t("machines.noneInUseTitle", locale)}
+          hint={t("machines.noneInUseHint", locale)}
+          action={<Link href={hrefWithParams("/machines", search, { retired: "1" })} className={buttonVariants({ variant: "secondary" })}>{t("machines.showRetired", locale)}</Link>}
+        />
+      ) : machines.length === 0 && goodNews ? (
+        <AllClear
+          title={t(goodNews, locale)}
+          action={<Link href={clearHref} className={buttonVariants({ variant: "secondary" })}>{t("machines.showAll", locale)}</Link>}
         />
       ) : machines.length === 0 ? (
         /* The filter is hiding everything, the fix is to clear it, not to add a machine. */
@@ -801,24 +823,31 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
               apps list things. Each vehicle was its own card with a big tile, two pills and a
               full-width button (and, through a padding clash, a frame inside a frame). The
               photo still leads, so a driver knows the green John Deere before reading "JD
-              6120"; the name, what it is, its status and reading follow; Log sits at the right. */}
+              6120"; the name, what it is, its status and its reading follow. */}
           <ul className="divide-y divide-sand-200 overflow-hidden rounded-2xl border border-sand-200 bg-surface shadow-card lg:hidden">
             {machines.map((m) => (
-              <li key={m.id} className="flex items-center gap-3 pr-3">
-                <Link href={detailHref(m.id)} className="focus-ring flex min-w-0 flex-1 items-center gap-3 rounded-xl py-3 pl-3">
-                  {listThumb(m)}
-                  <div className="min-w-0 flex-1">
-                    <p className="line-clamp-2 break-words font-semibold leading-snug text-ink">{keepWords(m.name)}</p>
-                    <p className="mt-0.5 line-clamp-2 break-words text-sm text-ink-muted">{keepWords(phoneSubtitle(m))}</p>
-                    <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
-                      {availabilityBadge(m)}
-                      {svcByMachine.get(m.id) ? <ServiceStatus value={svcByMachine.get(m.id)!} locale={locale} /> : null}
-                      {readingLine(m)}
-                    </div>
+              <li key={m.id} className="relative flex gap-3 p-3 transition-colors focus-within:bg-surface-hover hover:bg-surface-hover">
+                {listThumb(m)}
+                <div className="min-w-0 flex-1">
+                  {/* The whole row opens the vehicle: its name is the link, stretched over the row. The words have the
+                      full width; Log sits with the reading it is about (29 Dec 2026: beside them it squeezed a name
+                      into half the phone, and in Afrikaans every line broke in two). */}
+                  <Link href={detailHref(m.id)} className="flex items-start gap-2 focus:outline-none after:absolute after:inset-0">
+                    <span className="line-clamp-2 min-w-0 flex-1 break-words font-semibold leading-snug text-ink">{keepWords(m.name)}</span>
+                    <ChevronRightIcon aria-hidden className="mt-0.5 shrink-0 text-lg text-ink-subtle" />
+                  </Link>
+                  <p className="mt-0.5 line-clamp-2 break-words pr-6 text-sm text-ink-muted">{keepWords(phoneSubtitle(m))}</p>
+                  <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                    {availabilityBadge(m)}
+                    {svcByMachine.get(m.id) ? <ServiceStatus value={svcByMachine.get(m.id)!} locale={locale} /> : null}
                   </div>
-                </Link>
-                {/* Outside the row's link: a button inside an `<a>` is invalid HTML. */}
-                {canLog(m) ? <div className="shrink-0">{logReading(m, "row")}</div> : null}
+                  {m.meter_type !== "none" ? (
+                    <div className="mt-1.5 flex min-w-0 items-center justify-between gap-3 text-sm text-ink-muted">
+                      {readingLine(m)}
+                      {canLog(m) ? <span className="relative z-[1] shrink-0">{logReading(m, "phone")}</span> : null}
+                    </div>
+                  ) : null}
+                </div>
               </li>
             ))}
           </ul>
@@ -834,7 +863,9 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
                       {t("machines.name", locale)}
                     </Link>
                   </Th>
-                  <Th>{t("machines.type", locale)}</Th>
+                  {/* A small laptop has no room for every column, and what does not fit slid out of sight with the row's
+                      button: the picture says the type there, and the vehicle's page what it costs. */}
+                  <Th className="hidden xl:table-cell">{t("machines.type", locale)}</Th>
                   <Th sort={sortState("reading")}>
                     <Link href={sortHref("reading")} className="focus-ring inline-flex items-center gap-1 rounded">
                       {t("machines.reading", locale)}
@@ -842,7 +873,7 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
                   </Th>
                   <Th>{t("machines.nextService", locale)}</Th>
                   <Th>{t("machines.status", locale)}</Th>
-                  {costsVisible ? <Th className="text-right">{t("machines.costPerUnit", locale)}</Th> : null}
+                  {costsVisible ? <Th className="hidden text-right xl:table-cell">{t("machines.costPerUnit", locale)}</Th> : null}
                   {showReadingActions ? (
                     <Th className="text-right"><span className="sr-only">{t("common.actions", locale)}</span></Th>
                   ) : null}
@@ -860,20 +891,28 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
                         <Link href={detailHref(m.id)} className="focus-ring rounded font-semibold text-sand-900 after:absolute after:inset-0 after:content-[''] hover:text-brand-ink hover:underline">
                           {m.name}
                         </Link>
-                        <span className="mt-0.5 block text-xs text-sand-500">{keepWords(subtitle(m))}</span>
+                        <span className="mt-0.5 block text-xs text-sand-500">
+                          {m.make ? null : <span className="xl:hidden">{typeLabel(m.type, locale)}{subtitle(m) ? " · " : ""}</span>}
+                          {keepWords(subtitle(m))}
+                        </span>
                       </Td>
-                      <Td className="text-sand-600">{typeLabel(m.type, locale)}</Td>
+                      <Td className="hidden text-sand-600 xl:table-cell">{typeLabel(m.type, locale)}</Td>
                       <Td>{readingCell(m)}</Td>
                       <Td>{serviceCell(m)}</Td>
                       <Td>{availabilityBadge(m)}</Td>
                       {costsVisible ? (
-                        <Td className="text-right tabular-nums text-sand-700">
-                          {cpu != null ? rands(cpu) : <span className="text-sand-400">-</span>}
+                        <Td className="hidden text-right tabular-nums text-sand-700 xl:table-cell">
+                          {cpu != null ? (
+                            <>
+                              {rands(cpu)}
+                              <span className="block text-xs text-sand-500">{t(m.meter_type === "km" ? "machines.perKmShort" : "machines.perHourShort", locale)}</span>
+                            </>
+                          ) : <span className="text-sand-400">-</span>}
                         </Td>
                       ) : null}
                       {showReadingActions ? (
                         <Td className="text-right">
-                          <span className="relative z-[1]">{canLog(m) ? logReading(m, "row") : <span className="text-sand-400">-</span>}</span>
+                          <span className="relative z-[1]">{canLog(m) ? logReading(m, "table") : <span className="text-sand-400">-</span>}</span>
                         </Td>
                       ) : null}
                     </Tr>

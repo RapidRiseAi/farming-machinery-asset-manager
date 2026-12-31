@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { costPerMeter } from "@/lib/cost";
+import { costPerMeter, REPAIR_KINDS, costKind } from "@/lib/cost";
 import { computeConsumption, type FuelIssueRow } from "@/lib/fuel";
+import { wrongOdometer } from "@/lib/fuel-cards";
 import {
   computeUtilisation, analysisWindow, DEFAULT_HOURS_PER_DAY, DEFAULT_KM_PER_DAY,
   type MeterReadingLite,
@@ -10,12 +11,15 @@ import { readAll } from "@/lib/supabase/read-all";
 import { must, mustAll } from "@/lib/supabase/must";
 import { isIsoDate } from "@/lib/ids";
 import { localDay } from "@/lib/format";
+import { buildXlsx, gridSheet, type SheetGrid, type XlsxSheet } from "@/lib/xlsx";
+import { lifetimeReading, onOneMeter, replacementsByMachine, type MeterReplacement } from "@/lib/meter-life";
 
 export type ReportFilters = { from: string | null; to: string | null; includeInactive: boolean; group: string | null };
 
 type CostRow = {
   machineId: string; name: string;
-  parts: number; labour: number; other: number; total: number;
+  /** Spent in the period, from the cost ledger; `other` is workshops' invoices, insurance and contracts, finance and hire. */
+  fuel: number; parts: number; labour: number; other: number; total: number;
   tco: number; perHour: number | null; perKm: number | null; meterType: string;
   /** Support equipment (20261114090100) keeps its repair spend; TCO and cost per hour/km are
    *  not computed for it (tco 0, perHour/perKm null), on any plan. */
@@ -23,8 +27,10 @@ type CostRow = {
 };
 export type ReportData = {
   costPerMachine: CostRow[];
+  /** All of it: the vehicles above, and what was spent on no vehicle in particular. */
+  spentTotal: number;
   byType: { type: string; total: number }[];
-  /** Period maintenance spend (job cards) split by profile, so a company total never
+  /** Period repairs and maintenance (parts, labour, workshops) split by profile, so a company total never
    *  silently omits support equipment and the two are labelled apart. */
   maintenanceByProfile: { full: { assets: number; total: number }; equipment: { assets: number; total: number } };
   compliance: { ok: number; dueSoon: number; overdue: number; overdueList: { name: string; task: string }[] };
@@ -69,7 +75,7 @@ export type ReportData = {
 
 type Machine = { id: string; name: string; status: string; current_reading: number | null; meter_type: string; location: string | null; profile?: string | null };
 type JC = { id: string; machine_id: string; type: string; parts_total_cents: number; labour_total_cents: number; other_total_cents: number; total_cents: number; date_out: string | null };
-type Cost = { machine_id: string | null; amount_cents: number | null; type: string; occurred_on: string | null };
+type Cost = { machine_id: string | null; amount_cents: number | null; type: string; source_type?: string | null; occurred_on: string | null };
 type WR = { id: string; machine_id: string; workshop_id: string | null; status: string; quote_amount_cents: number | null; invoice_amount_cents: number | null; created_at: string };
 type WRE = { work_request_id: string; to_status: string; created_at: string };
 
@@ -89,7 +95,7 @@ const inRange = (d: string | null, f: ReportFilters) =>
  *  filter narrows to machines whose location matches (FR-11.3; graceful until multi-site
  *  ships in F7). TCO = every non-deleted cost_entry per asset (purchase + finance + fuel +
  *  parts + labour + invoices + other); cost-per-hour / cost-per-km use lifetime TCO ÷
- *  lifetime meter (fixes D-2), identical to the machine-detail page. */
+ *  lifetime meter (fixes D-2), a replaced meter's own hours included, identical to the machine-detail page. */
 export async function getReportData(
   supabase: SupabaseClient,
   f: ReportFilters,
@@ -114,9 +120,9 @@ export async function getReportData(
     readAll(() => byFarm(supabase.from("job_card_lines").select("description, job_card_id").eq("kind", "part").is("deleted_at", null))),
     readAll(() => byFarm(supabase.from("faults").select("category, machine_id, created_at").is("deleted_at", null))),
     readAll(() => byFarm(supabase.from("service_plan_lines").select("machine_id, task, status").is("deleted_at", null))),
-    readAll(() => byFarm(supabase.from("cost_entries").select("machine_id, amount_cents, type, occurred_on").is("deleted_at", null))),
+    readAll(() => byFarm(supabase.from("cost_entries").select("machine_id, amount_cents, type, source_type, occurred_on").is("deleted_at", null))),
     readAll(() => byFarm(supabase.from(operational("fuel_issues")).select("id, machine_id, date, litres, meter_reading, cost_cents").is("deleted_at", null))),
-    readAll(() => byFarm(supabase.from(operational("fuel_deliveries")).select("date, litres, price_per_l_cents").is("deleted_at", null))),
+    readAll(() => byFarm(supabase.from(operational("fuel_deliveries")).select("date, litres, price_per_l_cents, cost_cents").is("deleted_at", null))),
     readAll(() => byFarm(supabase.from(operational("work_requests")).select("id, machine_id, workshop_id, status, quote_amount_cents, invoice_amount_cents, created_at").is("deleted_at", null))),
     readAll(() => byFarm(supabase.from("work_request_events").select("work_request_id, to_status, created_at").is("deleted_at", null))),
     supabase.from("workshops").select("id, name"),
@@ -125,11 +131,18 @@ export async function getReportData(
     readAll(() => byFarm(supabase.from("meter_readings").select("machine_id, reading, reading_date").gte("reading_date", win.from).lte("reading_date", win.to).is("deleted_at", null))),
     // Downtime days per machine, reconstructed from the audit-log status trail (0361 rpc).
     supabase.rpc("fleet_downtime", { p_from: win.from, p_to: win.to }),
+    // Fuel bought on a card (20261229130000): what each vehicle took, and what nobody has said the vehicle of yet.
+    options.serviceRole
+      ? readAll(() => byFarm(supabase.from("fuel_card_transactions").select("id, machine_id, occurred_at, litres, odometer, amount_cents, flags").not("machine_id", "is", null)))
+      : readAll(() => byFarm(supabase.from("vehicle_fuel").select("id, machine_id, date, litres, meter_reading, cost_cents").eq("source", "card"))),
+    readAll(() => byFarm(supabase.from("fuel_card_transactions").select("id, occurred_at, litres, amount_cents").is("machine_id", null))),
+    readAll(() => byFarm(supabase.from("meter_replacements").select("id, machine_id, replaced_on, previous_reading, new_reading").is("deleted_at", null))),
   ]);
   // Every read or none: one failed read used to become zeros in a report that was then
   // downloaded, or emailed to an accountant on the 1st, as the real thing.
   mustAll(results, "reports:data");
-  const [{ data: mData }, { data: jcData }, { data: partData }, { data: faultData }, { data: splData }, { data: costData }, { data: fuelData }, { data: delData }, { data: wrData }, { data: wreData }, { data: wsData }, { data: budgetData }, { data: readingData }, { data: downtimeData }] = results;
+  const [{ data: mData }, { data: jcData }, { data: partData }, { data: faultData }, { data: splData }, { data: costData }, { data: fuelData }, { data: delData }, { data: wrData }, { data: wreData }, { data: wsData }, { data: budgetData }, { data: readingData }, { data: downtimeData }, { data: cardData }, { data: looseData }, { data: replacedData }] = results;
+  const replaced = replacementsByMachine(replacedData as (MeterReplacement & { machine_id: string })[] | null);
 
   const machines = (mData as Machine[] | null) ?? [];
   const activeFilter = (m: Machine) => f.includeInactive || (m.status !== "retired" && m.status !== "sold");
@@ -150,33 +163,46 @@ export async function getReportData(
     tcoByMachine.set(c.machine_id, (tcoByMachine.get(c.machine_id) ?? 0) + (c.amount_cents ?? 0));
   }
 
-  // 1) Cost per machine, period maintenance spend columns + lifetime TCO + per-hour/km.
-  const agg = new Map<string, { parts: number; labour: number; other: number; total: number }>();
-  for (const j of jcs) {
-    const a = agg.get(j.machine_id) ?? { parts: 0, labour: 0, other: 0, total: 0 };
-    a.parts += j.parts_total_cents; a.labour += j.labour_total_cents; a.other += j.other_total_cents; a.total += j.total_cents;
-    agg.set(j.machine_id, a);
+  // 1) Cost per machine: what the ledger says was spent on it in the period, + lifetime TCO + per-hour/km. Until 30 Dec
+  //    2026 the period columns counted finished job cards only, so a truck showed R3 600,00 a year here and R115 503,42 in
+  //    the budgets lower down the same page.
+  const NOTHING = { fuel: 0, parts: 0, labour: 0, other: 0, total: 0, repairs: 0 };
+  const agg = new Map<string, typeof NOTHING>();
+  let spentTotal = 0;
+  for (const c of (costData as Cost[] | null) ?? []) {
+    const kind = costKind(c);
+    if (kind === "purchase" || !inRange(c.occurred_on, f)) continue;
+    if (c.machine_id != null && !allowed.has(c.machine_id)) continue;
+    const cents = Number(c.amount_cents ?? 0);
+    spentTotal += cents;
+    if (c.machine_id == null) continue;
+    const a = agg.get(c.machine_id) ?? { ...NOTHING };
+    a[kind === "fuel" || kind === "parts" || kind === "labour" ? kind : "other"] += cents;
+    a.total += cents;
+    if (REPAIR_KINDS.includes(kind)) a.repairs += cents;
+    agg.set(c.machine_id, a);
   }
   const costPerMachine: CostRow[] = [...allowed]
     .map((id) => {
       const m = mById[id];
-      const a = agg.get(id) ?? { parts: 0, labour: 0, other: 0, total: 0 };
+      const { fuel, parts, labour, other, total } = agg.get(id) ?? NOTHING;
       const tco = tcoByMachine.get(id) ?? 0;
-      const reading = m?.current_reading ?? null;
+      const reading = lifetimeReading(m?.current_reading ?? null, replaced.get(id) ?? []);
       const equipment = isEquipment(id);
       const perHour = !equipment && m?.meter_type === "hours" ? costPerMeter(tco, reading) : null;
       const perKm = !equipment && m?.meter_type === "km" ? costPerMeter(tco, reading) : null;
-      return { machineId: id, name: m?.name ?? "-", ...a, tco, perHour, perKm, meterType: m?.meter_type ?? "none", equipment };
+      return { machineId: id, name: m?.name ?? "-", fuel, parts, labour, other, total, tco, perHour, perKm, meterType: m?.meter_type ?? "none", equipment };
     })
     .filter((r) => r.tco > 0 || r.total > 0)
-    .sort((x, y) => y.tco - x.tco || y.total - x.total);
+    .sort((x, y) => y.total - x.total || y.tco - x.tco);
 
-  // 1b) The same period spend, fleet assets and support equipment labelled apart.
+  // 1b) What of it was repairs and maintenance, fleet assets and support equipment labelled apart.
   const maintenanceByProfile = { full: { assets: 0, total: 0 }, equipment: { assets: 0, total: 0 } };
   for (const [id, a] of agg) {
+    if (!a.repairs) continue;
     const side = isEquipment(id) ? maintenanceByProfile.equipment : maintenanceByProfile.full;
     side.assets += 1;
-    side.total += a.total;
+    side.total += a.repairs;
   }
 
   // 2) Spend by job type (period).
@@ -220,7 +246,16 @@ export async function getReportData(
   //    farm-level purchased totals (deliveries). Farm-level draws (machine_id null) are
   //    counted in totals but not in the per-machine table.
   type FI = { id: string; machine_id: string | null; date: string; litres: number | null; meter_reading: number | null; cost_cents: number | null };
-  const fuelIssues = ((fuelData as FI[] | null) ?? []).filter((i) => i.machine_id == null || allowed.has(i.machine_id));
+  // The service worker reads the table itself, so it says here what `vehicle_fuel` says for a person: kilometres measure a
+  // vehicle that counts them, and not when they were keyed in wrong.
+  type CardRow = { id: string; machine_id: string; occurred_at: string; litres: number; odometer: number | null; amount_cents: number; flags: string[] };
+  const cardFills: FI[] = options.serviceRole
+    ? ((cardData as unknown as CardRow[] | null) ?? []).map((c) => ({
+        id: c.id, machine_id: c.machine_id, date: localDay(c.occurred_at), litres: Number(c.litres), cost_cents: Number(c.amount_cents),
+        meter_reading: mById[c.machine_id]?.meter_type === "km" && !wrongOdometer(c.flags) ? c.odometer : null,
+      }))
+    : ((cardData as unknown as FI[] | null) ?? []);
+  const fuelIssues = [...((fuelData as FI[] | null) ?? []), ...cardFills].filter((i) => i.machine_id == null || allowed.has(i.machine_id));
   const allIssuesByMachine = new Map<string, FuelIssueRow[]>();
   const periodByMachine = new Map<string, { litres: number; spend: number }>();
   let totalLitres = 0;
@@ -252,10 +287,19 @@ export async function getReportData(
 
   let purchasedLitres = 0;
   let purchasedSpend = 0;
-  for (const d of (delData as { date: string; litres: number | null; price_per_l_cents: number | null }[] | null) ?? []) {
+  for (const d of (delData as { date: string; litres: number | null; price_per_l_cents: number | null; cost_cents: number | null }[] | null) ?? []) {
     if (!inRange(d.date, f)) continue;
     purchasedLitres += d.litres ?? 0;
-    purchasedSpend += Math.round((d.litres ?? 0) * (d.price_per_l_cents ?? 0));
+    // The total as it was typed; a delivery from before 30 Dec 2026 has only its price a litre.
+    purchasedSpend += d.cost_cents ?? Math.round((d.litres ?? 0) * (d.price_per_l_cents ?? 0));
+  }
+  // A card buys it and puts it in the vehicle in one go, so it is counted here too, also the fill nobody has placed yet.
+  const loose = ((looseData as { occurred_at: string; litres: number; amount_cents: number }[] | null) ?? [])
+    .map((c) => ({ date: localDay(c.occurred_at), litres: Number(c.litres), cost_cents: Number(c.amount_cents) }));
+  for (const c of [...cardFills, ...loose]) {
+    if (!inRange(c.date, f)) continue;
+    purchasedLitres += Number(c.litres ?? 0);
+    purchasedSpend += Number(c.cost_cents ?? 0);
   }
 
   // 6) Contractor analytics (F13), outstanding quote/invoice value, work-request
@@ -368,14 +412,14 @@ export async function getReportData(
   const utilPerMachine = [...allowed]
     .map((id) => {
       const m = mById[id];
-      const u = computeUtilisation(readingsByMachine.get(id) ?? [], m?.meter_type ?? "none", win.from, win.to, hoursPerDay, kmPerDay);
+      const u = computeUtilisation(onOneMeter(readingsByMachine.get(id) ?? [], replaced.get(id) ?? []), m?.meter_type ?? "none", win.from, win.to, hoursPerDay, kmPerDay);
       return { machineId: id, name: m?.name ?? "-", meterType: m?.meter_type ?? "none", used: u.used, pct: u.pct, idle: u.idle, downtimeDays: downtimeByMachine.get(id) ?? 0 };
     })
     .filter((r) => r.meterType !== "none" || r.downtimeDays > 0)
     .sort((a, b) => (b.pct ?? -1) - (a.pct ?? -1) || b.downtimeDays - a.downtimeDays);
 
   return {
-    costPerMachine, byType, maintenanceByProfile, compliance,
+    costPerMachine, spentTotal, byType, maintenanceByProfile, compliance,
     problems: { topParts: top(partMap), topFaults: top(faultMap), breaksMostOften },
     fuel: { perMachine: fuelPerMachine, totalLitres, totalSpend, purchasedLitres, purchasedSpend },
     contractors: {
@@ -417,6 +461,25 @@ export function csvResponse(filename: string, csv: string): Response {
       "Content-Disposition": `attachment; filename="${filename}"`,
     },
   });
+}
+
+/** One or more sheets as an Excel file to download. */
+export function workbookResponse(name: string, sheets: XlsxSheet[]): Response {
+  return new Response(new Uint8Array(buildXlsx(sheets)), {
+    headers: {
+      "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "Content-Disposition": `attachment; filename="${name}.xlsx"`,
+    },
+  });
+}
+
+/**
+ * What a "Spreadsheet" button gives: an Excel file, where a computer set to South Africa opens a CSV with every column in
+ * the first one (29 Dec 2026). The same address without `as=xlsx` still answers with the CSV, for a program that wants it.
+ */
+export function spreadsheetResponse(request: Request, name: string, sheet: string, rows: SheetGrid): Response {
+  if (new URL(request.url).searchParams.get("as") !== "xlsx") return csvResponse(`${name}.csv`, toCsv(rows));
+  return workbookResponse(name, [gridSheet(sheet, rows)]);
 }
 
 export const centsToR = (c: number) => (c / 100).toFixed(2);

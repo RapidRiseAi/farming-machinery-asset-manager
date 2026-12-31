@@ -29,6 +29,10 @@
  * pills and one tap on Clear undoes them; Clear (or removing the last pill) forgets
  * them too. The search text is not remembered, and a remembered value that is no
  * longer one of the options (a deleted cost centre) is dropped rather than applied.
+ * Only what is chosen in the bar is remembered: a tile or a link that opens the list
+ * already filtered is not a habit ("Overdue" on the home page left the list of quotes
+ * showing late invoices only, 31 Dec 2026), and somebody who arrives with a search
+ * gets that search over the whole list.
  */
 
 import Link from "next/link";
@@ -133,8 +137,15 @@ export function FilterBar({
   const labelOf = (g: FilterGroup) =>
     g.options.find((o) => o.value === (g.current ?? ""))?.label ?? g.current ?? "";
 
+  const searchName = searchField?.name ?? "q";
+
   // == Remember / restore ==
   const firstRun = useRef(true);
+  /** Set by the bar's own chips and pills, just before they change the address. */
+  const chosen = useRef(false);
+  const choose = () => {
+    chosen.current = true;
+  };
   const groupsRef = useRef(groups);
   groupsRef.current = groups;
   useEffect(() => {
@@ -145,7 +156,7 @@ export function FilterBar({
 
     if (firstRun.current) {
       firstRun.current = false;
-      if (present.length === 0) {
+      if (present.length === 0 && !params.get(searchName)) {
         const saved = readStored(rememberKey);
         if (!saved) return;
         const stored = new URLSearchParams(saved);
@@ -159,17 +170,18 @@ export function FilterBar({
         } else {
           writeStored(rememberKey, null);
         }
-        return;
       }
+      return;
     }
 
-    // After arrival, the URL is the truth: remember what is set, forget when cleared.
+    // Chosen here: the URL is the truth. Remember what is set, forget when cleared.
+    if (!chosen.current) return;
+    chosen.current = false;
     const keepParams = new URLSearchParams();
     for (const g of present) keepParams.set(g.paramName, params.get(g.paramName) ?? "");
     writeStored(rememberKey, keepParams.toString() || null);
-  }, [rememberKey, search, path, router]);
+  }, [rememberKey, search, searchName, path, router]);
 
-  const searchName = searchField?.name ?? "q";
   const searchNode = searchField ? (
     <SearchField
       label={searchField.label}
@@ -233,6 +245,7 @@ export function FilterBar({
               // Followed natively before the page works, the remembered filters would be
               // restored on arrival and undo the removal (boot-guard.ts holds it instead).
               data-needs-js=""
+              onClick={choose}
               className="focus-ring inline-flex min-h-[48px] min-w-0 items-center gap-1.5 rounded-full border border-sand-300 bg-surface px-3 text-sm font-medium text-sand-800 hover:bg-sand-50 sm:min-h-[36px]"
             >
               <span className="text-sand-500">{g.label}:</span>
@@ -264,7 +277,7 @@ export function FilterBar({
               <div
                 role="group"
                 aria-label={g.label}
-                className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                className="-mx-1 flex snap-x scroll-px-1 gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
               >
                 {g.options.map((o) => {
                   const on = (g.current ?? "") === o.value;
@@ -272,6 +285,7 @@ export function FilterBar({
                     <Link
                       key={o.value || "__all"}
                       href={hrefWith({ [g.paramName]: on && o.value ? "" : o.value })}
+                      onClick={choose}
                       aria-current={on ? "true" : undefined}
                       className={chipClass(on, "shrink-0 snap-start whitespace-nowrap")}
                     >

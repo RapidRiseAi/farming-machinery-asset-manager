@@ -35,24 +35,24 @@ import {
   adminRank,
   adminTotals,
   billedUnits,
-  billsOnQuota,
   cardExpiryOn,
   cardExpiryState,
-  cardSummary,
   chargeSummary,
   estimateNextCharge,
-  fleetSummary,
+  farmsWithoutOwnBill,
+  farmsWithoutSubscription,
   invoiceDocuments,
   nextChargeState,
   offersKeepOpen,
   outstandingCents,
+  owedByFarm,
   payableInvoice,
-  quoteReasonKey,
   retryOffer,
   savedIsTransient,
   savedNotice,
   subscriptionDiscountCents,
   subscriptionPrice,
+  upcomingBill,
   type AttemptRow,
   type FarmBillingRow,
   type InvoiceRow,
@@ -260,12 +260,6 @@ test("a quota of zero is impossible, and a fleet of zero under a quota still bil
   assert.equal(billedUnits(sub({ asset_quota: 5 }), 0), 5);
 });
 
-test("the screen knows which of the two models it is showing", () => {
-  assert.equal(billsOnQuota(sub({ asset_quota: 3 })), true);
-  assert.equal(billsOnQuota(sub({ asset_quota: null })), false);
-  assert.equal(billsOnQuota(null), false);
-});
-
 test("the estimate follows the quota, which is the whole bug", () => {
   const price = {
     id: "p1",
@@ -303,9 +297,6 @@ test("every outcome a billing action can report has its own sentence", () => {
   // all of them, so a farmer who pressed "Update slots" could not tell whether they had
   // just been charged.
   const codes = [
-    "slots-added",
-    "slots-scheduled",
-    "plan-changed",
     "plan-scheduled",
     "no-change",
     "paid",
@@ -314,7 +305,6 @@ test("every outcome a billing action can report has its own sentence", () => {
     "cancelled",
     "resumed",
     "card-removed",
-    "billing-details",
     "plan",
     "plan-unchanged",
     "charged",
@@ -328,6 +318,8 @@ test("every outcome a billing action can report has its own sentence", () => {
     "service-invoice",
     "storage-auto-on",
     "storage-auto-off",
+    "eft",
+    "quote",
   ];
   const keys = new Set<string>();
   for (const code of codes) {
@@ -350,7 +342,7 @@ test("money that has not landed is never reported as success", () => {
   assert.equal(savedNotice("cancelled")?.tone, "info");
   // These genuinely did move money, or did the thing asked.
   assert.equal(savedNotice("paid")?.tone, "success");
-  assert.equal(savedNotice("slots-added")?.tone, "success");
+  assert.equal(savedNotice("change-made")?.tone, "success");
 });
 
 test("a confirmation may clear itself; money still being checked never does", () => {
@@ -359,11 +351,11 @@ test("a confirmation may clear itself; money still being checked never does", ()
   assert.equal(transient("checking"), false);
   assert.equal(transient("reconciled-open"), false);
   // Scheduled changes are shown nowhere else on the page yet, so their message stays.
-  for (const code of ["slots-scheduled", "plan-scheduled", "no-change", "cancelling", "cancelled"]) {
+  for (const code of ["plan-scheduled", "change-scheduled", "change-awaiting", "no-change", "cancelling", "cancelled"]) {
     assert.equal(transient(code), false, code);
   }
   // Done, and visible on the page that follows: these may go on their own.
-  for (const code of ["slots-added", "plan-changed", "paid", "resumed", "card-removed"]) {
+  for (const code of ["change-made", "paid", "resumed", "card-removed"]) {
     assert.equal(transient(code), true, code);
   }
 });
@@ -377,33 +369,9 @@ test("nothing to say, and something unrecognised, are different answers", () => 
   assert.equal(savedNotice("something-new")?.key, "ui.savedChanges");
 });
 
-test("a refusal from the engine is translated, never printed as SQL prose", () => {
-  // These are the exact strings `app.billing_quota_quote` and `app.billing_plan_quote`
-  // put in `reason`. Rendering one raw would show English prose from a migration to an
-  // Afrikaans farmer, the mistake errors.ts exists to prevent everywhere else.
-  assert.equal(quoteReasonKey("retire or sell a vehicle first"), "billing.quotaBelowFleetBody");
-  assert.equal(quoteReasonKey("no confirmed price for that plan"), "billing.quoteNoPrice");
-  assert.equal(quoteReasonKey("no confirmed price for this plan"), "billing.quoteNoPrice");
-  assert.equal(quoteReasonKey("subscription has ended"), "billing.quoteEnded");
-  assert.equal(quoteReasonKey("choose at least one vehicle"), "billing.quoteMinOne");
-  assert.equal(
-    quoteReasonKey("less than R1,00, below what the provider will process"),
-    "billing.quoteBelowMinimum",
-  );
-});
-
-test("an unrecognised or absent reason degrades to a sentence, not to silence", () => {
-  // The reasons are prose in a migration, not an enum. A reword must fall back rather
-  // than start printing Postgres at customers.
-  assert.equal(quoteReasonKey("some wording nobody has written yet"), "billing.quoteUnavailableBody");
-  assert.equal(quoteReasonKey(null), "billing.quoteUnavailableBody");
-  assert.equal(quoteReasonKey(undefined), "billing.quoteUnavailableBody");
-  assert.equal(quoteReasonKey(""), "billing.quoteUnavailableBody");
-});
-
-// == The three answers at the top of the page =================================
+// == The first answer on the page =============================================
 //
-// The summary tiles choose between figures the page already holds. Every assertion below
+// The card with the bill chooses between figures the page already holds. Every assertion below
 // is about the CHOICE: which number is the honest answer to "how much, and when", and when
 // the honest answer is a word rather than a number.
 
@@ -474,7 +442,7 @@ function attempt(over: Partial<AttemptRow> = {}): AttemptRow {
   };
 }
 
-/** The page's own pipeline, end to end: price → estimate → next → the tile. */
+/** The page's own pipeline, end to end: price → estimate → next → the answer. */
 function tile(
   s: SubscriptionRow | null,
   opts: { price?: PriceRow | null; invoices?: InvoiceRow[]; attempts?: AttemptRow[] } = {},
@@ -485,7 +453,7 @@ function tile(
     vatRegistered: false,
   });
   const owed = (opts.invoices ?? []).find((i) => i.total_incl_cents > i.amount_paid_cents) ?? null;
-  return chargeSummary(s, nextChargeState(s, estimate), estimate, retryOffer(owed, opts.attempts));
+  return chargeSummary(nextChargeState(s, estimate), estimate, retryOffer(owed, opts.attempts));
 }
 
 test("the first tile quotes the renewal the invoice generator will raise", () => {
@@ -493,7 +461,6 @@ test("the first tile quotes the renewal the invoice generator will raise", () =>
   const t = tile(sub({ asset_quota: 10 }));
   assert.equal(t.kind, "next");
   assert.equal(t.kind === "next" && t.cents, 73000);
-  assert.equal(t.tone, "default");
 });
 
 test("no confirmed price is a word, never an amount of zero", () => {
@@ -535,76 +502,6 @@ test("a payment still in flight is never shown as something to pay", () => {
     assert.equal(t.kind, "checking", `${status} attempt`);
     assert.ok(!("cents" in t), "an amount beside an in-flight attempt invites a second payment");
   }
-});
-
-test("the tile is as loud as the trouble, and money owed is never quiet", () => {
-  assert.equal(tile(sub({ status: "active" })).tone, "default");
-  assert.equal(tile(sub({ status: "past_due", next_retry_on: "2026-09-09" })).tone, "due");
-  assert.equal(tile(sub({ status: "grace", grace_ends_on: "2026-09-20" })).tone, "due");
-  assert.equal(tile(sub({ status: "downgraded" })).tone, "overdue");
-  // A bill outstanding on an otherwise healthy account still asks to be looked at…
-  assert.equal(tile(sub({ status: "active" }), { invoices: [invoice()] }).tone, "due");
-  // …and a downgraded one does not get quieter for having a bill attached.
-  assert.equal(tile(sub({ status: "downgraded" }), { invoices: [invoice()] }).tone, "overdue");
-});
-
-test("free slots agree with the wall a farmer hits when adding a vehicle", () => {
-  // `app.vehicle_allowance.remaining` is greatest(quota − billable, 0).
-  const assets = (billable: number, notCounted = 0) => ({
-    total: billable + notCounted,
-    billable,
-    notCounted,
-  });
-  const room = fleetSummary(sub({ asset_quota: 10 }), 10, assets(7, 2));
-  assert.deepEqual(room, { kind: "quota", used: 7, bought: 10, free: 3, tone: "default" });
-
-  const full = fleetSummary(sub({ asset_quota: 10 }), 10, assets(10));
-  assert.equal(full.kind === "quota" && full.free, 0);
-  assert.equal(full.tone, "due");
-
-  // Grandfathered above a later quota: full, not minus two.
-  const over = fleetSummary(sub({ asset_quota: 10 }), 10, assets(12));
-  assert.equal(over.kind === "quota" && over.free, 0);
-  assert.equal(over.kind === "quota" && over.used, 12);
-});
-
-test("a metered farm is shown what it is billed on, and never a slot count", () => {
-  const m = fleetSummary(sub({ asset_quota: null }), 9, { total: 11, billable: 9, notCounted: 2 });
-  assert.deepEqual(m, { kind: "metered", billed: 9, notCounted: 2, tone: "default" });
-  assert.equal(fleetSummary(null, 0, { total: 0, billable: 0, notCounted: 0 }).kind, "metered");
-});
-
-test("the card tile follows the expiry reading the email uses", () => {
-  const next = tile(sub());
-  const today = "2026-09-19";
-  const s = sub();
-  const at = (exp_month: string, exp_year: string) => {
-    const c = card({ exp_month, exp_year });
-    return cardSummary(c, cardExpiryState(c, s, today), next).tone;
-  };
-  assert.equal(at("12", "2030"), "ok");
-  assert.equal(at("10", "2026"), "due"); // ends 31 Oct: inside 45 days
-  assert.equal(at("08", "2026"), "overdue");
-  // A card the engine would not charge is not warned about, here or by email.
-  const spare = card({ id: "card-2" });
-  assert.equal(cardSummary(spare, cardExpiryState(spare, s, today), next).tone, "default");
-});
-
-test("no card matters only while something is going to be charged to it", () => {
-  const quiet = { kind: "quiet" } as const;
-  assert.deepEqual(cardSummary(null, quiet, tile(sub())), { kind: "none", tone: "due" });
-  assert.deepEqual(cardSummary(null, quiet, tile(sub(), { invoices: [invoice()] })), {
-    kind: "none",
-    tone: "due",
-  });
-  assert.deepEqual(cardSummary(null, quiet, tile(sub(), { price: null })), {
-    kind: "none",
-    tone: "default",
-  });
-  assert.deepEqual(cardSummary(null, quiet, tile(sub({ status: "cancelled" }))), {
-    kind: "none",
-    tone: "default",
-  });
 });
 
 // == What a row says is still owed ============================================
@@ -898,6 +795,65 @@ test("paused farms have their own headline figure, and a paused test farm is not
   assert.equal(totals.all, 3);
 });
 
+test("a sign-up that has not paid stands above the customers who have, not under the cancelled ones", () => {
+  assert.ok(adminRank("pending") < adminRank("active"));
+  assert.ok(adminRank("pending") < adminRank("cancelled"));
+  assert.ok(adminRank("past_due") < adminRank("pending"));
+});
+
+test("a business another site pays for, or that is not charged, is not one that cannot pay yet", () => {
+  const farms = [
+    farmRow("new"),
+    { ...farmRow("yard"), billed_through: "main" },
+    { ...farmRow("friend"), billing_exempt: true },
+    { ...farmRow("closed"), status: "cancelled" },
+    farmRow("demo", true),
+    farmRow("main"),
+  ];
+  const subs = [sub({ farm_id: "main" })];
+  assert.deepEqual(farmsWithoutSubscription(subs, farms).map((f) => f.id), ["new"]);
+  assert.deepEqual(farmsWithoutOwnBill(subs, farms).map((f) => f.id), ["friend", "yard"]);
+});
+
+test("what a business owes is its open bills, from the day the first was due, without one that was paid back", () => {
+  const owed = owedByFarm(
+    [
+      invoice({ id: "a", farm_id: "f1", due_on: "2026-12-28", total_incl_cents: 148500, amount_paid_cents: 50000 }),
+      invoice({ id: "b", farm_id: "f1", due_on: "2026-12-14", total_incl_cents: 20000 }),
+      invoice({ id: "c", farm_id: "f1", status: "paid", amount_paid_cents: 73000 }),
+      invoice({ id: "d", farm_id: "f1", status: "void" }),
+      invoice({ id: "e", farm_id: "f2", due_on: null, total_incl_cents: 30000 }),
+      invoice({ id: "back", farm_id: "f3" }),
+    ],
+    new Set(["back"]),
+  );
+  assert.deepEqual(owed.get("f1"), { cents: 118500, invoices: 2, due: "2026-12-14" });
+  assert.deepEqual(owed.get("f2"), { cents: 30000, invoices: 1, due: null });
+  assert.equal(owed.has("f3"), false);
+  assert.equal(owedByFarm(null).size, 0);
+});
+
+test("the owner's page and Rapid Rise's work the next bill out in one place", () => {
+  const base = {
+    listPrice: PRICE, prices: [PRICE], invoices: [], counted: 8, equipment: 0, agreement: null, vatRegistered: false,
+    exempt: false, rewardBps: null, storageCents: 9800, creditCents: 10000,
+  };
+  const s = sub({ asset_quota: 10, next_billing_on: "2099-01-21" });
+  const up = upcomingBill({ ...base, sub: s });
+  assert.equal(up.estimate.kind, "priced");
+  // Ten spaces of R73, two blocks of storage, less the credit on the account.
+  assert.equal(up.bill?.totalCents, 82800);
+  assert.equal(up.bill?.payCents, 72800);
+  assert.deepEqual(up.next, { kind: "dueOn", on: "2099-01-21" });
+  // Nothing is raised for a business that is not charged, whatever its dates say.
+  assert.deepEqual(upcomingBill({ ...base, sub: s, exempt: true }).next, { kind: "none" });
+  // Without a subscription it is only what the plan would cost today, for the vehicles there are.
+  const without = upcomingBill({ ...base, sub: null, storageCents: 0, creditCents: 0 });
+  assert.equal(without.terms, null);
+  assert.equal(without.bill?.payCents, 58400);
+  assert.deepEqual(without.next, { kind: "none" });
+});
+
 // == Keep open, only where the gate reads it (app-8) ==========================
 //
 // `app.farm_billing_gate` answers `pending` and `closed` before it reads
@@ -985,14 +941,6 @@ test("the estimate bills the price's minimum, as the invoice run does, and says 
   const { min_billed_slots: _omit, ...bare } = NOV_ESSENTIAL;
   const legacy = estimateNextCharge({ price: bare as PriceRow, assetCount: 2, vatRegistered: false });
   assert.ok(legacy.kind === "priced" && legacy.assetCount === 2);
-});
-
-test("the minimum refusals have their own sentences, in both languages", () => {
-  assert.equal(quoteReasonKey("the minimum on this plan is 5 vehicle slots"), "billing.quoteSlotsMinimum");
-  assert.equal(quoteReasonKey("that plan needs at least 5 vehicle slots; add slots first"), "billing.quotePlanNeedsSlots");
-  for (const key of ["billing.quoteSlotsMinimum", "billing.quotePlanNeedsSlots", "billing.atMinimum", "billing.slotsMinimum"]) {
-    for (const lang of ["en", "af"] as const) assert.notEqual(t(key, lang), key, `${key} missing in ${lang}`);
-  }
 });
 
 test("a change refusal is passed on only when it is one of the engine's slugs", async () => {

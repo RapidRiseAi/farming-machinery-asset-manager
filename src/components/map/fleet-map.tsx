@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import "maplibre-gl/dist/maplibre-gl.css";
 
 import { boundsOf } from "@/lib/map-data";
-import { HOME, MAP_STYLE, loadMapLibre, themeColour } from "./map-style";
+import { HOME, lineColours, loadMapLibre, mapStyle, themeColour, useDark } from "./map-style";
 
 /**
  * The map itself. MapLibre is large, so it loads only here, and only for people who open this
@@ -21,6 +21,8 @@ export type MapMarker = {
   title: string;
   detail: string;
   kind: "vehicle" | "fault" | "stop";
+  /** What a stop is called beside the map: A, B, C. Without it two ends of a route looked the same. */
+  letter?: string;
 };
 
 export type MapLine = { id: string; kind: "planned" | "driven"; coords: [number, number][] };
@@ -35,10 +37,18 @@ function popupNode(marker: MapMarker): HTMLElement {
   return box;
 }
 
+function letterNode(letter: string): HTMLElement {
+  const el = document.createElement("div");
+  el.className = "flex size-7 items-center justify-center rounded-full border-2 border-white text-xs font-bold text-white shadow";
+  el.style.background = colourOf("stop");
+  el.textContent = letter;
+  return el;
+}
+
 function colourOf(kind: MapMarker["kind"]): string {
   if (kind === "fault") return themeColour("status-overdue", "#b3201f");
   if (kind === "stop") return "#936505";
-  // The brand's literal green: the tiles are light in both themes.
+  // The brand's literal green: a pin's mark is white in both themes.
   return "#00572C";
 }
 
@@ -68,16 +78,19 @@ export function FleetMap({
   ctrlScroll?: string;
 }) {
   const holder = useRef<HTMLDivElement>(null);
+  const dark = useDark();
 
   useEffect(() => {
     let cleanup = () => {};
     let cancelled = false;
     const all: MapLine[] = [...lines, ...(route.length > 1 ? [{ id: "route", kind: "driven" as const, coords: route }] : [])];
 
-    void loadMapLibre().then((maplibre) => {
+    const ink = lineColours(dark);
+
+    void Promise.all([loadMapLibre(), mapStyle(dark)]).then(([maplibre, style]) => {
       if (cancelled || !holder.current) return;
       const map = new maplibre.Map({
-        container: holder.current, style: MAP_STYLE, center: HOME, zoom: 4.5, attributionControl: { compact: true },
+        container: holder.current, style, center: HOME, zoom: 4.5, attributionControl: { compact: true },
         cooperativeGestures: size === "card",
         locale: {
           ...(twoFingers ? { "CooperativeGesturesHandler.MobileHelpText": twoFingers } : {}),
@@ -88,7 +101,7 @@ export function FleetMap({
       cleanup = () => map.remove();
 
       for (const m of markers) {
-        new maplibre.Marker({ color: colourOf(m.kind) })
+        new maplibre.Marker(m.letter ? { element: letterNode(m.letter) } : { color: colourOf(m.kind) })
           .setLngLat([m.lng, m.lat])
           .setPopup(new maplibre.Popup({ offset: 24 }).setDOMContent(popupNode(m)))
           .addTo(map);
@@ -107,8 +120,8 @@ export function FleetMap({
             layout: { "line-cap": "round", "line-join": "round" },
             paint:
               line.kind === "planned"
-                ? { "line-color": "#936505", "line-width": 4, "line-dasharray": [2, 1.5] }
-                : { "line-color": "#00572C", "line-width": 4 },
+                ? { "line-color": ink.planned, "line-width": 4, "line-dasharray": [2, 1.5] }
+                : { "line-color": ink.driven, "line-width": 4 },
           });
         }
         const box = boundsOf([...markers, ...all.flatMap((l) => l.coords.map(([lng, lat]) => ({ lat, lng })))]);
@@ -120,7 +133,7 @@ export function FleetMap({
       cancelled = true;
       cleanup();
     };
-  }, [markers, route, lines, size, twoFingers, ctrlScroll]);
+  }, [markers, route, lines, size, twoFingers, ctrlScroll, dark]);
 
   return (
     <div

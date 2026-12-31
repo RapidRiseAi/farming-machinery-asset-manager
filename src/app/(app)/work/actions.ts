@@ -9,6 +9,7 @@ import { isWorkKind, isWorkStatus, isWorkPriority } from "@/lib/work";
 import { canConvertWorkRequest, canRecordWorkAmount, workTransitions } from "@/lib/work-lifecycle";
 import { JOB_TYPES } from "@/lib/job-options";
 import { errorCode } from "@/lib/action-errors";
+import { safePath } from "@/lib/safe-path";
 
 const INITIATORS: Role[] = ["owner", "manager"];
 const CREW: Role[] = [...INITIATORS, "mechanic", "workshop"];
@@ -54,8 +55,9 @@ export async function createWorkRequest(formData: FormData) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(capture)) redirect("/jobcards?error=save-failed");
   if (!machineId || !farmId) redirect("/machines?error=missing-machine");
   await requireFarmRole(farmId, INITIATORS, `/machines/${machineId}?error=forbidden`, profile);
+  const from = safePath(s(formData, "from"), `/machines/${machineId}`);
   const workshopId = s(formData, "workshop_id");
-  if (!workshopId) redirect(`/machines/${machineId}?error=need-recipient`);
+  if (!workshopId) redirect(`${from}?error=need-recipient`);
   const supabase = await createClient();
   const results = await Promise.all([
     supabase.from("machines").select("id").eq("id", machineId).eq("farm_id", farmId).is("deleted_at", null).maybeSingle(),
@@ -64,13 +66,13 @@ export async function createWorkRequest(formData: FormData) {
   ]);
   // A failed read would say "forbidden", or stamp the default VAT rate on the request.
   const readError = results.find((result) => result.error)?.error;
-  if (readError) redirect(`/machines/${machineId}?error=${errorCode(readError, "work:create:reads")}`);
+  if (readError) redirect(`${from}?error=${errorCode(readError, "work:create:reads")}`);
   const [{ data: machine }, { data: link }, { data: farm }] = results;
-  if (!machine || !link) redirect(`/machines/${machineId}?error=forbidden`);
+  if (!machine || !link) redirect(`${from}?error=forbidden`);
   const settings = (farm as { settings?: { vat_rate_bps?: number } } | null)?.settings;
   const kindRaw = s(formData, "kind") ?? "repair";
   const jobType = s(formData, "job_type") ?? (kindRaw === "inspection" ? "inspection" : "repair");
-  if (!(JOB_TYPES as readonly string[]).includes(jobType)) redirect(`/machines/${machineId}?error=bad-status`);
+  if (!(JOB_TYPES as readonly string[]).includes(jobType)) redirect(`${from}?error=bad-status`);
   const priorityRaw = s(formData, "priority") ?? "normal";
   const { data, error } = await supabase.rpc("create_work_request_intake", { p_capture: capture, p_request: {
     farm_id: farmId, machine_id: machineId, workshop_id: workshopId,
@@ -81,7 +83,7 @@ export async function createWorkRequest(formData: FormData) {
     created_from_fault_id: s(formData, "fault_id"),
     vat_rate_bps: settings?.vat_rate_bps ?? 1500, created_by: profile.id,
   } });
-  if (error || typeof data !== "string") redirect(`/machines/${machineId}?error=${errorCode(error, "app/work/actions:createWorkRequest", "save-failed")}`);
+  if (error || typeof data !== "string") redirect(`${from}?error=${errorCode(error, "app/work/actions:createWorkRequest", "save-failed")}`);
   refreshRequest(data);
   revalidatePath(`/machines/${machineId}`);
   if (s(formData, "fault_id")) revalidatePath("/faults");

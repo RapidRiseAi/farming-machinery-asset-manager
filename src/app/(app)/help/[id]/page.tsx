@@ -21,6 +21,7 @@ import { ChatIcon } from "@/components/ui/icons";
 import { CustomerStatusBadge, MessageThread, type ThreadMessage } from "@/components/support/support-parts";
 
 import { replyToHelp } from "../actions";
+import { fill } from "@/lib/fill";
 
 export const dynamic = "force-dynamic";
 
@@ -65,9 +66,11 @@ export default async function HelpRequestPage({
   if (!thread) notFound();
 
   const closed = thread.status === "closed";
+  // The time we promised, once it has passed, is no promise any more: say so instead of repeating it.
+  const late = thread.answer_by != null && new Date(thread.answer_by).getTime() < Date.now();
   const meta = [
-    t("help.askedOn", locale).replace("{when}", dateTime(thread.created_at, locale)),
-    !thread.mine && thread.asked_by_name ? t("support.askedBy", locale).replace("{name}", thread.asked_by_name) : null,
+    fill(t("help.askedOn", locale), { when: dateTime(thread.created_at, locale) }),
+    !thread.mine && thread.asked_by_name ? fill(t("support.askedBy", locale), { name: thread.asked_by_name }) : null,
     thread.farm_name,
   ]
     .filter(Boolean)
@@ -113,18 +116,12 @@ export default async function HelpRequestPage({
         message={sp.saved ? t("help.sent", locale) : sp.sent ? t("support.replySent", locale) : undefined}
       />
 
-      {thread.kind !== "help_request" ? (
-        <p className="flex flex-wrap items-center gap-2 text-sm text-sand-700">
-          <Badge tone="info">{t(`support.kind.${thread.kind}`, locale)}</Badge>
-          {t(`support.kindNote.${thread.kind}`, locale)}
-        </p>
-      ) : null}
-
-      {thread.answer_by ? (
-        <Card>
-          <p className="text-sm text-sand-700">
-            {t("support.answerBy", locale).replace("{when}", dateTime(thread.answer_by, locale))}
-          </p>
+      {thread.kind !== "help_request" || thread.answer_by ? (
+        <Card className="flex flex-col gap-2 text-sm text-ink">
+          {thread.kind !== "help_request" ? (
+            <p className="flex flex-wrap items-center gap-2"><Badge tone="info">{t(`support.kind.${thread.kind}`, locale)}</Badge> {t(`support.kindNote.${thread.kind}`, locale)}</p>
+          ) : null}
+          {thread.answer_by ? <p>{fill(t(late ? "support.answerLate" : "support.answerBy", locale), { when: dateTime(thread.answer_by, locale) })}</p> : null}
         </Card>
       ) : null}
 

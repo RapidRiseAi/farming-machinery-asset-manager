@@ -36,6 +36,7 @@ import {
   startWarrantyClaim,
   updateWarrantyClaim,
 } from "@/app/(app)/jobcards/warranty-actions";
+import { amountBox } from "@/lib/typed-number";
 
 /**
  * "Was this under warranty?" on the repair it is about, and the claim if there is one.
@@ -170,9 +171,7 @@ export async function WarrantyPanel({
               id="wc-claimed"
               name="claimed_ex_vat_cents"
               inputMode="decimal"
-              defaultValue={
-                claim?.claimed_ex_vat_cents != null ? String(claim.claimed_ex_vat_cents / 100) : ""
-              }
+              defaultValue={amountBox(claim?.claimed_ex_vat_cents)}
             />
           </Field>
           <Field label={t("warranty.fieldNotes", locale)} htmlFor="wc-notes">
@@ -186,11 +185,7 @@ export async function WarrantyPanel({
                 id="wc-recovered"
                 name="recovered_ex_vat_cents"
                 inputMode="decimal"
-                defaultValue={
-                  claim?.recovered_ex_vat_cents != null
-                    ? String(claim.recovered_ex_vat_cents / 100)
-                    : ""
-                }
+                defaultValue={amountBox(claim?.recovered_ex_vat_cents)}
               />
             </Field>
             <Field label={t("warranty.fieldDecided", locale)} htmlFor="wc-decided">

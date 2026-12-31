@@ -45,7 +45,8 @@ export function NewTripDialog({
         {back ? <input type="hidden" name="back" value={back} /> : null}
         <DialogFields>
           <Field label={t("trips.vehicle", locale)} htmlFor="nt_machine" required>
-            <Select id="nt_machine" name="machine_id" required defaultValue={vehicles[0]?.id}>
+            <Select id="nt_machine" name="machine_id" required defaultValue={vehicles.length === 1 ? vehicles[0].id : ""}>
+              <option value="" disabled>{t("driver.whichMachine", locale)}</option>
               {vehicles.map((m) => (
                 <option key={m.id} value={m.id}>{m.name} ({typeLabel(m.type, locale)})</option>
               ))}

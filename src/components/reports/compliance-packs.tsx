@@ -40,7 +40,7 @@ export function FleetCompliancePackLink({
       className={buttonVariants({ variant: "secondary", size: "sm" })}
       labels={downloadLabels(locale)}
     >
-      {t("reports.auditPack", locale)} ↓
+      <DownloadIcon aria-hidden /> {t("reports.auditPack", locale)}
     </DownloadLink>
   );
 }

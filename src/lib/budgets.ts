@@ -115,6 +115,10 @@ export function budgetTone(s: BudgetStatus): "ok" | "warning" | "danger" {
 }
 
 // == Localised labels ==========================================================
+export function budgetStatusLabel(status: BudgetStatus, locale: Lang): string {
+  return t(`budget.status.${status === "over" ? "over" : status === "warning" ? "near" : "under"}`, locale);
+}
+
 export function budgetPeriodLabel(type: string, locale: Lang): string {
   return t(`budgetPeriod.${type}`, locale);
 }

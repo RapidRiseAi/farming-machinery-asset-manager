@@ -4,9 +4,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
-import { currentFarmId, requireProfile, requireUsableFarm } from "@/lib/auth";
+import { requireProfile, requireFarmRole } from "@/lib/auth";
 import { errorCode, reportUnlessRefused } from "@/lib/action-errors";
 import { WARRANTY_STATUSES, requiredFor, type WarrantyStatus } from "@/lib/warranty-claims";
+import { parseRandsToCents } from "@/lib/money";
 
 /**
  * Claiming a repair back from the dealer.
@@ -31,14 +32,15 @@ function bounce(jobCardId: string, code: string): never {
 
 async function requireFarmUser(jobCardId: string) {
   const profile = await requireProfile();
-  const farmId = await currentFarmId(profile);
+  const supabase = await createClient();
+  // The farm the REPAIR is on, which need not be the one somebody with two has open.
+  const { data: card, error } = await supabase.from("job_cards_visible").select("farm_id").eq("id", jobCardId).is("deleted_at", null).maybeSingle();
+  if (error) bounce(jobCardId, errorCode(error, "warranty:card"));
+  if (!card) bounce(jobCardId, "warranty-missing");
   // Owner, manager and mechanic. A repair is claimed back by whoever deals with the
   // dealer, and on most farms that is the workshop. RLS allows any farm member to write;
   // this is the narrower rule and it keeps an operator from filing money claims.
-  if (!farmId || !["owner", "manager", "mechanic", "rr_admin"].includes(profile.role)) {
-    bounce(jobCardId, "forbidden");
-  }
-  await requireUsableFarm(farmId, profile);
+  const { farmId } = await requireFarmRole((card as { farm_id: string }).farm_id, ["owner", "manager", "mechanic", "rr_admin"], `/jobcards/${jobCardId}?error=forbidden`, profile);
   return { profile, farmId };
 }
 
@@ -51,11 +53,10 @@ function dateOrNull(jobCardId: string, raw: string): string | null {
 
 /** Rands as typed to ex-VAT cents. Blank is null, which means "not known yet". */
 function centsOrNull(jobCardId: string, raw: string): number | null {
-  const v = raw.trim().replace(/\s/g, "").replace(",", ".");
-  if (v === "") return null;
-  const n = Number(v);
-  if (!Number.isFinite(n) || n < 0) bounce(jobCardId, "warranty-bad-amount");
-  return Math.round(n * 100);
+  if (raw.trim() === "") return null;
+  const cents = parseRandsToCents(raw);
+  if (cents == null || cents < 0) bounce(jobCardId, "warranty-bad-amount");
+  return cents;
 }
 
 /** Everything both the create and the update path read, so the two cannot diverge. */

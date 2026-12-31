@@ -3,11 +3,11 @@ import { notFound } from "next/navigation";
 import { stopVisits, type DrivingEvent } from "@/lib/driving";
 import { requireFarmRole, requireProfile } from "@/lib/auth";
 import { canViewFarmCosts } from "@/lib/cost-visibility";
-import { centsPerLitreFrom, driveCost, isStaleDrive, litresPerKmFrom, summariseDrive, thinSegments, upkeepCentsPerKmFrom } from "@/lib/drive";
+import { centsPerLitreFrom, driveCost, isStaleDrive, litresPerKmFrom, summariseDrive, thinSegments, upkeepCentsPerKmFrom, forgottenAfter, lastHeard } from "@/lib/drive";
 import { mapsAvailable } from "@/lib/features";
-import { num, todayLocal } from "@/lib/format";
+import { num, todayLocal, dateTime, minutesText } from "@/lib/format";
 import { rands } from "@/lib/money";
-import { t, type Lang } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 import { isUuid } from "@/lib/ids";
 import { must } from "@/lib/supabase/must";
 import { readAll } from "@/lib/supabase/read-all";
@@ -23,6 +23,11 @@ import { FleetMap, type MapLine, type MapMarker } from "@/components/map/fleet-m
 import { ManualDriveForm } from "@/components/manual-drive-form";
 import { saveManualActivity } from "../actions";
 import { cn } from "@/components/ui/cn";
+import { type DriveVehicle } from "@/lib/manual-driving";
+import { addPeopleOnRecord } from "@/lib/people";
+import { addVehiclesOnRecord } from "@/lib/trip-vehicles";
+import { timeBox } from "@/lib/days";
+import { keepWords } from "@/components/ui/keep-words";
 
 /**
  * One drive, afterwards (3 Dec 2026): the route the phone recorded, how far and how long, and what
@@ -39,23 +44,6 @@ type Session = {
   destination: string | null; start_km: number | null; end_km: number | null; planned_stops: string[]; plan_version: number;
 };
 type Person = { id: string; name: string };
-
-const dateTime = (value: string, locale: Lang) =>
-  new Intl.DateTimeFormat(locale.startsWith("af") ? "af-ZA" : "en-ZA", {
-    dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Johannesburg",
-  }).format(new Date(value));
-
-/** "2026-11-30T05:59" in South African time, for a datetime-local field. */
-const localInput = (value: string) => {
-  const d = new Date(Date.parse(value) + 2 * 3600 * 1000);
-  return d.toISOString().slice(0, 16);
-};
-
-function minutesText(minutes: number, locale: Lang): string {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return h > 0 ? t("drive.hm", locale).replace("{h}", String(h)).replace("{m}", String(m)) : t("drive.m", locale).replace("{m}", String(m));
-}
 
 export default async function DrivePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -92,7 +80,7 @@ export default async function DrivePage({ params }: { params: Promise<{ id: stri
   const detail = ((must(details, "drive:details") ?? []) as { session_id: string; stop_events: DrivingEvent[]; recent_events: DrivingEvent[] }[])[0];
   const visits = stopVisits(detail?.stop_events ?? []);
   const timeline = detail?.recent_events ?? [];
-  const machines = (must(vehicles, "drive:vehicles") ?? []) as Person[];
+  const machines = (must(vehicles, "drive:vehicles") ?? []) as DriveVehicle[];
   const drivers = (must(people, "drive:people") ?? []) as Person[];
   const linked = must(trip, "drive:trip") as { id: string; number: number } | null;
   const vehicle = must(machine, "drive:machine") as { id: string; name: string; meter_type: string } | null;
@@ -104,7 +92,7 @@ export default async function DrivePage({ params }: { params: Promise<{ id: stri
   if (costsVisible && vehicle && summary.km != null) {
     const since = addDaysYmd(todayLocal(), -365);
     const [fuel, costs, readings] = await Promise.all([
-      db.from("fuel_issues_visible").select("id, date, litres, meter_reading, cost_cents").eq("machine_id", vehicle.id).is("deleted_at", null).order("date", { ascending: false }).limit(200),
+      db.from("vehicle_fuel").select("id, date, litres, meter_reading, cost_cents").eq("machine_id", vehicle.id).order("date", { ascending: false }).limit(200),
       readAll<{ id: string; type: string; amount_cents: number | null; occurred_on: string | null }>(
         () => db.from("cost_entries").select("id, type, amount_cents, occurred_on").eq("machine_id", vehicle.id).is("deleted_at", null).gte("occurred_on", since),
       ),
@@ -120,9 +108,11 @@ export default async function DrivePage({ params }: { params: Promise<{ id: stri
     });
   }
 
-  const name = (list: Person[], who: string) => list.find((p) => p.id === who)?.name ?? "";
-  const lastHeard = summary.lastAt ?? session.started_at;
-  const stale = !session.ended_at && isStaleDrive(lastHeard, session.started_at);
+  // A vehicle sold since, or a driver who has left, still has its name on the drive.
+  const vehicleName = vehicle?.name ?? (await addVehiclesOnRecord(farm, new Map(machines.map((v) => [v.id, v.name])), [session.machine_id])).get(session.machine_id) ?? "";
+  const driverName = await addPeopleOnRecord(db, new Map(drivers.map((p) => [p.id, p.name])), [session.driver_id, ...timeline.map((e) => e.recorded_by)]);
+  const heard = lastHeard([session.started_at, summary.lastAt, ...timeline.map((e) => e.occurred_at)]) ?? session.started_at;
+  const stale = !session.ended_at && isStaleDrive(heard, session.started_at, new Date(), forgottenAfter(linked ? {} : null));
   const elapsedMin = summary.firstAt && summary.lastAt ? Math.round((Date.parse(summary.lastAt) - Date.parse(summary.firstAt)) / 60_000) : null;
 
   const drawn = thinSegments(summary.segments);
@@ -130,20 +120,20 @@ export default async function DrivePage({ params }: { params: Promise<{ id: stri
   const ends: MapMarker[] = [];
   const first = drawn[0]?.[0];
   const last = drawn.at(-1)?.at(-1);
-  if (first) ends.push({ id: "start", lat: first[1], lng: first[0], title: t("routes.start", locale), detail: summary.firstAt ? dateTime(summary.firstAt, locale) : "", kind: "stop" });
-  if (last) ends.push({ id: "end", lat: last[1], lng: last[0], title: t("routes.end", locale), detail: summary.lastAt ? dateTime(summary.lastAt, locale) : "", kind: "stop" });
+  if (first) ends.push({ id: "start", lat: first[1], lng: first[0], title: t("routes.start", locale), detail: summary.firstAt ? dateTime(summary.firstAt, locale) : "", kind: "stop", letter: "A" });
+  if (last) ends.push({ id: "end", lat: last[1], lng: last[0], title: t("routes.end", locale), detail: summary.lastAt ? dateTime(summary.lastAt, locale) : "", kind: "stop", letter: "B" });
 
   const endForm = !session.ended_at ? (
     <DialogForm trigger={t("driving.end", locale)} title={t("driving.end", locale)} closeLabel={t("ui.close", locale)} triggerVariant={stale ? "primary" : "secondary"}>
       <ManualDriveForm
         key={`${profile.id}:${farm}:${session.id}:end`}
         context={{ farm, kind: "end", session: session.id }}
-        user={profile.id} locale={locale} manage={manage} vehicles={machines} drivers={drivers} mapOn={mapOn} save={saveManualActivity}
+        user={profile.id} locale={locale} manage={manage} vehicles={machines} drivers={drivers} mapOn={mapOn} save={saveManualActivity} askEnd={stale}
         initial={{
           machine: session.machine_id, driver: session.driver_id, destination: session.destination ?? "",
           stops: session.planned_stops.join("\n"), planVersion: String(session.plan_version ?? 0),
-          // A forgotten drive ends when it last moved, not three days later.
-          ...(stale && manage ? { at: localInput(lastHeard) } : {}),
+          // A forgotten drive ends when it last moved, not three days later. Without a route the person says.
+          ...(stale && summary.lastAt ? { at: timeBox(summary.lastAt) } : {}),
         }}
       />
     </DialogForm>
@@ -180,14 +170,14 @@ export default async function DrivePage({ params }: { params: Promise<{ id: stri
     <PageContainer>
       <PageHeader
         back={{ href: "/driver/activity", label: t("drive.back", locale) }}
-        title={`${vehicle?.name ?? name(machines, session.machine_id)}`}
-        meta={`${name(drivers, session.driver_id)} · ${dateTime(session.started_at, locale)}${session.ended_at ? "" : ` · ${t("drive.running", locale)}`}`}
+        title={vehicleName}
+        meta={`${driverName.get(session.driver_id) ?? ""} · ${dateTime(session.started_at, locale)}${session.ended_at ? "" : ` · ${t("drive.running", locale)}`}`}
         lead={t("drive.about", locale)}
       />
 
       {stale ? (
         <div role="alert" className="flex flex-col gap-3 rounded-xl border border-callout-warn-edge bg-callout-warn-bg p-4 text-callout-warn-ink">
-          <p className="font-semibold">{t("drive.stale", locale).replace("{time}", dateTime(lastHeard, locale))}</p>
+          <p className="font-semibold">{t("drive.stale", locale).replace("{time}", dateTime(heard, locale))}</p>
           <p className="text-sm">{t("drive.staleHint", locale)}</p>
           <div>{endForm}</div>
         </div>
@@ -205,7 +195,7 @@ export default async function DrivePage({ params }: { params: Promise<{ id: stri
         ) : summary.km == null ? (
           <div className="flex flex-col gap-1">
             <p className="font-medium text-ink">{t("drive.noRoute", locale)}</p>
-            <p className="text-sm text-ink-muted">{t("drive.noRouteHint", locale)}</p>
+            {session.driver_id === profile.id ? <p className="text-sm text-ink-muted">{t("drive.noRouteHint", locale)}</p> : null}
           </div>
         ) : null}
         {heroStats.length > 0 ? <dl className="mt-4 grid grid-cols-2 gap-4">{heroStats}</dl> : null}
@@ -256,7 +246,7 @@ export default async function DrivePage({ params }: { params: Promise<{ id: stri
               <li key={i} className="py-2">
                 <p className="font-medium text-ink">{v.location}</p>
                 <p className="text-sm text-ink-muted">
-                  {dateTime(v.arrived, locale)} → {v.departed ? dateTime(v.departed, locale) : t("driving.stillHere", locale)} · {v.minutes} {t("driving.minutes", locale)}
+                  {keepWords([dateTime(v.arrived, locale), v.departed ? minutesText(v.minutes, locale) : t("driving.stillHere", locale)].join(" · "))}
                 </p>
               </li>
             ))}
@@ -269,13 +259,13 @@ export default async function DrivePage({ params }: { params: Promise<{ id: stri
             {timeline.map((e) => (
               <li key={e.id} className="border-l-2 border-sand-200 pl-3">
                 <p className="font-medium">
-                  {t(`driving.${e.kind}`, locale)} · {dateTime(e.occurred_at, locale)}{e.location ? ` · ${e.location}` : ""}
+                  {t(`driving.did.${e.kind}`, locale)} · {dateTime(e.occurred_at, locale)}{e.location ? ` · ${e.location}` : ""}
                 </p>
                 <p className="text-sm text-ink-muted">
-                  {t(`driving.source.${e.source}`, locale)}{e.recorded_by ? ` · ${name(drivers, e.recorded_by)}` : ""} · {t("driving.recorded", locale)} {dateTime(e.recorded_at, locale)}
+                  {t(`driving.source.${e.source}`, locale)}{e.recorded_by && driverName.get(e.recorded_by) ? ` · ${driverName.get(e.recorded_by)}` : ""} · {t("driving.recorded", locale)} {dateTime(e.recorded_at, locale)}
                 </p>
                 {e.notes ? <p>{e.notes}</p> : null}
-                {e.odometer_km != null ? <p>{t("manualDrive.km", locale)}: {e.odometer_km}</p> : null}
+                {e.odometer_km != null ? <p>{t("machine.usageMeter", locale)}: {num(Number(e.odometer_km))} km</p> : null}
               </li>
             ))}
           </ol>

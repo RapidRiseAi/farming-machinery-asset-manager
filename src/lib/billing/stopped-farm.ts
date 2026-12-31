@@ -17,17 +17,23 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { must, soft } from "@/lib/supabase/must";
-import { addDays } from "./policy";
+import { addDays, billingToday } from "./policy";
+import { openInvoiceForFarm } from "./service";
 import { STALE_PENDING_MINUTES } from "./worker";
 
 /**
  * Money already moving on the invoice the Pay button would charge: a checkout open at the
- * bank. There used to be a second state, "received", for a `succeeded` attempt, and it
- * could only ever be wrong (review round 5, finding app-1; `settlingOnInvoice` says why).
+ * bank, since when, and whether it may be gone back to. There used to be a second state,
+ * "received", for a `succeeded` attempt, and it could only ever be wrong (review round 5,
+ * finding app-1; `settlingOnInvoice` says why).
  */
-export type Settling = "inflight";
+export type Settling = {
+  since: string;
+  /** A payment page somebody opened: `beginCheckout` gives the same one again, so going back to it cannot pay twice. */
+  resume: boolean;
+};
 
-export type SettlingAttempt = { status: string; requested_at: string };
+export type SettlingAttempt = { status: string; requested_at: string; kind?: string | null };
 
 /**
  * What the latest pending attempt on the invoice means for the page.
@@ -45,7 +51,7 @@ export type SettlingAttempt = { status: string; requested_at: string };
 export function settlingFrom(attempt: SettlingAttempt | null, nowMs: number): Settling | null {
   if (!attempt || attempt.status !== "pending") return null;
   const ageMinutes = (nowMs - new Date(attempt.requested_at).getTime()) / 60000;
-  return ageMinutes < STALE_PENDING_MINUTES ? "inflight" : null;
+  return ageMinutes < STALE_PENDING_MINUTES ? { since: attempt.requested_at, resume: attempt.kind === "initial_checkout" } : null;
 }
 
 /**
@@ -85,7 +91,7 @@ export async function settlingOnInvoice(
   const data = must(
     await svc
       .from("billing_payment_attempts")
-      .select("status, requested_at")
+      .select("status, requested_at, kind")
       .eq("farm_id", farmId)
       .eq("invoice_id", invoiceId)
       .eq("status", "pending")
@@ -154,4 +160,62 @@ export function overdueAfterPaying(
       return since !== null && since < before;
     })
     .reduce((sum, r) => sum + (r.total_incl_cents - r.amount_paid_cents), 0);
+}
+
+/**
+ * What Pay now charges, what else keeps the farm stopped, and whether money is already
+ * moving, for somebody who may pay (service client, see the top of this file).
+ *
+ * The invoice is chosen by the checkout's own rule (`openInvoiceForFarm`: the oldest owed,
+ * not a service invoice, not a refunded one) and its amount is what is still owed on it,
+ * exactly what `beginCheckout` charges. The page used to print the total of every open
+ * invoice over a button that charges one (review finding app-4); the checkout stays one
+ * invoice per payment, and `overdueAfterPaying` says what is left after it.
+ *
+ * Every read here is `must`. They decide what the page offers and promises, so a failed
+ * one shows the error screen and its retry, not an amount, a promise or a Pay button that
+ * may be wrong.
+ */
+export async function stoppedBill(svc: SupabaseClient, farmId: string, where: string) {
+  const [paying, openRead, graceDays] = await Promise.all([
+    openInvoiceForFarm(svc, farmId),
+    svc
+      .from("billing_invoices")
+      .select("id, total_incl_cents, amount_paid_cents, due_on, issued_on")
+      .eq("farm_id", farmId)
+      .eq("status", "open")
+      // What keeps the farm paused: not a once-off service invoice, nor a change invoice
+      // (20261115110000), which is closed rather than owed when it is not paid.
+      .not("kind", "in", "(service,change)")
+      .is("deleted_at", null)
+      .order("due_on", { ascending: true })
+      // A farm has a handful of open invoices at most; the cap is for the read guard.
+      .limit(50),
+    accessGraceDays(svc),
+  ]);
+  const open = (must(openRead, `${where}:invoices`) ?? []) as OpenInvoice[];
+  // A refunded invoice reopens, and is deliberately not owed (the pause and the charge both
+  // leave it out): it is not counted as keeping the farm paused.
+  const refunds = open.length
+    ? ((must(
+        await svc
+          .from("billing_payments")
+          .select("invoice_id")
+          .in("invoice_id", open.map((i) => i.id))
+          .lt("amount_incl_cents", 0)
+          .is("deleted_at", null)
+          .limit(100),
+        `${where}:refunds`,
+      ) ?? []) as { invoice_id: string }[])
+    : [];
+  const refunded = new Set(refunds.map((r) => r.invoice_id));
+
+  return {
+    paying,
+    payCents: paying ? Math.max(0, paying.total_incl_cents - paying.amount_paid_cents) : 0,
+    dueOn: open.find((i) => i.id === paying?.id)?.due_on ?? null,
+    // The South African date, as the gate decides it (20261115120000).
+    stillOverdueCents: overdueAfterPaying(open, refunded, paying?.id ?? null, graceDays, billingToday()),
+    settling: await settlingOnInvoice(svc, farmId, paying?.id ?? null, `${where}:payment-attempt`),
+  };
 }

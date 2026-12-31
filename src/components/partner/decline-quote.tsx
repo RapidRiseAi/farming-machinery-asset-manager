@@ -1,8 +1,5 @@
-"use client";
-
-import { useState } from "react";
 import { t, type Lang } from "@/lib/i18n";
-import { Button } from "@/components/ui/button";
+import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
 import { TextareaField } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
 
@@ -23,31 +20,28 @@ export function DeclineQuote({
   documentId: string;
   action: (formData: FormData) => void | Promise<void>;
 }) {
-  const [open, setOpen] = useState(false);
-
-  if (!open) {
-    return (
-      <Button type="button" variant="secondary" onClick={() => setOpen(true)}>
-        {t("doc.decline", locale)}
-      </Button>
-    );
-  }
-
   return (
-    <form action={action} className="flex w-full flex-col gap-3 rounded-xl border border-sand-200 bg-sand-50/60 p-3">
-      <input type="hidden" name="document_id" value={documentId} />
-      <TextareaField
-        name="reason"
-        rows={3}
-        label={t("doc.declineReason", locale)}
-        hint={t("doc.declineReasonHint", locale)}
-      />
-      <div className="flex flex-wrap gap-2">
-        <SubmitButton variant="danger">{t("doc.decline", locale)}</SubmitButton>
-        <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
-          {t("common.cancel", locale)}
-        </Button>
-      </div>
-    </form>
+    <DialogForm
+      trigger={t("doc.decline", locale)}
+      triggerVariant="secondary"
+      title={t("doc.declineAsk", locale)}
+      closeLabel={t("ui.close", locale)}
+      size="md"
+    >
+      <form action={action}>
+        <input type="hidden" name="document_id" value={documentId} />
+        <DialogFields columns={1}>
+          <TextareaField
+            name="reason"
+            rows={3}
+            label={t("doc.declineReason", locale)}
+            hint={t("doc.declineReasonHint", locale)}
+          />
+        </DialogFields>
+        <DialogActions cancelLabel={t("common.cancel", locale)}>
+          <SubmitButton variant="danger">{t("doc.declineSend", locale)}</SubmitButton>
+        </DialogActions>
+      </form>
+    </DialogForm>
   );
 }

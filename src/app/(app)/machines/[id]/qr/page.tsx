@@ -1,7 +1,7 @@
 import { errorMessage } from "@/lib/errors";
 import { notFound } from "next/navigation";
 import QRCode from "qrcode";
-import { requireProfile } from "@/lib/auth";
+import { requireProfile, roleOn } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { must } from "@/lib/supabase/must";
 import { t } from "@/lib/i18n";
@@ -30,10 +30,10 @@ export default async function MachineQrPage({
   // A failed read is the error screen, not a 404 for a machine that exists.
   const data = must(await supabase
     .from("machines")
-    .select("name, public_token")
+    .select("name, farm_id, public_token")
     .eq("id", id)
     .maybeSingle(), "machine-qr:machine");
-  const machine = data as { name: string; public_token: string } | null;
+  const machine = data as { name: string; farm_id: string; public_token: string } | null;
   if (!machine) notFound();
 
   const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
@@ -42,7 +42,7 @@ export default async function MachineQrPage({
 
   // Only owner/manager (or a cross-tenant RR admin) may rotate the token; the
   // reissueQr action re-checks this, the UI gate here just hides the control.
-  const canReissue = profile.role === "owner" || profile.role === "manager" || profile.role === "rr_admin";
+  const canReissue = ["owner", "manager", "rr_admin"].includes((await roleOn(machine.farm_id, profile)) ?? "");
 
   return (
     <PageContainer size="narrow">

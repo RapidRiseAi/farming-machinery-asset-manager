@@ -39,7 +39,7 @@ export function MachineHero({
     <>
       {status}
       {chips.filter(Boolean).map((c) => (
-        <span key={c} className="rounded-full bg-sand-100 px-2.5 py-1 text-xs font-medium text-ink-muted">{c}</span>
+        <span key={c} className="rounded-full bg-pill px-2.5 py-1 text-xs font-medium text-ink-muted">{c}</span>
       ))}
     </>
   );
@@ -96,7 +96,6 @@ export type MachineDashboardProps = {
   meter: { label: string; value: string; note: string; stale: boolean; trend: number[]; href: string } | null;
   service:
     | { status: "ok" | "due_soon" | "overdue"; pill: string; task: string; due: string | null; progress: number; href: string }
-    | { setupHref: string }
     | null;
   cost: { thisMonth: number; lifetime: number; perMeter: string | null; periods: CostPeriod[]; monthly: SeriesPoint[]; fullHref: string } | null;
   fuel: { thisMonth: number; consumption: string | null; monthly: SeriesPoint[]; href: string } | null;
@@ -111,7 +110,7 @@ export type MachineDashboardProps = {
 const BAR: Record<string, string> = { ok: "bg-status-ok", due_soon: "bg-status-due", overdue: "bg-status-overdue" };
 const QUICK_TONE: Record<string, string> = { bad: "text-status-overdue", warn: "text-status-due", ok: "text-status-ok" };
 
-export function MachineDashboard(p: MachineDashboardProps) {
+export function MachineDashboard({ children, ...p }: MachineDashboardProps & { /** Something to do, before the charts. */ children?: ReactNode }) {
   const { locale } = p;
   const L = (k: string) => t(k, locale);
   return (
@@ -126,7 +125,7 @@ export function MachineDashboard(p: MachineDashboardProps) {
             {p.meter.trend.length > 1 ? <Sparkline values={p.meter.trend} sw={HUES.green} className="mt-auto h-10 pt-2" /> : null}
           </Tile>
         ) : null}
-        {p.service && "status" in p.service ? (
+        {p.service ? (
           <Tile href={p.service.href}>
             <TileHead icon={<CalendarIcon />} tone="warning" label={L("machines.nextService")} />
             <div className="flex flex-wrap items-center gap-2">
@@ -139,12 +138,6 @@ export function MachineDashboard(p: MachineDashboardProps) {
                 <div className={cn("h-full rounded-full", BAR[p.service.status])} style={{ width: `${Math.max(4, Math.round(p.service.progress * 100))}%` }} />
               </div>
             </div>
-          </Tile>
-        ) : p.service ? (
-          <Tile href={p.service.setupHref}>
-            <TileHead icon={<CalendarIcon />} tone="warning" label={L("machines.nextService")} />
-            <p className="font-semibold text-sand-900">{L("machines.setUpPlan")}</p>
-            <p className="mt-1 text-sm text-sand-600">{L("machine.dash.planHint")}</p>
           </Tile>
         ) : null}
         {p.cost ? (
@@ -188,6 +181,8 @@ export function MachineDashboard(p: MachineDashboardProps) {
           })}
         </div>
       ) : null}
+
+      {children}
 
       {/* The months behind the tiles. */}
       {/* Balanced columns, not rows: a short chart sits under another, never beside the tall

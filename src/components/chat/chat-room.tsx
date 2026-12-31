@@ -17,6 +17,7 @@ import { ChatAvatar, chatRequest, PeoplePicker, personTone, TaskState, useChatTa
 import { CHAT_WALLPAPER, MessageBar } from "./message-bar";
 import { TopBarSlot } from "@/components/ui/top-bar-slot";
 import { chatDayKey, chatDayLabel, chatRows, chatTime, deliveredToEveryone, readByEveryone } from "./timeline";
+import { dateTag } from "@/lib/days";
 
 /**
  * A file in a message, shown the way WhatsApp shows it (16 Dec 2026): a photo as the picture, a
@@ -43,7 +44,7 @@ function VoiceNote({url,mine,locale}:{url:string;mine:boolean;locale:Lang}) {
     </button>
     <input type="range" min={0} max={dur||1} step={0.1} value={Math.min(pos,dur||1)} aria-label={t("chat.voice",locale)}
       onChange={e=>{const a=audio.current;if(!a)return;a.currentTime=Number(e.target.value);setPos(a.currentTime);}}
-      className={cn("m-0 h-11 min-w-0 flex-1 cursor-pointer self-center",mine?"accent-white":"accent-brand-600")}/>
+      className={cn("m-0 h-11 min-w-0 flex-1 cursor-pointer self-center",mine&&"accent-white")}/>
     <span className={cn("w-9 shrink-0 text-right text-xs tabular-nums",mine?"text-white/85":"text-ink-muted")}>{clock(playing||pos>0?pos:dur)}</span>
     <audio ref={audio} src={url} preload="metadata" className="hidden"
       onLoadedMetadata={e=>{const a=e.currentTarget;if(Number.isFinite(a.duration))known(a);else{probing.current=true;a.currentTime=1e7;}}}
@@ -101,7 +102,7 @@ function Manage({room,locale,onChange}:{room:ChatRoom;locale:Lang;onChange:()=>P
   return <div className="flex flex-col gap-6">
     <form className="flex items-end gap-2" onSubmit={e=>{e.preventDefault();void change("rename");}}>
       <Field className="min-w-0 flex-1" label={t("chat.titleLabel",locale)} htmlFor="chat-group-name"><Input id="chat-group-name" value={title} maxLength={120} onChange={e=>setTitle(e.target.value)}/></Field>
-      <Button type="submit" variant="secondary" loading={task.busy} disabled={!title.trim()||title.trim()===room.title}>{t("common.save",locale)}</Button>
+      {title.trim()&&title.trim()!==room.title?<Button type="submit" variant="secondary" loading={task.busy}>{t("common.save",locale)}</Button>:null}
     </form>
     <section className="flex flex-col gap-1">
       <h3 className={heading}>{t("chat.people",locale).replace("{count}",String(room.members.length))}</h3>
@@ -118,10 +119,10 @@ function Manage({room,locale,onChange}:{room:ChatRoom;locale:Lang;onChange:()=>P
       <h3 className={heading}>{t("chat.addPeople",locale)}</h3>
       <PeoplePicker farm={room.farm_id} locale={locale} selected={people} onChange={setPeople} exclude={room.members.map(m=>m.id)}/>
       <p className="text-sm text-ink-muted">{t("chat.history",locale)}</p>
-      <Button className="self-start" loading={task.busy} disabled={!people.length} onClick={()=>void task.run(async()=>{
+      {people.length?<Button className="self-start" loading={task.busy} onClick={()=>void task.run(async()=>{
         for(const person of people)await chatRequest("",{action:"manage",room:room.id,operation:"add",person});
         setPeople([]);await onChange();
-      })}>{t("chat.addMembers",locale)}</Button>
+      })}>{t("chat.addMembers",locale)}</Button>:null}
     </section>
     <TaskState {...task} locale={locale}/>
   </div>;
@@ -222,7 +223,7 @@ export function ChatRoomClient({id,user,locale}:{id:string;user:string;locale:La
       document.getElementById(`chat-message-${last.id}`)?.scrollIntoView({block:"end",behavior:first?"auto":"smooth"});
   },[messages,user]);
 
-  const lang=localeOf(locale)==="af"?"af-ZA":"en-ZA";
+  const lang=dateTag(locale);
   const rows=useMemo(()=>chatRows(messages),[messages]);
   const names=useMemo(()=>new Map(room?.members.map(m=>[m.id,m.name])??[]),[room]);
   const order=useMemo(()=>new Map([...(room?.members??[])].sort((a,b)=>a.id<b.id?-1:1).map((m,i)=>[m.id,i])),[room]);

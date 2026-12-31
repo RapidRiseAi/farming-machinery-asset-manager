@@ -68,6 +68,7 @@ import {
   type SaleInput,
   type WarrantyInput,
 } from "./packs";
+import { type MeterReplacement } from "@/lib/meter-life";
 
 /** Farm-side roles that may produce a pack. rr_admin is handled separately. */
 const PACK_ROLES: Role[] = ["owner", "manager", "mechanic"];
@@ -162,14 +163,13 @@ export async function authorizeFleetPack(): Promise<PackAuth | PackDenial> {
   const profile = await getProfile();
   if (!profile || !profile.active) return { status: 401, reason: "unauthenticated" };
   if (profile.role === "workshop") return { status: 403, reason: "contractor" };
-  if (profile.role === "operator") return { status: 403, reason: "operator" };
   const farmId = await currentFarmId(profile);
   if (!farmId) {
     return { status: 403, reason: profile.role === "rr_admin" ? "no-support-farm" : "no-farm" };
   }
   if (profile.role === "rr_admin") return { profile, farmId, role: "rr_admin" };
   const role = await effectiveFarmRole(farmId, profile);
-  if (!role || !PACK_ROLES.includes(role)) return { status: 403, reason: "role" };
+  if (!role || !PACK_ROLES.includes(role)) return { status: 403, reason: role === "operator" ? "operator" : "role" };
   return { profile, farmId, role };
 }
 
@@ -183,7 +183,6 @@ export async function authorizeMachinePack(
   const profile = await getProfile();
   if (!profile || !profile.active) return { status: 401, reason: "unauthenticated" };
   if (profile.role === "workshop") return { status: 403, reason: "contractor" };
-  if (profile.role === "operator") return { status: 403, reason: "operator" };
   if (!/^[0-9a-f-]{36}$/i.test(machineId)) return { status: 404, reason: "not-found" };
 
   const supabase = await createClient();
@@ -207,7 +206,7 @@ export async function authorizeMachinePack(
     role = "rr_admin";
   } else {
     const effectiveRole = await effectiveFarmRole(machineBase.farm_id, profile);
-    if (!effectiveRole || !PACK_ROLES.includes(effectiveRole)) return { status: 403, reason: "role" };
+    if (!effectiveRole || !PACK_ROLES.includes(effectiveRole)) return { status: 403, reason: effectiveRole === "operator" ? "operator" : "role" };
     role = effectiveRole;
   }
 
@@ -352,11 +351,14 @@ export async function gatherSale(auth: MachinePackAuth): Promise<SaleInput> {
 
   const costsAllowed = gate;
   let costs: PackCost[] = [];
+  let replacements: MeterReplacement[] = [];
   if (costsAllowed) {
+    replacements = (must(await supabase.from("meter_replacements").select("replaced_on, previous_reading, new_reading")
+      .eq("machine_id", id).is("deleted_at", null), "packs:sale-meters") as MeterReplacement[] | null) ?? [];
     // A failed read here printed a machine that cost nothing on a sale document.
     const data = must(await readAll(() => supabase
       .from("cost_entries")
-      .select("type, amount_cents")
+      .select("type, source_type, amount_cents")
       .eq("machine_id", id)
       .is("deleted_at", null)), "packs:sale-costs");
     costs = (data as PackCost[] | null) ?? [];
@@ -380,6 +382,7 @@ export async function gatherSale(auth: MachinePackAuth): Promise<SaleInput> {
     readings: (readRes.data as PackReading[] | null) ?? [],
     photos,
     costs,
+    replacements,
     costsAllowed,
     issuer,
   };

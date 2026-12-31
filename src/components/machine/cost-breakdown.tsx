@@ -10,7 +10,7 @@ import { Modal } from "@/components/ui/dialog";
 import { ChevronRightIcon } from "@/components/ui/icons";
 import type { CSSProperties } from "react";
 import { buttonVariants } from "@/components/ui/button";
-import { chipClass } from "@/components/ui/chip";
+import { segmentClass, segmentedBarClass } from "@/components/ui/segmented";
 
 export type CostPeriod = {
   key: "month" | "year" | "life";
@@ -44,16 +44,16 @@ export function CostBreakdown({
           <ChevronRightIcon className="text-base transition group-hover:translate-x-0.5" />
         </span>
       </button>
-      <Modal open={open} onClose={() => setOpen(false)} title={title} closeLabel={t("ui.close", locale)} className="max-w-2xl">
+      <Modal open={open} onClose={() => setOpen(false)} title={title} closeLabel={t("ui.close", locale)} align="responsive" className="sm:max-w-2xl">
         <div className="flex flex-col gap-5">
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("machine.dash.periodLabel", locale)}>
+          <div className={segmentedBarClass()} role="group" aria-label={t("machine.dash.periodLabel", locale)}>
             {periods.map((p) => (
               <button
                 key={p.key}
                 type="button"
                 aria-pressed={p.key === key}
                 onClick={() => setKey(p.key)}
-                className={chipClass(p.key === key)}
+                className={segmentClass(p.key === key)}
               >
                 {t(`machine.dash.period.${p.key}`, locale)}
               </button>

@@ -86,6 +86,13 @@
      invisible (measured 1.11:1 for every existing candidate). */
   --row-hover: 244 242 238;
 
+  /* The ground of a quiet pill or a count: visible on a card and on the page, and quieter than any state's colour. */
+  --pill: 233 230 223;
+  /* What is laid over the page behind a pop-up. It dims in both themes: the neutral ramp flips, so it was white in the dark. */
+  --scrim: 0 0 0 / 0.38;
+  /* 1 where a black picture that is not ours to redraw (the map's own buttons) must turn white. */
+  --invert: 0;
+
   --accent: 234 165 12; /* FleetWise Gold, fills only          */
   --accent-ink: 147 101 5; /* gold-600     , gold that carries text */
 
@@ -186,8 +193,8 @@
        its light twin, measured against the dark CARD surface, the demanding
        case, so a card on the page ground is safe too. */
     --sand-50: 20 23 20; /* deepest ground */
-    --sand-100: 26 30 26;
-    --sand-200: 39 44 39; /* decorative edge / card */
+    --sand-100: 41 46 41; /* 1.18:1 on a card, as in the light (was 1.03: wells, tracks and dividers vanished) */
+    --sand-200: 48 53 47; /* decorative edge  1.30:1 */
     --sand-300: 109 107 98; /* control border   3.05:1 */
     --sand-400: 143 139 127; /* placeholder      4.79:1 */
     --sand-500: 178 176 168; /* secondary text   7.51:1 */
@@ -212,6 +219,9 @@
     --edge: 143 139 127; /*              ,  4.79:1 */
     --edge-soft: 58 63 57;
     --row-hover: 45 51 45; /* lifts off --surface (29 33 29) rather than sinking */
+    --pill: 56 61 55;
+    --scrim: 0 0 0 / 0.62;
+    --invert: 1;
 
     --accent: 234 165 12;
     --accent-ink: 234 165 12; /* gold reads directly on black, 7.68:1 */
@@ -265,8 +275,8 @@
      its light twin, measured against the dark CARD surface, the demanding
      case, so a card on the page ground is safe too. */
   --sand-50: 20 23 20; /* deepest ground */
-  --sand-100: 26 30 26;
-  --sand-200: 39 44 39; /* decorative edge / card */
+  --sand-100: 41 46 41; /* 1.18:1 on a card, as in the light (was 1.03: wells, tracks and dividers vanished) */
+  --sand-200: 48 53 47; /* decorative edge  1.30:1 */
   --sand-300: 109 107 98; /* control border   3.05:1 */
   --sand-400: 143 139 127; /* placeholder      4.79:1 */
   --sand-500: 178 176 168; /* secondary text   7.51:1 */
@@ -291,6 +301,9 @@
   --edge: 143 139 127;
   --edge-soft: 58 63 57;
   --row-hover: 45 51 45; /* lifts off --surface (29 33 29) rather than sinking */
+  --pill: 56 61 55;
+  --scrim: 0 0 0 / 0.62;
+  --invert: 1;
 
   --accent: 234 165 12;
   --accent-ink: 234 165 12;
@@ -457,6 +470,11 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
 }
 
 @layer base {
+  /* Ticks, dots and sliders in the brand green (29 Dec 2026, open request 48): the browser's own is blue, and the deep
+     green a few of them asked for was hard to see on the dark theme's cards. Inherited, so every one of them follows. */
+  :root {
+    accent-color: rgb(var(--heading));
+  }
   /*
    * The status bar (clock, signal, battery) and camera cutout above the page, and the
    * gesture strip below it (28 Nov 2026). The Android app draws edge to edge (Android 15
@@ -472,6 +490,12 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
   }
   body {
     padding-top: var(--safe-top);
+    text-wrap: pretty;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
   }
   /* A solid strip behind the status bar: what scrolls up passes under it, never under
      the clock. Above the sticky headers (z-20, z-30), below dialogs and notices (z-50),
@@ -913,6 +937,16 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
     table[data-stacked] > tbody > tr:not(:has(> td[data-cell-lead])) > td:first-child > [data-cell-label] {
       display: none;
     }
+    /* A row may start with its name as a heading (`<Th scope="row">`): that is the headline then. */
+    table[data-stacked] > tbody > tr > th[class] {
+      display: block;
+      order: -1;
+      grid-column: 1 / -1;
+      padding: 0;
+      font-size: 1rem;
+      font-weight: 600;
+      line-height: 1.5rem;
+    }
 
     /* A sentence, a row of buttons, anything without a label: the whole width. */
     table[data-stacked] > tbody > tr > td[data-cell-wide],
@@ -922,6 +956,45 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
     /* Nothing in it, nothing said. */
     table[data-stacked] > tbody > tr > td[data-cell-blank] {
       display: none;
+    }
+
+    /* The row's figure, beside its headline at the right: what most people opened the page to read. */
+    table[data-stacked] > tbody > tr > td[data-cell-figure] {
+      position: absolute;
+      top: 0.875rem;
+      right: 0;
+      max-width: 8.5rem;
+      font-size: 1rem;
+      font-weight: 600;
+      line-height: 1.5rem;
+      text-align: right;
+    }
+    table[data-stacked] > tbody > tr:first-child > td[data-cell-figure] {
+      top: 0.25rem;
+    }
+    table[data-stacked] > tbody > tr > td[data-cell-figure] > [data-cell-label] {
+      display: none;
+    }
+    /* Room for it beside the headline only: what comes lower under the name may use the whole width. */
+    table[data-stacked] > tbody > tr:has(> td[data-cell-figure]) > :is(td[data-cell-lead], th:first-child)::before,
+    table[data-stacked] > tbody > tr:has(> td[data-cell-figure]):not(:has(> td[data-cell-lead])) > td:first-child::before {
+      content: "";
+      float: right;
+      width: var(--figure-room, 8.75rem);
+      height: var(--figure-lines, 1.5rem);
+    }
+    /* What the figure leaves over is the name's (`figureRoom` in ui/table.tsx). */
+    table[data-stacked] > tbody > tr:has(> td[data-cell-figure="s"]) {
+      --figure-room: 6.25rem;
+    }
+    table[data-stacked] > tbody > tr:has(> td[data-cell-figure="m"]) {
+      --figure-room: 7.75rem;
+    }
+    table[data-stacked] > tbody > tr:has(> td[data-figure-tall]) {
+      --figure-lines: 2.5rem;
+    }
+    table[data-stacked] > tbody > tr:has(> td[data-cell-corner]) > td[data-cell-figure] {
+      right: 2rem;
     }
 
     /* The row's menu, pinned to its top right with the dots on the card's edge line. */
@@ -935,6 +1008,10 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
     }
     table[data-stacked] > tbody > tr:has(> td[data-cell-corner]) > :is(td[data-cell-lead], td:first-child) {
       padding-right: 2.25rem;
+    }
+    /* The quiet lines under a name are not part of the name (their own weight, when they have one, still wins). */
+    :where(table[data-stacked] > tbody > tr > :is(td[data-cell-lead], td:first-child, th:first-child)) :where(span.block) {
+      font-weight: 400;
     }
 
     /* In a card without padding of its own, the table keeps the card's usual margins. */
@@ -1016,8 +1093,8 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
 
 /*
  * Forms on the pages before sign-in follow the website's own form (fleetwise-website
- * Pages.module.css `.formPanel`): taller fields with a heavier border and squarer corners,
- * and bold labels. Scoped here rather than changed in the kit, because inside the app the
+ * Pages.module.css `.formPanel`): taller fields with a heavier border, and bold labels. The
+ * corners are the app's own (31 Dec 2026: squarer boxes over a rounded button read as two apps). Scoped here rather than changed in the kit, because inside the app the
  * 48px field is the standard and these pages are the website's continuation.
  */
 .site-form input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
@@ -1025,7 +1102,6 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
 .site-form textarea {
   min-height: 54px;
   border-width: 1.5px;
-  border-radius: 6px;
 }
 .site-form label[for] {
   font-size: 0.9375rem;
@@ -1048,9 +1124,10 @@ html[data-local-record] [data-offline-snapshot] {
     height: 44px;
   }
 }
-/* The little window over a marker is white in both themes, so its words are dark in both. */
+/* The map's own buttons, the window over a marker and the credit line wear the theme, as the map under them does. */
 .maplibregl-map .maplibregl-popup-content {
-  color: #1c2a20;
+  background: rgb(var(--surface));
+  color: rgb(var(--ink));
   border-radius: 0.75rem;
   padding: 0.75rem 2.25rem 0.75rem 0.875rem;
 }
@@ -1058,5 +1135,58 @@ html[data-local-record] [data-offline-snapshot] {
   width: 2rem;
   height: 2rem;
   font-size: 1.25rem;
-  color: #1c2a20;
+  color: rgb(var(--ink));
+}
+.maplibregl-popup-anchor-top .maplibregl-popup-tip,
+.maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
+.maplibregl-popup-anchor-top-right .maplibregl-popup-tip {
+  border-bottom-color: rgb(var(--surface));
+}
+.maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
+.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
+.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip {
+  border-top-color: rgb(var(--surface));
+}
+.maplibregl-popup-anchor-left .maplibregl-popup-tip {
+  border-right-color: rgb(var(--surface));
+}
+.maplibregl-popup-anchor-right .maplibregl-popup-tip {
+  border-left-color: rgb(var(--surface));
+}
+.maplibregl-map .maplibregl-ctrl-group {
+  background: rgb(var(--surface));
+}
+.maplibregl-map .maplibregl-ctrl-group button + button {
+  border-top-color: rgb(var(--edge-soft));
+}
+.maplibregl-map .maplibregl-ctrl-group .maplibregl-ctrl-icon,
+.maplibregl-map .maplibregl-ctrl-attrib-button {
+  filter: invert(var(--invert));
+}
+.maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib {
+  background: rgb(var(--surface) / 0.85);
+  color: rgb(var(--ink-muted));
+}
+.maplibregl-map .maplibregl-ctrl-attrib a {
+  color: rgb(var(--ink-muted));
+}
+
+/* Two short fields side by side on a phone (DialogPair). The labels share a line, the boxes share the next and what is
+   said under a box the last, however long either is: a hint of two lines under one box pushed the other box down
+   (30 Dec 2026). */
+@media (max-width: 639.98px) {
+  @supports (grid-template-rows: subgrid) {
+    .field-pair {
+      row-gap: 0.375rem;
+    }
+    .field-pair > [data-field] {
+      display: grid;
+      grid-row: span 3;
+      grid-template-rows: subgrid;
+      align-items: start;
+    }
+    .field-pair > [data-field] > :first-child {
+      align-self: end;
+    }
+  }
 }

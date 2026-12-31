@@ -55,6 +55,8 @@ test("line entries reject empty work, invalid quantities and prices before any w
   const part = parseJobLine(form({ kind: "part", part_no: "F123", qty: "2", unit_cost: "125.50" }));
   assert.equal(part.qty, 2);
   assert.equal(part.unit_cost_cents, 12550);
+  const comma = parseJobLine(form({ kind: "labour", description: "Fit filter", hours: "2,5" }));
+  assert.equal(comma.hours, 2.5, "a comma, as it is typed without signal");
   const unpriced = parseJobLine(form({ kind: "labour", description: "Internal mechanic", hours: "1.5" }));
   assert.equal(unpriced.rate_cents, null);
 });

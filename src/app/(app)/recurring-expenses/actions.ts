@@ -4,12 +4,11 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole, currentWorkshop, requireWorkshopEntitlement } from "@/lib/auth";
-import { parseRandsToCents } from "@/lib/money";
-import { percentToBps, todayLocal } from "@/lib/format";
-import { splitInclusive, EXPENSE_CATEGORIES, type ExpenseCategory } from "@/lib/expenses";
+import { todayLocal } from "@/lib/format";
 import { CADENCES, type Cadence } from "@/lib/recurring-expenses";
 import { runOnce } from "@/lib/request-claim";
 import { errorCode } from "@/lib/action-errors";
+import { expenseCategory, expenseMoney } from "@/lib/expense-form";
 
 /**
  * Standing costs (G19).
@@ -19,22 +18,12 @@ import { errorCode } from "@/lib/action-errors";
  * workshop's schedules even by guessing an id. The `workshop_id` is taken from the
  * session, never from the form.
  *
- * Money is captured exactly the way `/expenses` captures it, and for the same reason: a
- * standing invoice says "R5 175,00" on it, that is the number a partner reads, so that is
- * the number the form asks for and the split into R4 500 + R675 happens HERE, before
- * anything is stored. The VAT box stays editable because the supplier's own VAT line is
- * what may legally be claimed, and a bill that rounds oddly would otherwise be silently
- * restated twelve times a year instead of once.
+ * Money is captured exactly the way `/expenses` captures it (`expenseMoney`): the amount on the bill, with its VAT in.
  */
 
 function s(fd: FormData, k: string): string | null {
   const v = String(fd.get(k) ?? "").trim();
   return v === "" ? null : v;
-}
-
-function category(fd: FormData): ExpenseCategory {
-  const raw = String(fd.get("category") ?? "other");
-  return (EXPENSE_CATEGORIES as readonly string[]).includes(raw) ? (raw as ExpenseCategory) : "other";
 }
 
 function cadence(fd: FormData): Cadence {
@@ -43,27 +32,6 @@ function cadence(fd: FormData): Cadence {
 }
 
 const today = () => todayLocal();
-
-/** Amount + VAT off the form, however the partner chose to type it. */
-function money(fd: FormData): { amount_cents: number; vat_cents: number; vat_rate_bps: number } | null {
-  const rateBps = percentToBps(String(fd.get("vat_percent") ?? "15")) ?? 1500;
-  const typed = parseRandsToCents(String(fd.get("amount") ?? ""));
-  if (typed == null || typed <= 0) return null;
-
-  const inclusive = fd.get("amount_incl_vat") != null;
-  const split = inclusive
-    ? splitInclusive(typed, rateBps)
-    : { exCents: typed, vatCents: Math.round((typed * rateBps) / 10000) };
-
-  // An explicitly typed VAT amount wins over the computed one, that is the whole reason
-  // the field is offered.
-  const typedVat = parseRandsToCents(String(fd.get("vat_amount") ?? ""));
-  return {
-    amount_cents: split.exCents,
-    vat_cents: rateBps === 0 ? 0 : typedVat != null && typedVat >= 0 ? typedVat : split.vatCents,
-    vat_rate_bps: rateBps,
-  };
-}
 
 export async function createExpenseSchedule(formData: FormData) {
   return runOnce(
@@ -83,8 +51,8 @@ export async function createExpenseSchedule(formData: FormData) {
       const supplier = s(formData, "supplier_name");
       if (!supplier) redirect("/recurring-expenses?error=need-supplier");
 
-      const m = money(formData);
-      if (!m) redirect("/recurring-expenses?error=need-amount");
+      const money = expenseMoney(formData);
+      if (!money) redirect("/recurring-expenses?error=need-amount");
 
       const supabase = await createClient();
       const { data: created, error } = await supabase
@@ -96,10 +64,8 @@ export async function createExpenseSchedule(formData: FormData) {
           supplier_vat_number: s(formData, "supplier_vat_number"),
           reference: s(formData, "reference"),
           description: s(formData, "description"),
-          category: category(formData),
-          amount_cents: m.amount_cents,
-          vat_cents: m.vat_cents,
-          vat_rate_bps: m.vat_rate_bps,
+          category: expenseCategory(formData),
+          ...money,
           // Unticked means "I cannot claim this back", entertainment, a passenger car,
           // club fees (VAT Act s17(2)). On a standing charge this is set once and then
           // applies every month, which is exactly why it is worth asking about here.
@@ -128,8 +94,8 @@ export async function updateExpenseSchedule(formData: FormData) {
   const id = String(formData.get("schedule_id") ?? "");
   if (!id) redirect("/recurring-expenses?error=not-found");
 
-  const m = money(formData);
-  if (!m) redirect(`/recurring-expenses/${id}?error=need-amount`);
+  const money = expenseMoney(formData);
+  if (!money) redirect(`/recurring-expenses/${id}?error=need-amount`);
 
   const supabase = await createClient();
   // No workshop filter on the update: RLS already scopes `recurring_expenses`, so a
@@ -142,10 +108,8 @@ export async function updateExpenseSchedule(formData: FormData) {
       supplier_vat_number: s(formData, "supplier_vat_number"),
       reference: s(formData, "reference"),
       description: s(formData, "description"),
-      category: category(formData),
-      amount_cents: m.amount_cents,
-      vat_cents: m.vat_cents,
-      vat_rate_bps: m.vat_rate_bps,
+      category: expenseCategory(formData),
+      ...money,
       vat_claimable: formData.get("vat_claimable") != null,
       cadence: cadence(formData),
       next_due_date: s(formData, "next_due_date") ?? today(),

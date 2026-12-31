@@ -11,6 +11,7 @@ import type { QueuedMutation } from "@/lib/offline/types";
 import { entryPairs, entryReason, entryTitle } from "@/lib/offline/waiting-text";
 import { createdBy, localListPath, localRecordAt, localRecordPath } from "@/lib/offline/local-records";
 import { buttonVariants } from "@/components/ui/button";
+import { dateTag } from "@/lib/days";
 
 /**
  * Your own saves that have not reached FLEETWISE yet, on the screens they belong to (offline-first,
@@ -49,7 +50,7 @@ export function WaitingHere({ locale }: { locale: Lang }) {
   const here = items.filter((m) => belongsHere(m, pathname) || onList(m)).sort((a, b) => a.queued_at - b.queued_at);
   // The record's own screen drawn on the phone (/on-phone) already shows all of this.
   if (!here.length || pathname === "/queue" || localRecordAt(pathname, items)) return null;
-  const lang = locale.startsWith("af") ? "af-ZA" : "en-ZA";
+  const lang = dateTag(locale);
   // A record made offline opens here, before it is sent (not when this IS its screen).
   const opens = (m: QueuedMutation) => {
     const path = localRecordPath(m);

@@ -1,4 +1,10 @@
 import { t, type Lang, localeOf } from "./i18n";
+import { num } from "./num";
+import { typedNumber } from "@/lib/typed-number";
+import { qtyText } from "@/lib/num";
+import { dateTag, timeBox } from "./days";
+
+export { num };
 
 /**
  * FLEETWISE's operating timezone, the same one `todayInSouthAfrica`, the nightly
@@ -25,35 +31,6 @@ const SA_TIME_ZONE = "Africa/Johannesburg";
  * and unambiguous next to the comma decimal a farmer may type), 24-hour time.
  */
 
-/** Narrow no-break space, keeps "1 240" from wrapping mid-number. */
-const NNBSP = " ";
-
-/**
- * A number with thousands separators, e.g. 184320 → "184 320". Fractions are kept to
- * one place because meters read to a tenth; whole numbers stay whole.
- */
-export function num(value: number | null | undefined, maxFractionDigits = 1): string {
-  if (value == null || !Number.isFinite(value)) return "-";
-
-  // Written out rather than delegated to `toLocaleString("en-ZA")`, for the reason set
-  // out in `lib/money.ts`: a runtime with trimmed ICU data silently answers in en-US, so
-  // the same number renders "184 320,5" on one side and "184,320.5" on the other. The
-  // conventions this file exists to enforce cannot depend on the runtime's locale tables.
-  const whole = Math.abs(value % 1) < 1e-9;
-  const digits = whole ? 0 : maxFractionDigits;
-  const fixed = Math.abs(value).toFixed(digits);
-  const [intPart, frac] = fixed.split(".");
-
-  let grouped = "";
-  for (let i = 0; i < intPart.length; i++) {
-    if (i > 0 && (intPart.length - i) % 3 === 0) grouped += NNBSP;
-    grouped += intPart[i];
-  }
-
-  const sign = value < 0 ? "-" : "";
-  return frac ? `${sign}${grouped},${frac}` : `${sign}${grouped}`;
-}
-
 /**
  * A meter reading with its unit as a word: 184320 + "km" → "184 320 km",
  * 1240 + "hours" → "1 240 hours". Never prints the column name.
@@ -66,7 +43,7 @@ export function meterReading(
   if (value == null || !Number.isFinite(value)) return "-";
   if (meterType === "none" || !meterType) return num(value);
   const unit = t(`format.unit.${meterType}`, locale);
-  return `${num(value)}${NNBSP}${unit}`;
+  return `${num(value)}\u00a0${unit}`;
 }
 
 /** Just the unit word for a meter type ("hours" / "km"), for column headings. */
@@ -218,6 +195,14 @@ export function whenText(value: string | Date | null | undefined, locale: Lang, 
 }
 
 /** "Last: 1 204,5 h, 3 days ago": what a meter said last, said the same way under every box that asks for a new reading. */
+/** "Good evening, Sipho", by South African time. One for every first page: the driver's said "Afternoon" at a quarter past
+ *  six while the dashboard said "Good evening" (31 Dec 2026). */
+export function greeting(name: string, now: Date, locale: Lang): string {
+  const hour = Number(timeBox(now).slice(11, 13));
+  const key = hour < 12 ? "dashboard.goodMorning" : hour < 18 ? "dashboard.goodAfternoon" : "dashboard.goodEvening";
+  return t(key, locale).replace("{name}", () => name.trim().split(/\s+/)[0] || name);
+}
+
 export function lastReadingLine(value: number | null | undefined, meterType: string | null | undefined, on: string | null | undefined, locale: Lang): string | null {
   if (value == null) return null;
   return t(on ? "machine.lastReadingHint" : "machine.lastReadingNoDate", locale)
@@ -229,7 +214,7 @@ export function lastReadingLine(value: number | null | undefined, meterType: str
 export function shortDate(value: string | Date | null | undefined, locale: Lang): string {
   const d = toDate(value);
   if (!d) return "-";
-  return d.toLocaleDateString(localeOf(locale) === "af" ? "af-ZA" : "en-ZA", {
+  return d.toLocaleDateString(dateTag(locale), {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -241,7 +226,7 @@ export function shortDate(value: string | Date | null | undefined, locale: Lang)
 export function dateTime(value: string | Date | null | undefined, locale: Lang): string {
   const d = toDate(value);
   if (!d) return "-";
-  return `${shortDate(d, locale)}, ${d.toLocaleTimeString(localeOf(locale) === "af" ? "af-ZA" : "en-ZA", {
+  return `${shortDate(d, locale)}, ${d.toLocaleTimeString(dateTag(locale), {
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
@@ -249,11 +234,32 @@ export function dateTime(value: string | Date | null | undefined, locale: Lang):
   })}`;
 }
 
+/** How long it took: "5 h 40 min", "35 min", and never "0 min" for a drive or a stop of half a minute. */
+export function minutesText(minutes: number, locale: Lang): string {
+  const all = Math.round(minutes);
+  if (all < 1) return t("drive.underMinute", locale);
+  const h = Math.floor(all / 60);
+  return h > 0 ? t("drive.hm", locale).replace("{h}", String(h)).replace("{m}", String(all % 60)) : t("drive.m", locale).replace("{m}", String(all));
+}
+
+/** When something that is still going on began: "14:41" today, "yesterday 14:41", "Mon 14:41" this week, a full date before that. */
+export function sinceTime(value: string | Date | null | undefined, locale: Lang, now = new Date()): string {
+  const d = toDate(value);
+  const days = daysAgo(value, now);
+  if (!d || days == null) return "-";
+  const said = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(dateTag(locale), { ...options, hour12: false, timeZone: SA_TIME_ZONE }).format(d);
+  const time = said({ hour: "2-digit", minute: "2-digit" });
+  if (days === 0) return time;
+  if (days === 1) return t("format.sinceYesterday", locale).replace("{time}", time);
+  return days > 1 && days < 7 ? `${said({ weekday: "short" })} ${time}` : dateTime(d, locale);
+}
+
 /** "Mar 2026", for a period heading. */
 export function monthLabel(value: string | Date | null | undefined, locale: Lang): string {
   const d = toDate(value);
   if (!d) return "-";
-  return d.toLocaleDateString(localeOf(locale) === "af" ? "af-ZA" : "en-ZA", {
+  return d.toLocaleDateString(dateTag(locale), {
     month: "short",
     year: "numeric",
     // Pinned like `shortDate`: 23:30 UTC on 31 March is 1 April on the farm.
@@ -267,17 +273,13 @@ export function monthLabel(value: string | Date | null | undefined, locale: Lang
 /** 1500 → "15%". Display only, the stored value is untouched. */
 export function vatPercent(bps: number | null | undefined): string {
   if (bps == null || !Number.isFinite(bps)) return "-";
-  return `${num(bps / 100)}%`;
+  return `${qtyText(bps / 100)}%`;
 }
 
 /** "15" → 1500. For a percent-facing input writing the basis-point column. */
 export function percentToBps(input: string | null | undefined): number | null {
-  if (input == null) return null;
-  const cleaned = String(input).replace(/[%\s]/g, "").replace(",", ".");
-  if (cleaned === "") return null;
-  const n = Number(cleaned);
-  if (!Number.isFinite(n)) return null;
-  return Math.round(n * 100);
+  const percent = typedNumber(input);
+  return percent == null ? null : Math.round(percent * 100);
 }
 
 // == Enum labels ==============================================================

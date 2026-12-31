@@ -73,7 +73,7 @@ export function PermissionsIntro({ locale, userId, nativeReady }: { locale: Lang
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/40 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="perm-intro-title">
+    <div className="fixed inset-0 z-[90] flex items-end justify-center bg-scrim sm:items-center" role="dialog" aria-modal="true" aria-labelledby="perm-intro-title">
       <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-surface p-5 pb-[calc(1.25rem+var(--safe-bottom,0px))] shadow-xl sm:rounded-2xl">
         <h2 id="perm-intro-title" className="text-xl font-bold tracking-tight text-ink">
           {t(result ? "phonePerm.doneTitle" : "phonePerm.introTitle", locale)}

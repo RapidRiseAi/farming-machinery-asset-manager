@@ -155,6 +155,17 @@ test("the renewal notice says 'plus AI and voice use' only while that use is inv
   }
 });
 
+test("the renewal notice says whether the card is charged or somebody has to pay, and on which day", () => {
+  const bill = { due_on: "2027-01-21", pay_on: "2027-01-28", amount_cents: 148500, ai_billed: false, ai_cents: 0 };
+  assert.match(formatNotification("billing_renewal_due", { ...bill, by_card: true }, "en"), /renews on 21 Jan 2027\. The bill is R1\s485,00\. It comes off your card by itself on 28 Jan 2027\.$/);
+  assert.match(formatNotification("billing_renewal_due", { ...bill, by_card: false }, "en"), /The bill is R1\s485,00\. Please pay it on the billing page by 28 Jan 2027\.$/);
+  // Only the AI use is left to pay.
+  assert.match(formatNotification("billing_renewal_due", { ...bill, amount_cents: 0, ai_billed: true, ai_cents: 1200, by_card: true }, "en"), /The bill is your AI and voice use \(R12,00 so far\)\. It comes off/);
+  // A notice from before the change promises nothing about a card.
+  assert.ok(!/card|kaart/.test(formatNotification("billing_renewal_due", { due_on: "2027-01-21", amount_cents: 148500 }, "af")));
+  for (const locale of LANGS) assert.ok(!formatNotification("billing_renewal_due", { ...bill, by_card: true }, locale).includes("{"), locale);
+});
+
 test("a contractor's new-work notice names the customer, the work and the vehicle, and opens the request", () => {
   for (const kind of ["repair", "quote", "inspection", "parts", "other"]) {
     for (const lang of LANGS) {

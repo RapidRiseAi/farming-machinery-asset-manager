@@ -12,19 +12,20 @@ export function PeriodSelect({ label, options, value }: { label: string; options
   const router = useRouter();
   const [pending, start] = useTransition();
   return (
-    <Select
-      aria-label={label}
-      aria-busy={pending}
-      value={value}
-      onChange={(e) => {
-        const href = e.target.value;
-        start(() => router.push(href, { scroll: false }));
-      }}
-      className="sm:max-w-sm"
-    >
-      {options.map((o) => (
-        <option key={o.href} value={o.href}>{o.label}</option>
-      ))}
-    </Select>
+    <div className="sm:max-w-sm">
+      <Select
+        aria-label={label}
+        aria-busy={pending}
+        value={value}
+        onChange={(e) => {
+          const href = e.target.value;
+          start(() => router.push(href, { scroll: false }));
+        }}
+      >
+        {options.map((o) => (
+          <option key={o.href} value={o.href}>{o.label}</option>
+        ))}
+      </Select>
+    </div>
   );
 }

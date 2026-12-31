@@ -212,7 +212,7 @@ export function Tabs({ tabs, defaultTab, param, printAll = false, className }: T
                 // The selected tab is the raised white key, with aria-selected; every tab is semibold so
                 // the row does not shift when the selection moves.
                 selected
-                  ? "bg-surface text-ink shadow-xs ring-1 ring-sand-200 dark:bg-sand-200"
+                  ? "bg-surface text-ink shadow-xs ring-1 ring-sand-200 dark:bg-edge-mid"
                   : "text-ink-muted hover:bg-surface/60 hover:text-ink",
               )}
             >

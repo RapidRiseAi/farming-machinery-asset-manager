@@ -288,11 +288,10 @@ begin
   select cost_cents, price_per_l_cents, vat_rate_bps into v_cost, v_price, v_rate
     from public.fuel_issues
    where id = (select id from _fuel_atomic_ids limit 1);
-  -- R115,00 inclusive at 15% is R100,00 ex-VAT, the same arithmetic as `exVatCents`
-  -- and as the QR path, and the rate is captured alongside it.
-  if v_cost <> 10000 then raise exception 'FUEL ATOMIC FAIL: ex-VAT cost is % not 10000', v_cost; end if;
-  if v_price <> 100 then raise exception 'FUEL ATOMIC FAIL: price per litre is % not 100', v_price; end if;
-  if v_rate <> 1500 then raise exception 'FUEL ATOMIC FAIL: VAT rate not captured (%)', v_rate; end if;
+  -- What was paid is the cost: diesel carries no VAT, whatever rate the farm has (20261230100000).
+  if v_cost <> 11500 then raise exception 'FUEL ATOMIC FAIL: the cost is % not 11500', v_cost; end if;
+  if v_price <> 115 then raise exception 'FUEL ATOMIC FAIL: price per litre is % not 115', v_price; end if;
+  if v_rate <> 0 then raise exception 'FUEL ATOMIC FAIL: a VAT rate of % on diesel', v_rate; end if;
 end $$;
 
 rollback;

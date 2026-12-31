@@ -23,8 +23,11 @@ import {
 } from "@/components/ui/icons";
 import { saveChecklistTemplate, type TemplatePayload } from "@/app/(app)/checklists/actions";
 import { isNavigationSignal } from "@/lib/single-flight";
+import { typedNumber } from "@/lib/typed-number";
 
 type BuilderField = {
+  /** The question's own row, so that a change keeps it: what was answered before still knows its question. */
+  id?: string;
   field_type: ChecklistFieldType;
   label: string;
   required: boolean;
@@ -50,7 +53,9 @@ const EMPTY_FIELD: BuilderField = {
   required: false,
   help_text: "",
   rating_max: DEFAULT_RATING_MAX,
-  fail_when: "",
+  // "Oil level right? No" is a problem. Left at "never", as it was until 29 Dec 2026, a checklist wrote "No" down and
+  // nobody heard of it: not one of the test farm's yes or no questions had a rule.
+  fail_when: "unchecked",
   fail_threshold: "",
   fail_urgency: "limping",
   fail_opens_job: false,
@@ -68,11 +73,10 @@ function canFail(type: ChecklistFieldType): boolean {
  * moment somebody cleared the help text they were typing in.
  */
 function hasOptions(f: BuilderField): boolean {
-  return (
-    f.help_text.trim() !== "" ||
-    f.fail_when !== "" ||
-    (f.field_type === "rating" && f.rating_max !== DEFAULT_RATING_MAX)
-  );
+  if (f.help_text.trim() !== "") return true;
+  // Which answer is a problem is on a yes or no question's card; behind the button is only how bad it is.
+  if (f.field_type === "checkbox") return f.fail_when !== "" && (f.fail_urgency !== "limping" || f.fail_opens_job);
+  return f.fail_when !== "" || (f.field_type === "rating" && f.rating_max !== DEFAULT_RATING_MAX);
 }
 
 /**
@@ -143,6 +147,11 @@ export function ChecklistTemplateBuilder({
       setError(t("checklists.everyFieldLabel", locale));
       return;
     }
+    // A limit without its figure could never report anything, and was dropped without a word.
+    if (fields.some((f) => canFail(f.field_type) && (f.fail_when === "below" || f.fail_when === "above") && typedNumber(f.fail_threshold) == null)) {
+      setError(t("checklists.needThreshold", locale));
+      return;
+    }
     if (partnerFarms && mode === "create" && !farmId) {
       setError(t("checklists.partnerPickBusiness", locale));
       return;
@@ -155,6 +164,7 @@ export function ChecklistTemplateBuilder({
       machine_type: machineType || null,
       farm_id: partnerFarms && mode === "create" ? farmId : undefined,
       fields: fields.map((f) => ({
+        id: f.id ?? null,
         field_type: f.field_type,
         label: f.label.trim(),
         // Every yes or no question wants an answer (checklist-form.tsx), so it is saved saying so.
@@ -165,9 +175,7 @@ export function ChecklistTemplateBuilder({
         fail_when: canFail(f.field_type) && f.fail_when ? f.fail_when : null,
         fail_threshold:
           f.fail_when === "below" || f.fail_when === "above"
-            ? (Number.isFinite(Number(f.fail_threshold)) && f.fail_threshold.trim() !== ""
-                ? Number(f.fail_threshold)
-                : null)
+            ? typedNumber(f.fail_threshold)
             : null,
         fail_urgency: canFail(f.field_type) && f.fail_when ? f.fail_urgency : null,
         fail_opens_job: canFail(f.field_type) && f.fail_when ? f.fail_opens_job : false,
@@ -287,8 +295,12 @@ export function ChecklistTemplateBuilder({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_12rem]">
-                <Field label={t(isHeading ? "checklists.sectionHeading" : "checklists.fieldLabel", locale)} htmlFor={`f${index}-label`}>
+              <div className={cn("grid gap-3", field.field_type === "checkbox" ? "grid-cols-2 sm:grid-cols-[1fr_11rem_9rem]" : "grid-cols-1 sm:grid-cols-[1fr_12rem]")}>
+                <Field
+                  label={t(isHeading ? "checklists.sectionHeading" : "checklists.fieldLabel", locale)}
+                  htmlFor={`f${index}-label`}
+                  className={field.field_type === "checkbox" ? "col-span-2 sm:col-span-1" : undefined}
+                >
                   <Input
                     id={`f${index}-label`}
                     value={field.label}
@@ -301,7 +313,11 @@ export function ChecklistTemplateBuilder({
                   <Select
                     id={`f${index}-type`}
                     value={field.field_type}
-                    onChange={(e) => patch(index, { field_type: e.target.value as ChecklistFieldType })}
+                    onChange={(e) => {
+                      const type = e.target.value as ChecklistFieldType;
+                      // A rule belongs to its kind of answer: "No" means nothing for a figure.
+                      patch(index, { field_type: type, fail_when: type === "checkbox" ? "unchecked" : "", fail_threshold: "" });
+                    }}
                   >
                     {CHECKLIST_FIELD_TYPES.map((ft) => (
                       <option key={ft} value={ft}>
@@ -310,6 +326,19 @@ export function ChecklistTemplateBuilder({
                     ))}
                   </Select>
                 </Field>
+                {field.field_type === "checkbox" ? (
+                  <Field label={t("checklists.failWhen", locale)} htmlFor={`f${index}-fail`}>
+                    <Select
+                      id={`f${index}-fail`}
+                      value={field.fail_when}
+                      onChange={(e) => patch(index, { fail_when: e.target.value as BuilderField["fail_when"] })}
+                    >
+                      <option value="unchecked">{t("checklists.failUnchecked", locale)}</option>
+                      <option value="checked">{t("checklists.failChecked", locale)}</option>
+                      <option value="">{t("checklists.failNever", locale)}</option>
+                    </Select>
+                  </Field>
+                ) : null}
               </div>
 
               {/* A yes or no question always wants an answer, so there is nothing to choose there. */}
@@ -348,37 +377,30 @@ export function ChecklistTemplateBuilder({
 
                   {/* What makes this answer a problem. A checklist used to record "Brakes: no" and stop there. A question
                       with a rule reports a problem the moment the answer matches, so the inspection reaches somebody
-                      instead of sitting in a saved form. No rule is the default. */}
-                  {canFail(field.field_type) ? (
+                      instead of sitting in a saved form. For a yes or no question it stands on the card itself. */}
+                  {canFail(field.field_type) && (field.field_type !== "checkbox" || field.fail_when) ? (
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                      <Field label={t("checklists.failWhen", locale)} htmlFor={`f${index}-fail`}>
-                        <Select
-                          id={`f${index}-fail`}
-                          value={field.fail_when}
-                          onChange={(e) =>
-                            patch(index, { fail_when: e.target.value as BuilderField["fail_when"] })
-                          }
-                        >
-                          <option value="">{t("checklists.failNever", locale)}</option>
-                          {field.field_type === "checkbox" ? (
-                            <>
-                              <option value="unchecked">{t("checklists.failUnchecked", locale)}</option>
-                              <option value="checked">{t("checklists.failChecked", locale)}</option>
-                            </>
-                          ) : (
-                            <>
-                              <option value="below">{t("checklists.failBelow", locale)}</option>
-                              <option value="above">{t("checklists.failAbove", locale)}</option>
-                            </>
-                          )}
-                        </Select>
-                      </Field>
+                      {field.field_type !== "checkbox" ? (
+                        <Field label={t("checklists.failWhen", locale)} htmlFor={`f${index}-fail`}>
+                          <Select
+                            id={`f${index}-fail`}
+                            value={field.fail_when}
+                            onChange={(e) =>
+                              patch(index, { fail_when: e.target.value as BuilderField["fail_when"] })
+                            }
+                          >
+                            <option value="">{t("checklists.failNever", locale)}</option>
+                            <option value="below">{t("checklists.failBelow", locale)}</option>
+                            <option value="above">{t("checklists.failAbove", locale)}</option>
+                          </Select>
+                        </Field>
+                      ) : null}
                       {field.fail_when === "below" || field.fail_when === "above" ? (
                         <Field label={t("checklists.failThreshold", locale)} htmlFor={`f${index}-thr`}>
                           <Input
                             id={`f${index}-thr`}
-                            type="number"
-                            step="0.01"
+                            inputMode="decimal"
+                            signed
                             value={field.fail_threshold}
                             onChange={(e) => patch(index, { fail_threshold: e.target.value })}
                           />

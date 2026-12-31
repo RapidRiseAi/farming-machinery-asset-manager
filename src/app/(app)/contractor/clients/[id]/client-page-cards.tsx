@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { t, type Lang } from "@/lib/i18n";
 import { dateTime, shortDate } from "@/lib/format";
-import { waHref, mailtoHref } from "@/lib/contact";
+import { shareMailHref, waChatHref, waShareHref } from "@/lib/contact";
 import { CLIENT_LINK_DAY_CHOICES, CLIENT_LINK_DEFAULT_DAYS, VEHICLE_STATUSES, type VehicleStatus } from "@/lib/client-links";
 import { downloadLabels } from "@/lib/interaction-labels";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,10 +14,12 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
 import { DownloadLink } from "@/components/ui/download-link";
 import { ChatIcon, MailIcon, DownloadIcon } from "@/components/ui/icons";
-import { CopyField } from "../../../partners/copy-field";
+import { CopyField } from "@/components/ui/copy-field";
 import {
   endClientLink, makeClientLink, markClientMessage, putAwayClientLink, setClientVehicleStatus,
 } from "../link-actions";
+import { InfoTip } from "@/components/ui/info-tip";
+import { keepWords } from "@/components/ui/keep-words";
 
 export type ClientLinkRow = {
   id: string; expires_at: string; revoked_at: string | null; last_viewed_at: string | null; created_at: string;
@@ -45,10 +47,10 @@ export function VehicleStatusBadge({ status, locale }: { status: string | null; 
  * works, when they last opened it, and the way to make a new one or end it.
  */
 export function ClientPageLinkCard({
-  locale, clientId, clientName, link, freshUrl, whatsapp, email,
+  locale, clientId, clientName, link, freshUrl, phone, whatsapp, email,
 }: {
   locale: Lang; clientId: string; clientName: string; link: ClientLinkRow | null; freshUrl: string | null;
-  whatsapp: string | null; email: string | null;
+  phone: string | null; whatsapp: string | null; email: string | null;
 }) {
   const close = t("ui.close", locale);
   const cancel = t("common.cancel", locale);
@@ -59,7 +61,7 @@ export function ClientPageLinkCard({
         action={
           <DialogForm
             trigger={link ? t("clientPage.makeNew", locale) : t("clientPage.make", locale)}
-            triggerVariant={link ? "secondary" : "primary"}
+            triggerVariant="secondary"
             triggerSize="sm"
             title={t("clientPage.makeTitle", locale).replace("{name}", () => clientName)}
             description={t("clientPage.makeHint", locale)}
@@ -84,25 +86,26 @@ export function ClientPageLinkCard({
           </DialogForm>
         }
       >
-        <CardTitle>{t("clientPage.title", locale)}</CardTitle>
+        <CardTitle>
+          <span className="inline-flex items-center gap-1.5">
+            {t("clientPage.title", locale)}
+            {link || freshUrl ? <InfoTip>{t("clientPage.hint", locale)}</InfoTip> : null}
+          </span>
+        </CardTitle>
       </CardHeader>
-      <p className="mb-3 text-sm text-sand-600">{t("clientPage.hint", locale)}</p>
 
       {freshUrl ? (
         <div className="mb-3 flex flex-col gap-3 rounded-xl border border-brand-200 bg-brand-tint/50 p-3" data-client-link-fresh="">
           <p className="text-sm font-medium text-sand-900">{t("clientPage.freshTitle", locale)}</p>
           <CopyField label={t("partners.linkLabel", locale)} value={freshUrl} copyLabel={t("clientPage.copy", locale)} copiedLabel={t("clientPage.copied", locale)} />
           <div className="flex flex-wrap gap-2">
-            {whatsapp ? (
-              <a href={waHref(whatsapp, message) ?? "#"} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "secondary", size: "sm" })}>
-                <ChatIcon className="text-base" /> {t("clientPage.sendWhatsapp", locale)}
-              </a>
-            ) : null}
-            {email ? (
-              <a href={mailtoHref(email, t("clientPage.emailSubject", locale), message) ?? "#"} className={buttonVariants({ variant: "secondary", size: "sm" })}>
-                <MailIcon className="text-base" /> {t("clientPage.sendEmail", locale)}
-              </a>
-            ) : null}
+            {/* Shown only this once, so there is always a way to send it: to the number they gave, else a chat you pick. */}
+            <a href={waChatHref(whatsapp, phone, message) ?? waShareHref(message)} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+              <ChatIcon className="text-base" /> {t("clientPage.sendWhatsapp", locale)}
+            </a>
+            <a href={shareMailHref(email, t("clientPage.emailSubject", locale), message)} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+              <MailIcon className="text-base" /> {t("clientPage.sendEmail", locale)}
+            </a>
             <form action={putAwayClientLink}>
               <input type="hidden" name="client_id" value={clientId} />
               <SubmitButton size="sm" variant="ghost">{t("clientPage.done", locale)}</SubmitButton>
@@ -140,7 +143,7 @@ export function ClientPageLinkCard({
           </div>
         </>
       ) : !freshUrl ? (
-        <p className="text-sm text-sand-500">{t("clientPage.none", locale)}</p>
+        <p className="text-sm text-ink-muted">{t("clientPage.hint", locale)}</p>
       ) : null}
     </Card>
   );
@@ -153,68 +156,62 @@ export function ClientMessagesCard({ locale, clientId, messages }: { locale: Lan
     <Card id="client-messages">
       <CardHeader>
         <CardTitle>{t("clientPage.inboxTitle", locale)}</CardTitle>
+        <p className="mt-1 text-sm text-ink-muted">
+          {open === 0 ? t("clientPage.inboxAllDone", locale) : t("clientPage.inboxOpen", locale).replace("{n}", String(open))}
+        </p>
       </CardHeader>
-      {messages.length === 0 ? (
-        <p className="text-sm text-sand-500">{t("clientPage.inboxEmpty", locale)}</p>
-      ) : (
-        <>
-          <p className="mb-3 text-sm text-sand-600">
-            {open === 0 ? t("clientPage.inboxAllDone", locale) : t("clientPage.inboxOpen", locale).replace("{n}", String(open))}
-          </p>
-          <ul className="flex flex-col gap-2">
-            {messages.map((m) => (
-              <li
-                key={m.id}
-                data-client-message={m.kind}
-                className={`flex flex-col gap-1.5 rounded-lg border px-3 py-2 ${m.handled_at ? "border-sand-200 bg-sand-50" : "border-brand-200 bg-surface"}`}
-              >
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge tone={m.kind === "payment" ? "ok" : m.kind === "question" ? "warning" : "neutral"}>
-                    {t(`clientMessageKind.${m.kind}`, locale)}
-                  </Badge>
-                  {!m.read_at ? <Badge tone="brand">{t("clientPage.new", locale)}</Badge> : null}
-                  <span className="text-sm text-sand-600">
-                    {[m.sender_name, dateTime(m.created_at, locale)].filter(Boolean).join(" · ")}
-                  </span>
-                </div>
-                {m.vehicleName || m.documentNumber ? (
-                  <p className="text-sm text-sand-600">{[m.vehicleName, m.documentNumber].filter(Boolean).join(" · ")}</p>
-                ) : null}
-                {m.body ? <p className="whitespace-pre-line break-words text-sand-900">{m.body}</p> : null}
-                {m.fileUrl ? (
-                  <DownloadLink href={m.fileUrl} labels={downloadLabels(locale)} filename={m.file_name ?? undefined} className={`${buttonVariants({ variant: "secondary", size: "sm" })} self-start`}>
-                    <DownloadIcon className="text-base" /> {m.file_name ?? t("clientPage.file", locale)}
-                  </DownloadLink>
-                ) : null}
-                <form action={markClientMessage} className="flex flex-wrap items-center gap-2 pt-1">
-                  <input type="hidden" name="client_id" value={clientId} />
-                  <input type="hidden" name="message_id" value={m.id} />
-                  <input type="hidden" name="handled" value={m.handled_at ? "0" : "1"} />
-                  {/* The document the client named, one tap away (9 Dec 2026): "I have paid
-                      INV-0003" used to leave the partner to go and find INV-0003 to record it. */}
-                  {m.document_id && m.documentNumber && !m.handled_at ? (
-                    <Link
-                      href={`/documents/${m.document_id}?from=${encodeURIComponent(`/contractor/clients/${clientId}`)}`}
-                      className={buttonVariants({ variant: m.kind === "payment" ? "primary" : "secondary", size: "sm" })}
-                    >
-                      {t(m.kind === "payment" ? "clientPage.recordPaymentOn" : "clientPage.openDocument", locale)
-                        .replace("{number}", m.documentNumber)}
-                    </Link>
-                  ) : null}
-                  {m.handled_at ? (
-                    <>
-                      <span className="text-sm text-sand-500">{t("clientPage.dealtWithOn", locale).replace("{date}", shortDate(m.handled_at, locale))}</span>
-                      <SubmitButton size="sm" variant="ghost">{t("clientPage.reopen", locale)}</SubmitButton>
-                    </>
-                  ) : (
-                    <SubmitButton size="sm" variant="secondary">{t("clientPage.dealtWith", locale)}</SubmitButton>
-                  )}
-                </form>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+      <ul className="flex flex-col divide-y divide-edge-soft">
+        {messages.map((m) => (
+          <li
+            key={m.id}
+            data-client-message={m.kind}
+            className="flex flex-col gap-1.5 py-3.5 first:pt-0 last:pb-0"
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone={m.kind === "payment" ? "ok" : m.kind === "question" ? "warning" : "neutral"}>
+                {t(`clientMessageKind.${m.kind}`, locale)}
+              </Badge>
+              {!m.read_at ? <Badge tone="brand">{t("clientPage.new", locale)}</Badge> : null}
+              <span className="text-sm text-sand-600">
+                {keepWords([m.sender_name, dateTime(m.created_at, locale)].filter(Boolean).join(" · "))}
+              </span>
+            </div>
+            {m.vehicleName || m.documentNumber ? (
+              <p className="text-sm text-sand-600">{keepWords([m.vehicleName, m.documentNumber].filter(Boolean).join(" · "))}</p>
+            ) : null}
+            {m.body ? <p className="whitespace-pre-line break-words text-sand-900">{m.body}</p> : null}
+            {m.fileUrl ? (
+              <DownloadLink href={m.fileUrl} labels={downloadLabels(locale)} filename={m.file_name ?? undefined} className={`${buttonVariants({ variant: "secondary", size: "sm" })} self-start`}>
+                <DownloadIcon className="text-base" /> {m.file_name ?? t("clientPage.file", locale)}
+              </DownloadLink>
+            ) : null}
+            <form action={markClientMessage} className="flex flex-wrap items-center gap-2 pt-1">
+              <input type="hidden" name="client_id" value={clientId} />
+              <input type="hidden" name="message_id" value={m.id} />
+              <input type="hidden" name="handled" value={m.handled_at ? "0" : "1"} />
+              {/* The document the client named, one tap away (9 Dec 2026): "I have paid
+                  INV-0003" used to leave the partner to go and find INV-0003 to record it. */}
+              {m.document_id && m.documentNumber && !m.handled_at ? (
+                <Link
+                  href={`/documents/${m.document_id}?from=${encodeURIComponent(`/contractor/clients/${clientId}`)}`}
+                  className={buttonVariants({ variant: m.kind === "payment" ? "primary" : "secondary", size: "sm" })}
+                >
+                  {t(m.kind === "payment" ? "clientPage.recordPaymentOn" : "clientPage.openDocument", locale)
+                    .replace("{number}", m.documentNumber)}
+                </Link>
+              ) : null}
+              {m.handled_at ? (
+                <>
+                  <span className="text-sm text-sand-500">{t("clientPage.dealtWithOn", locale).replace("{date}", shortDate(m.handled_at, locale))}</span>
+                  <SubmitButton size="sm" variant="ghost">{t("clientPage.reopen", locale)}</SubmitButton>
+                </>
+              ) : (
+                <SubmitButton size="sm" variant="secondary">{t("clientPage.dealtWith", locale)}</SubmitButton>
+              )}
+            </form>
+          </li>
+        ))}
+      </ul>
     </Card>
   );
 }

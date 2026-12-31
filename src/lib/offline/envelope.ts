@@ -2,12 +2,15 @@ import { parseRandsToCents } from "@/lib/money";
 import { OFFLINE_PAYLOAD_MAX_CHARS } from "@/lib/limits";
 import { readRequestId, REQUEST_FIELD } from "@/lib/request-id";
 import type { MutationScope, MutationType } from "./types";
+import { figureSent } from "@/lib/typed-number";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TYPES = ["log_reading", "report_fault", "add_job_line", "complete_job", "log_fuel", "submit_checklist"];
 /** A checklist carries every answer in one field, so it cannot live under the 2 000-character
  *  cap the other fields use. The whole payload is still capped, here and in the database. */
 const LONG_FIELDS = new Set(["values"]);
+/** The fields of a capture that hold a figure, money aside. */
+const FIGURES = ["reading", "meter_reading", "litres", "qty", "hours"] as const;
 
 /**
  * The id a queued capture goes by: the online attempt's own request id when the form carries
@@ -41,6 +44,8 @@ export function parseSyncEnvelope(form: FormData, now = Date.now()) {
       || Object.keys(value).length > 40) return null;
     fields = value as Record<string, string>;
   } catch { return null; }
+  // The database reads these as numbers with a dot: "45,5" typed on a phone that sends it as it was typed was refused.
+  for (const name of FIGURES) if (fields[name]) fields = { ...fields, [name]: figureSent(fields[name], 2) };
   if (type === "add_job_line") {
     const unit = parseRandsToCents(fields.unit_cost);
     const rate = parseRandsToCents(fields.rate);
@@ -50,8 +55,7 @@ export function parseSyncEnvelope(form: FormData, now = Date.now()) {
     fields = { ...fields, unit_cost_cents: unit == null ? "" : String(unit), rate_cents: rate == null ? "" : String(rate) };
   }
   if (type === "log_fuel") {
-    // Same conversion the job-card line gets: the farmer types rands, the database stores
-    // VAT-inclusive cents and works the ex-VAT figure out itself.
+    // The farmer types rands and that is what it cost: there is no VAT on diesel or petrol (20261230100000).
     const cost = parseRandsToCents(fields.cost);
     if ((fields.cost?.trim() && cost == null) || (cost != null && (!Number.isSafeInteger(cost) || cost < 0))) return null;
     fields = { ...fields, cost_incl_cents: cost == null ? "" : String(cost) };

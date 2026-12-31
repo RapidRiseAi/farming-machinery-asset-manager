@@ -25,12 +25,16 @@ const bowser = flag("tank_below_zero", "fuel_transfers", {
 test("the bowser below zero says who moved what, and where the book stands", () => {
   assert.equal(flagTitle(bowser, "en"), "Diesel bowser below zero");
   const s = flagSentence(bowser, "en", who);
-  assert.match(s, /^Johannes moved 200 L from Diesel bowser to Hoof dieseltenk/);
-  assert.match(s, /-76 L by the book/);
+  assert.match(s, /^Johannes moved 200\sL from Diesel bowser to Hoof dieseltenk/);
+  assert.match(s, /-76\sL by the count/);
   assert.match(flagHint(bowser, "en"), /not recorded/);
-  assert.equal(flagHref(bowser), "/fuel");
+  // Everything that moved in that tank: what is missing is not the move that showed it.
+  assert.equal(flagHref(bowser), "/fuel?view=activity");
+  const tank = "b8200000-0000-4000-8000-000000000001";
+  assert.equal(flagHref({ ...bowser, tank_id: tank }), `/fuel?view=activity&tank=${tank}`);
+  assert.equal(flagHref({ ...bowser, kind: "possible_duplicate", entity: "fuel_deliveries", tank_id: tank }), `/fuel?view=activity&kind=in&tank=${tank}`);
   // Afrikaans reads its own words with the same numbers.
-  assert.match(flagSentence(bowser, "af", who), /Johannes het 200 L van Diesel bowser na Hoof dieseltenk geskuif/);
+  assert.match(flagSentence(bowser, "af", who), /Johannes het 200\sL van Diesel bowser na Hoof dieseltenk geskuif/);
 });
 
 test("every kind has a title, a sentence and a hint in both languages, with no key left showing", () => {
@@ -62,14 +66,14 @@ test("a jump names the span it could not run in, and the unit", () => {
   const s = flagSentence(f, "en", who);
   assert.match(s, /9\s999 hours on Besproeiingspomp 1/);
   assert.match(s, /in a day\.$/);
-  assert.equal(flagHref(f), "/machines/b8300000-0000-4000-8000-000000000001");
+  assert.equal(flagHref(f), "/machines/b8300000-0000-4000-8000-000000000001?tab=history#meter-reading");
 });
 
 test("a dip says short or over, never a negative difference", () => {
   const short = flag("dip_variance", "fuel_dips", { tank_name: "Storage", dip: 900, book: 1000, off: -100, date: "2026-12-18" });
-  assert.match(flagSentence(short, "en", who), /100 L short/);
+  assert.match(flagSentence(short, "en", who), /900\sL in Storage, where 1.000\sL should have been: 100\sL missing/);
   const over = flag("dip_variance", "fuel_dips", { tank_name: "Bowser", dip: 0, book: -156, off: 156, date: "2026-12-18" });
-  assert.match(flagSentence(over, "en", who), /156 L more than it should hold/);
+  assert.match(flagSentence(over, "en", who), /156\sL too much/);
 });
 
 test("the same problem reported twice quotes both, and opens the fault", () => {
@@ -91,7 +95,7 @@ test("the people a list names: once each, only real ids", () => {
 
 test("the notification: one line with the numbers, the flags list, its own title", () => {
   const payload = { kind: "tank_below_zero", entity: "fuel_transfers", tank_name: "Diesel bowser", balance: -76, flag_id: "x" };
-  assert.equal(formatNotification("record_flag", payload, "en"), "Diesel bowser went below zero by the book (-76 L). Take a look.");
+  assert.equal(formatNotification("record_flag", payload, "en"), "Diesel bowser went below zero by the count (-76\u00a0L). Take a look.");
   assert.equal(flagNotification(payload, "en"), formatNotification("record_flag", payload, "en"));
   assert.equal(notificationUrl("record_flag", payload), "/conflicts#flags");
   assert.equal(notificationTitle("record_flag", "en"), "Needs a look");

@@ -11,6 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DialogForm } from "@/components/ui/dialog-form";
 import { Fact, FactList } from "@/components/ui/facts";
 import { phoneNumber } from "@/lib/whatsapp/phone";
+import { dateTag } from "@/lib/days";
 
 type Challenge = { challengeId: string; url: string; phone: string; to?: string; text?: string; qrSvg?: string };
 
@@ -52,7 +53,7 @@ export function WhatsAppSettings({ locale, status, enabled, farmName, defaultHou
       value={length} onChange={setLength} maxHours={maxHours} allowNoEnd={unlimited}
       noEndLabel={t("whatsapp.noEnd", locale)} riskLabel={t("whatsapp.noEndRisk", locale)} disabled={disabled} />
   );
-  const sast = (iso: string) => new Date(iso).toLocaleString(locale.startsWith("af") ? "af-ZA" : "en-ZA", { timeZone: "Africa/Johannesburg" });
+  const sast = (iso: string) => new Date(iso).toLocaleString(dateTag(locale), { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Johannesburg" });
   const noEnd = (iso: string) => new Date(iso).getUTCFullYear() >= 9000;
   const android = typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
   const normalizedPhone = phoneNumber(phone);
@@ -81,7 +82,7 @@ export function WhatsAppSettings({ locale, status, enabled, farmName, defaultHou
     finally { setBusy(false); }
   }
   return <Card>
-    <CardHeader><CardTitle>{t("whatsapp.title", locale)}</CardTitle></CardHeader>
+    <CardHeader><CardTitle>{t("whatsapp.yourNumber", locale)}</CardTitle></CardHeader>
     <p className="text-sm text-sand-600">{enabled ? t("whatsapp.explainer", locale) : t("whatsapp.notConfigured", locale)}</p>
     {farmName ? <p className="my-3 text-sm font-medium">{t("whatsapp.selectedFarm", locale)}: {farmName}</p> : null}
     {status ? <>

@@ -1,18 +1,21 @@
-import Link from "next/link";
 import { errorMessage } from "@/lib/errors";
 import { redirect } from "next/navigation";
 import { requireProfile, currentWorkshop } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { t } from "@/lib/i18n";
 import { shortDate } from "@/lib/format";
-import { isDue, isLive, type Schedule } from "@/lib/recurring";
-import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { isDue, isLive, type Schedule, scheduleNetCents, scheduleTotalCents, timesAYear, type ScheduleLine } from "@/lib/recurring";
 import { Badge } from "@/components/ui/badge";
 import { Flash } from "@/components/ui/flash";
 import { GetStarted } from "@/components/ui/empty-state";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { ScheduleForm } from "@/components/recurring/schedule-form";
 import { mustAll } from "@/lib/supabase/must";
+import { LinkRow, RowList } from "@/components/ui/link-row";
+import { Stat, StatGrid } from "@/components/ui/stat";
+import { DocumentsIcon } from "@/components/ui/icons";
+import { readAll } from "@/lib/supabase/read-all";
+import { rands } from "@/lib/money";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +27,8 @@ type Party = { key: string; label: string; farm_id: string | null; client_id: st
  * The failure this screen exists to prevent is not billing the wrong amount, it is
  * forgetting entirely. A monthly service contract that nobody raises for three months is
  * three months of income that simply never happened, and there was nothing anywhere to
- * notice it. So the list leads with what is due, not with what exists.
+ * notice it. So the list leads with what goes out tonight, and says who each one bills and
+ * for how much (29 Dec 2026): a name and a date alone sent people into every one to look.
  */
 export default async function RecurringPage({
   searchParams,
@@ -49,10 +53,14 @@ export default async function RecurringPage({
       .eq("status", "active")
       .is("deleted_at", null),
     supabase.from("partner_clients").select("id, name").is("deleted_at", null).order("name"),
+    readAll<ScheduleLine & { recurring_id: string }>(() => supabase
+      .from("recurring_invoice_lines")
+      .select("id, recurring_id, sort_order, description, qty, unit_price_cents, discount_cents")
+      .is("deleted_at", null)),
   ]);
   // A failed read must not say "nothing due": forgetting to bill is what this screen prevents.
   mustAll(results, "recurring:list");
-  const [{ data: scheduleData }, { data: linkData }, { data: clientData }] = results;
+  const [{ data: scheduleData }, { data: linkData }, { data: clientData }, { data: lineData }] = results;
 
   const schedules = (scheduleData ?? []) as Schedule[];
 
@@ -74,83 +82,62 @@ export default async function RecurringPage({
     })),
   ];
 
+  const names = new Map(parties.map((p) => [p.key, p.label]));
+  const linesOf = new Map<string, ScheduleLine[]>();
+  for (const l of (lineData ?? []) as (ScheduleLine & { recurring_id: string })[]) linesOf.set(l.recurring_id, [...(linesOf.get(l.recurring_id) ?? []), l]);
+  const eachTime = (s: Schedule) => scheduleTotalCents(linesOf.get(s.id) ?? [], s.vat_rate_bps, s.discount_cents);
+
+  // What goes out tonight first, then by date, and what no longer goes out last.
+  const place = (s: Schedule) => (isDue(s) ? 0 : isLive(s) ? 1 : 2);
+  const shown = [...schedules].sort((a, b) => place(a) - place(b) || a.next_issue_date.localeCompare(b.next_issue_date));
   const due = schedules.filter((s) => isDue(s));
+  const aYear = schedules.filter((s) => isLive(s)).reduce((sum, s) => sum + scheduleNetCents(linesOf.get(s.id) ?? [], s.discount_cents) * timesAYear(s.cadence), 0);
   const form = (
     <ScheduleForm locale={locale} parties={parties} defaultVatBps={workshop.vat_registered === false ? 0 : 1500} />
   );
 
   return (
     <PageContainer>
-      <PageHeader
-        title={t("recurring.title", locale)}
-        lead={t("recurring.lead", locale)}
-        infoKey="recurring"
-        locale={locale}
-        actions={form}
-      />
+      <PageHeader title={t("recurring.title", locale)} infoKey="recurring" locale={locale} actions={schedules.length > 0 ? form : undefined} />
 
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
       <Flash tone="success" message={sp.deleted ? t("recurring.deletedFlash", locale) : undefined} />
 
-      {due.length > 0 ? (
-        <Card>
-          <CardHeader><CardTitle>{t("recurring.dueTitle", locale)}</CardTitle></CardHeader>
-          <p className="mb-3 text-sm text-sand-600">{t("recurring.dueBody", locale)}</p>
-          <ul className="flex flex-col gap-2">
-            {due.map((s) => (
-              <li key={s.id}>
-                <Link
+      {schedules.length === 0 ? (
+        <GetStarted icon={<DocumentsIcon />} title={t("recurring.emptyTitle", locale)} hint={t("recurring.emptyBody", locale)} action={form} />
+      ) : (
+        <>
+          <StatGrid columns={2}>
+            <Stat size="md" label={t("recurring.tonight", locale)} value={rands(due.reduce((sum, s) => sum + eachTime(s), 0))} tone={due.length > 0 ? "brand" : "default"} />
+            <Stat size="md" label={t("recurring.aYear", locale)} value={rands(aYear)} />
+          </StatGrid>
+          <RowList>
+            {shown.map((s) => {
+              const live = isLive(s);
+              const empty = !linesOf.has(s.id);
+              return (
+                <LinkRow
+                  key={s.id}
                   href={`/recurring/${s.id}`}
-                  className="focus-ring flex flex-wrap items-center gap-2 rounded-lg border border-sand-200 px-3 py-2.5 hover:bg-sand-50"
-                >
-                  <span className="font-medium text-sand-900">{s.name}</span>
-                  <Badge tone="warning">{t("recurring.dueBadge", locale)}</Badge>
-                  <span className="ml-auto text-sm text-sand-600">{shortDate(s.next_issue_date, locale)}</span>
-                  {/* A span, not a link: the whole row is already an anchor, and nesting
-                      one inside another is invalid HTML the browser silently un-nests -
-                      which is what threw React #418 on the machines list. */}
-                  <span className="text-sm font-medium text-brand-ink">{t("recurring.dueOpen", locale)} →</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      ) : null}
-
-      <Card>
-        <CardHeader><CardTitle>{t("recurring.listTitle", locale)}</CardTitle></CardHeader>
-        {schedules.length === 0 ? (
-          <GetStarted title={t("recurring.emptyTitle", locale)} hint={t("recurring.emptyBody", locale)} />
-        ) : (
-          <ul className="flex flex-col divide-y divide-sand-100">
-            {schedules.map((s) => (
-              <li key={s.id} className="py-2.5">
-                <Link href={`/recurring/${s.id}`} className="focus-ring flex min-h-[48px] flex-wrap items-center gap-2 rounded sm:min-h-[40px]">
-                  <span className="font-medium text-sand-900">{s.name}</span>
-                  <Badge tone="neutral">{t(`cadence.${s.cadence}`, locale)}</Badge>
-                  {s.auto_send ? <Badge tone="info">{t("recurring.autoSendBadge", locale)}</Badge> : null}
-                  {!isLive(s) ? <Badge tone="neutral">{t("recurring.pausedBadge", locale)}</Badge> : null}
-                  <span className="ml-auto text-sm text-sand-600">
-                    {isLive(s)
-                      ? `${t("recurring.nextOn", locale)} ${shortDate(s.next_issue_date, locale)}`
-                      : t("recurring.stopped", locale)}
-                  </span>
-                </Link>
-                {s.last_document_id ? (
-                  <p className="mt-0.5 text-xs text-sand-500">
-                    {t("recurring.lastRaised", locale)}{" "}
-                    <Link href={`/documents/${s.last_document_id}`} className="focus-ring rounded text-brand-ink underline-offset-2 hover:underline">
-                      {s.last_period_start ? shortDate(s.last_period_start, locale) : t("recurring.lastRaisedOnce", locale)}
-                    </Link>
-                  </p>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
-
-      <p className="text-sm text-sand-500">{t("recurring.footnote", locale)}</p>
+                  title={s.name}
+                  figure={empty ? undefined : rands(eachTime(s))}
+                  figureNote={t(`cadence.${s.cadence}`, locale)}
+                  sub={names.get(s.farm_id ? `farm:${s.farm_id}` : `client:${s.partner_client_id}`) ?? s.bill_to_name}
+                  badges={
+                    <>
+                      {isDue(s) && !empty ? <Badge tone="brand">{t("recurring.dueBadge", locale)}</Badge> : null}
+                      {live && empty ? <Badge tone="warning">{t("recurring.emptyBadge", locale)}</Badge> : null}
+                      {live && s.auto_send ? <Badge tone="info">{t("recurring.autoSendBadge", locale)}</Badge> : null}
+                      {!live ? <Badge tone="neutral">{t("recurring.pausedBadge", locale)}</Badge> : null}
+                    </>
+                  }
+                  meta={live ? `${t("recurring.nextOn", locale)} ${shortDate(s.next_issue_date, locale)}` : t("recurring.stopped", locale)}
+                />
+              );
+            })}
+          </RowList>
+        </>
+      )}
     </PageContainer>
   );
 }

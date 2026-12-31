@@ -41,7 +41,7 @@ export async function quotePdf(q: QuoteDraft, locale: Lang, issued: string) {
     s = (k: string) => label("sheet." + k);
   const doc = await PDFDocument.create();
   doc.setTitle(label("pdfTitle") + " | " + q.customer);
-  doc.setAuthor("Fleetwise");
+  doc.setAuthor("FLEETWISE");
   const [normal, bold, logo] = await Promise.all([
     doc.embedFont(StandardFonts.Helvetica),
     doc.embedFont(StandardFonts.HelveticaBold),
@@ -332,7 +332,7 @@ export async function quotePdf(q: QuoteDraft, locale: Lang, issued: string) {
             ? q.workingDays + " " + label("workingDays")
             : "",
           decimal(l.minutes) + " min " + label("each"),
-          l.humanPercent !== 100 ? decimal(l.humanPercent) + "% Fleetwise" : "",
+          l.humanPercent !== 100 ? decimal(l.humanPercent) + "% FLEETWISE" : "",
           rate,
         ]
           .filter(Boolean)

@@ -15,7 +15,11 @@ import { BreakdownChart, KpiTile, ListWidget, SeriesChart } from "./charts";
  * function for the board (server-rendered, the farm's figures) and the widget tray
  * (in the browser, example figures), so a preview is exactly what will be placed.
  */
-export function WidgetBody({ type, settings, data, locale }: { type: string; settings: WidgetSettings; data: WidgetData; locale: Lang }) {
+export function WidgetBody({ type, settings, data, href, room, locale }: {
+  type: string; settings: WidgetSettings; data: WidgetData; locale: Lang;
+  /** For a list: the page with all of it, and the height the widget has for it on a laptop. */
+  href?: string; room?: number;
+}) {
   const def = WIDGET_BY_TYPE.get(type);
   if (!def) return null;
   const opt = (k: string) => setting(def, settings, k);
@@ -24,7 +28,7 @@ export function WidgetBody({ type, settings, data, locale }: { type: string; set
     case "kpi": return <KpiTile data={data} colour={opt("colour") || "auto"} large={opt("figure") === "large"} showTrend={opt("trend") !== "off"} locale={locale} />;
     case "series": return <SeriesChart data={data} chart={opt("chart")} colour={opt("colour")} labels={opt("labels") !== "off"} title={title} locale={locale} />;
     case "breakdown": return <BreakdownChart data={data} chart={opt("chart")} colours={opt("colours")} sort={opt("sort") === "name" ? "name" : "value"} overrides={segmentColours(def, settings)} title={title} locale={locale} />;
-    case "list": return <ListWidget data={data} locale={locale} />;
+    case "list": return <ListWidget data={data} href={href} room={room} locale={locale} />;
   }
 }
 

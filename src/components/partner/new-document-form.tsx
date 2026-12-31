@@ -1,13 +1,14 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { t, type Lang } from "@/lib/i18n";
-import { SelectField, TextField, TextareaField } from "@/components/ui/field";
+import { SelectField, TextField } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { PlusIcon, TrashIcon } from "@/components/ui/icons";
-import { Button } from "@/components/ui/button";
+import { PlusIcon } from "@/components/ui/icons";
 import { DialogActions, DialogFields, DialogForm, DialogSection } from "@/components/ui/dialog-form";
 import { RequestIdInput } from "@/components/ui/request-id-input";
+import { blankLine, LineCards, type LineRow } from "@/components/documents/line-cards";
+import { BillToFields } from "@/components/documents/bill-to-fields";
 
 export type Recipient = { id: string; name: string };
 /** One of a client's own vehicles, from the partner's book. */
@@ -72,10 +73,11 @@ export function NewDocumentForm({
     not lose the choice.
   */
   return (
-    <div className="ml-auto flex">
+    <div className="flex sm:ml-auto">
       <DialogForm
         trigger={t("doc.new", locale)}
         triggerIcon={<PlusIcon />}
+        triggerClassName="max-sm:w-full"
         title={t("doc.new", locale)}
         closeLabel={t("ui.close", locale)}
         size="md"
@@ -160,33 +162,7 @@ export function NewDocumentForm({
             <NewLines locale={locale} />
 
             <DialogSection title={t("doc.changeBilling", locale)} defaultOpen={oneoff}>
-              <div className="sm:col-span-2">
-                <TextField
-                  name="bill_to_name"
-                  label={t("doc.billToName", locale)}
-                  required={oneoff}
-                  autoComplete="organization"
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <TextField name="bill_to_contact" label={t("doc.billToContact", locale)} />
-              </div>
-              <TextField name="bill_to_email" label={t("doc.billToEmail", locale)} type="email" />
-              <TextField name="bill_to_phone" label={t("doc.billToPhone", locale)} type="tel" />
-              <div className="sm:col-span-2">
-                <TextareaField
-                  name="bill_to_address"
-                  label={t("doc.billToAddress", locale)}
-                  hint={t("doc.billToAddressHint", locale)}
-                  rows={2}
-                />
-              </div>
-              <TextField
-                name="bill_to_vat_number"
-                label={t("doc.billToVat", locale)}
-                hint={t("doc.billToVatHint", locale)}
-              />
-              <TextField name="bill_to_reg_number" label={t("doc.billToReg", locale)} />
+              <BillToFields nameRequired={oneoff} locale={locale} />
             </DialogSection>
           </DialogFields>
 
@@ -206,54 +182,16 @@ export function NewDocumentForm({
  * Each row posts the same four names, read in order by newDocumentLines (lib/partner-docs).
  */
 function NewLines({ locale }: { locale: Lang }) {
-  const next = useRef(2);
-  const [rows, setRows] = useState<number[]>([1]);
+  const [rows, setRows] = useState<LineRow[]>([blankLine(1)]);
+  const [inclusive, setInclusive] = useState(false);
   return (
     <DialogSection title={t("doc.newLines", locale)}>
-      <p className="-mt-1 text-sm text-ink-muted sm:col-span-2">{t("doc.newLinesHint", locale)}</p>
-      {rows.map((key, i) => (
-        <fieldset key={key} className="grid grid-cols-3 gap-2 rounded-xl border border-edge-soft p-3 sm:col-span-2 sm:gap-3">
-          <legend className="col-span-3 flex w-full items-center justify-between gap-2 px-1 text-sm font-medium text-ink">
-            {t("doc.newLineN", locale).replace("{n}", String(i + 1))}
-            {rows.length > 1 ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                aria-label={t("doc.newLineRemove", locale).replace("{n}", String(i + 1))}
-                onClick={() => setRows((all) => all.filter((k) => k !== key))}
-              >
-                <TrashIcon />
-              </Button>
-            ) : null}
-          </legend>
-          <div className="col-span-3">
-            <TextField id={`new-line-${key}-description`} name="line_description" label={t("doc.lineDescription", locale)} />
-          </div>
-          <SelectField id={`new-line-${key}-kind`} name="line_kind" label={t("doc.lineKind", locale)} defaultValue="part">
-            <option value="part">{t("lineKind.part", locale)}</option>
-            <option value="labour">{t("lineKind.labour", locale)}</option>
-            <option value="other">{t("lineKind.other", locale)}</option>
-          </SelectField>
-          <TextField id={`new-line-${key}-qty`} name="line_qty" type="number" step="0.01" min="0" label={t("doc.lineQty", locale)} defaultValue="1" />
-          <TextField id={`new-line-${key}-price`} name="line_unit_price" inputMode="decimal" label={t("doc.lineUnitRands", locale)} />
-        </fieldset>
-      ))}
-      <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-2">
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          disabled={rows.length >= 50}
-          onClick={() => setRows((all) => [...all, next.current++])}
-        >
-          <PlusIcon />
-          {t("doc.newLineAdd", locale)}
-        </Button>
-        <label className="flex min-h-[44px] items-center gap-3 text-sm text-ink">
-          <input type="checkbox" name="lines_incl_vat" className="h-5 w-5 rounded border-sand-300 text-brand-ink" />
-          {t("doc.newLinesInclVat", locale)}
-        </label>
+      <div className="flex flex-col gap-3 sm:col-span-2">
+        <p className="-mt-1 text-sm text-ink-muted">{t("doc.newLinesHint", locale)}</p>
+        <LineCards
+          rows={rows} onChange={setRows} inclusive={inclusive} onInclusive={setInclusive}
+          locale={locale} priceName="line_unit_price" inclusiveName="lines_incl_vat" idPrefix="new-line" optional
+        />
       </div>
     </DialogSection>
   );

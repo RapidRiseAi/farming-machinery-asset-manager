@@ -11,11 +11,13 @@ import { t, type Lang } from "@/lib/i18n";
 import { meterReading, relativeDate, shortDate, daysAgo, whenText } from "@/lib/format";
 import { shortMonth } from "@/lib/month-names";
 import { dateExpiryStatus, licenceTypeLabel, warrantyNeedsAttention } from "@/lib/compliance";
-import type { BadgeTone } from "@/components/ui/badge";
+import { EXPIRY_LOOK, SERVICE_LOOK, URGENCY_LOOK, look, type StatusLook } from "@/components/ui/badge";
 import type { DashData, DashMachine } from "./data";
 import type { WidgetSettings } from "./layout";
 import type { StatusKey } from "./palettes";
 import { WIDGET_BY_TYPE, setting } from "./widgets";
+import { spentCents } from "@/lib/cost";
+import { jobShow } from "@/lib/job-list";
 
 export type Tone = "ok" | "warn" | "bad" | "neutral";
 export type ValueFormat = "count" | "rands" | "litres";
@@ -28,7 +30,7 @@ export type SeriesPoint = { key: string; label: string; value: number };
 export type SeriesData = { kind: "series"; points: SeriesPoint[]; format: ValueFormat };
 type BreakdownItem = { key: string; label: string; value: number; status?: StatusKey; href?: string };
 export type BreakdownData = { kind: "breakdown"; items: BreakdownItem[]; format: ValueFormat; statusColoured: boolean };
-type ListRow = { key: string; title: string; sub: string; href: string; badge?: { label: string; tone: BadgeTone } };
+type ListRow = { key: string; title: string; sub: string; href: string; badge?: { label: string } & StatusLook };
 export type ListData = { kind: "list"; rows: ListRow[]; more: number; empty: string };
 export type WidgetData = KpiData | SeriesData | BreakdownData | ListData;
 
@@ -37,7 +39,6 @@ export type ComputeContext = { locale: Lang; staleDays: number };
 const OPEN_JOB = new Set(["reported", "open", "in_progress", "waiting_parts"]);
 const URGENCY_ORDER = ["stopped", "limping", "can_work"] as const;
 const URGENCY_STATUS: Record<string, StatusKey> = { stopped: "bad", limping: "warn", can_work: "ok" };
-const URGENCY_TONE: Record<string, BadgeTone> = { stopped: "danger", limping: "warning", can_work: "neutral" };
 
 /** The farm's calendar day for a timestamp: South Africa is UTC+2 all year. */
 export const saDay = (ts: string) => new Date(Date.parse(ts) + 2 * 3_600_000).toISOString().slice(0, 10);
@@ -110,11 +111,14 @@ export function computeWidget(type: string, s: WidgetSettings, d: DashData, ctx:
   const openFaults = d.faults.filter((f) => f.status !== "resolved" && ids.has(f.machine_id));
   const rows = Number(opt("rows")) || 5;
   const months = Number(opt("months")) || 6;
+  // Everything spent, from the same ledger as the reports and a vehicle's page. Only finished job cards counted here until
+  // 30 Dec 2026: "Spend this month" said R1 360 in a month of R38 073,90.
+  const spent = d.costs.filter((c) => c.type !== "purchase" && (c.machine_id == null || ids.has(c.machine_id)));
 
   switch (type) {
     // == Problems ==============================================================
     case "open_problems": {
-      const stopped = openFaults.filter((f) => f.urgency === "stopped").length;
+      const stopped = new Set(openFaults.filter((f) => f.urgency === "stopped").map((f) => f.machine_id)).size;
       return {
         kind: "kpi", value: openFaults.length, format: "count",
         tone: stopped > 0 ? "bad" : openFaults.length > 0 ? "warn" : "ok",
@@ -165,7 +169,7 @@ export function computeWidget(type: string, s: WidgetSettings, d: DashData, ctx:
           key: f.id, title: name.get(f.machine_id) ?? "-",
           sub: `${(f.description ?? "").trim() || t(`urgency.${f.urgency ?? "can_work"}`, locale)} · ${relativeDate(f.created_at, locale, now)}`,
           href: `/faults/${f.id}`,
-          badge: { label: t(`urgency.${f.urgency ?? "can_work"}`, locale), tone: URGENCY_TONE[f.urgency ?? "can_work"] ?? "neutral" },
+          badge: { label: t(`urgency.${f.urgency ?? "can_work"}`, locale), ...look(URGENCY_LOOK, f.urgency ?? "can_work") },
         })),
       };
     }
@@ -197,18 +201,27 @@ export function computeWidget(type: string, s: WidgetSettings, d: DashData, ctx:
       };
     }
     case "upcoming_services": {
+      const today = ymd(now);
+      const rank: Record<string, number> = { overdue: 0, due_soon: 1, ok: 2 };
+      // Late first, then soon, then by date; one that goes by its reading alone comes after the dated ones of its kind.
       const lines = d.service
-        .filter((l) => ids.has(l.machine_id) && l.next_due_date && (l.status === "overdue" || l.status === "due_soon" || l.status === "ok"))
-        .sort((a, b) => (a.next_due_date ?? "").localeCompare(b.next_due_date ?? ""));
+        .filter((l) => ids.has(l.machine_id) && l.status in rank && (l.next_due_date || l.next_due_reading != null))
+        .sort((a, b) => rank[a.status] - rank[b.status] || (a.next_due_date ?? "9999").localeCompare(b.next_due_date ?? "9999"));
+      const meterOf = new Map(d.machines.map((m) => [m.id, m.meter_type]));
+      /** What makes it due: the reading when that came first (the date still lies ahead), else the date. */
+      const dueWords = (l: (typeof lines)[number]) =>
+        l.next_due_reading != null && (!l.next_due_date || (l.status !== "ok" && l.next_due_date > today))
+          ? t("calendar.dueAtReading", locale).replace("{reading}", meterReading(l.next_due_reading, meterOf.get(l.machine_id), locale))
+          : shortDate(l.next_due_date, locale);
       return {
         kind: "list", more: Math.max(0, lines.length - rows), empty: t("dash.empty.services", locale),
         rows: lines.slice(0, rows).map((l, i) => ({
           key: `${l.machine_id}-${i}`, title: name.get(l.machine_id) ?? "-",
-          sub: `${l.task} · ${shortDate(l.next_due_date, locale)}`,
+          sub: `${l.task} · ${dueWords(l)}`,
           href: `/machines/${l.machine_id}?tab=servicing`,
           badge: {
             label: t(l.status === "overdue" ? "ui.statusOverdue" : l.status === "due_soon" ? "ui.statusDueSoon" : "ui.statusOk", locale),
-            tone: l.status === "overdue" ? "danger" : l.status === "due_soon" ? "warning" : "ok",
+            ...look(SERVICE_LOOK, l.status),
           },
         })),
       };
@@ -275,37 +288,38 @@ export function computeWidget(type: string, s: WidgetSettings, d: DashData, ctx:
       const open = d.jobCards.filter((j) => OPEN_JOB.has(j.status) && ids.has(j.machine_id));
       return {
         kind: "breakdown", format: "count", statusColoured: false,
-        items: [...OPEN_JOB].map((st) => ({
-          key: st, label: t(`jobStatus.${st}`, locale), value: open.filter((j) => j.status === st).length, href: `/jobcards?status=${st}`,
+        // As the job card list shows them: a card a failed check opened is not started, like any other.
+        items: (["open", "in_progress", "waiting_parts"] as const).map((st) => ({
+          key: st, label: t(`jobStatus.${st}`, locale), value: open.filter((j) => jobShow(j.status) === st).length, href: `/jobcards?status=${st}`,
         })),
       };
     }
 
     // == Costs =================================================================
     case "spend_month": {
-      const sum = (m: string) => d.jobCards.filter((j) => ids.has(j.machine_id) && j.date_out?.startsWith(m)).reduce((a, j) => a + (j.total_cents ?? 0), 0);
+      const sum = (m: string) => spentCents(spent.filter((c) => c.occurred_on.startsWith(m)));
       const a = sum(thisMonth);
       const b = sum(lastMonth);
       return {
-        kind: "kpi", value: a, format: "rands", tone: "neutral", sub: t("dashboard.thisMonth", locale),
+        kind: "kpi", value: a, format: "rands", tone: "neutral",
         delta: opt("compare") === "on" ? monthDelta(a, b, now, locale, true) : undefined,
-        trend: perMonth(lastMonths(now, 6, locale), d.jobCards.filter((j) => ids.has(j.machine_id) && j.date_out).map((j) => [j.date_out!, j.total_cents ?? 0])),
+        trend: perMonth(lastMonths(now, 6, locale), spent.map((c) => [c.occurred_on, Number(c.amount_cents ?? 0)])),
       };
     }
     case "spend_trend": {
       const buckets = lastMonths(now, months, locale);
-      const per = new Map<string, number>();
-      for (const j of d.jobCards) if (ids.has(j.machine_id) && j.date_out) per.set(j.date_out.slice(0, 7), (per.get(j.date_out.slice(0, 7)) ?? 0) + (j.total_cents ?? 0));
-      return { kind: "series", format: "rands", points: buckets.map((b) => ({ ...b, value: per.get(b.key) ?? 0 })) };
+      const sums = perMonth(buckets, spent.map((c) => [c.occurred_on, Number(c.amount_cents ?? 0)]));
+      return { kind: "series", format: "rands", points: buckets.map((b, i) => ({ ...b, value: sums[i] })) };
     }
     case "spend_by_type":
     case "top_cost_machines": {
       const from = lastMonths(now, months, locale)[0].key;
       const per = new Map<string, number>();
-      for (const j of d.jobCards) {
-        if (!ids.has(j.machine_id) || !j.date_out || j.date_out.slice(0, 7) < from) continue;
-        const key = type === "spend_by_type" ? j.type : j.machine_id;
-        per.set(key, (per.get(key) ?? 0) + (j.total_cents ?? 0));
+      // By kind of work is about job cards; which {{asset}} costs most is about everything spent on it.
+      if (type === "spend_by_type") {
+        for (const j of d.jobCards) if (ids.has(j.machine_id) && j.date_out && j.date_out.slice(0, 7) >= from) per.set(j.type, (per.get(j.type) ?? 0) + (j.total_cents ?? 0));
+      } else {
+        for (const c of spent) if (c.machine_id && c.occurred_on.slice(0, 7) >= from) per.set(c.machine_id, (per.get(c.machine_id) ?? 0) + Number(c.amount_cents ?? 0));
       }
       let items: BreakdownItem[] = [...per.entries()]
         .filter(([, v]) => v > 0)
@@ -332,7 +346,7 @@ export function computeWidget(type: string, s: WidgetSettings, d: DashData, ctx:
       const a = d.fuel.filter((f) => inFleet(f) && f.date.startsWith(thisMonth)).reduce((x, f) => x + pick(f), 0);
       const b = d.fuel.filter((f) => inFleet(f) && f.date.startsWith(lastMonth)).reduce((x, f) => x + pick(f), 0);
       return {
-        kind: "kpi", value: a, format: money ? "rands" : "litres", tone: "neutral", sub: t("dashboard.thisMonth", locale),
+        kind: "kpi", value: a, format: money ? "rands" : "litres", tone: "neutral",
         delta: opt("compare") === "on" ? monthDelta(a, b, now, locale, true) : undefined,
         trend: perMonth(lastMonths(now, 6, locale), d.fuel.filter(inFleet).map((f) => [f.date, pick(f)])),
       };
@@ -361,7 +375,7 @@ export function computeWidget(type: string, s: WidgetSettings, d: DashData, ctx:
           out.push({
             key: `w-${m.id}`, date: m.warranty_expiry_date ?? "9999-12-31", title: m.name, href: `/machines/${m.id}?tab=papers`,
             sub: `${t("compliance.warranty", locale)} · ${shortDate(m.warranty_expiry_date, locale)}`,
-            badge: { label: t(st === "expired" ? "dash.expired" : "dash.expiring", locale), tone: st === "expired" ? "danger" : "warning" },
+            badge: { label: t(st === "expired" ? "dash.expired" : "dash.expiring", locale), ...look(EXPIRY_LOOK, st) },
           });
         }
       }
@@ -372,7 +386,7 @@ export function computeWidget(type: string, s: WidgetSettings, d: DashData, ctx:
         out.push({
           key: `l-${l.id}`, date: l.expiry_date, title: name.get(l.machine_id) ?? "-", href: `/machines/${l.machine_id}?tab=papers`,
           sub: `${licenceTypeLabel(l.type, locale)} · ${shortDate(l.expiry_date, locale)}`,
-          badge: { label: t(st === "expired" ? "dash.expired" : "dash.expiring", locale), tone: st === "expired" ? "danger" : "warning" },
+          badge: { label: t(st === "expired" ? "dash.expired" : "dash.expiring", locale), ...look(EXPIRY_LOOK, st) },
         });
       }
       out.sort((a, b) => a.date.localeCompare(b.date));

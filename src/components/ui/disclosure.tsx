@@ -26,6 +26,8 @@ import { cn } from "./cn";
  */
 
 export type DisclosureProps = {
+  /** For a link that leads here. The browser does not open a closed fold for an address: give the page a reason to (`defaultOpen`). */
+  id?: string;
   summary: ReactNode;
   /** Right-aligned in the summary row, e.g. a count or a total. */
   meta?: ReactNode;
@@ -37,6 +39,7 @@ export type DisclosureProps = {
 };
 
 export function Disclosure({
+  id,
   summary,
   meta,
   variant = "card",
@@ -47,11 +50,13 @@ export function Disclosure({
   const card = variant === "card";
   return (
     <details
+      id={id}
       open={defaultOpen}
       data-card={card ? "" : undefined}
       className={cn(
         "group",
         card && "rounded-2xl border border-sand-200 bg-surface shadow-xs",
+        id && "scroll-mt-20",
         className,
       )}
     >

@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { errorMessage } from "@/lib/errors";
-import { redirect } from "next/navigation";
-import { requireProfile, homePathFor } from "@/lib/auth";
+import { requireRole, currentPlan } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { t, type Lang } from "@/lib/i18n";
 import { setupSteps, type SetupStep } from "@/lib/setup-steps";
@@ -13,6 +12,9 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { Flash } from "@/components/ui/flash";
 import { CheckIcon } from "@/components/ui/icons";
 import { acknowledgeQrLabels } from "./actions";
+import { mustAll } from "@/lib/supabase/must";
+import { teamSize } from "@/lib/setup-progress";
+import { standardHomeFor } from "@/lib/preferences";
 
 export default async function OnboardingPage({
   searchParams,
@@ -20,19 +22,23 @@ export default async function OnboardingPage({
   searchParams: Promise<{ error?: string; saved?: string }>;
 }) {
   const sp = await searchParams;
-  const profile = await requireProfile();
-  if (profile.role !== "owner" && profile.role !== "manager") redirect(`${homePathFor(profile.role)}?denied=1`);
+  // The business in use, not the person's first one: the counts and the step ticked by hand
+  // are its own (30 Dec 2026).
+  const profile = await requireRole(["owner", "manager"]);
+  const farmId = profile.farm_id ?? "";
   const locale = profile.lang;
   const supabase = await createClient();
 
-  const [machinesRes, planRes, usersRes, farmRes] = await Promise.all([
-    supabase.from("machines").select("id", { count: "exact", head: true }).is("deleted_at", null),
-    supabase.from("service_plan_lines").select("id", { count: "exact", head: true }).is("deleted_at", null),
-    supabase.from("users").select("id", { count: "exact", head: true }).eq("active", true),
-    profile.farm_id
-      ? supabase.from("farms").select("settings").eq("id", profile.farm_id).maybeSingle()
-      : Promise.resolve({ data: null }),
+  const [machinesRes, planRes, farmRes, people, { plan }] = await Promise.all([
+    supabase.from("machines").select("id", { count: "exact", head: true }).eq("farm_id", farmId).is("deleted_at", null),
+    supabase.from("service_plan_lines").select("id", { count: "exact", head: true }).eq("farm_id", farmId).is("deleted_at", null),
+    supabase.from("farms").select("settings").eq("id", farmId).maybeSingle(),
+    teamSize(supabase, farmId),
+    currentPlan(profile),
   ]);
+  // A failed read ticked nothing, on the page whose whole point is what is done.
+  mustAll([machinesRes, planRes, farmRes], "onboarding:counts");
+  const home = standardHomeFor(profile.role, plan);
   // Step 3 has its own condition, it used to reuse `machines > 0`, so adding one
   // machine ticked "put QR stickers on them" too (audit bug 1).
   const settings = (farmRes.data as { settings?: Record<string, unknown> } | null)?.settings ?? {};
@@ -40,7 +46,7 @@ export default async function OnboardingPage({
     machines: machinesRes.count ?? 0,
     plans: planRes.count ?? 0,
     qrLabelsDone: !!settings.qr_labels_printed_at,
-    users: usersRes.count ?? 0,
+    users: people ?? 0,
   });
   const doneCount = steps.filter((s) => s.done).length;
   const pct = Math.round((doneCount / steps.length) * 100);
@@ -48,7 +54,6 @@ export default async function OnboardingPage({
   // the one open step started 790px down a phone.
   const open = steps.filter((s) => !s.done);
   const done = steps.filter((s) => s.done);
-  const number = (s: SetupStep) => steps.indexOf(s) + 1;
 
   return (
     <PageContainer size="narrow">
@@ -57,7 +62,7 @@ export default async function OnboardingPage({
         lead={t("onboarding.subtitle", locale)}
         infoKey="onboarding"
         locale={locale}
-        back={{ href: "/dashboard", label: t("nav.dashboard", locale) }}
+        back={{ href: home, label: t(home === "/machines" ? "nav.machines" : "nav.dashboard", locale) }}
       />
 
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
@@ -85,7 +90,7 @@ export default async function OnboardingPage({
               <Card>
                 <div className="flex items-start gap-3">
                   <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-sand-100 text-sm font-semibold text-sand-600">
-                    {number(s)}
+                    {doneCount + i + 1}
                   </span>
                   <div className="min-w-0 flex-1">
                     <h2 className="font-semibold text-sand-900">{t(`onboarding.${s.key}Title`, locale)}</h2>

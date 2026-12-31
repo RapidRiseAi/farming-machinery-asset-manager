@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireProfile } from "@/lib/auth";
+import { requireProfile, currentFarmId } from "@/lib/auth";
 import { errorMessage } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/server";
 import { t, type Lang } from "@/lib/i18n";
@@ -16,6 +16,7 @@ import { DateText } from "@/components/ui/date-text";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/components/ui/cn";
 import { keepWords } from "@/components/ui/keep-words";
+import { foldRepeats } from "@/lib/notifications/fold";
 
 type Note = {
   id: string; template: string; payload: Record<string, unknown>;
@@ -55,6 +56,7 @@ export default async function NotificationsPage({
   const locale = profile.lang;
   const sp = await searchParams;
   const supabase = await createClient();
+  const farmId = await currentFarmId(profile);
   const nowIso = new Date().toISOString();
   // Only a real timestamp pages; anything else is the newest page. Passed on as the
   // timestamp it parsed to, not as typed: Date.parse accepts `2026-02-30` (rolling it into
@@ -80,8 +82,8 @@ export default async function NotificationsPage({
       .select("notify_inapp, notify_push, notify_email, quiet_hours_start, quiet_hours_end")
       .eq("id", profile.id)
       .maybeSingle(),
-    profile.farm_id
-      ? supabase.from("farms").select("settings").eq("id", profile.farm_id).maybeSingle()
+    farmId
+      ? supabase.from("farms").select("settings").eq("id", farmId).maybeSingle()
       : Promise.resolve({ data: null }),
     supabase
       .from("notifications")
@@ -110,15 +112,18 @@ export default async function NotificationsPage({
   const message = (n: Note): string =>
     formatNotification(n.template, n.payload ?? {}, locale, nameById[n.payload?.machine_id as string]);
 
-  // Today / Yesterday / Earlier, by the farm's calendar day.
+  // Today / Yesterday / This week / Earlier, by the farm's calendar day.
   const groups: { key: string; label: string; notes: Note[] }[] = [
     { key: "today", label: t("format.today", locale), notes: [] },
     { key: "yesterday", label: t("format.yesterday", locale), notes: [] },
+    { key: "week", label: t("notifications.thisWeek", locale), notes: [] },
     { key: "earlier", label: t("notifications.earlier", locale), notes: [] },
   ];
+  // The same alert again and again is one row with a count: the same words, about the same thing, read or not.
+  const says = (n: Note) => [n.read_at == null, notificationUrl(n.template, n.payload ?? {}), message(n)].join("|");
   for (const n of notes) {
     const d = daysAgo(n.created_at) ?? 99;
-    groups[d <= 0 ? 0 : d === 1 ? 1 : 2].notes.push(n);
+    groups[d <= 0 ? 0 : d === 1 ? 1 : d < 7 ? 2 : 3].notes.push(n);
   }
 
   const lastCreated = notes.length ? notes[notes.length - 1].created_at : null;
@@ -168,7 +173,7 @@ export default async function NotificationsPage({
               </h2>
               <Card flush>
                 <ul className="divide-y divide-sand-100">
-                  {g.notes.map((n) => {
+                  {foldRepeats(g.notes, says).map(({ first: n, also }) => {
                     const unread = n.read_at == null;
                     const href = notificationUrl(n.template, n.payload ?? {});
                     const body = (
@@ -189,11 +194,16 @@ export default async function NotificationsPage({
                             )}
                           >
                             {keepWords(message(n))}
+                            {also.length > 0 ? (
+                              <span className="ml-1.5 whitespace-nowrap rounded-full bg-pill px-2 py-0.5 text-xs font-semibold tabular-nums text-ink-muted">
+                                {t("notifications.times", locale).replace("{n}", String(also.length + 1))}
+                              </span>
+                            ) : null}
                           </span>
                           <DateText
                             value={n.created_at}
                             locale={locale}
-                            format={g.key === "earlier" ? "auto" : "dayTime"}
+                            format={g.key === "earlier" || g.key === "week" ? "auto" : "dayTime"}
                             className="mt-0.5 block text-xs text-sand-500"
                           />
                         </span>
@@ -205,6 +215,7 @@ export default async function NotificationsPage({
                         {href !== "/notifications" ? (
                           <form action={openNotification}>
                             <input type="hidden" name="id" value={n.id} />
+                            {also.length > 0 ? <input type="hidden" name="also" value={also.map((o) => o.id).join(",")} /> : null}
                             <SubmitButton
                               look="plain"
                               spinner={false}

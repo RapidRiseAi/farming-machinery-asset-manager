@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { createTask, deleteTask, toggleTaskDone, updateTask } from "@/app/(app)/calendar/actions";
 import type { BoardEntry } from "@/lib/calendar-board";
-import type { CalendarKind, CalendarState } from "@/lib/calendar";
+import type { CalendarState } from "@/lib/calendar";
 import { canChangeTask } from "@/lib/calendar-tasks";
 import type { CalendarWords } from "@/lib/calendar-words";
 import { gridDays, monthRange, shiftDay, shiftMonth, weekdayIndex } from "@/lib/days";
@@ -16,15 +16,18 @@ import { Card } from "@/components/ui/card";
 import { cn } from "@/components/ui/cn";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DialogActions, DialogForm } from "@/components/ui/dialog-form";
-import { CalendarIcon, CashIcon, ChevronLeftIcon, ChevronRightIcon, DocumentsIcon, JobCardsIcon, MachinesIcon, PlusIcon, ReceiptIcon, RepeatIcon, RouteIcon, TrashIcon, UserIcon, WarningIcon, WorkIcon, ChecklistIcon } from "@/components/ui/icons";
+import { CalendarIcon, ChevronLeftIcon, ChevronRightIcon, JobCardsIcon, MachinesIcon, PlusIcon, RepeatIcon, RouteIcon, TrashIcon, ChecklistIcon } from "@/components/ui/icons";
 import { RequestIdInput } from "@/components/ui/request-id-input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { TickCircle } from "@/components/ui/tick-circle";
 import { GROUP_OF, showGroup } from "@/lib/calendar-groups";
+import { KIND_ICON } from "./kind-icon";
 import { MonthGrid } from "./month-grid";
 import { TaskFields, type TaskPerson, type TaskVehicle } from "./task-form";
+import { monthCounts } from "@/lib/calendar-counts";
+import { keepWords } from "@/components/ui/keep-words";
 
-/** A service due by the meter: no date, so it is with today's work rather than on the grid. */
+/** A service the meter makes due: no day on the grid says so, so it is with today's work. */
 export type MeterEntry = { id: string; title: string; line: string; href: string; state: CalendarState };
 
 export type CalendarBoardProps = {
@@ -53,29 +56,13 @@ export type CalendarBoardProps = {
   addTrip: string | null;
 };
 
-const KIND_ICON: Record<CalendarKind, typeof CalendarIcon> = {
-  service_due: MachinesIcon,
-  job_card: JobCardsIcon,
-  licence: DocumentsIcon,
-  driver_document: UserIcon,
-  work_request: WorkIcon,
-  finance_instalment: CashIcon,
-  contract_notice: DocumentsIcon,
-  contract_end: DocumentsIcon,
-  task: ChecklistIcon,
-  trip: RouteIcon,
-  fine_deadline: WarningIcon,
-  warranty_end: DocumentsIcon,
-  invoice_due: ReceiptIcon,
-};
-
 const STATE_TINT: Record<CalendarState, string> = {
   overdue: "bg-callout-danger-bg text-callout-danger-ink",
   due_soon: "bg-callout-warn-bg text-callout-warn-ink",
   ok: "bg-brand-tint text-brand-ink",
 };
 
-/** This many late things before "Show all": the day's own work stays in sight above them. */
+/** This many late things before "Show all", so what comes after them stays in sight. */
 const LATE_SHOWN = 4;
 
 /**
@@ -166,10 +153,12 @@ export function CalendarBoard(p: CalendarBoardProps) {
   };
 
   const covered = gridDays(month)[0] >= loaded.from && monthRange(month).to <= loaded.to;
-  const inMonth = entries.filter((e) => e.day.startsWith(month) && !e.ahead);
+  const inMonth = monthCounts(entries, month, today);
   const isThisMonth = today.startsWith(month);
-  const overdueCount = isThisMonth ? late.length + byMeter.filter((m) => m.state === "overdue").length : inMonth.filter((e) => e.state === "overdue").length;
-  const soonCount = inMonth.filter((e) => e.state === "due_soon" && !e.done).length + (isThisMonth ? byMeter.filter((m) => m.state !== "overdue").length : 0);
+  const meterLate = byMeter.filter((m) => m.state === "overdue");
+  const meterSoon = byMeter.filter((m) => m.state !== "overdue");
+  const overdueCount = isThisMonth ? late.length + meterLate.length : inMonth.late;
+  const soonCount = inMonth.ahead + (isThisMonth ? meterSoon.length : 0);
 
   const addDay = day ?? (isThisMonth ? today : `${month}-01`);
   const back = <><input type="hidden" name="day" value={day ?? ""} /><input type="hidden" name="month" value={month} />{only ? <input type="hidden" name="show" value={only} /> : null}</>;
@@ -216,27 +205,21 @@ export function CalendarBoard(p: CalendarBoardProps) {
     />
   );
 
-  const dueNow = isThisMonth && (day === today || day === null) ? (
-    <>
-      {late.length > 0 && day === today ? <Late key="late" entries={late} w={w} row={row} /> : null}
-      {byMeter.length > 0 ? (
-        <Group title={w.byMeter}>
-          {byMeter.map((m) => (
-            <li key={m.id}>
-              <Line href={m.href} icon={<MachinesIcon />} state={m.state} title={m.title} line={m.line}
-                badge={m.state === "overdue" ? <Badge tone="danger">{w.overdue}</Badge> : null} />
-            </li>
-          ))}
-        </Group>
-      ) : null}
-    </>
-  ) : null;
+  const meterRow = (m: MeterEntry) => (
+    <li key={m.id}><Line href={m.href} icon={<MachinesIcon />} state={m.state} title={m.title} line={m.line} badge={null} /></li>
+  );
 
   const onDay = day ? byDay.get(day) ?? [] : [];
   const listed = day ? [] : [...byDay.keys()].filter((d) => d.startsWith(month)).sort();
-  // The whole of this month starts with what is late from the months before it.
-  const older = !day && isThisMonth ? late.filter((e) => e.day < `${month}-01`) : [];
-  const nothing = !day && listed.length === 0 && older.length === 0 && !dueNow;
+  // What is late stands with today, and at the head of this month's list (there only from the months before it: the
+  // rest is under its own day). First what the meter says, which no day on the grid shows.
+  const withToday = isThisMonth && (day === today || day === null);
+  const lateRows = withToday
+    ? [...meterLate.map(meterRow), ...(day ? late : late.filter((e) => e.day < `${month}-01`)).map((e) => row(e, true))]
+    : [];
+  const soonRows = withToday ? meterSoon.map(meterRow) : [];
+  const listCount = inMonth.rows + lateRows.length + soonRows.length;
+  const nothing = !day && listed.length === 0 && lateRows.length + soonRows.length === 0;
   const noneShown = only ? (
     <div className="flex flex-col items-start gap-3 px-4 py-5 text-sm text-ink-muted">
       <p>{w.noneShown.replace("{group}", w.showGroups[only])}</p>
@@ -255,7 +238,7 @@ export function CalendarBoard(p: CalendarBoardProps) {
             <p className="flex h-[1.125rem] flex-wrap gap-x-2 overflow-hidden whitespace-nowrap text-xs text-ink-muted sm:h-[1.375rem] sm:text-sm">
               {overdueCount > 0 ? <span className="font-semibold text-status-overdue">{w.countOverdue.replace("{n}", String(overdueCount))}</span> : null}
               {soonCount > 0 ? <span>{w.countDueSoon.replace("{n}", String(soonCount))}</span> : null}
-              {overdueCount + soonCount === 0 && inMonth.length > 0 ? <span>{count(inMonth.length)}</span> : null}
+              {overdueCount + soonCount === 0 && inMonth.rows > 0 ? <span>{count(inMonth.rows)}</span> : null}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-1">
@@ -277,11 +260,11 @@ export function CalendarBoard(p: CalendarBoardProps) {
         <Card flush className="overflow-hidden">
           <div className="flex items-start justify-between gap-3 p-4">
             <div className="min-w-0">
-              <h2 className="section-mark text-base font-bold tracking-tight text-ink sm:text-lg">{day ? longDay(day) : w.allOf.replace("{month}", w.months[Number(month.slice(5)) - 1])}</h2>
+              <h2 className="section-mark text-base font-bold tracking-tight text-ink sm:text-lg lg:text-base 2xl:text-lg">{day ? longDay(day) : w.allOf.replace("{month}", w.months[Number(month.slice(5)) - 1])}</h2>
               <p className="mt-0.5 text-sm text-ink-muted">
                 {day
                   ? [near(day), holidayText(day), !near(day) && !publicHoliday(day) && onDay.length > 0 ? count(onDay.length) : null].filter(Boolean).join(" · ")
-                  : inMonth.length > 0 ? count(inMonth.length) : null}
+                  : listCount > 0 ? count(listCount) : null}
               </p>
             </div>
             <div className="shrink-0">{add}</div>
@@ -293,8 +276,8 @@ export function CalendarBoard(p: CalendarBoardProps) {
                 : covered ? (only ? noneShown : <p className="px-4 py-5 text-sm text-ink-muted">{w.dayEmpty}</p>)
                   : <p className="px-4 py-5"><span className="block h-4 w-2/3 animate-pulse rounded bg-sand-100" /></p>
             ) : null}
-            {older.length > 0 ? <Late entries={older} w={w} row={row} /> : null}
-            {dueNow}
+            {lateRows.length > 0 ? <Late rows={lateRows} w={w} /> : null}
+            {soonRows.length > 0 ? <Group title={w.byMeter} count={soonRows.length}>{soonRows}</Group> : null}
             {listed.map((d) => (
               <Group key={d} title={`${monthDay(d)}${near(d) ? ` · ${near(d)}` : ""}`} onTitle={() => pick(d)}>
                 {(byDay.get(d) ?? []).map((e) => row(e))}
@@ -314,7 +297,7 @@ export function CalendarBoard(p: CalendarBoardProps) {
           </div>
 
           {day ? (
-            inMonth.length > onDay.length ? (
+            inMonth.rows > onDay.length ? (
               <div className="border-t border-edge-soft p-3">
                 <button type="button" onClick={() => show(month, null)} className={buttonVariants({ variant: "ghost", fullWidth: true, size: "sm" })}>
                   <CalendarIcon />{w.allOf.replace("{month}", w.months[Number(month.slice(5)) - 1])}
@@ -341,27 +324,28 @@ function shortDay(d: string, w: CalendarWords): string {
   return `${w.daysShort[weekdayIndex(d)]} ${Number(d.slice(8))} ${w.months[Number(d.slice(5, 7)) - 1]}`;
 }
 
-function Group({ title, tone, onTitle, children }: { title: string; tone?: "danger"; onTitle?: () => void; children: ReactNode }) {
+function Group({ title, count, tone, onTitle, children }: { title: string; count?: number; tone?: "danger"; onTitle?: () => void; children: ReactNode }) {
   const look = cn("px-4 pb-1 pt-3 text-left text-sm font-semibold", tone === "danger" ? "text-status-overdue" : "text-ink");
   return (
     <div className="border-t border-edge-soft first:border-t-0">
-      {onTitle ? <button type="button" onClick={onTitle} className={cn(look, "focus-ring flex min-h-11 w-full items-end rounded-lg hover:text-brand-ink")}>{title}</button> : <h3 className={look}>{title}</h3>}
+      {onTitle ? <button type="button" onClick={onTitle} className={cn(look, "focus-ring flex min-h-11 w-full items-end rounded-lg hover:text-brand-ink")}>{title}</button>
+        : <h3 className={look}>{title}{count != null ? <span className="ml-1.5 font-normal tabular-nums text-ink-muted">{count}</span> : null}</h3>}
       <ul className="divide-y divide-edge-soft">{children}</ul>
     </div>
   );
 }
 
-/** What is late from before, the oldest first, a few at a time. */
-function Late({ entries, w, row }: { entries: BoardEntry[]; w: CalendarWords; row: (e: BoardEntry, underLate?: boolean) => ReactNode }) {
+/** Everything late, a few at a time. */
+function Late({ rows, w }: { rows: ReactNode[]; w: CalendarWords }) {
   const [all, setAll] = useState(false);
-  const shown = all ? entries : entries.slice(0, LATE_SHOWN);
+  const shown = all ? rows : rows.slice(0, LATE_SHOWN);
   return (
     <>
-      <Group title={w.overdue} tone="danger">{shown.map((e) => row(e, true))}</Group>
-      {shown.length < entries.length ? (
+      <Group title={w.overdue} count={rows.length} tone="danger">{shown}</Group>
+      {shown.length < rows.length ? (
         <div className="px-3 pb-3">
           <button type="button" onClick={() => setAll(true)} className={buttonVariants({ variant: "ghost", size: "sm", fullWidth: true })}>
-            {w.showAll.replace("{n}", String(entries.length))}
+            {w.showAll.replace("{n}", String(rows.length))}
           </button>
         </div>
       ) : null}
@@ -377,7 +361,7 @@ function Words({ title, line, time, done }: { title: string; line: string; time?
       <span className={cn("block break-words text-sm font-semibold", done ? "text-ink-muted line-through" : "text-ink")}>{title}</span>
       {time || line ? (
         <span className="mt-0.5 block text-sm text-ink-muted">
-          {time ? <span className="font-semibold tabular-nums text-ink">{time}</span> : null}{time && line ? " · " : ""}{line}
+          {time ? <span className="font-semibold tabular-nums text-ink">{time}</span> : null}{time && line ? "\u00a0· " : ""}{keepWords(line)}
         </span>
       ) : null}
     </span>
@@ -401,7 +385,7 @@ function EntryRow({ e, w, date, mine, nextOn, back, form }: {
   e: BoardEntry; w: CalendarWords; date: string | null; mine: boolean; nextOn: string | null; back: ReactNode; form: ReactNode;
 }) {
   const badge = e.badge ? <Badge tone={e.badge.tone}>{e.badge.label}</Badge> : null;
-  const line = [date, e.line, nextOn].filter(Boolean).join(" · ");
+  const line = [date, e.line].filter(Boolean).join(" · ");
   if (!e.task) {
     const KindIcon = KIND_ICON[e.kind];
     return <li><Line href={e.href} icon={<KindIcon />} state={e.state} title={e.title} line={line} time={e.time} badge={badge} /></li>;
@@ -430,7 +414,7 @@ function EntryRow({ e, w, date, mine, nextOn, back, form }: {
         {mine ? (
           <DialogForm triggerLook="bare" triggerClassName={cn(LINE, "min-w-0 flex-1 pl-1.5")}
             trigger={<>{words}{badge}<ChevronRightIcon aria-hidden className="shrink-0 text-lg text-ink-subtle" /></>}
-            title={w.editTask} description={e.title} closeLabel={w.close} size="md">
+            title={w.editTask} description={[e.title, nextOn].filter(Boolean).join(" · ")} closeLabel={w.close} size="md">
             <form action={updateTask}>
               <input type="hidden" name="id" value={task.id} />
               <input type="hidden" name="was" value={task.due_date} />

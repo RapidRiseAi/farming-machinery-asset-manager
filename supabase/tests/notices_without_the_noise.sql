@@ -135,5 +135,56 @@ begin
   end if;
 end $t$;
 
+-- (f) The same for a problem: taking it yourself is quiet, giving it to somebody else is not (20261231110000).
+insert into public.faults (id, farm_id, machine_id, description, urgency, status) values
+  ('f9600000-0000-4000-9000-000000000001', 'f9000000-0000-4000-9000-000000000001', 'f9300000-0000-4000-9000-000000000001', 'Leaks oil', 'limping', 'open'),
+  ('f9600000-0000-4000-9000-000000000002', 'f9000000-0000-4000-9000-000000000001', 'f9300000-0000-4000-9000-000000000001', 'Will not start', 'stopped', 'open');
+select pg_catalog.set_config('request.jwt.claims',
+  '{"sub":"f9100000-0000-4000-9000-000000000001","role":"authenticated"}', true);
+set local role authenticated;
+update public.faults set status = 'in_progress', assigned_to = 'f9100000-0000-4000-9000-000000000001' where id = 'f9600000-0000-4000-9000-000000000001';
+update public.faults set assigned_to = 'f9100000-0000-4000-9000-000000000002' where id = 'f9600000-0000-4000-9000-000000000002';
+reset role;
+select pg_catalog.set_config('request.jwt.claims', '', true);
+do $t$
+begin
+  if (select assigned_to from public.faults where id = 'f9600000-0000-4000-9000-000000000001') is distinct from 'f9100000-0000-4000-9000-000000000001'::uuid then
+    raise exception 'setup: the owner did not get the problem they took';
+  end if;
+  if exists (select 1 from public.notifications where template = 'fault_assigned' and payload->>'fault_id' = 'f9600000-0000-4000-9000-000000000001') then
+    raise exception 'the owner was told about a problem they took themselves';
+  end if;
+  if (select count(*) from public.notifications where template = 'fault_assigned'
+        and user_id = 'f9100000-0000-4000-9000-000000000002'
+        and payload->>'fault_id' = 'f9600000-0000-4000-9000-000000000002') <> 1 then
+    raise exception 'the manager was not told about a problem given to them';
+  end if;
+end $t$;
+
+-- A warranty that ended is said once; one that ended long before the vehicle was added, never. A licence keeps asking.
+insert into public.machines (id, farm_id, name, type, meter_type, status, warranty_expiry_date) values
+  ('f9300000-0000-4000-9000-0000000000b1', 'f9000000-0000-4000-9000-000000000001', 'Ended lately', 'tractor', 'hours', 'active', current_date - 5),
+  ('f9300000-0000-4000-9000-0000000000b2', 'f9000000-0000-4000-9000-000000000001', 'Ended years ago', 'tractor', 'hours', 'active', current_date - 1200);
+insert into public.licences (farm_id, machine_id, type, expiry_date) values
+  ('f9000000-0000-4000-9000-000000000001', 'f9300000-0000-4000-9000-0000000000b1', 'vehicle_licence', current_date - 5);
+select app.enqueue_expiry_notifications();
+update public.machines set warranty_notified_at = now() - interval '8 days' where id::text like 'f9300000-0000-4000-9000-0000000000b_';
+update public.licences set last_notified_at = now() - interval '8 days' where machine_id = 'f9300000-0000-4000-9000-0000000000b1';
+select app.enqueue_expiry_notifications();
+do $t$
+declare
+  said bigint;
+begin
+  select count(*) into said from public.notifications where template = 'warranty_expired'
+    and user_id = 'f9100000-0000-4000-9000-000000000001' and payload->>'machine_name' = 'Ended lately';
+  if said <> 1 then raise exception 'an ended warranty was said % times, not once', said; end if;
+  if exists (select 1 from public.notifications where template = 'warranty_expired' and payload->>'machine_name' = 'Ended years ago') then
+    raise exception 'a warranty that ended years ago was announced';
+  end if;
+  select count(*) into said from public.notifications where template = 'licence_expired'
+    and user_id = 'f9100000-0000-4000-9000-000000000001' and payload->>'machine_name' = 'Ended lately';
+  if said <> 2 then raise exception 'an expired licence was said % times, not each week', said; end if;
+end $t$;
+
 rollback;
 \echo 'notices_without_the_noise: PASS'

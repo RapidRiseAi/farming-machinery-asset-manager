@@ -49,6 +49,34 @@ export function splitInclusive(inclCents: number, rateBps: number): { exCents: n
   return { exCents, vatCents: inclCents - exCents };
 }
 
+/**
+ * What a supplier's invoice comes to, from what was typed: the amount, whether its VAT is in it, the rate, and the VAT
+ * their own paper says when that is something else.
+ *
+ * Theirs wins, because theirs is what may be claimed, and the rest of a VAT-inclusive amount is then what the goods
+ * cost. A slip of R1 150 with diesel (no VAT) and parts on it says R60 VAT: that is R1 090 + R60. Three forms and three
+ * actions each kept the rate's R1 000 and put their R60 beside it, R90 short of what was paid (30 Dec 2026).
+ */
+export function invoiceMoney({ typedCents, inclusive, rateBps, ownVatCents = null }: {
+  typedCents: number;
+  inclusive: boolean;
+  rateBps: number;
+  ownVatCents?: number | null;
+}): { exCents: number; vatCents: number } {
+  const own = rateBps > 0 && ownVatCents != null && ownVatCents >= 0 ? ownVatCents : null;
+  if (!inclusive) return { exCents: typedCents, vatCents: own ?? Math.round((typedCents * Math.max(0, rateBps)) / 10000) };
+  return own == null ? splitInclusive(typedCents, rateBps) : { exCents: typedCents - own, vatCents: own };
+}
+
+/**
+ * The database's refusal of the same invoice number from the same supplier (`partner_expenses_supplier_ref_uq`, 0501),
+ * which is what happens when two people in the office write down one paper. Other unique rules on a purchase exist (a
+ * bank line pays for one), so it is told by its name.
+ */
+export function isDuplicatePurchase(error: { code?: string; message?: string } | null | undefined): boolean {
+  return error?.code === "23505" && /partner_expenses_supplier_ref_uq/.test(error.message ?? "");
+}
+
 // == The VAT return =================================================
 
 export type VatReturn = {

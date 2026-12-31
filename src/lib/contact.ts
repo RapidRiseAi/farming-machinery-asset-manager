@@ -49,14 +49,16 @@ export function waShareHref(text: string): string {
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
-/**
- * `mailto:` link for a written message, with or without an address. Encoded by hand: a
- * URLSearchParams body shows its spaces as plus signs in some mail apps.
- */
+/** A mail link's subject and message. Encoded by hand: a URLSearchParams one shows its spaces as plus signs in some mail apps. */
+function mailWords(subject?: string | null, body?: string | null): string {
+  const parts = [subject ? `subject=${encodeURIComponent(subject)}` : "", body ? `body=${encodeURIComponent(body)}` : ""].filter(Boolean);
+  return parts.length > 0 ? `?${parts.join("&")}` : "";
+}
+
+/** `mailto:` link for a written message, with or without an address. */
 export function shareMailHref(email: string | null | undefined, subject: string, body: string): string {
   const addr = (email ?? "").trim();
-  const to = addr.includes("@") ? addr : "";
-  return `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  return `mailto:${addr.includes("@") ? addr : ""}${mailWords(subject, body)}`;
 }
 
 /** `mailto:` link with optional subject/body, or null when there is no address. */
@@ -66,10 +68,23 @@ export function mailtoHref(
   body?: string | null
 ): string | null {
   const addr = (email ?? "").trim();
-  if (!addr || !addr.includes("@")) return null;
-  const params = new URLSearchParams();
-  if (subject) params.set("subject", subject);
-  if (body) params.set("body", body);
-  const qs = params.toString();
-  return qs ? `mailto:${addr}?${qs}` : `mailto:${addr}`;
+  return addr.includes("@") ? `mailto:${addr}${mailWords(subject, body)}` : null;
+}
+
+/** A South African landline or business number (011, 021, 086 …) cannot have WhatsApp on it as a rule; 06, 07 and 081 to 084 can. */
+const SA_CELLPHONE = /^\+27(?:6\d|7\d|8[1-4])\d{7}$/;
+
+function mayHaveWhatsApp(phone: string | null | undefined): boolean {
+  const e164 = toE164(phone);
+  return e164 != null && (!e164.startsWith("+27") || SA_CELLPHONE.test(e164));
+}
+
+/** WhatsApp with this message in it: straight to their number when it is a cellphone, else to a chat the sender picks. */
+export function waSendHref(phone: string | null | undefined, text: string): string {
+  return mayHaveWhatsApp(phone) ? (waHref(phone, text) as string) : waShareHref(text);
+}
+
+/** A chat with somebody: the WhatsApp number they gave, else their phone when that is a cellphone. Null when neither is. */
+export function waChatHref(whatsapp: string | null | undefined, phone: string | null | undefined, text?: string | null): string | null {
+  return waHref(whatsapp, text) ?? (mayHaveWhatsApp(phone) ? waHref(phone, text) : null);
 }

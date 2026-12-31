@@ -1,9 +1,8 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { errorMessage } from "@/lib/errors";
-import { requireProfile, homePathFor, currentPlan } from "@/lib/auth";
+import { requireProfile, currentPlan, requireRole } from "@/lib/auth";
 import { planAllows } from "@/lib/entitlements";
 import { createClient } from "@/lib/supabase/server";
 import { must } from "@/lib/supabase/must";
@@ -61,8 +60,10 @@ export default async function SettingsPage({
 }: {
   searchParams: Promise<{ error?: string; saved?: string; tab?: string }>;
 }) {
-  const profile = await requireProfile();
-  if (profile.role !== "owner" && profile.role !== "manager") redirect(`${homePathFor(profile.role)}?denied=1`);
+  // The business in use, as every save here writes to it. Read from the person's own profile,
+  // somebody with two businesses saw the first one's settings and saved them over the other's.
+  const profile = await requireRole(["owner", "manager"]);
+  const homeFarmId = (await requireProfile()).farm_id;
   const locale = profile.lang;
   const sp = await searchParams;
   // The same gate the shell's "API access" nav item uses, so the link below appears
@@ -96,7 +97,7 @@ export default async function SettingsPage({
   const hoursOf = (v: number) => countLabel(v, "settings.nHoursOne", "settings.nHours", locale);
   const daysOf = (v: number) => countLabel(v, "settings.nDaysOne", "settings.nDays", locale);
   // A box to type in has no unit in it, so there the label carries it.
-  const inUnit = (label: string, unit: "hours" | "km" | "days" | "%") => `${label} (${unit === "%" ? unit : t(`settings.unit.${unit}`, locale)})`;
+  const inUnit = (label: string, unit: "hours" | "days" | "%") => `${label} (${unit === "%" ? unit : t(`settings.unit.${unit}`, locale)})`;
   const hourOptions = Array.from({ length: 24 }, (_, h) => (
     <option key={h} value={String(h)}>
       {hourOfDay(h, locale)}
@@ -127,6 +128,7 @@ export default async function SettingsPage({
     fields,
     hint,
     tab,
+    id,
   }: {
     title: string;
     owns: string[];
@@ -135,8 +137,10 @@ export default async function SettingsPage({
     hint?: string;
     /** The part of the page it is in: its save comes back there (SETTINGS_TABS). */
     tab?: string;
+    /** For a link that means exactly this group. */
+    id?: string;
   }) => (
-    <Card>
+    <Card id={id} className={id ? "scroll-mt-20" : undefined}>
       <CardHeader
         action={
           <DialogForm
@@ -182,20 +186,39 @@ export default async function SettingsPage({
         tabs={[
           { key: "business", label: t("settings.tabBusiness", locale), content: (<div className="flex flex-col gap-6">
       <Card>
-        <CardHeader>
-          <CardTitle>{t("settings.companyType", locale)}</CardTitle>
+        <CardHeader
+          action={
+            <DialogForm
+              trigger={t("common.edit", locale)}
+              triggerVariant="secondary"
+              triggerSize="sm"
+              title={t("settings.companyType", locale)}
+              description={t("settings.companyTypeHint", locale)}
+              closeLabel={closeLabel}
+              size="md"
+            >
+              <form action={setCompanyType}>
+                <DialogFields columns={1}>
+                  <Field label={t("settings.companyType", locale)} htmlFor="company_type">
+                    <Select id="company_type" name="company_type" defaultValue={farm?.company_type ?? "other"}>
+                      {companyTypes.map((c) => (
+                        <option key={c} value={c}>{t(`companyType.${c}`, locale)}</option>
+                      ))}
+                    </Select>
+                  </Field>
+                </DialogFields>
+                <DialogActions cancelLabel={cancelLabel}>
+                  <SubmitButton variant="primary">{t("common.save", locale)}</SubmitButton>
+                </DialogActions>
+              </form>
+            </DialogForm>
+          }
+        >
+          <CardTitle>{t("settings.companyTypeNow", locale)}</CardTitle>
         </CardHeader>
-        <p className="mb-3 text-sm text-sand-600">{t("settings.companyTypeHint", locale)}</p>
-        <form action={setCompanyType} className="flex flex-wrap items-end gap-3">
-          <div className="min-w-0 flex-1 basis-64">
-            <Select name="company_type" aria-label={t("settings.companyType", locale)} defaultValue={farm?.company_type ?? "other"}>
-              {companyTypes.map((c) => (
-                <option key={c} value={c}>{t(`companyType.${c}`, locale)}</option>
-              ))}
-            </Select>
-          </div>
-          <SubmitButton>{t("common.save", locale)}</SubmitButton>
-        </form>
+        <FactList>
+          <Fact label={t("settings.companyType", locale)} value={t(`companyType.${farm?.company_type ?? "other"}`, locale)} />
+        </FactList>
       </Card>
 
       {/* The other settings screens, and what belongs to the person rather than the
@@ -228,6 +251,8 @@ export default async function SettingsPage({
             input VAT back. They go on the document, not in a settings blob, which is
             also why this group's `__fields` is what permits the billing RPC to run. */}
         {group({ tab: "business",
+          // /billing sends an owner here to fill in who the invoice is made out to.
+          id: "set-billing",
           title: t("settings.billingSection", locale),
           hint: t("settings.billingHint", locale),
           owns: ["trading_name", "reg_number", "vat_number", "billing_address", "billing_email"],
@@ -308,14 +333,14 @@ export default async function SettingsPage({
           ),
           fields: (
             <>
-              <Field label={inUnit(t("settings.dueHours", locale), "hours")} htmlFor="due_soon_hours">
+              <Field label={t("settings.dueHours", locale)} htmlFor="due_soon_hours">
                 <Input id="due_soon_hours" name="due_soon_hours" type="number" inputMode="numeric" min={0} defaultValue={n("due_soon_hours", 25)} />
               </Field>
               {/* A km vehicle has its own window (open request 47): 25 km is twenty minutes for a lorry. */}
-              <Field label={inUnit(t("settings.dueKm", locale), "km")} htmlFor="due_soon_km">
+              <Field label={t("settings.dueKm", locale)} htmlFor="due_soon_km">
                 <Input id="due_soon_km" name="due_soon_km" type="number" inputMode="numeric" min={0} defaultValue={n("due_soon_km", 1000)} />
               </Field>
-              <Field label={inUnit(t("settings.dueDays", locale), "days")} htmlFor="due_soon_days">
+              <Field label={t("settings.dueDays", locale)} htmlFor="due_soon_days">
                 <Input id="due_soon_days" name="due_soon_days" type="number" inputMode="numeric" min={0} defaultValue={n("due_soon_days", 14)} />
               </Field>
               <Field label={inUnit(t("settings.staleDays", locale), "days")} htmlFor="stale_reading_days">
@@ -507,7 +532,7 @@ export default async function SettingsPage({
               <Field label={inUnit(t("settings.repairReplacePct", locale), "%")} htmlFor="repair_replace_pct">
                 <Input id="repair_replace_pct" name="repair_replace_pct" type="number" inputMode="numeric" min={1} defaultValue={n("repair_replace_pct", 60)} />
               </Field>
-              <Field label={inUnit(t("settings.utilHoursPerDay", locale), "hours")} htmlFor="utilisation_hours_per_day">
+              <Field label={t("settings.utilHoursPerDay", locale)} htmlFor="utilisation_hours_per_day">
                 <Input id="utilisation_hours_per_day" name="utilisation_hours_per_day" type="number" inputMode="numeric" min={1} defaultValue={n("utilisation_hours_per_day", 10)} />
               </Field>
               <Field label={t("settings.utilKmPerDay", locale)} htmlFor="utilisation_km_per_day">
@@ -549,11 +574,12 @@ export default async function SettingsPage({
         </Card>
       ) : null}
 
-      {profile.role === "owner" ? (
-        <p className="text-sm text-sand-600">
-          {t("closure.settingsLine", locale)}{" "}
-          <Link href="/close-account" className={buttonVariants({ variant: "secondary", size: "sm" })}>{t("closure.settingsLink", locale)}</Link>
-        </p>
+      {/* Closing works on the person's own business only, so it is not offered beside another one's settings. */}
+      {profile.role === "owner" && profile.farm_id === homeFarmId ? (
+        <Card>
+          <CardHeader><CardTitle>{t("closure.settingsLine", locale)}</CardTitle></CardHeader>
+          <Link href="/close-account" className={buttonVariants({ variant: "secondary" })}>{t("closure.settingsLink", locale)}</Link>
+        </Card>
       ) : null}
 
       {/* Rapid Rise's support visits to this farm, with the reason given: the owner's. */}

@@ -1,6 +1,5 @@
 import type { SupplierDetails } from "../supplier-menu";
-import Link from "next/link";
-import { Table, Thead, Tbody, Tr, Th, Td } from "@/components/ui/table";
+import { Table, Thead, Tbody, Tr, Th, Td, PhoneLine } from "@/components/ui/table";
 import { redirect } from "next/navigation";
 import { requireProfile, currentWorkshop, checkWorkshopEntitlement } from "@/lib/auth";
 import { UpgradeNotice } from "@/components/entitlement/upgrade-notice";
@@ -16,7 +15,6 @@ import {
   type SupplierStatementRow, type SupplierAgeing, type RemittanceRow,
 } from "@/lib/supplier-statement";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
-import { Stat } from "@/components/ui/stat";
 import { Badge } from "@/components/ui/badge";
 import { Flash } from "@/components/ui/flash";
 import { AllClear } from "@/components/ui/empty-state";
@@ -30,16 +28,16 @@ import { downloadLabels } from "@/lib/interaction-labels";
 import { must, mustAll } from "@/lib/supabase/must";
 import { isUuid } from "@/lib/ids";
 import { SupplierMenu, supplierError, supplierTerms } from "../supplier-menu";
-import { chipClass } from "@/components/ui/chip";
+import { OwedNow } from "@/components/books/owed-now";
+import { ChangeDates } from "@/components/books/change-dates";
+import { dateWords } from "@/components/books/date-words";
+import { PeriodChips } from "@/components/books/period-chips";
+import { InfoTip } from "@/components/ui/info-tip";
+import { Sum, SumRow } from "@/components/ui/sum";
+import { ContactButtons } from "@/components/contact-buttons";
+import { keepWords } from "@/components/ui/keep-words";
 
 export const dynamic = "force-dynamic";
-
-/**
- * A choice among windows or payment days. It states which one is SELECTED (tinted, with
- * aria-current), it is not an action: these were filled primary buttons, so the page
- * carried three green buttons and none of them was the thing to do.
- */
-const choiceChip = (on: boolean) => chipClass(on);
 
 
 /**
@@ -118,7 +116,6 @@ export default async function SupplierAccountPage({
   const fallback = defaultSupplierPeriod();
   const from = isoDateOrNull(sp.from) ?? fallback.from;
   const to = isoDateOrNull(sp.to) ?? fallback.to;
-  const activeKey = periods.find((p) => p.from === from && p.to === to)?.key ?? null;
 
   const statementResults = await Promise.all([
     readSupplierStatement(supabase, {
@@ -140,6 +137,8 @@ export default async function SupplierAccountPage({
   // advice for that run, not an empty form.
   const paidDates = supplierPaymentDates(rows);
   const chosenPaid = isoDateOrNull(sp.paid) ?? paidDates[0] ?? null;
+  // A date typed by hand stands among them, or nothing would say which one is shown.
+  const payDays = chosenPaid && !paidDates.includes(chosenPaid) ? [chosenPaid, ...paidDates] : paidDates;
 
   let remittance: RemittanceRow[] = [];
   if (chosenPaid) {
@@ -155,11 +154,10 @@ export default async function SupplierAccountPage({
 
   const qs = `from=${from}&to=${to}`;
   const stmtPdf = `/api/suppliers/${supplier.id}/statement/pdf?${qs}`;
-  const stmtCsv = `/api/suppliers/${supplier.id}/statement/csv?${qs}`;
+  const stmtCsv = `/api/suppliers/${supplier.id}/statement/csv?${qs}&as=xlsx`;
   const remitPdf = chosenPaid ? `/api/suppliers/${supplier.id}/remittance/pdf?paid=${chosenPaid}` : "#";
-  const remitCsv = chosenPaid ? `/api/suppliers/${supplier.id}/remittance/csv?paid=${chosenPaid}` : "#";
+  const remitCsv = chosenPaid ? `/api/suppliers/${supplier.id}/remittance/csv?paid=${chosenPaid}&as=xlsx` : "#";
 
-  const contact = [supplier.contact_person, supplier.phone, supplier.email].filter(Boolean).join(" · ");
   const agreed = supplierTerms(supplier, locale);
   const terms = [supplier.payment_terms_days == null ? t("supplierStatement.termsAssumed", locale) : null, ...agreed].filter(Boolean).join(" · ");
 
@@ -169,112 +167,43 @@ export default async function SupplierAccountPage({
         title={supplier.name}
         back={{ href: "/suppliers", label: t("supplierStatement.back", locale) }}
         badge={supplier.active ? null : <Badge tone="neutral">{t("supplier.inactive", locale)}</Badge>}
-        meta={terms}
-        leadAs="text"
-        lead={contact || t("supplierStatement.noContact", locale)}
+        meta={[supplier.contact_person, terms].filter(Boolean).join(" · ")}
         infoKey="supplierStatement"
         locale={locale}
-        actions={
-          <>
-            <DownloadLink href={stmtPdf} className={buttonVariants({ variant: "secondary" })} labels={downloadLabels(locale)}>
-              <DownloadIcon className="text-lg" /> {t("supplierStatement.pdf", locale)}
-            </DownloadLink>
-            <DownloadLink href={stmtCsv} className={buttonVariants({ variant: "ghost" })} labels={downloadLabels(locale)}>
-              {t("supplierStatement.csv", locale)}
-            </DownloadLink>
-          </>
-        }
         menu={<SupplierMenu row={supplier} locale={locale} />}
       />
+
+      <ContactButtons phone={supplier.phone} email={supplier.email} locale={locale} />
 
       <Flash tone="error" message={supplierError(sp.error, locale)} />
       <Flash tone="success" message={sp.saved ? t("ui.saved", locale) : undefined} />
 
       {/* What is owed, first. That is the question a supplier account is opened for; the
           ledger below is how it got there. */}
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("supplierStatement.owedNow", locale)}</CardTitle>
-        </CardHeader>
-        {/* Phone: the total across the top, the four age buckets two by two under it.
-            Five money tiles in one row only from lg, where each has room for a
-            seven-figure amount (rands is one unbreakable token). */}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          <Stat
-            label={t("supplierStatement.totalOwed", locale)}
-            value={rands(ageing.total_cents)}
-            tone={ageing.total_cents > 0 ? "brand" : "default"}
-            size="md"
-            className="col-span-2 sm:col-span-1"
-          />
-          {SUPPLIER_AGEING_BUCKETS.map((b) => {
-            const cents = ageing[b.field];
-            return (
-              <Stat
-                key={b.key}
-                label={t(`supplierStatement.age.${b.key}`, locale)}
-                value={rands(cents)}
-                tone={cents > 0 && b.key !== "current" ? "due" : "default"}
-                size="md"
-              />
-            );
-          })}
-        </div>
-        <p className="mt-2 text-sm text-sand-500">{t("supplierStatement.ageingHint", locale)}</p>
-        <p className="text-sm text-sand-500">{t("supplierStatement.grossHint", locale)}</p>
-      </Card>
+      <OwedNow
+        label={t("supplierStatement.owedNow", locale)}
+        hint={<>{t("supplierStatement.ageingHint", locale)}<br /><br />{t("supplierStatement.grossHint", locale)}</>}
+        totalCents={ageing.total_cents}
+        ages={SUPPLIER_AGEING_BUCKETS.map((b) => ({ key: b.key, label: t(`supplierStatement.age.${b.key}`, locale), cents: ageing[b.field], late: b.key !== "current" }))}
+        none={t("supplierStatement.nothingOwed", locale)}
+      />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("supplierStatement.periodTitle", locale)}</CardTitle>
-        </CardHeader>
-        {/* Each window applies on tap. Your own dates open a small dialog instead of
-            sitting on the page as two date boxes and a button; it is still a native GET
-            form, so it needs no JavaScript to submit and the URL stays shareable. */}
-        <div className="flex flex-wrap items-center gap-2">
-          {periods.map((p) => (
-            <Link
-              key={p.key}
-              href={`/suppliers/${supplier.id}?from=${p.from}&to=${p.to}`}
-              aria-current={activeKey === p.key ? "true" : undefined}
-              className={choiceChip(activeKey === p.key)}
-            >
-              {t(`supplierStatement.period.${p.key}`, locale)}
-            </Link>
-          ))}
-          <DialogForm
-            trigger={
-              activeKey === null
-                ? `${shortDate(from, locale)} ${t("supplierStatement.rangeTo", locale)} ${shortDate(to, locale)}`
-                : t("supplierStatement.customPeriod", locale)
-            }
-            triggerVariant={activeKey === null ? "secondary" : "ghost"}
-            triggerSize="sm"
-            title={t("supplierStatement.customPeriod", locale)}
-            closeLabel={t("ui.close", locale)}
-            size="md"
-          >
-            <form method="get">
-              <DialogFields>
-                <TextField id="stmt_from" name="from" type="date" label={t("supplierStatement.from", locale)} defaultValue={from} />
-                <TextField id="stmt_to" name="to" type="date" label={t("supplierStatement.to", locale)} defaultValue={to} />
-              </DialogFields>
-              <DialogActions cancelLabel={t("common.cancel", locale)}>
-                <Button type="submit" variant="primary">{t("supplierStatement.show", locale)}</Button>
-              </DialogActions>
-            </form>
-          </DialogForm>
-        </div>
-      </Card>
-
-      <Card>
-        <CardHeader>
+      <Card data-span="full">
+        <CardHeader
+          action={
+            <ChangeDates
+              path={`/suppliers/${supplier.id}`} from={from} to={to}
+              quick={periods.map((p) => ({ ...p, label: t(`supplierStatement.period.${p.key}`, locale) }))}
+              words={dateWords(locale)}
+            />
+          }
+        >
           <CardTitle>
-            {t("supplierStatement.ledgerTitle", locale)}
-            <Badge tone="neutral" className="ml-2 align-middle">
-              {shortDate(from, locale)} {t("supplierStatement.rangeTo", locale)} {shortDate(to, locale)}
-            </Badge>
+            <span className="inline-flex items-center gap-1.5">{t("supplierStatement.ledgerTitle", locale)} <InfoTip>{t("supplierStatement.dueHint", locale)}</InfoTip></span>
           </CardTitle>
+          <p className="mt-1 text-sm text-ink-muted">
+            {keepWords(t("books.range", locale).replace("{from}", shortDate(from, locale)).replace("{to}", shortDate(to, locale)))}
+          </p>
         </CardHeader>
 
         {lines.length === 0 ? (
@@ -298,26 +227,33 @@ export default async function SupplierAccountPage({
                 <Tbody>
                   {lines.map((l, i) => (
                     <Tr key={`${l.kind}-${l.expense_id ?? "opening"}-${i}`}>
-                      <Td label={t("supplierStatement.date", locale)} className="whitespace-nowrap text-sand-600">{shortDate(l.entry_date, locale)}</Td>
+                      <Td laptop label={t("supplierStatement.date", locale)} className="whitespace-nowrap text-sand-600">{shortDate(l.entry_date, locale)}</Td>
                       <Td lead label={t("supplierStatement.what", locale)}>
                         <span className="text-sand-900">{supplierStatementLabel(l, locale)}</span>
-                        {l.reference ? <span className="ml-2 font-mono text-xs text-sand-500">{l.reference}</span> : null}
+                        {l.reference ? <span className="ml-2 text-sand-500">{l.reference}</span> : null}
                         {l.category ? (
                           <span className="block text-xs text-sand-500">
                             {t(`expenseCategory.${l.category}`, locale)}
                           </span>
                         ) : null}
+                        <PhoneLine>
+                          {keepWords([
+                            shortDate(l.entry_date, locale),
+                            l.due_date ? `${t("supplierStatement.dueBy", locale)} ${shortDate(l.due_date, locale)}` : null,
+                          ].filter(Boolean).join(" · "))}
+                        </PhoneLine>
+                        <PhoneLine>{t("supplierStatement.balance", locale)} {rands(l.balance_cents)}</PhoneLine>
                       </Td>
-                      <Td label={t("supplierStatement.dueBy", locale)} className="whitespace-nowrap text-sand-500">
+                      <Td laptop label={t("supplierStatement.dueBy", locale)} className="whitespace-nowrap text-sand-500">
                         {l.due_date ? shortDate(l.due_date, locale) : ""}
                       </Td>
-                      <Td label={t("supplierStatement.charged", locale)} className="text-right tabular-nums text-sand-900">
+                      <Td figure label={t("supplierStatement.charged", locale)} className="text-right tabular-nums text-sand-900">
                         {l.debit_cents ? rands(l.debit_cents) : ""}
                       </Td>
-                      <Td label={t("supplierStatement.paid", locale)} className="text-right tabular-nums text-sand-900">
-                        {l.credit_cents ? rands(l.credit_cents) : ""}
+                      <Td figure label={t("supplierStatement.paid", locale)} className="text-right tabular-nums text-sand-900">
+                        {l.credit_cents ? <><span aria-hidden className="lg:hidden">−</span>{rands(l.credit_cents)}</> : ""}
                       </Td>
-                      <Td label={t("supplierStatement.balance", locale)} className="text-right font-medium tabular-nums text-sand-900">
+                      <Td laptop label={t("supplierStatement.balance", locale)} className="text-right font-medium tabular-nums text-sand-900">
                         {rands(l.balance_cents)}
                       </Td>
                     </Tr>
@@ -325,55 +261,32 @@ export default async function SupplierAccountPage({
                 </Tbody>
               </Table>
 
-            <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-1.5 border-t border-sand-200 pt-3 text-sm sm:max-w-sm">
-              <dt className="text-sand-600">{t("supplierStatement.opening", locale)}</dt>
-              <dd className="text-right tabular-nums text-sand-900">{rands(totals.openingCents)}</dd>
-              <dt className="text-sand-600">{t("supplierStatement.billed", locale)}</dt>
-              <dd className="text-right tabular-nums text-sand-900">{rands(totals.billedCents)}</dd>
-              <dt className="text-sand-600">{t("supplierStatement.paidOff", locale)}</dt>
-              <dd className="text-right tabular-nums text-sand-900">{lessRands(totals.paidCents)}</dd>
-              <dt className="pt-1 font-semibold text-sand-900">{t("supplierStatement.closing", locale)}</dt>
-              <dd className="pt-1 text-right font-semibold tabular-nums text-sand-900">
-                {rands(totals.closingCents)}
-              </dd>
-            </dl>
-            <p className="mt-2 text-sm text-sand-500">{t("supplierStatement.dueHint", locale)}</p>
+            <Sum className="mt-4 ml-auto border-t border-sand-200 pt-3 sm:max-w-sm">
+              <SumRow label={t("supplierStatement.opening", locale)}>{rands(totals.openingCents)}</SumRow>
+              <SumRow label={t("supplierStatement.billed", locale)}>{rands(totals.billedCents)}</SumRow>
+              <SumRow label={t("supplierStatement.paidOff", locale)}>{lessRands(totals.paidCents)}</SumRow>
+              <SumRow total label={t("supplierStatement.closing", locale)}>{rands(totals.closingCents)}</SumRow>
+            </Sum>
+            <div className="mt-4 flex flex-wrap gap-2 max-sm:[&>*]:grow">
+              <DownloadLink href={stmtPdf} className={buttonVariants({ variant: "secondary", size: "sm" })} labels={downloadLabels(locale)}>
+                <DownloadIcon className="text-lg" /> {t("supplierStatement.pdf", locale)}
+              </DownloadLink>
+              <DownloadLink href={stmtCsv} className={buttonVariants({ variant: "secondary", size: "sm" })} labels={downloadLabels(locale)}>
+                <DownloadIcon className="text-lg" /> {t("supplierStatement.csv", locale)}
+              </DownloadLink>
+            </div>
           </>
         )}
       </Card>
 
       {/* The remittance. Its own card, because it is a document that goes OUT to somebody
           who will act on it, not a view of the account. */}
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("supplierStatement.remitTitle", locale)}</CardTitle>
-        </CardHeader>
-        <p className="text-sm text-sand-600">{t("supplierStatement.remitLead", locale)}</p>
-
-        {/* The days this supplier was actually paid, straight off the statement's own payment
-            lines. The date field is always here as well: a partner may want an advice for a
-            run that falls outside the window they happen to be looking at. */}
-        {paidDates.length === 0 ? (
-          <p className="mt-3 text-sm text-sand-500">{t("supplierStatement.remitNoneInPeriod", locale)}</p>
-        ) : (
-          <div className="mt-3 flex flex-wrap gap-2">
-            {paidDates.map((d) => (
-              <Link
-                key={d}
-                href={`/suppliers/${supplier.id}?${qs}&paid=${d}`}
-                aria-current={d === chosenPaid ? "true" : undefined}
-                className={choiceChip(d === chosenPaid)}
-              >
-                {shortDate(d, locale)}
-              </Link>
-            ))}
-          </div>
-        )}
-
-        <div className="mt-2">
-          <DialogForm
+      <Card data-span="full">
+        <CardHeader
+          action={
+            <DialogForm
             trigger={t("supplierStatement.otherDate", locale)}
-            triggerVariant="ghost"
+            triggerVariant="secondary"
             triggerSize="sm"
             title={t("supplierStatement.remitDate", locale)}
             description={t("supplierStatement.remitDateHint", locale)}
@@ -390,14 +303,31 @@ export default async function SupplierAccountPage({
                 <Button type="submit" variant="primary">{t("supplierStatement.show", locale)}</Button>
               </DialogActions>
             </form>
-          </DialogForm>
-        </div>
+            </DialogForm>
+          }
+        >
+          <CardTitle>
+            <span className="inline-flex items-center gap-1.5">{t("supplierStatement.remitTitle", locale)} <InfoTip>{t("supplierStatement.remitLead", locale)}</InfoTip></span>
+          </CardTitle>
+        </CardHeader>
+
+        {/* The days this supplier was actually paid, straight off the statement's own payment
+            lines. Another date is always one button away: a partner may want an advice for a
+            run that falls outside the window they happen to be looking at. */}
+        {payDays.length === 0 ? (
+          <p className="text-sm text-ink-muted">{t("supplierStatement.remitNoneInPeriod", locale)}</p>
+        ) : (
+          <PeriodChips
+            label={t("supplierStatement.remitDate", locale)}
+            items={payDays.map((d) => ({ key: d, href: `/suppliers/${supplier.id}?${qs}&paid=${d}`, label: shortDate(d, locale), active: d === chosenPaid }))}
+          />
+        )}
 
         {chosenPaid ? (
           remittance.length === 0 ? (
             <p className="mt-3 text-sm text-sand-500">{t("supplierStatement.remitEmpty", locale)}</p>
           ) : (
-            <>
+            <div className="mt-3">
               <Table stacked className="lg:min-w-[34rem]">
                 <Thead>
                   <Tr className="text-left text-sand-500">
@@ -412,17 +342,20 @@ export default async function SupplierAccountPage({
                   {remittance.map((r) => (
                     <Tr key={r.expense_id}>
                       <Td label={t("supplierStatement.theirInvoice", locale)}>
-                        <span className="font-mono text-sand-900">{r.reference ?? "-"}</span>
-                        {r.description ? (
+                        <span className="text-sand-900">{r.reference ?? r.description ?? t("supplierStatement.rowBill", locale)}</span>
+                        {r.reference && r.description ? (
                           <span className="block text-xs text-sand-500">{r.description}</span>
                         ) : null}
+                        <PhoneLine>
+                          {keepWords([shortDate(r.expense_date, locale), r.vat_cents > 0 ? `${t("supplierStatement.vat", locale)} ${rands(r.vat_cents)}` : null].filter(Boolean).join(" · "))}
+                        </PhoneLine>
                       </Td>
-                      <Td label={t("supplierStatement.dated", locale)} className="whitespace-nowrap text-sand-600">
+                      <Td laptop label={t("supplierStatement.dated", locale)} className="whitespace-nowrap text-sand-600">
                         {shortDate(r.expense_date, locale)}
                       </Td>
-                      <Td label={t("supplierStatement.exVat", locale)} className="text-right tabular-nums text-sand-800">{rands(r.amount_cents)}</Td>
-                      <Td label={t("supplierStatement.vat", locale)} className="text-right tabular-nums text-sand-800">{rands(r.vat_cents)}</Td>
-                      <Td label={t("supplierStatement.total", locale)} className="text-right font-medium tabular-nums text-sand-900">
+                      <Td laptop label={t("supplierStatement.exVat", locale)} className="text-right tabular-nums text-sand-800">{rands(r.amount_cents)}</Td>
+                      <Td laptop label={t("supplierStatement.vat", locale)} className="text-right tabular-nums text-sand-800">{rands(r.vat_cents)}</Td>
+                      <Td figure label={t("supplierStatement.total", locale)} className="text-right font-medium tabular-nums text-sand-900">
                         {rands(r.total_cents)}
                       </Td>
                     </Tr>
@@ -441,12 +374,12 @@ export default async function SupplierAccountPage({
                   <DownloadLink href={remitPdf} className={buttonVariants({ variant: "primary", size: "sm" })} labels={downloadLabels(locale)}>
                     <DownloadIcon className="text-lg" /> {t("supplierStatement.remitPdf", locale)}
                   </DownloadLink>
-                  <DownloadLink href={remitCsv} className={buttonVariants({ variant: "ghost", size: "sm" })} labels={downloadLabels(locale)}>
-                    {t("supplierStatement.csv", locale)}
+                  <DownloadLink href={remitCsv} className={buttonVariants({ variant: "secondary", size: "sm" })} labels={downloadLabels(locale)}>
+                    <DownloadIcon className="text-lg" /> {t("supplierStatement.csv", locale)}
                   </DownloadLink>
                 </div>
               </div>
-            </>
+            </div>
           )
         ) : null}
       </Card>

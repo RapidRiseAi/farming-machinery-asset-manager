@@ -45,7 +45,7 @@ export function Checkbox({ label, hint, className, id, disabled, ...input }: Che
         disabled={disabled}
         aria-describedby={hintId}
         className={cn(
-          "focus-ring h-5 w-5 shrink-0 rounded border-sand-300 accent-brand-600",
+          "focus-ring h-5 w-5 shrink-0 rounded border-sand-300",
           hint ? "mt-0.5" : undefined,
         )}
         {...input}

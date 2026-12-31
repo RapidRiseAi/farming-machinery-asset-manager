@@ -1,4 +1,7 @@
 import { t, type Lang } from "@/lib/i18n";
+import { contractStanding } from "@/lib/asset-finance";
+import { fill } from "@/lib/fill";
+import { shortDate } from "@/lib/format";
 
 /**
  * Words for the finance vocabulary. Each value has its key written out in full, so a value
@@ -71,6 +74,16 @@ export function frequencyLabel(frequency: string, locale: Lang): string {
 
 export function agreementStatusLabel(status: string, locale: Lang): string {
   return t(AGREEMENT_STATUS_KEYS[status] ?? AGREEMENT_STATUS_KEYS.active, locale);
+}
+
+/** What a contract's chip says (contractStanding). */
+export function contractChip(contract: Parameters<typeof contractStanding>[0], today: string, locale: Lang): { tone: ReturnType<typeof contractStanding>["tone"]; label: string } {
+  const s = contractStanding(contract, today);
+  const says = { notice: "chipNotice", renews: "chipRenews", ends: "chipEnds", ended: "chipEnded" } as const;
+  return {
+    tone: s.tone,
+    label: s.says === "status" ? contractStatusLabel(contract.status, locale) : fill(t(`assetFinance.${says[s.says]}`, locale), { date: shortDate(s.on, locale) }),
+  };
 }
 
 export function contractStatusLabel(status: string, locale: Lang): string {

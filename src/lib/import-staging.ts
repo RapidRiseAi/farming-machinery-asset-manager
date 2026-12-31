@@ -2,7 +2,8 @@
 // written. Shared by the upload action and its tests. The database names every problem
 // (public.import_rows_stage); this file only reads the sheet into rows, never decides a value.
 
-import { parseCsv } from "@/app/(app)/machines/import/csv";
+import { parseCsv } from "@/lib/csv";
+import { figureSent } from "@/lib/typed-number";
 import { READINGS_IMPORT_MAX_ROWS } from "@/lib/limits";
 
 /** Every issue the database can name on a staged row, in the order a person should read them. */
@@ -38,6 +39,30 @@ export function sortIssues(issues: readonly string[]): string[] {
     return n < 0 ? IMPORT_ISSUES.length : n;
   };
   return [...issues].sort((a, b) => rank(a) - rank(b));
+}
+
+/** The day a sheet wrote, in the two ways the database reads without doubt: 2026-12-17, or day first 17/12/2026. */
+export function sheetDay(raw: string | null | undefined): string | null {
+  const text = (raw ?? "").trim();
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(text);
+  const local = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text);
+  const parts = iso ? [iso[1], iso[2], iso[3]] : local ? [local[3], local[2], local[1]] : null;
+  if (!parts) return null;
+  const day = `${parts[0]}-${parts[1].padStart(2, "0")}-${parts[2].padStart(2, "0")}`;
+  const back = new Date(`${day}T00:00:00Z`);
+  return !Number.isNaN(back.getTime()) && back.toISOString().slice(0, 10) === day ? day : null;
+}
+
+/** "Date in the future" was true on the day the sheet was read. Once that day has come, this is the date to offer. */
+export function arrivedDay(issues: readonly string[], raw: string | null | undefined, today: string): string | null {
+  const day = sheetDay(raw);
+  const others = issues.some((i) => i !== "date_future" && issueField(i) === "date");
+  return issues.includes("date_future") && !others && day && day <= today ? day : null;
+}
+
+/** The rows in the order they are looked at: those with a problem first, each group as in the sheet. */
+export function reviewOrder<T extends { row_no: number; issues: readonly string[] }>(rows: readonly T[]): T[] {
+  return [...rows].sort((a, b) => Number(a.issues.length === 0) - Number(b.issues.length === 0) || a.row_no - b.row_no);
 }
 
 /** A row as the database's staging function takes it. */
@@ -104,17 +129,13 @@ export function readingsSheet(text: string): SheetResult {
       row_no: i + 1,
       asset: cell(cols.asset).slice(0, 120),
       date: normaliseDate(cell(cols.date)).slice(0, 40),
-      reading: cell(cols.reading).slice(0, 40),
+      // "1 234,5" goes as 1234.5; what is not a figure goes as it was typed, for a person to put right.
+      reading: figureSent(cell(cols.reading), 1).slice(0, 40),
       source_text: cells.join(", ").slice(0, 500),
     };
     const unit = cell(cols.unit);
-    if (unit) row.unit = unit.slice(0, 20);
+    if (unit) row.unit = /^(h|hrs?|hours?|uur|ure)$/i.test(unit) ? "hours" : /^(kms?|kilomet(er|re)s?)$/i.test(unit) ? "km" : unit.slice(0, 20);
     rows.push(row);
   }
   return rows.length === 0 ? { ok: false, error: "import-empty" } : { ok: true, rows };
-}
-
-/** The template a person can download and fill in. */
-export function readingsTemplate(): string {
-  return "asset,date,reading,unit\nTractor 1,2026-11-10,1234.5,hours\nBakkie,10/11/2026,85400,km\n";
 }

@@ -20,11 +20,10 @@ import {
   annuityPayment,
   bpsToPercentInput,
   buildSchedule,
-  centsToInput,
   commitmentGross,
   contractCostType,
   contractPaymentDates,
-  contractTone,
+  contractStanding,
   financeReturnPath,
   impliedRateBps,
   instalmentCostCents,
@@ -238,12 +237,13 @@ test("what a person types becomes cents and basis points, or a refusal", () => {
   assert.equal(percentToBps(""), null);
   assert.equal(percentToBps("101"), false);
   assert.equal(percentToBps("abc"), false);
-  assert.equal(bpsToPercentInput(1175), "11.75");
+  // A bank may quote three decimals; it is a rate, not ten thousand.
+  assert.equal(percentToBps("10,125"), 1013);
+  assert.equal(percentToBps("-1"), false);
+  assert.equal(bpsToPercentInput(1175), "11,75");
   assert.equal(bpsToPercentInput(1100), "11");
-  assert.equal(bpsToPercentInput(1105), "11.05");
-  assert.equal(centsToInput(1105916), "11059.16");
-  assert.equal(centsToInput(5), "0.05");
-  assert.equal(centsToInput(null), "");
+  assert.equal(bpsToPercentInput(1105), "11,05");
+  assert.equal(bpsToPercentInput(null), "");
   assert.equal(wholeNumberIn("60", 1, 360), 60);
   assert.equal(wholeNumberIn("", 1, 360), null);
   assert.equal(wholeNumberIn("0", 1, 360), false);
@@ -259,9 +259,14 @@ test("finance is for owners and managers (founder default), and Rapid Rise", () 
 
 test("a contract is loud when its notice or end date is inside its lead", () => {
   const base = { status: "active", end_date: "2027-06-30", notice_date: "2027-05-01", reminder_lead_days: 30 };
-  assert.equal(contractTone(base, "2026-11-01"), "ok");
-  assert.equal(contractTone(base, "2027-04-10"), "warning");
-  assert.equal(contractTone({ ...base, status: "ended" }, "2027-04-10"), "neutral");
+  assert.deepEqual(contractStanding(base, "2026-11-01"), { tone: "ok", says: "status" });
+  assert.deepEqual(contractStanding(base, "2027-04-10"), { tone: "warning", says: "notice", on: "2027-05-01" });
+  assert.deepEqual(contractStanding(base, "2027-06-10"), { tone: "warning", says: "ends", on: "2027-06-30" });
+  assert.deepEqual(contractStanding(base, "2027-07-01"), { tone: "danger", says: "ended", on: "2027-06-30" });
+  assert.deepEqual(contractStanding({ ...base, status: "ended" }, "2027-04-10"), { tone: "neutral", says: "status" });
+  // One that renews by itself asks nobody for anything, except the day notice must be given by.
+  assert.deepEqual(contractStanding({ ...base, auto_renews: true }, "2027-06-10"), { tone: "ok", says: "renews", on: "2027-06-30" });
+  assert.deepEqual(contractStanding({ ...base, auto_renews: true }, "2027-04-10"), { tone: "warning", says: "notice", on: "2027-05-01" });
 });
 
 test("the return path is one of the two screens, never an arbitrary address", () => {

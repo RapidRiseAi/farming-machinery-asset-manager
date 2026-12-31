@@ -41,7 +41,7 @@ export function ConflictHere({ locale }: { locale: Lang }) {
     >
       <h2 className="font-semibold">{t("conflicts.hereTitle", locale)}</h2>
       <p className="mt-0.5">{t("conflicts.hereHelp", locale)}</p>
-      <Link href={href} className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-1" })}>
+      <Link href={href} className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-2.5" })}>
         {t("conflicts.hereReview", locale)}
       </Link>
     </section>

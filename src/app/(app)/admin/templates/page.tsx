@@ -3,7 +3,7 @@ import { errorMessage } from "@/lib/errors";
 import { t } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
 import { must } from "@/lib/supabase/must";
-import { MACHINE_TYPES, TYPE_LABELS } from "@/lib/machine-options";
+import { MACHINE_TYPES, TYPE_LABELS, defaultMeterFor } from "@/lib/machine-options";
 import { createTemplate, updateTemplate, deleteTemplate } from "./actions";
 import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
@@ -25,16 +25,23 @@ import { RowHead } from "@/components/ui/row-head";
 type Line = { task: string; interval_hours: number | null; interval_months: number | null };
 type Template = { id: string; name: string; machine_type: string | null; lines: Line[] };
 
+/** What this kind of vehicle's meter counts: a bakkie's 10 000 is kilometres, a tractor's 250 is hours. */
+const unitOf = (type: string | null) => {
+  if (!type) return "hours or km";
+  const meter = defaultMeterFor(type);
+  return meter === "km" ? "km" : meter === "hours" ? "hours" : "hours or km";
+};
+
 /** One line, read as a sentence: "every 250 hours or 12 months". */
-const intervalText = (l: Line): string => {
+const intervalText = (l: Line, unit: string): string => {
   const parts = [
-    l.interval_hours != null ? `${num(l.interval_hours)} hours` : null,
+    l.interval_hours != null ? `${num(l.interval_hours)} ${unit}` : null,
     l.interval_months != null ? `${num(l.interval_months)} month${l.interval_months === 1 ? "" : "s"}` : null,
   ].filter(Boolean);
   return parts.length === 0 ? "no interval set" : `every ${parts.join(" or ")}`;
 };
 
-const LINES_HINT = "One line per task: Task | hours | months. Leave a number blank if it is not used.";
+const LINES_HINT = "One line per task: Task | hours or km | months. The first number is what the vehicle's own meter counts: km for a bakkie or truck, hours for a tractor. Leave a number blank if it is not used.";
 
 const linesToText = (lines: Line[]) =>
   lines.map((l) => `${l.task} | ${l.interval_hours ?? ""} | ${l.interval_months ?? ""}`).join("\n");
@@ -176,7 +183,7 @@ export default async function TemplatesPage({
                         {(tpl.lines ?? []).map((l, i) => (
                           <li key={i} className="flex flex-wrap justify-between gap-x-3">
                             <span className="min-w-0 break-words text-sand-900">{l.task}</span>
-                            <span className="tnum text-sand-500">{intervalText(l)}</span>
+                            <span className="tnum text-sand-500">{intervalText(l, unitOf(tpl.machine_type))}</span>
                           </li>
                         ))}
                       </ul>

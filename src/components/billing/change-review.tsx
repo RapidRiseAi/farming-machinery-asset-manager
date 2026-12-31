@@ -1,169 +1,176 @@
 import Link from "next/link";
-
-import { Card, CardHeader, CardTitle } from "@/components/ui/card";
-import { Fact, FactList } from "@/components/ui/facts";
-import { SubmitButton } from "@/components/ui/submit-button";
-import { RequestIdInput } from "@/components/ui/request-id-input";
 import { buttonVariants } from "@/components/ui/button";
-import { lostFeatures } from "@/lib/billing/calculator";
-import { quoteOpen, quotePayNow, type QuoteRow } from "@/lib/billing/view";
-import { isPlan } from "@/lib/entitlements";
-import { shortDate } from "@/lib/format";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { ArrowRightIcon } from "@/components/ui/icons";
+import { NextSteps } from "@/components/ui/next-steps";
+import { PendingGroup } from "@/components/ui/pending-guard";
+import { RequestIdInput } from "@/components/ui/request-id-input";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { Sum, SumRow } from "@/components/ui/sum";
+import { quoteOpen, quotePayNow, subscriptionDiscountCents, type QuoteRow, type SubscriptionRow } from "@/lib/billing/view";
+import { featureNames, perPeriod } from "@/lib/billing/words";
+import { fill } from "@/lib/fill";
+import { countLabel, shortDate } from "@/lib/format";
 import { t, type Lang } from "@/lib/i18n";
-import { rands } from "@/lib/money";
+import { lessRands, rands } from "@/lib/money";
 
 type Action = (formData: FormData) => Promise<void>;
 
-/** "5 full spaces, 1 extra equipment space", or the plan and term. */
+/** "Professional · Monthly", "15 spaces · 2 extra equipment spaces", "2 × 10 GB extra" */
 function sideLabel(q: QuoteRow, side: "from" | "to", locale: Lang): string {
+  const from = side === "from";
   if (q.change === "storage") {
-    const blocks = side === "from" ? q.from_storage_blocks : q.to_storage_blocks;
-    return t("billing.storageBlocksSide", locale).replace("{n}", String(blocks ?? 0));
+    const blocks = (from ? q.from_storage_blocks : q.to_storage_blocks) ?? 0;
+    return blocks > 0 ? fill(t("billing.storageExtraPlain", locale), { n: String(blocks) }) : t("billing.storageNoExtra", locale);
   }
   if (q.change === "plan") {
-    const plan = side === "from" ? q.from_plan : q.to_plan;
-    const period = side === "from" ? q.from_period : q.to_period;
-    return `${t(`plan.${plan}`, locale)} · ${t(`billingPeriod.${period}`, locale)}`;
+    const plan = t(`plan.${from ? q.from_plan : q.to_plan}`, locale);
+    const term = t((from ? q.from_period : q.to_period) === "annual" ? "signup.annual" : "signup.monthly", locale);
+    // The same plan and term on both sides is a move to today's price list, which has to be said.
+    const list = !from && q.from_plan === q.to_plan && q.from_period === q.to_period ? t("billing.currentListTitle", locale) : null;
+    return [plan, term, list].filter(Boolean).join(" · ");
   }
-  const full = side === "from" ? q.from_full : q.to_full;
-  const extra = side === "from" ? q.from_equipment_extra : q.to_equipment_extra;
-  return t("billing.changeSpaces", locale)
-    .replace("{full}", String(full ?? q.full_in_use))
-    .replace("{extra}", String(extra));
+  const full = (from ? q.from_full : q.to_full) ?? q.full_in_use;
+  const extra = from ? q.from_equipment_extra : q.to_equipment_extra;
+  return [
+    countLabel(full, "billing.oneSpace", "billing.nSpaces", locale),
+    extra > 0 ? countLabel(extra, "billing.oneEquipmentSpace", "billing.nEquipmentSpaces", locale) : null,
+  ].filter(Boolean).join(" · ");
 }
 
 /**
- * The priced change, before the owner says yes: what it is now and after, today's charge
- * after any credit, the credit an upgrade gives back, when it starts, the next renewal total,
- * the features a lower plan gives up and that the records made with them stay readable, and
- * how long the price holds. Every figure is the one the engine stored on the quote; the
- * accept form sends them back, so a price that moved is refused rather than charged.
+ * What it costs each period, before or after the change. The engine keeps the list price on the quote; the account's
+ * own discount comes off here, or a customer who pays R1 336,50 would be told their price now is R1 485,00.
  */
-export function ChangeReview({
-  quote,
-  locale,
-  accept,
-}: {
-  quote: QuoteRow;
-  locale: Lang;
-  accept: Action;
-}) {
+function priceOf(q: QuoteRow, side: "from" | "to", sub: SubscriptionRow, locale: Lang): string | null {
+  const cents = side === "from" ? q.current_renewal_cents : q.next_renewal_cents;
+  if (cents == null) return null;
+  if (q.change === "storage") return perPeriod(cents, "monthly", locale);
+  const off = subscriptionDiscountCents(sub, cents, sub.next_billing_on ?? q.effective_on);
+  return perPeriod(cents - off, side === "from" ? q.from_period : q.to_period, locale);
+}
+
+/**
+ * The priced change, before the owner says yes: what it is now and becomes, what is paid today and how that is made up,
+ * what it costs from then on, and what a lower plan gives up. Every figure is the one the engine stored on the quote;
+ * the accept form sends them back as they are, so a price that moved is refused rather than charged.
+ *
+ * It was a list of nine facts with a button to pay that named no amount (31 Dec 2026).
+ */
+export function ChangeReview({ quote, sub, locale, accept }: { quote: QuoteRow; sub: SubscriptionRow; locale: Lang; accept: Action }) {
   const open = quoteOpen(quote);
+  const later = quote.mode === "renewal";
   const payNow = quotePayNow(quote);
   const fromCredit = Math.max(quote.charge_now_cents - payNow, 0);
-  const lost =
-    quote.change === "plan" && isPlan(quote.from_plan) && isPlan(quote.to_plan)
-      ? lostFeatures(quote.from_plan, quote.to_plan)
-      : [];
-  const atRenewal = quote.mode === "renewal";
+  const gains = quote.change === "plan" ? featureNames(quote.to_plan, quote.from_plan, locale) : [];
+  const loses = quote.change === "plan" ? featureNames(quote.from_plan, quote.to_plan, locale) : [];
+  const now = priceOf(quote, "from", sub, locale);
+  const after = priceOf(quote, "to", sub, locale);
+  const daysLeft = quote.days_remaining === 1 ? t("billing.reviewDay", locale) : fill(t("billing.reviewDays", locale), { n: String(quote.days_remaining) });
+  const notes = [
+    quote.credit_now_cents > 0 ? fill(t("billing.reviewCredited", locale), { amount: rands(quote.credit_now_cents) }) : null,
+    quote.change === "capacity" && quote.to_equipment_extra > quote.from_equipment_extra ? t("billing.changeEquipmentRenewalNote", locale) : null,
+    quote.change === "storage" && later ? t("billing.storageReduceNote", locale) : null,
+    quote.change === "storage" && !later && sub.billing_period === "annual" ? t("billing.storageBuyNote", locale) : null,
+  ].filter((note) => note !== null);
 
   return (
-    <Card className="border-callout-info-edge bg-callout-info-bg">
-      <CardHeader>
-        <CardTitle>{t("billing.quoteHeading", locale)}</CardTitle>
-      </CardHeader>
-      <FactList>
-        <Fact label={t("billing.changeNowLabel", locale)} value={sideLabel(quote, "from", locale)} />
-        <Fact label={t("billing.changeAfterLabel", locale)} value={sideLabel(quote, "to", locale)} />
-        <Fact
-          label={t("billing.quoteNowLine", locale)}
-          value={payNow > 0 ? rands(payNow) : t("billing.quoteNoCharge", locale)}
-        />
-        {fromCredit > 0 ? (
-          <Fact label={t("billing.changeFromCredit", locale)} value={rands(fromCredit)} />
-        ) : null}
-        {quote.credit_now_cents > 0 ? (
-          <Fact label={t("billing.changeCreditLine", locale)} value={rands(quote.credit_now_cents)} />
-        ) : null}
-        <Fact
-          label={t("billing.changeStarts", locale)}
-          value={atRenewal ? shortDate(quote.effective_on, locale) : t("billing.changeStartsNow", locale)}
-        />
-        {!atRenewal && quote.days_in_period > 0 ? (
-          <Fact
-            label={t("billing.changeDaysLeft", locale)}
-            value={t("billing.changeDaysOf", locale)
-              .replace("{n}", String(quote.days_remaining))
-              .replace("{of}", String(quote.days_in_period))}
-          />
-        ) : null}
-        {quote.current_renewal_cents != null || quote.next_renewal_cents != null ? (
-          <Fact
-            label={t(quote.change === "storage" ? "billing.storageMonthlyLabel" : "billing.changeRenewal", locale)}
-            value={t("billing.changeBeforeAfter", locale)
-              .replace("{before}", quote.current_renewal_cents != null ? rands(quote.current_renewal_cents) : "-")
-              .replace("{after}", quote.next_renewal_cents != null ? rands(quote.next_renewal_cents) : "-")}
-          />
-        ) : null}
-      </FactList>
-
-      {quote.change === "capacity" && quote.to_equipment_extra > quote.from_equipment_extra ? (
-        <p className="mt-3 text-sm leading-relaxed text-sand-800">{t("billing.changeEquipmentRenewalNote", locale)}</p>
-      ) : null}
-      {lost.length > 0 ? (
-        <div className="mt-3 text-sm leading-relaxed text-sand-800">
-          <p className="font-semibold text-sand-900">{t("billing.changeLostTitle", locale)}</p>
-          <ul className="mt-1 list-disc pl-5">
-            {lost.map((f) => (
-              <li key={f}>{t(`signup.feat.${f}`, locale)}</li>
-            ))}
-          </ul>
-          <p className="mt-1">{t("billing.changeLostKept", locale)}</p>
-        </div>
-      ) : null}
-      {quote.change === "storage" ? (
-        <p className="mt-3 text-sm leading-relaxed text-sand-800">
-          {t(atRenewal ? "billing.storageReduceNote" : "billing.storageBuyNote", locale)}
+    <Card id="change" tone="brand" className="flex scroll-mt-20 flex-col gap-4">
+      <div>
+        <CardHeader><CardTitle>{t("billing.quoteHeading", locale)}</CardTitle></CardHeader>
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="text-ink-muted"><span className="sr-only">{t("billing.changeNowLabel", locale)}: </span>{sideLabel(quote, "from", locale)}</span>
+          <ArrowRightIcon className="shrink-0 text-ink-muted" aria-hidden />
+          <span className="font-bold text-ink"><span className="sr-only">{t("billing.changeAfterLabel", locale)}: </span>{sideLabel(quote, "to", locale)}</span>
         </p>
-      ) : null}
-      <p className="mt-3 text-sm leading-relaxed text-sand-800">
-        {t(atRenewal
-          ? (quote.change === "storage" ? "billing.storageAtMonthNote" : "billing.changeAtRenewalNote")
-          : payNow > 0 ? "billing.changePaidFirstNote" : "billing.changeNowNote", locale)}
-      </p>
+        {open ? (
+          <p className="mt-1 text-sm text-ink-muted">
+            {later
+              ? `${fill(t("billing.quoteEffective", locale), { date: shortDate(quote.effective_on, locale) })}. ${t("billing.changeAtRenewalNote", locale)}`
+              : t(payNow > 0 ? "billing.changeStartsPaid" : "billing.changeStartsNow", locale)}
+          </p>
+        ) : null}
+      </div>
 
       {open ? (
         <>
-          <p className="mt-2 text-xs text-sand-600">{t("billing.changeExpiresNote", locale)}</p>
-          <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-            <form action={accept}>
-              <RequestIdInput action="billing:accept-change" />
-              <input type="hidden" name="quote_id" value={quote.id} />
-              <input type="hidden" name="charge_cents" value={String(quote.charge_now_cents)} />
-              <input type="hidden" name="credit_cents" value={String(quote.credit_now_cents)} />
-              <input type="hidden" name="next_renewal_cents" value={quote.next_renewal_cents == null ? "" : String(quote.next_renewal_cents)} />
-              <SubmitButton variant="primary">
-                {t(payNow > 0 ? "billing.changeAcceptPay" : "billing.quoteConfirm", locale)}
-              </SubmitButton>
-            </form>
-            <Link href="/billing" className={buttonVariants({ variant: "secondary" })}>
-              {t("billing.quoteCancel", locale)}
-            </Link>
+          <div>
+            <p className="text-sm font-medium text-ink-muted">{t("billing.quoteNowLine", locale)}</p>
+            <p className="mt-1 text-3xl font-bold tracking-tight tabular-nums text-ink">{rands(payNow)}</p>
+            {payNow > 0 && fromCredit === 0 && quote.days_in_period > 0 ? <p className="mt-1 text-sm text-ink-muted">{daysLeft}</p> : null}
+            {fromCredit > 0 ? (
+              <Sum className="mt-2 sm:max-w-md">
+                <SumRow label={daysLeft}>{rands(quote.charge_now_cents)}</SumRow>
+                <SumRow tone="ok" label={t("billing.changeFromCredit", locale)}>{lessRands(fromCredit)}</SumRow>
+              </Sum>
+            ) : null}
+          </div>
+
+          {after ? (
+            <Sum className="border-t border-edge-soft pt-3 sm:max-w-md">
+              {now ? <SumRow label={t("billing.billNow", locale)}>{now}</SumRow> : null}
+              <SumRow strong label={t("billing.billAfter", locale)}>{after}</SumRow>
+            </Sum>
+          ) : null}
+
+          <Features title={t("billing.youAlsoGet", locale)} items={gains} />
+          <Features title={t("billing.youLose", locale)} items={loses} note={t("billing.changeLostKept", locale)} />
+          {notes.map((note) => <p key={note} className="max-w-prose text-sm text-ink">{note}</p>)}
+
+          <div>
+            <NextSteps>
+              <form action={accept}>
+                <RequestIdInput action="billing:accept-change" />
+                <input type="hidden" name="quote_id" value={quote.id} />
+                <input type="hidden" name="charge_cents" value={String(quote.charge_now_cents)} />
+                <input type="hidden" name="credit_cents" value={String(quote.credit_now_cents)} />
+                <input type="hidden" name="next_renewal_cents" value={quote.next_renewal_cents == null ? "" : String(quote.next_renewal_cents)} />
+                <SubmitButton variant="primary">
+                  {payNow > 0 ? fill(t("billing.reviewPay", locale), { amount: rands(payNow) }) : t("billing.quoteConfirm", locale)}
+                </SubmitButton>
+              </form>
+              <Link href="/billing" className={buttonVariants({ variant: "secondary" })}>{t("billing.quoteCancel", locale)}</Link>
+            </NextSteps>
+            <p className="mt-3 text-sm text-ink-muted">{t("billing.changeExpiresNote", locale)}</p>
           </div>
         </>
       ) : (
-        <div className="mt-3">
-          <p className="text-sm font-semibold text-sand-900">{t("billing.changeExpired", locale)}</p>
-          <Link href="/billing?manage=1" className={`mt-3 ${buttonVariants({ variant: "secondary" })}`}>
-            {t("billing.quoteAdjust", locale)}
-          </Link>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+          <p className="font-medium text-ink">{t("billing.changeExpired", locale)}</p>
+          <NextSteps>
+            <Link
+              href={quote.change === "storage" ? "/billing#storage" : `/billing?manage=${quote.change === "plan" ? "plan" : "slots"}`}
+              className={buttonVariants({ variant: "primary" })}
+            >
+              {t("billing.quoteAdjust", locale)}
+            </Link>
+          </NextSteps>
         </div>
       )}
     </Card>
   );
 }
 
+function Features({ title, items, note }: { title: string; items: string[]; note?: string }) {
+  if (items.length === 0) return null;
+  return (
+    <div className="text-sm text-ink">
+      <p className="font-semibold">{title}</p>
+      <ul className="mt-1 list-disc space-y-0.5 pl-5">
+        {items.map((item) => <li key={item}>{item}</li>)}
+      </ul>
+      {note ? <p className="mt-1.5 text-ink-muted">{note}</p> : null}
+    </div>
+  );
+}
+
 /**
- * Changes accepted and not yet made: one waiting for its payment (pay or cancel it), and
- * changes scheduled for the renewal (cancel; asking for another replaces it).
+ * Changes accepted and not yet made: one waiting for its payment (pay it or drop it), and the ones that start with the
+ * next bill (drop it; asking for another takes its place).
  */
-export function PendingChanges({
-  quotes,
-  locale,
-  pay,
-  cancel,
-}: {
+export function PendingChanges({ quotes, sub, locale, pay, cancel }: {
   quotes: QuoteRow[];
+  sub: SubscriptionRow;
   locale: Lang;
   pay: Action;
   cancel: Action;
@@ -172,38 +179,40 @@ export function PendingChanges({
   if (waiting.length === 0) return null;
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>{t("billing.pendingChangesTitle", locale)}</CardTitle>
-      </CardHeader>
-      <ul className="flex flex-col divide-y divide-sand-200">
-        {waiting.map((q) => (
-          <li key={q.id} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
-            <p className="text-sm text-sand-900">
-              <span className="font-semibold">{sideLabel(q, "to", locale)}</span>
-              <span className="text-sand-600"> ({sideLabel(q, "from", locale)})</span>
-            </p>
-            <p className="text-sm text-sand-700">
-              {q.status === "awaiting_payment"
-                ? t("billing.pendingAwaiting", locale).replace("{amount}", rands(quotePayNow(q)))
-                : t("billing.pendingScheduled", locale)
-                    .replace("{date}", shortDate(q.effective_on, locale))
-                    .replace("{amount}", q.next_renewal_cents != null ? rands(q.next_renewal_cents) : "-")}
-            </p>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              {q.status === "awaiting_payment" && q.invoice_id ? (
-                <form action={pay}>
-                  <RequestIdInput action="billing:pay-change" />
-                  <input type="hidden" name="invoice_id" value={q.invoice_id} />
-                  <SubmitButton variant="primary">{t("billing.pendingPay", locale)}</SubmitButton>
-                </form>
-              ) : null}
-              <form action={cancel}>
-                <input type="hidden" name="quote_id" value={q.id} />
-                <SubmitButton variant="secondary">{t("billing.pendingCancel", locale)}</SubmitButton>
-              </form>
-            </div>
-          </li>
-        ))}
+      <CardHeader><CardTitle>{t("billing.pendingChangesTitle", locale)}</CardTitle></CardHeader>
+      <ul className="flex flex-col divide-y divide-edge-soft">
+        {waiting.map((q) => {
+          const price = priceOf(q, "to", sub, locale);
+          const date = shortDate(q.effective_on, locale);
+          return (
+            <li key={q.id} className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+              <div className="min-w-0">
+                <p className="font-semibold text-ink">{sideLabel(q, "to", locale)}</p>
+                <p className="mt-0.5 max-w-prose text-sm text-ink-muted">
+                  {q.status === "awaiting_payment"
+                    ? fill(t("billing.pendingAwaiting", locale), { amount: rands(quotePayNow(q)) })
+                    : price ? fill(t("billing.pendingScheduled", locale), { date, amount: price })
+                      : fill(t("billing.quoteEffective", locale), { date })}
+                </p>
+              </div>
+              <PendingGroup>
+                <NextSteps>
+                  {q.status === "awaiting_payment" && q.invoice_id ? (
+                    <form action={pay}>
+                      <RequestIdInput action="billing:pay-change" />
+                      <input type="hidden" name="invoice_id" value={q.invoice_id} />
+                      <SubmitButton variant="primary">{t("billing.pendingPay", locale)}</SubmitButton>
+                    </form>
+                  ) : null}
+                  <form action={cancel}>
+                    <input type="hidden" name="quote_id" value={q.id} />
+                    <SubmitButton variant="secondary">{t("billing.pendingCancel", locale)}</SubmitButton>
+                  </form>
+                </NextSteps>
+              </PendingGroup>
+            </li>
+          );
+        })}
       </ul>
     </Card>
   );

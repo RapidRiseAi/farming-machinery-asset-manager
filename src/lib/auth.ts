@@ -350,6 +350,28 @@ export async function requireRole(roles: Role[]): Promise<Profile> {
 }
 
 /**
+ * The signed-in person as they stand on the farm they are USING: `farm_id` is that farm and `role` the one they hold
+ * there. `requireProfile` describes their first farm only, so somebody who owns one farm and manages another was shown
+ * the first one's buttons and menu on the second (31 Dec 2026).
+ *
+ * For a page about the farm in use. A record opened by its own address may be on another of their farms: `roleOn`. A
+ * server action asks `requireRole` or `requireFarmRole`, which also refuse a farm that is stopped.
+ */
+export async function requireProfileHere(): Promise<Profile> {
+  const profile = await requireProfile();
+  if (profile.role === "rr_admin" || profile.role === "workshop") return profile;
+  const farmId = await currentFarmId(profile);
+  const role = await roleOn(farmId, profile);
+  return role ? { ...profile, farm_id: farmId, role } : profile;
+}
+
+/** The role this person acts in on a record of one farm. A contractor and Rapid Rise have the same one everywhere. */
+export async function roleOn(farmId: string | null | undefined, profile: Profile): Promise<Role | null> {
+  if (profile.role === "workshop" || profile.role === "rr_admin") return profile.role;
+  return farmId ? effectiveFarmRole(farmId, profile) : null;
+}
+
+/**
  * `requireRole` for a route the browser calls with `fetch`: the same checks, answered as
  * JSON instead of a redirect.
  *
@@ -455,6 +477,19 @@ export async function currentFarmId(profile?: Profile): Promise<string | null> {
   return p.farm_id;
 }
 
+/** The place one person holds on one farm, asked once while a page is drawn: the frame, the page and its permissions all want it. */
+const placeOn = cache(async (userId: string, farmId: string) => {
+  const supabase = await createClient();
+  return supabase
+    .from("user_farm_memberships")
+    .select("role")
+    .eq("user_id", userId)
+    .eq("farm_id", farmId)
+    .eq("active", true)
+    .is("deleted_at", null)
+    .maybeSingle();
+});
+
 /**
  * The role this person holds in one specific farm. Multi-site memberships are
  * authoritative for that site; the profile role is only a compatibility fallback for
@@ -469,15 +504,7 @@ export async function effectiveFarmRole(
   if (p.role === "rr_admin") return "rr_admin";
   if (p.role === "workshop") return null;
 
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("user_farm_memberships")
-    .select("role")
-    .eq("user_id", p.id)
-    .eq("farm_id", farmId)
-    .eq("active", true)
-    .is("deleted_at", null)
-    .maybeSingle();
+  const { data, error } = await placeOn(p.id, farmId);
   if (error) throw new Error("Farm permissions are temporarily unavailable.");
   const role = (data as { role?: string } | null)?.role;
   if (role && ["owner", "manager", "mechanic", "operator"].includes(role)) {

@@ -423,6 +423,16 @@ It is deliberately narrow:
   make the deduction recognisable on a statement three days later.
 - **Billed units, not counted ones**, `app.billing_billable_units`, so the warned amount
   and the invoiced amount are the same number. See §6b.
+- **The amount of the bill that then comes** (`20261231090000`). What is booked for that renewal
+  is counted first, as the invoice run makes it first (a plan, spaces, a Done-For-You agreement),
+  then the discount, a referral reward, the storage blocks and the credit on the account. A bill
+  the credit covers is not announced. `renewal_notice_amount.sql` lets the renewal come round and
+  compares the notice with what is left to pay on the real invoice.
+- **It says what happens next.** `by_card` is true only for the card
+  `app.due_billing_charges` charges by itself; without one the sentence asks for the payment.
+  `pay_on` is the day of the charge, `payment_terms_days` after the renewal.
+- **Never to a business that is never charged** (`farms.billing_exempt`), and to its owners only
+  (`app.billing_notify_owners`): a manager may not open the billing page.
 - **Once per farm per period**, deduped on the due date in the payload rather than on a
   time window, so a re-run or a double-fired schedule lands on the row already there.
 

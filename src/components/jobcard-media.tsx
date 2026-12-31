@@ -10,6 +10,9 @@ import { ReportPending } from "@/components/ui/pending-guard";
 import { fetchWithTimeout } from "@/lib/fetch-timeout";
 import { UploadField } from "@/components/upload/upload-field";
 import { chipClass } from "@/components/ui/chip";
+import { Checkbox } from "@/components/ui/checkbox";
+import { TextField } from "@/components/ui/field";
+import { DialogFields } from "@/components/ui/dialog-form";
 
 /**
  * Uploader for job-card quote / invoice / photo attachments. Recording an invoice with
@@ -105,8 +108,6 @@ export function JobCardMedia({ jobCardId, farmId, actorId, locale = "en", allowe
     }
   }
 
-  const inputCls = "focus-ring w-full rounded-lg border border-sand-300 px-3 py-2 text-sm";
-
   return (
     <form onSubmit={onSubmit} onChange={() => setSaved(false)} className="flex flex-col gap-2">
       <ReportPending pending={busy} />
@@ -131,16 +132,14 @@ export function JobCardMedia({ jobCardId, farmId, actorId, locale = "en", allowe
       ) : null}
 
       {kind === "invoice" && canRecordAmount ? (
-        <div className="flex flex-col gap-2">
-          <label className="text-xs font-medium text-sand-600" htmlFor="invoice_amount">{t("jobcards.invoiceAmount", locale)}</label>
-          <input id="invoice_amount" name="invoice_amount" type="number" min="0" inputMode="decimal" step="0.01" placeholder="0.00" required value={amount} onChange={(event) => setAmount(event.target.value)} disabled={busy} className={inputCls} />
-          <label className="flex items-center gap-2 text-sm text-sand-600">
-            <input type="checkbox" name="incl_vat" value="1" checked={inclVat} onChange={(event) => setInclVat(event.target.checked)} disabled={busy} className="h-4 w-4 rounded border-sand-300" />
-            {t("jobcards.inclVat", locale)}
-          </label>
-          <label className="text-xs font-medium text-sand-600" htmlFor="jc-invoice-note">{t("jobcards.invoiceNote", locale)}</label>
-          <input id="jc-invoice-note" name="note" value={note} onChange={(event) => setNote(event.target.value)} disabled={busy} className={inputCls} />
-        </div>
+        <DialogFields columns={1}>
+          <TextField id="invoice_amount" name="invoice_amount" inputMode="decimal" required label={t("jobcards.invoiceAmount", locale)}
+            value={amount} onChange={(event) => setAmount(event.target.value)} disabled={busy} />
+          <Checkbox name="incl_vat" value="1" label={t("jobcards.inclVat", locale)}
+            checked={inclVat} onChange={(event) => setInclVat(event.target.checked)} disabled={busy} />
+          <TextField id="jc-invoice-note" name="note" label={t("jobcards.invoiceNote", locale)}
+            value={note} onChange={(event) => setNote(event.target.value)} disabled={busy} />
+        </DialogFields>
       ) : null}
 
       <UploadField

@@ -11,13 +11,15 @@ import { cn } from "./cn";
  *
  * The current step is gold: docs/DESIGN.md reserves gold for "the current step", and
  * done steps are brand green. Shape carries it as well as colour: a done segment is
- * full, the current one is full and gold, an upcoming one is a pale track.
+ * full, the current one is full and gold, an upcoming one is a pale track. Once it is all
+ * `finished` the last step is done like the others (gold on it read as "still busy").
  */
 export function Stepper({
   steps,
   current,
   label,
   progressLabel,
+  finished = false,
   className,
 }: {
   /** Step labels, already translated, in order. */
@@ -28,6 +30,8 @@ export function Stepper({
   label: string;
   /** "Step 2 of 4", already translated; shown on phones beside the current label. */
   progressLabel: string;
+  /** Nothing is left to do: the current step is behind us too. */
+  finished?: boolean;
   className?: string;
 }) {
   const at = Math.max(0, Math.min(current, steps.length - 1));
@@ -39,9 +43,9 @@ export function Stepper({
       </div>
       <ol aria-label={label} className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
         {steps.map((step, i) => {
-          const state = i < at ? "done" : i === at ? "current" : "upcoming";
+          const state = i < at || (finished && i === at) ? "done" : i === at ? "current" : "upcoming";
           return (
-            <li key={step} aria-current={state === "current" ? "step" : undefined} className="flex min-w-0 flex-col gap-1.5">
+            <li key={step} aria-current={i === at ? "step" : undefined} className="flex min-w-0 flex-col gap-1.5">
               <span
                 aria-hidden
                 className={cn(
@@ -54,7 +58,7 @@ export function Stepper({
               <span
                 className={cn(
                   "hidden truncate text-xs sm:block",
-                  state === "current" ? "font-semibold text-sand-900" : state === "done" ? "text-sand-600" : "text-sand-400",
+                  i === at ? "font-semibold text-sand-900" : state === "done" ? "text-sand-600" : "text-ink-muted",
                 )}
               >
                 {step}

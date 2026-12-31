@@ -8,7 +8,7 @@ import { num, shortDate, todayLocal } from "@/lib/format";
 import { getReportData, parseFilters } from "./data";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, Thead, Tbody, Tr, Th, Td } from "@/components/ui/table";
+import { Table, Thead, Tbody, Tr, Th, Td, PhoneLine } from "@/components/ui/table";
 import { Stat, StatGrid } from "@/components/ui/stat";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -26,6 +26,7 @@ import { DownloadLink } from "@/components/ui/download-link";
 import { downloadLabels } from "@/lib/interaction-labels";
 import { isIsoDate } from "@/lib/ids";
 import { LinkRow, RowList } from "@/components/ui/link-row";
+import { InfoTip } from "@/components/ui/info-tip";
 
 /**
  * Reports (FR-11).
@@ -143,8 +144,8 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     return p.toString();
   };
   const csvLink = (path: string) => (
-    <DownloadLink href={`${path}?${qs()}`} className={`${buttonVariants({ variant: "ghost", size: "sm" })} print:hidden`} labels={downloadLabels(locale)}>
-      {t("reports.csv", locale)} ↓
+    <DownloadLink href={`${path}?${qs()}&as=xlsx`} className={`${buttonVariants({ variant: "ghost", size: "sm" })} print:hidden`} labels={downloadLabels(locale)}>
+      <DownloadIcon aria-hidden /> {t("reports.csv", locale)}
     </DownloadLink>
   );
 
@@ -253,7 +254,15 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     <div className="flex flex-col gap-5">
       <Card flush>
         <CardHeader className="px-4 pt-4 max-lg:mb-0 sm:px-5 sm:pt-5" action={csvLink("/reports/cost.csv")}>
-          <CardTitle>{t("reports.costPerMachine", locale)}</CardTitle>
+          <CardTitle>
+            <span className="inline-flex items-center gap-1.5">
+              {t("reports.costPerMachine", locale)}
+              <InfoTip>{t("reports.costPerMachineHow", locale)}</InfoTip>
+            </span>
+          </CardTitle>
+          {data.spentTotal > 0 ? (
+            <p className="mt-1 text-sm text-ink-muted">{t("reports.spentInPeriod", locale).replace("{amount}", rands(data.spentTotal))}</p>
+          ) : null}
         </CardHeader>
         {data.costPerMachine.length === 0 ? (
           <p className="px-4 pb-4 text-sm text-sand-500">{t("reports.noCosts", locale)}</p>
@@ -262,13 +271,13 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             <Thead>
               <Tr>
                 <Th>{t("reports.machine", locale)}</Th>
+                <Th className="text-right">{t("reports.fuel", locale)}</Th>
                 <Th className="text-right">{t("reports.parts", locale)}</Th>
                 <Th className="text-right">{t("reports.labour", locale)}</Th>
                 <Th className="text-right">{t("reports.other", locale)}</Th>
                 <Th className="text-right">{t("reports.spend", locale)}</Th>
                 <Th className="text-right">{t("reports.tco", locale)}</Th>
-                <Th className="text-right">{t("reports.perHour", locale)}</Th>
-                <Th className="text-right">{t("reports.perKm", locale)}</Th>
+                <Th className="text-right">{t("reports.perMeter", locale)}</Th>
               </Tr>
             </Thead>
             <Tbody>
@@ -276,14 +285,17 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                 <Tr key={r.machineId}>
                   <Td label={t("reports.machine", locale)} className="font-medium">
                     <Link href={`/machines/${r.machineId}`} className="focus-ring rounded text-brand-ink hover:underline">{r.name}</Link>
+                    {r.equipment ? <span className="block text-xs font-normal text-ink-muted">{t("reports.equipmentNoTco", locale)}</span> : null}
                   </Td>
+                  <Td label={t("reports.fuel", locale)} className="text-right tabular-nums">{spent(r.fuel)}</Td>
                   <Td label={t("reports.parts", locale)} className="text-right tabular-nums">{spent(r.parts)}</Td>
                   <Td label={t("reports.labour", locale)} className="text-right tabular-nums">{spent(r.labour)}</Td>
                   <Td label={t("reports.other", locale)} className="text-right tabular-nums">{spent(r.other)}</Td>
-                  <Td label={t("reports.spend", locale)} className="text-right tabular-nums">{rands(r.total)}</Td>
-                  <Td label={t("reports.tco", locale)} className="text-right font-medium tabular-nums">{r.equipment ? t("reports.equipmentNoTco", locale) : rands(r.tco)}</Td>
-                  <Td label={t("reports.perHour", locale)} className="text-right tabular-nums">{r.perHour != null ? rands(r.perHour) : "-"}</Td>
-                  <Td label={t("reports.perKm", locale)} className="text-right tabular-nums">{r.perKm != null ? rands(r.perKm) : "-"}</Td>
+                  <Td figure label={t("reports.spend", locale)} className="text-right tabular-nums">{rands(r.total)}</Td>
+                  <Td label={t("reports.tco", locale)} className="text-right font-medium tabular-nums">{r.equipment ? "-" : rands(r.tco)}</Td>
+                  <Td label={t("reports.perMeter", locale)} className="whitespace-nowrap text-right tabular-nums">
+                    {r.perHour != null ? `${rands(r.perHour)} ${t("machines.perHourShort", locale)}` : r.perKm != null ? `${rands(r.perKm)} ${t("machines.perKmShort", locale)}` : "-"}
+                  </Td>
                 </Tr>
               ))}
             </Tbody>
@@ -318,7 +330,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               <span className="font-medium tabular-nums">{rands(r.total)}</span>
             </li>
           ))}
-          {data.byType.length === 0 ? <li className="py-2 text-sand-500">{t("reports.noCosts", locale)}</li> : null}
+          {data.byType.length === 0 ? <li className="py-2 text-sand-500">{t("reports.noJobCosts", locale)}</li> : null}
         </ul>
       </Card>
 
@@ -350,16 +362,18 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                     ) : (
                       t("budget.wholeFarm", locale)
                     )}
+                    <PhoneLine>{budgetCategoryLabel(b.category, locale)}, {budgetPeriodLabel(b.periodType, locale).toLocaleLowerCase()}</PhoneLine>
+                    <PhoneLine className="text-xs">{dateRange(b.periodStart, b.periodEnd)}</PhoneLine>
                   </Td>
-                  <Td label={t("budget.category", locale)}>{budgetCategoryLabel(b.category, locale)}</Td>
-                  <Td label={t("budget.periodCol", locale)} className="text-xs text-sand-500">
+                  <Td laptop label={t("budget.category", locale)}>{budgetCategoryLabel(b.category, locale)}</Td>
+                  <Td laptop label={t("budget.periodCol", locale)} className="text-xs text-sand-500">
                     {budgetPeriodLabel(b.periodType, locale)} · {dateRange(b.periodStart, b.periodEnd)}
                   </Td>
                   <Td label={t("budget.budget", locale)} className="text-right tabular-nums">{rands(b.amount)}</Td>
-                  <Td label={t("budget.actual", locale)} className="text-right tabular-nums">{rands(b.actual)}</Td>
-                  <Td label={t("budget.variance", locale)} className="text-right">
+                  <Td label={t("budget.actual", locale)} className="text-right tabular-nums">{rands(b.actual)}{b.pct != null ? ` (${num(b.pct, 0)}%)` : ""}</Td>
+                  <Td figure label={t("budget.variance", locale)} className="text-right">
                     <Badge tone={budgetTone(b.status)}>
-                      {b.variance > 0 ? `+${rands(b.variance)}` : rands(-b.variance)}{b.pct != null ? ` · ${num(b.pct, 0)}%` : ""}
+                      {t(b.variance > 0 ? "budget.overBy" : "budget.remaining", locale).replace("{amt}", rands(Math.abs(b.variance)))}
                     </Badge>
                   </Td>
                 </Tr>
@@ -466,7 +480,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                     <Link href={`/machines/${r.machineId}`} className="focus-ring rounded text-brand-ink hover:underline">{r.name}</Link>
                   </Td>
                   <Td label={t("reports.fuelLitres", locale)} className="text-right tabular-nums">{num(r.litres, 0)}</Td>
-                  {costsVisible ? <Td label={t("reports.fuelSpend", locale)} className="text-right tabular-nums">{rands(r.spend)}</Td> : null}
+                  {costsVisible ? <Td figure label={t("reports.fuelSpend", locale)} className="text-right tabular-nums">{rands(r.spend)}</Td> : null}
                   <Td label={t("reports.fuelConsumption", locale)} className="text-right tabular-nums">
                     {r.consumption != null
                       ? `${num(r.consumption, 2)} ${r.meterType === "km" ? t("fuel.perKm", locale) : t("fuel.perHr", locale)}`
@@ -489,11 +503,11 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         </CardHeader>
         <p className="text-sm leading-relaxed text-sand-700">{t("reports.sarsBody", locale)}</p>
         <div className="mt-3 flex flex-col gap-2 sm:flex-row print:hidden">
-          <DownloadLink href={`/reports/sars-logbook.csv?${qs({ book: "storage" })}`} className={buttonVariants({ variant: "secondary" })} labels={downloadLabels(locale)}>
-            {t("reports.sarsStorage", locale)} ↓
+          <DownloadLink href={`/reports/sars-logbook.csv?${qs({ book: "storage" })}&as=xlsx`} className={buttonVariants({ variant: "secondary" })} labels={downloadLabels(locale)}>
+            <DownloadIcon aria-hidden /> {t("reports.sarsStorage", locale)}
           </DownloadLink>
-          <DownloadLink href={`/reports/sars-logbook.csv?${qs({ book: "usage" })}`} className={buttonVariants({ variant: "secondary" })} labels={downloadLabels(locale)}>
-            {t("reports.sarsUsage", locale)} ↓
+          <DownloadLink href={`/reports/sars-logbook.csv?${qs({ book: "usage" })}&as=xlsx`} className={buttonVariants({ variant: "secondary" })} labels={downloadLabels(locale)}>
+            <DownloadIcon aria-hidden /> {t("reports.sarsUsage", locale)}
           </DownloadLink>
         </div>
       </Card>
@@ -624,7 +638,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                     <Td label={t("reports.contractor", locale)} className="font-medium">{c.name}</Td>
                     <Td label={t("reports.requestsShort", locale)} className="text-right tabular-nums">{c.requests}</Td>
                     <Td label={t("reports.invoicedShort", locale)} className="text-right tabular-nums">{c.invoiced}</Td>
-                    {costsVisible ? <Td label={t("reports.spend", locale)} className="text-right tabular-nums">{rands(c.spend)}</Td> : null}
+                    {costsVisible ? <Td figure label={t("reports.spend", locale)} className="text-right tabular-nums">{rands(c.spend)}</Td> : null}
                   </Tr>
                 ))}
               </Tbody>

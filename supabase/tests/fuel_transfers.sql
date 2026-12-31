@@ -26,7 +26,7 @@ insert into public.fuel_tanks (id, farm_id, name, capacity_l) values
   ('3e200000-0000-4000-8000-000000000002', '3e000000-0000-4000-8000-000000000001', '3E bowser', 1000),
   ('3e200000-0000-4000-8000-000000000003', '3e000000-0000-4000-8000-000000000002', '3E other tank', 1000);
 insert into public.fuel_deliveries (farm_id, tank_id, date, litres, price_per_l_cents, vat_rate_bps) values
-  ('3e000000-0000-4000-8000-000000000001', '3e200000-0000-4000-8000-000000000001', current_date - 5, 1000, 2000, 1500);
+  ('3e000000-0000-4000-8000-000000000001', '3e200000-0000-4000-8000-000000000001', current_date - 5, 1000, 2000, 0);
 insert into public.machines (id, farm_id, name, type, meter_type, status, assigned_operator_id) values
   ('3e300000-0000-4000-8000-000000000001', '3e000000-0000-4000-8000-000000000001', '3E tractor', 'tractor', 'hours', 'active',
    '3e100000-0000-4000-8000-000000000002');

@@ -1,8 +1,10 @@
 import { must } from "@/lib/supabase/must";
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
-import { Field } from "@/components/ui/field";
-import { Select } from "@/components/ui/select";
+import { DialogActions, DialogForm } from "@/components/ui/dialog-form";
+import { Fact, FactList } from "@/components/ui/facts";
+import { SelectField } from "@/components/ui/field";
+import { InfoTip } from "@/components/ui/info-tip";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { setBilledThrough } from "./arrangement-actions";
 import { AdminServices } from "./services";
@@ -21,29 +23,43 @@ export async function BillingArrangements({ farmId }: { farmId: string }) {
     await supabase.from("farms").select("id, name").neq("id", farmId).is("billed_through", null).is("deleted_at", null).order("name").limit(1000),
     "admin-arrangements:others",
   ) ?? []) as { id: string; name: string }[];
+  const through = farm?.billed_through ? (others.find((o) => o.id === farm.billed_through)?.name ?? "Another site") : null;
 
   return (
     <>
       <Card>
-        <CardHeader><CardTitle as="h3">One bill for several sites</CardTitle></CardHeader>
-        <p className="mb-3 text-sm text-sand-600">
-          Bill this site through the business&apos;s main site: the main site&apos;s slots then cover this site&apos;s vehicles too,
-          and this site opens and pauses with it. This site must not have a subscription of its own.
-        </p>
-        <form action={setBilledThrough} className="flex flex-wrap items-end gap-3">
-          <input type="hidden" name="farm_id" value={farmId} />
-          <div className="min-w-0 flex-1 basis-64">
-            <Field label="Billed through" htmlFor="ba_parent">
-              <Select id="ba_parent" name="billed_through" defaultValue={farm?.billed_through ?? ""}>
-                <option value="">Its own bill</option>
-                {others.map((o) => (
-                  <option key={o.id} value={o.id}>{o.name}</option>
-                ))}
-              </Select>
-            </Field>
+        <CardHeader
+          action={
+            <DialogForm
+              trigger="Change"
+              triggerVariant="secondary"
+              triggerSize="sm"
+              title="One bill for several sites"
+              description="The main site's spaces then cover this site's vehicles too, and this site opens and pauses with it. This site must not have a subscription of its own."
+              closeLabel="Close"
+              size="md"
+            >
+              <form action={setBilledThrough}>
+                <input type="hidden" name="farm_id" value={farmId} />
+                <SelectField name="billed_through" id="ba_parent" label="Billed through" defaultValue={farm?.billed_through ?? ""}>
+                  <option value="">Its own bill</option>
+                  {others.map((o) => (
+                    <option key={o.id} value={o.id}>{o.name}</option>
+                  ))}
+                </SelectField>
+                <DialogActions cancelLabel="Cancel"><SubmitButton>Save</SubmitButton></DialogActions>
+              </form>
+            </DialogForm>
+          }
+        >
+          <div className="flex items-center gap-1">
+            <CardTitle>One bill for several sites</CardTitle>
+            <InfoTip>A business with several sites can pay for all of them on its main site&apos;s bill.</InfoTip>
           </div>
-          <SubmitButton variant="secondary">Save</SubmitButton>
-        </form>
+        </CardHeader>
+        <FactList>
+          <Fact label="Billed through" value={through ?? "Its own bill"} muted={!through} wide />
+        </FactList>
       </Card>
 
       <AdminServices farmId={farmId} />

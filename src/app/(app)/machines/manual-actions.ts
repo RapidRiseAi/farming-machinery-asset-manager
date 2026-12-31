@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { currentFarmId, effectiveFarmRole, getFarmPlan, homePathFor, requireProfile, requireUsableFarm } from "@/lib/auth";
+import { getFarmPlan, requireFarmRole, requireProfile } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { errorCode } from "@/lib/action-errors";
@@ -27,13 +27,16 @@ import { withTab } from "@/components/ui/tabs-url";
 async function gate(form: FormData) {
   const profile = await requireProfile();
   const machineId = String(form.get("machine_id") ?? "");
-  const back = isUuid(machineId) ? `/machines/${machineId}` : "/machines";
-  const farmId = await currentFarmId(profile);
-  if (!farmId) redirect(withTab(`${back}?error=no-farm`, "papers"));
-  const role = await effectiveFarmRole(farmId, profile);
-  if (!role || !["owner", "manager", "rr_admin"].includes(role)) redirect(`${homePathFor(profile.role)}?denied=1`);
-  await requireUsableFarm(farmId, profile);
-  return { profile, farmId, machineId, back, supabase: await createClient() };
+  if (!isUuid(machineId)) redirect("/machines?error=not-found");
+  const back = `/machines/${machineId}`;
+  const supabase = await createClient();
+  // The vehicle's own farm, not the one being used: with two farms its manuals were "not a manual of this vehicle".
+  const { data, error } = await supabase.from("machines").select("farm_id").eq("id", machineId).is("deleted_at", null).maybeSingle();
+  if (error) redirect(withTab(`${back}?error=${errorCode(error, "manuals:machine")}`, "papers"));
+  const farmId = (data as { farm_id: string } | null)?.farm_id;
+  if (!farmId) redirect("/machines?error=not-found");
+  await requireFarmRole(farmId, ["owner", "manager", "rr_admin"], withTab(`${back}?error=forbidden`, "papers"), profile);
+  return { profile, farmId, machineId, back, supabase };
 }
 
 const REFUSALS: Record<ManualReadRefusal, string> = {
@@ -113,6 +116,20 @@ export async function indexManual(form: FormData) {
     revalidatePath(back);
     return withTab(`${back}?manual=${partial ? "indexed-part" : "indexed"}`, "papers");
   }, { whileRunning: "/machines?error=still-saving" });
+}
+
+/** The manual itself, taken off the vehicle; what the assistant read from it goes with it (attachments_manual_index). */
+export async function deleteManual(form: FormData) {
+  const { back, supabase, farmId, machineId, profile } = await gate(form);
+  const attachmentId = String(form.get("attachment_id") ?? "");
+  if (!isUuid(attachmentId)) redirect(withTab(`${back}?error=manual-invalid`, "papers"));
+  // Not asked back: the select policy hides the row the moment it is soft-deleted.
+  const { error } = await supabase.from("attachments")
+    .update({ deleted_at: new Date().toISOString(), deleted_by: profile.id })
+    .eq("id", attachmentId).eq("farm_id", farmId).eq("parent_type", "machine").eq("parent_id", machineId).eq("kind", "doc");
+  if (error) redirect(withTab(`${back}?error=${errorCode(error, "manuals:delete")}`, "papers"));
+  revalidatePath(back);
+  redirect(withTab(`${back}?manual=deleted`, "papers"));
 }
 
 export async function removeManual(form: FormData) {

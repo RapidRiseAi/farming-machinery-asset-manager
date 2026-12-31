@@ -127,7 +127,8 @@ export function describeForm(form: HTMLFormElement): SummaryPair[] {
   return pairs;
 }
 
-export type EditableField = { name: string; label: string; type: "text" | "number" | "date" | "long" };
+/** `places`: how many decimals a figure's box took (ui/input.tsx), for the box that changes it. */
+export type EditableField = { name: string; label: string; type: "text" | "number" | "date" | "long"; places?: number };
 
 /**
  * The fields a person typed into (text, numbers, dates, notes), by name and label: what "change it"
@@ -150,7 +151,8 @@ export function editableFields(form: HTMLFormElement): EditableField[] {
     // A name read off an inputmode is a number too ("decimal" prices).
     if (type === "text" && (el.inputMode === "decimal" || el.inputMode === "numeric")) type = "number";
     seen.add(el.name);
-    out.push({ name: el.name, label: labelOf(el) || el.name.replace(/_/g, " "), type });
+    const places = el.dataset?.figure;
+    out.push({ name: el.name, label: labelOf(el) || el.name.replace(/_/g, " "), type, ...(places === undefined ? {} : { places: Number(places) }) });
   }
   return out;
 }

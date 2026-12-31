@@ -252,8 +252,9 @@ export const InboxIcon = (p: IconProps) => (
 /** Partners / contractors, a handshake. */
 export const PartnersIcon = (p: IconProps) => (
   <Svg {...p}>
-    <path d="M8 13.5 5 10.5a2 2 0 0 1 0-2.8l2-2a2 2 0 0 1 2.6-.2L12 7l2.4-1.7a2 2 0 0 1 2.6.2l2 2a2 2 0 0 1 0 2.8L18 13" />
-    <path d="m8 13.5 2 2a1.5 1.5 0 0 0 2.1 0M10 15.5l1.5 1.5a1.5 1.5 0 0 0 2.1 0M13.6 17l1 1a1.5 1.5 0 0 0 2.1-2.1L18 14.5" />
+    <path d="M3 5.5v9M21 5.5v9M3 6.8h4.2l3.2-1a4 4 0 0 1 3 .3l1.6.7H21" />
+    <path d="M12.6 7.6 8.9 10a1.35 1.35 0 0 0 1.5 2.25l2.4-1.45 5 4.2a1.3 1.3 0 0 1-1.7 2" />
+    <path d="M3 13.4h2.2l4.4 4a2.2 2.2 0 0 0 2.9.05M13 14.9l1.9 1.6a1.3 1.3 0 0 1-1.7 1.95l-.9-.75" />
   </Svg>
 );
 
@@ -566,7 +567,7 @@ const CorrectionIcon = (p: IconProps) => (
   </Svg>
 );
 
-const CardIcon = (p: IconProps) => (
+export const CardIcon = (p: IconProps) => (
   <Svg {...p}>
     <rect x="2.5" y="5" width="19" height="14" rx="2.5" />
     <path d="M2.5 10h19" />
@@ -594,6 +595,13 @@ export const SendIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M4 11.5 20.5 4l-7.5 16.5-2.2-6.8L4 11.5Z" />
     <path d="m10.8 13.7 4.4-4.4" />
+  </Svg>
+);
+
+/** Less than before, beside a figure. */
+export const ArrowDownIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12 5v14M5.5 12.5 12 19l6.5-6.5" />
   </Svg>
 );
 
@@ -691,6 +699,16 @@ export const SwapIcon = (p: IconProps) => (
 );
 
 /** Measured: a dipstick ruler. */
+/** A meter's dial: hours or kilometres written down. */
+export const GaugeIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4.2 17.5a9 9 0 1 1 15.6 0" />
+    <path d="m12 14 4-5" />
+    <circle cx="12" cy="14.5" r="1.25" />
+    <path d="M7.5 17.5h9" />
+  </Svg>
+);
+
 export const RulerIcon = (p: IconProps) => (
   <Svg {...p}>
     <rect x="8" y="2.5" width="8" height="19" rx="2" />

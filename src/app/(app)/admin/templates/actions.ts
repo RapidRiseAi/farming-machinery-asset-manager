@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/auth";
 import { MACHINE_TYPES } from "@/lib/machine-options";
 import { errorCode } from "@/lib/action-errors";
+import { typedNumber } from "@/lib/typed-number";
 
 type TemplateLine = { task: string; interval_hours: number | null; interval_months: number | null };
 
@@ -17,13 +18,7 @@ function parseLines(raw: string): TemplateLine[] {
     .filter(Boolean)
     .map((l) => {
       const [task, h, m] = l.split("|").map((x) => x.trim());
-      const hours = h ? Number(h) : NaN;
-      const months = m ? Number(m) : NaN;
-      return {
-        task: task ?? "",
-        interval_hours: Number.isFinite(hours) ? hours : null,
-        interval_months: Number.isFinite(months) ? months : null,
-      };
+      return { task: task ?? "", interval_hours: typedNumber(h), interval_months: typedNumber(m) };
     })
     .filter((l) => l.task && (l.interval_hours != null || l.interval_months != null));
 }

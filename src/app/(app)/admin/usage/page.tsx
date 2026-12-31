@@ -17,6 +17,7 @@ import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui/table";
 import { saveUsageRates } from "./actions";
+import { amountBox } from "@/lib/typed-number";
 
 /**
  * WhatsApp messages and storage per business, at what they cost Rapid Rise. Internal,
@@ -80,13 +81,13 @@ export default async function AdminUsagePage({
         </p>
         <form action={saveUsageRates} className="grid gap-3 sm:grid-cols-3">
           <Field label="One WhatsApp message (R)" htmlFor="u_wa">
-            <Input id="u_wa" name="whatsapp_message" inputMode="decimal" defaultValue={rates?.whatsapp_message_cents != null ? String(rates.whatsapp_message_cents / 100) : ""} />
+            <Input id="u_wa" name="whatsapp_message" inputMode="decimal" defaultValue={amountBox(rates?.whatsapp_message_cents)} />
           </Field>
           <Field label="One GB stored for a month (R)" htmlFor="u_gb">
-            <Input id="u_gb" name="storage_gb_month" inputMode="decimal" defaultValue={rates?.storage_gb_month_cents != null ? String(rates.storage_gb_month_cents / 100) : ""} />
+            <Input id="u_gb" name="storage_gb_month" inputMode="decimal" defaultValue={amountBox(rates?.storage_gb_month_cents)} />
           </Field>
           <Field label="Markup (%)" htmlFor="u_markup">
-            <Input id="u_markup" name="markup_percent" inputMode="numeric" defaultValue={String((rates?.markup_bps ?? 3000) / 100)} />
+            <Input id="u_markup" name="markup_percent" inputMode="decimal" max={200} defaultValue={(rates?.markup_bps ?? 3000) / 100} />
           </Field>
           <div className="sm:col-span-3"><SubmitButton>Save</SubmitButton></div>
         </form>

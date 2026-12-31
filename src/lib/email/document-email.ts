@@ -4,6 +4,7 @@ import { rands } from "@/lib/money";
 import type { Branding } from "@/lib/branding";
 import { onBrand, DEFAULT_BRAND_PRIMARY } from "@/lib/branding";
 import type { DocKind } from "@/lib/partner-docs";
+import { shortDate } from "@/lib/format";
 
 /**
  * The email a customer receives when a partner sends them a document.
@@ -63,7 +64,7 @@ export function documentEmailText(input: DocumentEmailInput): string {
     vehicle ? `Vehicle: ${vehicle}` : null,
     `Total: ${rands(totalCents)}`,
     kind === "invoice" && owed !== totalCents ? `Still owing: ${rands(owed)}` : null,
-    dueDate ? (kind === "quote" ? `Valid until: ${dueDate}` : `Due by: ${dueDate}`) : null,
+    dueDate ? (kind === "quote" ? `Valid until: ${shortDate(dueDate, "en")}` : `Due by: ${shortDate(dueDate, "en")}`) : null,
     "",
     message ? `${message}\n` : null,
     kind === "quote" ? "You can read it and accept or decline it here:" : "You can read and download it here:",
@@ -120,7 +121,7 @@ export function documentEmailHtml(input: DocumentEmailInput): string {
           ${vehicle ? row("Vehicle", vehicle) : ""}
           ${row("Total", rands(totalCents))}
           ${kind === "invoice" && owed !== totalCents ? row("Still owing", rands(owed)) : ""}
-          ${dueDate ? row(kind === "quote" ? "Valid until" : "Due by", dueDate) : ""}
+          ${dueDate ? row(kind === "quote" ? "Valid until" : "Due by", shortDate(dueDate, "en")) : ""}
         </table>
 
         <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 18px;">
