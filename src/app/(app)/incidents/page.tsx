@@ -44,7 +44,7 @@ import {
   DialogForm,
   DialogSection,
 } from "@/components/ui/dialog-form";
-import { PlusIcon, TrashIcon } from "@/components/ui/icons";
+import { PlusIcon, TrashIcon, JobCardsIcon } from "@/components/ui/icons";
 
 import { recordIncident, removeIncident, updateIncident } from "./actions";
 import { Textarea } from "@/components/ui/textarea";
@@ -328,7 +328,7 @@ export default async function IncidentsPage({
                         ))}
                       </Select>
                     </Field>
-                    <Field label={t("incidents.fieldWhen", locale)} htmlFor="in-when">
+                    <Field label={t("incidents.fieldWhen", locale)} htmlFor="in-when" required>
                       <Input id="in-when" name="occurred_at" type="datetime-local" required defaultValue={timeBox(new Date())} max={timeBox(new Date(Date.now() + 86_400_000)).slice(0, 10) + "T23:59"} />
                     </Field>
                     <Field label={t("incidents.fieldWhere", locale)} htmlFor="in-where">
@@ -504,7 +504,7 @@ export default async function IncidentsPage({
                           closeLabel={closeLabel}
                         >
                           {r.job_card_id ? (
-                            <Link href={`/jobcards/${r.job_card_id}`} className={menuItemClass()}>
+                            <Link href={`/jobcards/${r.job_card_id}`} className={menuItemClass()}><JobCardsIcon />
                               {t("incidents.viewJobCard", locale)}
                             </Link>
                           ) : null}

@@ -11,10 +11,13 @@ import { START_COOKIE, destinationsFor, resolveStartPath, standardHomeFor } from
  * honoured only while it is still a screen their role and plan can open; a promotion, a
  * downgrade or a hand-edited cookie falls back to the role's standard home.
  */
-export default async function HomeDispatchPage() {
+export default async function HomeDispatchPage({ searchParams }: { searchParams: Promise<{ checkout?: string }> }) {
   const profile = await requireProfileHere();
   const { role } = profile;
   const { plan } = await currentPlan(profile);
   const stored = (await cookies()).get(START_COOKIE)?.value;
-  redirect(resolveStartPath(stored, destinationsFor(role, plan), standardHomeFor(role, plan)));
+  const start = resolveStartPath(stored, destinationsFor(role, plan), standardHomeFor(role, plan));
+  // How a payment for another business went, said by `CheckoutNotice` on whichever page this is.
+  const { checkout } = await searchParams;
+  redirect(checkout === "paid" || checkout === "pending" || checkout === "failed" ? `${start}?checkout=${checkout}` : start);
 }

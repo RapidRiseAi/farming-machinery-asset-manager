@@ -4,9 +4,15 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { readAll } from "@/lib/supabase/read-all";
 import { t } from "@/lib/i18n";
 import { rands } from "@/lib/money";
-import { num, shortDate } from "@/lib/format";
+import { num, shortDate, todayLocal } from "@/lib/format";
 import { aiResult } from "@/lib/ai-usage/results";
-import { Card, CardTitle } from "@/components/ui/card";
+import { mustAll } from "@/lib/supabase/must";
+import { priceLine } from "@/lib/ai-usage/price-words";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { Disclosure } from "@/components/ui/disclosure";
+import { Fact, FactList } from "@/components/ui/facts";
+import { LinkRow, ListHeading } from "@/components/ui/link-row";
+import { ShowMore } from "@/components/ui/show-more";
 import { Stat, StatGrid } from "@/components/ui/stat";
 import { Badge } from "@/components/ui/badge";
 import { Field } from "@/components/ui/field";
@@ -15,7 +21,6 @@ import { Flash } from "@/components/ui/flash";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
-import { Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui/table";
 import { Select } from "@/components/ui/select";
 import { acceptHeldPrice, resolveAiHealthEvent, setAiInvoicing, setAiMargin, setManualFxRate, setWhatsappBilling } from "./actions";
 import { amountBox } from "@/lib/typed-number";
@@ -43,7 +48,7 @@ export default async function AdminAiPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const result = aiResult(sp.ai);
   const supabase = await createClient();
-  const month = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Johannesburg" }).format(new Date()).slice(0, 7) + "-01";
+  const month = `${todayLocal().slice(0, 7)}-01`;
 
   // The month is summed in the database (ai_admin_month), so it is whole however many
   // rows it has; this page never pulls ledger rows itself.
@@ -56,6 +61,8 @@ export default async function AdminAiPage({ searchParams }: { searchParams: Prom
     readAll(() => supabase.from("ai_health_events").select("id, kind, subject, detail, created_at").is("resolved_at", null).order("created_at", { ascending: false })),
     supabase.from("ai_prices").select("model, unit, usd_per_unit, source, effective_from").order("effective_from", { ascending: false }).limit(500),
   ]);
+  // A read that failed showed a margin of 30% and "Not billed yet" as if they were set.
+  mustAll([settingsRes, fxRes, healthRes, pricesRes], "admin-ai:reads");
   const marginBps = Number(settingsRes.data?.ai_margin_bps ?? 3000);
   const billingStarts = (settingsRes.data?.ai_billing_starts_on as string | null | undefined) ?? null;
   const minInvoiceCents = Number(settingsRes.data?.ai_min_invoice_cents ?? 5000);
@@ -78,42 +85,104 @@ export default async function AdminAiPage({ searchParams }: { searchParams: Prom
   const billed = Number(summary.billed_cents);
   const costCents = fx ? costUsd * fx * 100 : null;
 
+  const chat = [...prices.values()].filter((p) => !p.model.startsWith("whatsapp/"));
+  const models = [...new Set(chat.map((p) => p.model))].map((model) => ({ model, rows: chat.filter((p) => p.model === model) }));
+  const fromWords = (source: string) => t(`aiUsage.admin.from.${source}`, locale);
+  // Asked for by a person before anything else on the page.
+  const attention = health.length > 0 ? (
+    <Card>
+      <CardHeader><CardTitle>{t("aiUsage.admin.healthTitle", locale)}</CardTitle></CardHeader>
+      <ul className="divide-y divide-edge-soft">
+        {health.map((event) => (
+          <li key={event.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0">
+            <div className="min-w-0 flex-1 basis-64">
+              <p className="font-semibold text-ink">{t(`aiUsage.admin.kind.${event.kind}`, locale)}</p>
+              <p className="mt-0.5 break-words text-sm text-ink">{healthLine(event.kind, event.detail, locale)}</p>
+              <p className="mt-0.5 break-words text-xs text-ink-muted">{keepWords([event.subject, shortDate(event.created_at, locale)].filter(Boolean).join(" · "))}</p>
+            </div>
+            <div className="flex gap-2">
+              {event.kind === "price_pending" ? (
+                <form action={acceptHeldPrice}>
+                  <input type="hidden" name="id" value={event.id} />
+                  <SubmitButton size="sm">{t("aiUsage.admin.acceptPrice", locale)}</SubmitButton>
+                </form>
+              ) : null}
+              <form action={resolveAiHealthEvent}>
+                <input type="hidden" name="id" value={event.id} />
+                <SubmitButton size="sm" variant="secondary">{t("aiUsage.admin.resolve", locale)}</SubmitButton>
+              </form>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  ) : null;
+
   return (
     <PageContainer size="wide">
       <PageHeader title={t("aiUsage.admin.title", locale)} lead={t("aiUsage.admin.lead", locale)} locale={locale} />
       {result ? <Flash tone={result.tone} message={t(`aiUsage.result.${result.code}`, locale)} clearParams={["ai"]} /> : null}
 
-      <Card>
-        <CardTitle>{t("aiUsage.admin.thisMonth", locale)}</CardTitle>
-        <StatGrid className="mt-4">
-          <Stat label={t("aiUsage.admin.providerCost", locale)} value={`$${num(costUsd, 2)}`} valueKind="text" />
-          <Stat label={t("aiUsage.admin.providerCostZar", locale)} value={costCents === null ? "-" : rands(Math.round(costCents))} valueKind="text" />
-          <Stat label={t("aiUsage.admin.billed", locale)} value={rands(Math.round(billed))} valueKind="text" />
-          <Stat label={t("aiUsage.admin.margin", locale)} value={costCents === null ? "-" : rands(Math.round(billed - costCents))} valueKind="text" />
+      {attention}
+
+      <section className="flex flex-col gap-3">
+        <ListHeading>{t("aiUsage.admin.thisMonth", locale)}</ListHeading>
+        <StatGrid columns={3}>
+          <Stat
+            size="md" label={t("aiUsage.admin.providerCost", locale)} value={costCents === null ? `$${num(costUsd, 2)}` : rands(Math.round(costCents))}
+            delta={costCents === null ? undefined : `$${num(costUsd, 2)}`}
+          />
+          <Stat size="md" label={t("aiUsage.admin.billed", locale)} value={rands(Math.round(billed))} />
+          <Stat size="md" label={t("aiUsage.admin.margin", locale)} value={costCents === null ? "-" : rands(Math.round(billed - costCents))} />
         </StatGrid>
-        <p className="mt-3 text-xs leading-5 text-ink-muted">{t("aiUsage.admin.costNote", locale)}</p>
-      </Card>
+        <p className="text-xs leading-5 text-ink-muted">{t("aiUsage.admin.costNote", locale)}</p>
+      </section>
 
       <Card>
-        <CardTitle>{t("aiUsage.admin.settingsTitle", locale)}</CardTitle>
-        <dl className="mt-3 divide-y divide-edge-soft">
-          <div className="flex flex-wrap items-center justify-between gap-2 py-2">
-            <dt className="text-sm text-sand-800">{t("aiUsage.admin.marginSetting", locale)}</dt>
-            <dd className="text-sm font-medium tabular-nums">{num(marginBps / 100, 0)}%</dd>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 py-2">
-            <dt className="text-sm text-sand-800">{t("aiUsage.admin.fxSetting", locale)}</dt>
-            <dd className="text-sm font-medium tabular-nums">
-              {fx === null ? "-" : `R${num(fx, 4)}`} {fxRes.data ? `(${shortDate(String(fxRes.data.day), locale)}, ${String(fxRes.data.source)})` : ""}
-            </dd>
-          </div>
-        </dl>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <DialogForm trigger={t("aiUsage.admin.changeMargin", locale)} title={t("aiUsage.admin.marginSetting", locale)}
-            description={t("aiUsage.admin.marginHelp", locale)} closeLabel={t("ui.close", locale)} triggerVariant="secondary">
+        <CardHeader><CardTitle>{t("aiUsage.admin.farmsTitle", locale)}</CardTitle></CardHeader>
+        {summaryRes.error ? (
+          <p className="text-sm text-ink-muted">{t("aiUsage.unavailable", locale)}</p>
+        ) : farms.length === 0 ? (
+          <p className="text-sm text-ink-muted">{t("aiUsage.admin.noUse", locale)}</p>
+        ) : (
+          <ShowMore
+            more={farms.length > 5} label={t("aiUsage.admin.showAllFarms", locale).replace("{n}", num(farms.length))}
+            region={t("aiUsage.admin.farmsTitle", locale)} className="-mx-4 divide-y divide-edge-soft border-t border-edge-soft sm:-mx-5"
+          >
+            {farms.map((farm) => (
+              <LinkRow
+                key={farm.farm_id}
+                href={`/admin/farms/${farm.farm_id}`}
+                title={farm.name ?? farm.farm_id.slice(0, 8)}
+                sub={Number(farm.failed) > 0
+                  ? t("aiUsage.admin.callsLine", locale).replace("{n}", num(Number(farm.calls), 0)).replace("{failed}", num(Number(farm.failed), 0))
+                  : t("aiUsage.admin.callsAll", locale).replace("{n}", num(Number(farm.calls), 0))}
+                meta={t("aiUsage.admin.costsUs", locale).replace("{amount}", fx ? rands(Math.round(Number(farm.cost_usd) * fx * 100)) : `$${num(Number(farm.cost_usd), 2)}`)}
+                figure={rands(Math.round(Number(farm.billed_cents)))}
+                figureNote={t("aiUsage.admin.billedWord", locale)}
+                badges={farm.is_test ? <Badge>{t("aiUsage.admin.testFarm", locale)}</Badge> : null}
+              />
+            ))}
+          </ShowMore>
+        )}
+      </Card>
+
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+        <Card>
+          <CardHeader><CardTitle>{t("aiUsage.admin.settingsTitle", locale)}</CardTitle></CardHeader>
+          <FactList>
+            <Fact label={t("aiUsage.admin.marginSetting", locale)} value={`${num(marginBps / 100, 0)}%`} />
+            <Fact
+              label={t("aiUsage.admin.fxSetting", locale)} value={fx === null ? t("customFields.noValue", locale) : `R${num(fx, 2)}`} muted={fx === null}
+              hint={fxRes.data ? `${shortDate(String(fxRes.data.day), locale)}, ${fromWords(String(fxRes.data.source))}` : undefined}
+            />
+          </FactList>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <DialogForm trigger={t("aiUsage.admin.changeMargin", locale)} title={t("aiUsage.admin.marginSetting", locale)}
+            description={t("aiUsage.admin.marginHelp", locale)} closeLabel={t("ui.close", locale)} triggerVariant="secondary" triggerSize="sm">
             <form action={setAiMargin}>
               <DialogFields>
-                <Field label={t("aiUsage.admin.marginField", locale)} htmlFor="ai-margin">
+                <Field label={t("aiUsage.admin.marginField", locale)} htmlFor="ai-margin" required>
                   <Input id="ai-margin" name="percent" inputMode="decimal" required defaultValue={marginBps / 100} />
                 </Field>
               </DialogFields>
@@ -122,11 +191,11 @@ export default async function AdminAiPage({ searchParams }: { searchParams: Prom
               </DialogActions>
             </form>
           </DialogForm>
-          <DialogForm trigger={t("aiUsage.admin.setFx", locale)} title={t("aiUsage.admin.fxSetting", locale)}
-            description={t("aiUsage.admin.fxHelp", locale)} closeLabel={t("ui.close", locale)} triggerVariant="secondary">
+            <DialogForm trigger={t("aiUsage.admin.setFx", locale)} title={t("aiUsage.admin.fxSetting", locale)}
+            description={t("aiUsage.admin.fxHelp", locale)} closeLabel={t("ui.close", locale)} triggerVariant="secondary" triggerSize="sm">
             <form action={setManualFxRate}>
               <DialogFields>
-                <Field label={t("aiUsage.admin.fxField", locale)} htmlFor="ai-fx">
+                <Field label={t("aiUsage.admin.fxField", locale)} htmlFor="ai-fx" required>
                   <Input id="ai-fx" name="rate" inputMode="decimal" step="0.0001" required defaultValue={fx === null ? "" : String(fx)} />
                 </Field>
               </DialogFields>
@@ -135,32 +204,24 @@ export default async function AdminAiPage({ searchParams }: { searchParams: Prom
               </DialogActions>
             </form>
           </DialogForm>
-        </div>
-      </Card>
+          </div>
+        </Card>
 
-      <Card>
-        <CardTitle>{t("aiUsage.admin.invoicingTitle", locale)}</CardTitle>
-        <dl className="mt-3 divide-y divide-edge-soft">
-          <div className="flex flex-wrap items-center justify-between gap-2 py-2">
-            <dt className="text-sm text-sand-800">{t("aiUsage.admin.invoicingStarts", locale)}</dt>
-            <dd className="text-sm font-medium">
-              {billingStarts ? shortDate(billingStarts, locale) : t("aiUsage.admin.invoicingOff", locale)}
-            </dd>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 py-2">
-            <dt className="text-sm text-sand-800">{t("aiUsage.admin.invoicingMinimum", locale)}</dt>
-            <dd className="text-sm font-medium tabular-nums">{rands(minInvoiceCents)}</dd>
-          </div>
-        </dl>
-        <div className="mt-3">
-          <DialogForm trigger={t("aiUsage.admin.changeInvoicing", locale)} title={t("aiUsage.admin.invoicingTitle", locale)}
-            description={t("aiUsage.admin.invoicingHelp", locale)} closeLabel={t("ui.close", locale)} triggerVariant="secondary">
+        <Card>
+          <CardHeader><CardTitle>{t("aiUsage.admin.invoicingTitle", locale)}</CardTitle></CardHeader>
+          <FactList>
+            <Fact label={t("aiUsage.admin.invoicingStarts", locale)} value={billingStarts ? shortDate(billingStarts, locale) : t("aiUsage.admin.invoicingOff", locale)} muted={!billingStarts} />
+            <Fact label={t("aiUsage.admin.invoicingMinimum", locale)} value={rands(minInvoiceCents)} />
+          </FactList>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <DialogForm trigger={t("aiUsage.admin.changeInvoicing", locale)} title={t("aiUsage.admin.invoicingTitle", locale)}
+            description={t("aiUsage.admin.invoicingHelp", locale)} closeLabel={t("ui.close", locale)} triggerVariant="secondary" triggerSize="sm">
             <form action={setAiInvoicing}>
               <DialogFields>
                 <Field label={t("aiUsage.admin.invoicingStartsField", locale)} htmlFor="ai-invoicing-starts">
                   <Input id="ai-invoicing-starts" name="starts" type="date" defaultValue={billingStarts ?? ""} />
                 </Field>
-                <Field label={t("aiUsage.admin.invoicingMinimumField", locale)} htmlFor="ai-invoicing-minimum">
+                <Field label={t("aiUsage.admin.invoicingMinimumField", locale)} htmlFor="ai-invoicing-minimum" required>
                   <Input id="ai-invoicing-minimum" name="minimum" inputMode="decimal" required defaultValue={amountBox(minInvoiceCents)} />
                 </Field>
               </DialogFields>
@@ -169,34 +230,29 @@ export default async function AdminAiPage({ searchParams }: { searchParams: Prom
               </DialogActions>
             </form>
           </DialogForm>
-        </div>
-      </Card>
+          </div>
+        </Card>
+      </div>
 
       <Card>
-        <CardTitle>{t("aiUsage.admin.whatsappTitle", locale)}</CardTitle>
-        <dl className="mt-3 divide-y divide-edge-soft">
-          <div className="flex flex-wrap items-center justify-between gap-2 py-2">
-            <dt className="text-sm text-sand-800">{t("aiUsage.admin.whatsappStarts", locale)}</dt>
-            <dd className="text-sm font-medium">{whatsappStarts ? shortDate(whatsappStarts, locale) : t("aiUsage.admin.invoicingOff", locale)}</dd>
-          </div>
+        <CardHeader><CardTitle>{t("aiUsage.admin.whatsappTitle", locale)}</CardTitle></CardHeader>
+        <FactList>
+          <Fact label={t("aiUsage.admin.whatsappStarts", locale)} value={whatsappStarts ? shortDate(whatsappStarts, locale) : t("aiUsage.admin.invoicingOff", locale)} muted={!whatsappStarts} />
+          <Fact label={t("aiUsage.admin.supplierTax", locale)} value={t(`aiUsage.admin.supplierTax_${supplierTax}`, locale)} />
           {(["utility", "service", "marketing", "authentication"] as const).map((category) => {
             const price = prices.get(`whatsapp/${category} message`);
             return (
-              <div key={category} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <dt className="text-sm text-sand-800">{t(`aiUsage.admin.whatsappRate_${category}`, locale)}</dt>
-                <dd className="text-sm font-medium tabular-nums">{price ? `$${num(Number(price.usd_per_unit), 4)}` : "-"}</dd>
-              </div>
+              <Fact
+                key={category} label={t(`aiUsage.admin.whatsappRate_${category}`, locale)} muted={!price}
+                value={price ? `$${num(Number(price.usd_per_unit), 4)}` : t("customFields.noValue", locale)}
+              />
             );
           })}
-          <div className="flex flex-wrap items-center justify-between gap-2 py-2">
-            <dt className="text-sm text-sand-800">{t("aiUsage.admin.supplierTax", locale)}</dt>
-            <dd className="text-sm font-medium">{t(`aiUsage.admin.supplierTax_${supplierTax}`, locale)}</dd>
-          </div>
-        </dl>
+        </FactList>
         <p className="mt-3 text-xs leading-5 text-ink-muted">{t("aiUsage.admin.whatsappNote", locale)}</p>
-        <div className="mt-3">
+        <div className="mt-4 flex flex-wrap gap-2">
           <DialogForm trigger={t("aiUsage.admin.whatsappChange", locale)} title={t("aiUsage.admin.whatsappTitle", locale)}
-            description={t("aiUsage.admin.whatsappHelp", locale)} closeLabel={t("ui.close", locale)} triggerVariant="secondary">
+            description={t("aiUsage.admin.whatsappHelp", locale)} closeLabel={t("ui.close", locale)} triggerVariant="secondary" triggerSize="sm">
             <form action={setWhatsappBilling}>
               <DialogFields>
                 <Field label={t("aiUsage.admin.whatsappStartsField", locale)} htmlFor="wa-starts">
@@ -223,95 +279,17 @@ export default async function AdminAiPage({ searchParams }: { searchParams: Prom
         </div>
       </Card>
 
-      <Card>
-        <CardTitle>{t("aiUsage.admin.healthTitle", locale)}</CardTitle>
-        {health.length === 0 ? (
-          <p className="mt-2 text-sm text-sand-600">{t("aiUsage.admin.healthClear", locale)}</p>
-        ) : (
-          <ul className="mt-3 divide-y divide-edge-soft">
-            {health.map((event) => (
-              <li key={event.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5 first:pt-0 last:pb-0">
-                <div className="min-w-0 flex-1 basis-64">
-                  <p className="font-semibold text-ink">{t(`aiUsage.admin.kind.${event.kind}`, locale)}</p>
-                  <p className="mt-0.5 break-words text-sm text-ink">{healthLine(event.kind, event.detail, locale)}</p>
-                  <p className="mt-0.5 break-words text-xs text-ink-muted">{keepWords([event.subject, shortDate(event.created_at, locale)].filter(Boolean).join(" · "))}</p>
-                </div>
-                <div className="flex gap-2">
-                  {event.kind === "price_pending" ? (
-                    <form action={acceptHeldPrice}>
-                      <input type="hidden" name="id" value={event.id} />
-                      <SubmitButton size="sm">{t("aiUsage.admin.acceptPrice", locale)}</SubmitButton>
-                    </form>
-                  ) : null}
-                  <form action={resolveAiHealthEvent}>
-                    <input type="hidden" name="id" value={event.id} />
-                    <SubmitButton size="sm" variant="secondary">{t("aiUsage.admin.resolve", locale)}</SubmitButton>
-                  </form>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
-
-      <Card>
-        <CardTitle>{t("aiUsage.admin.farmsTitle", locale)}</CardTitle>
-        {summaryRes.error ? (
-          <p className="mt-2 text-sm text-sand-600">{t("aiUsage.unavailable", locale)}</p>
-        ) : farms.length === 0 ? (
-          <p className="mt-2 text-sm text-sand-600">{t("aiUsage.admin.noUse", locale)}</p>
-        ) : (
-          <Table stacked className="mt-3">
-            <Thead>
-              <Tr>
-                <Th>{t("aiUsage.admin.farm", locale)}</Th>
-                <Th>{t("aiUsage.admin.calls", locale)}</Th>
-                <Th>{t("aiUsage.admin.failedCalls", locale)}</Th>
-                <Th>{t("aiUsage.admin.providerCost", locale)}</Th>
-                <Th>{t("aiUsage.admin.billed", locale)}</Th>
-              </Tr>
-            </Thead>
-            <Tbody>
-              {farms.map((farm) => (
-                <Tr key={farm.farm_id}>
-                  <Td label={t("aiUsage.admin.farm", locale)}>
-                    {farm.name ?? farm.farm_id}
-                    {farm.is_test ? <Badge className="ml-2">{t("aiUsage.admin.testFarm", locale)}</Badge> : null}
-                  </Td>
-                  <Td label={t("aiUsage.admin.calls", locale)}>{num(Number(farm.calls), 0)}</Td>
-                  <Td label={t("aiUsage.admin.failedCalls", locale)}>{num(Number(farm.failed), 0)}</Td>
-                  <Td label={t("aiUsage.admin.providerCost", locale)}>${num(Number(farm.cost_usd), 4)}</Td>
-                  <Td label={t("aiUsage.admin.billed", locale)}>{rands(Math.round(Number(farm.billed_cents)))}</Td>
-                </Tr>
-              ))}
-            </Tbody>
-          </Table>
-        )}
-      </Card>
-
-      <Card>
-        <CardTitle>{t("aiUsage.admin.pricesTitle", locale)}</CardTitle>
-        <Table stacked className="mt-3">
-          <Thead>
-            <Tr>
-              <Th>{t("aiUsage.admin.model", locale)}</Th>
-              <Th>{t("aiUsage.admin.unit", locale)}</Th>
-              <Th>{t("aiUsage.admin.price", locale)}</Th>
-              <Th>{t("aiUsage.admin.source", locale)}</Th>
-            </Tr>
-          </Thead>
-          <Tbody>
-            {[...prices.values()].map((price) => (
-              <Tr key={`${price.model} ${price.unit}`}>
-                <Td label={t("aiUsage.admin.model", locale)}>{price.model}</Td>
-                <Td label={t("aiUsage.admin.unit", locale)}>{price.unit}</Td>
-                <Td label={t("aiUsage.admin.price", locale)}>${Number(price.usd_per_unit).toPrecision(4)}</Td>
-                <Td label={t("aiUsage.admin.source", locale)}>{price.source}, {shortDate(price.effective_from, locale)}</Td>
-              </Tr>
-            ))}
-          </Tbody>
-        </Table>
-      </Card>
+      <Disclosure summary={t("aiUsage.admin.pricesTitle", locale)} variant="card">
+        <ul className="divide-y divide-edge-soft">
+          {models.map(({ model, rows }) => (
+            <li key={model} className="py-3 first:pt-0 last:pb-0">
+              <p className="break-words font-semibold text-ink">{model}</p>
+              {rows.map((p) => <p key={p.unit} className="mt-0.5 text-sm text-ink">{priceLine(p.unit, Number(p.usd_per_unit), locale)}</p>)}
+              <p className="mt-0.5 text-xs text-ink-muted">{`${fromWords(rows[0]!.source)}, ${shortDate(rows[0]!.effective_from, locale)}`}</p>
+            </li>
+          ))}
+        </ul>
+      </Disclosure>
     </PageContainer>
   );
 }

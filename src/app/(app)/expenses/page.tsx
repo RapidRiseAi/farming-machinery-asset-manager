@@ -377,7 +377,7 @@ export default async function ExpensesPage({
                             {e.receipt_path ? (
                               <ConfirmDialog
                                 action={removeReceipt}
-                                triggerLook="menuItem"
+                                triggerLook="menuItem" triggerIcon={<TrashIcon />}
                                 triggerLabel={t("expenses.receiptRemove", locale)}
                                 title={t("expenses.receiptRemoveTitle", locale)}
                                 intro={e.supplier_name}

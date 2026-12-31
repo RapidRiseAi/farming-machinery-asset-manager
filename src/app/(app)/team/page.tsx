@@ -27,7 +27,7 @@ import { ActionMenu } from "@/components/ui/action-menu";
 import { Disclosure } from "@/components/ui/disclosure";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { menuItemClass } from "@/components/ui/menu-item";
-import { DownloadIcon, KeyIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
+import { DownloadIcon, KeyIcon, PlusIcon, TrashIcon, BanIcon, CheckIcon, RouteIcon } from "@/components/ui/icons";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
 import { roleLabel } from "@/lib/format";
 import { DownloadLink } from "@/components/ui/download-link";
@@ -319,7 +319,7 @@ export default async function TeamPage({
                     menu={
                       canManage ? (
                         <ActionMenu title={label} label={t("common.actions", locale)} closeLabel={closeLabel}>
-                          <Link href={`/driver/activity?driver=${u.id}`} className={menuItemClass()}>{t("team.theirDrives", locale)}</Link>
+                          <Link href={`/driver/activity?driver=${u.id}`} className={menuItemClass()}><RouteIcon />{t("team.theirDrives", locale)}</Link>
                           {/* Nothing to tick when their role already covers all of it. */}
                           {!isMe && u.active && USER_PERMISSIONS.some((permission) => !roleHasBaselinePermission(u.role, permission)) ? (
                             <DialogForm
@@ -364,7 +364,7 @@ export default async function TeamPage({
                           {permissionState.role === "owner" && !isMe && u.active ? (
                             <ConfirmDialog
                               action={offerOwnership}
-                              triggerLook="menuItem"
+                              triggerLook="menuItem" triggerIcon={<KeyIcon />}
                               triggerLabel={t("handover.menuItem", locale)}
                               title={t("handover.confirmTitle", locale).replace("{name}", () => label)}
                               intro={t("handover.confirmIntro", locale)}
@@ -390,7 +390,7 @@ export default async function TeamPage({
                           {!isMe && u.isPrimaryMember ? (
                             <ConfirmDialog
                               action={setUserActive}
-                              triggerLook="menuItem"
+                              triggerLook="menuItem" triggerIcon={u.active ? <BanIcon /> : <CheckIcon />}
                               triggerLabel={u.active ? t("team.deactivate", locale) : t("team.activate", locale)}
                               title={(u.active ? t("team.deactivateTitle", locale) : t("team.activateTitle", locale)).replace("{name}", label)}
                               intro={u.active ? t("team.deactivateBody", locale) : t("team.activateBody", locale)}

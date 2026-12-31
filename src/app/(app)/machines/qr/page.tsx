@@ -118,6 +118,7 @@ export default async function MachineQrSheetPage({ searchParams }: { searchParam
           icon={<MachinesIcon />}
           title={t("machines.qrSheetEmpty", locale)}
           hint={t("machines.qrSheetEmptyHint", locale)}
+          action={filtered ? undefined : <Link href="/machines/new" className={buttonVariants({ variant: "primary" })}>{t("machines.add", locale)}</Link>}
         />
       ) : (
         <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 print:grid-cols-3 print:gap-3">

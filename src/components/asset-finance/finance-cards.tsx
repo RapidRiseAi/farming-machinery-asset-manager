@@ -42,7 +42,7 @@ import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { RequestIdInput } from "@/components/ui/request-id-input";
 import { DownloadLink } from "@/components/ui/download-link";
-import { CalendarIcon, CashIcon, DocumentsIcon, RepeatIcon, TrashIcon } from "@/components/ui/icons";
+import { CalendarIcon, CashIcon, DocumentsIcon, RepeatIcon, TrashIcon, EditIcon, CheckIcon, UndoIcon } from "@/components/ui/icons";
 
 import { AgreementFields, ContractFields, type MachineOption } from "./finance-fields";
 import { buttonVariants } from "@/components/ui/button";
@@ -251,7 +251,7 @@ export function AgreementCard({
             ) : null}
             {active ? (
               <DialogForm
-                triggerLook="menuItem"
+                triggerLook="menuItem" triggerIcon={<EditIcon />}
                 trigger={L("editAgreement")}
                 title={L("editAgreementTitle")}
                 description={title}
@@ -270,7 +270,7 @@ export function AgreementCard({
             ) : null}
             {active ? (
               <DialogForm
-                triggerLook="menuItem"
+                triggerLook="menuItem" triggerIcon={<DocumentsIcon />}
                 trigger={L("statementBalance")}
                 title={L("statementBalanceTitle")}
                 description={L("statementBalanceBody")}
@@ -340,7 +340,7 @@ export function AgreementCard({
             ) : null}
             {paid.length > 0 && a.status !== "cancelled" ? (
               <DialogForm
-                triggerLook="menuItem"
+                triggerLook="menuItem" triggerIcon={<UndoIcon />}
                 trigger={L("undoPayment")}
                 title={L("undoPaymentTitle")}
                 description={title}
@@ -385,7 +385,7 @@ export function AgreementCard({
             ) : null}
             {active ? (
               <DialogForm
-                triggerLook="menuItem"
+                triggerLook="menuItem" triggerIcon={<CheckIcon />}
                 trigger={L("settle")}
                 title={L("settleTitle")}
                 description={L("settleBody").replace(
@@ -562,7 +562,7 @@ export function ContractCard({
           <ActionMenu title={title} label={t("common.actions", locale)} closeLabel={closeLabel}>
             {c.status !== "cancelled" ? (
               <DialogForm
-                triggerLook="menuItem"
+                triggerLook="menuItem" triggerIcon={<EditIcon />}
                 trigger={L("editContract")}
                 title={L("editContractTitle")}
                 description={title}

@@ -120,7 +120,7 @@ export async function ManualsCard({ farmId, machineId, canEdit, locale, result }
                         <form action={removeManual}>
                           <input type="hidden" name="machine_id" value={machineId} />
                           <input type="hidden" name="attachment_id" value={d.id} />
-                          <SubmitButton look="menuItem">{t("manuals.remove", locale)}</SubmitButton>
+                          <SubmitButton look="menuItem" leftIcon={<TrashIcon />}>{t("manuals.remove", locale)}</SubmitButton>
                         </form>
                       ) : null}
                       <ConfirmDialog

@@ -43,6 +43,7 @@ import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Stat, StatGrid } from "@/components/ui/stat";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui/table";
+import { CardIcon } from "@/components/ui/icons";
 import { adminSetEftDetails, adminUpdateQuoteRequest } from "./actions";
 import { StartFields } from "./business-forms";
 import { OneBusiness } from "./one-business";
@@ -160,7 +161,7 @@ export default async function AdminBillingPage({
         }
         menu={
           <ActionMenu title={t("adminBilling.title", locale)} label={t("common.actions", locale)} closeLabel={t("ui.close", locale)}>
-            <Link href="/admin/billing/test" className={menuItemClass()}>{t("adminBilling.testTitle", locale)}</Link>
+            <Link href="/admin/billing/test" className={menuItemClass()}><CardIcon />{t("adminBilling.testTitle", locale)}</Link>
           </ActionMenu>
         }
       />

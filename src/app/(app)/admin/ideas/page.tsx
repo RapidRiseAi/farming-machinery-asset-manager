@@ -6,11 +6,14 @@ import { must, mustAll } from "@/lib/supabase/must";
 import { errorMessage } from "@/lib/errors";
 import { t } from "@/lib/i18n";
 import { dateTime } from "@/lib/format";
-import { IDEA_STATUSES, ideaStatusTone, isOpenIdea, type IdeaRow } from "@/lib/ideas";
+import { IDEA_STATUSES, isOpenIdea, type IdeaRow, type IdeaStatus } from "@/lib/ideas";
 import { signScreenshots } from "@/lib/ideas-server";
 
 import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Badge, StatusBadge, type StatusLook } from "@/components/ui/badge";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ChatIcon } from "@/components/ui/icons";
+import { segmentClass, segmentCountClass, segmentedBarClass } from "@/components/ui/segmented";
 import { Photo } from "@/components/ui/photo";
 import { Flash } from "@/components/ui/flash";
 import { Fact, FactList } from "@/components/ui/facts";
@@ -32,6 +35,15 @@ type AdminIdea = IdeaRow & {
   page_path: string | null;
   app_version: string | null;
   is_test: boolean;
+};
+
+/** Where an idea stands: shape, word and colour. */
+const IDEA_LOOK: Record<IdeaStatus, StatusLook> = {
+  received: { tone: "neutral", shape: "ring" },
+  looking: { tone: "info", shape: "clock" },
+  planned: { tone: "brand", shape: "half" },
+  built: { tone: "ok", shape: "check" },
+  not_now: { tone: "neutral", shape: "dash" },
 };
 
 const SHOWS = ["new", "open", "all"] as const;
@@ -116,21 +128,22 @@ export default async function AdminIdeasPage({
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
       <Flash tone="success" message={sp.saved ? t("ui.saved", locale) : undefined} />
 
-      <nav className="flex flex-wrap gap-2" aria-label={t("adminIdeas.title", locale)}>
+      <nav className={segmentedBarClass("sm:max-w-md")} aria-label={t("adminIdeas.title", locale)}>
         {SHOWS.map((s) => (
           <Link
             key={s}
             href={qs({ show: s })}
             aria-current={s === show ? "page" : undefined}
-            className={buttonVariants({ variant: s === show ? "primary" : "secondary", size: "sm" })}
+            className={segmentClass(s === show)}
           >
-            {t(s === "new" ? "adminIdeas.filterNew" : s === "open" ? "adminIdeas.filterOpen" : "adminIdeas.filterAll", locale)} ({counts[s]})
+            {t(s === "new" ? "adminIdeas.filterNew" : s === "open" ? "adminIdeas.filterOpen" : "adminIdeas.filterAll", locale)}
+            <span className={segmentCountClass(s === show)}>{counts[s]}</span>
           </Link>
         ))}
       </nav>
 
       {items.length === 0 ? (
-        <Card><p className="text-sm text-sand-600">{t("adminIdeas.empty", locale)}</p></Card>
+        <EmptyState icon={<ChatIcon />} title={t("adminIdeas.empty", locale)} hint={t("adminIdeas.emptyHint", locale)} />
       ) : (
         <ul className="flex flex-col gap-3">
           {items.map((i) => {
@@ -140,14 +153,14 @@ export default async function AdminIdeasPage({
             return (
               <li key={i.id} id={`idea-${i.id}`}>
                 <Card>
-                  <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="break-words text-base font-semibold leading-snug text-ink">{i.title}</h2>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs text-ink-muted">
                     <Badge tone={i.kind === "problem" ? "danger" : "neutral"}>{t(`ideas.kindShort.${i.kind}`, locale)}</Badge>
-                    <Badge tone={ideaStatusTone(i.status)}>{t(`ideas.status.${i.status}`, locale)}</Badge>
-                    {i.is_test ? <Badge>Test</Badge> : null}
-                    <span className="ml-auto text-xs text-sand-500">{dateTime(i.created_at, locale)}</span>
+                    <StatusBadge {...IDEA_LOOK[i.status]} label={t(`ideas.status.${i.status}`, locale)} />
+                    {i.is_test ? <Badge>{t("adminHome.testBadge", locale)}</Badge> : null}
+                    <span>{dateTime(i.created_at, locale)}</span>
                   </div>
-                  <p className="mt-2 text-base font-semibold text-sand-900">{i.title}</p>
-                  {i.body ? <p className="mt-1 whitespace-pre-line text-sm text-sand-700">{i.body}</p> : null}
+                  {i.body ? <p className="mt-3 whitespace-pre-line break-words text-sm text-ink">{i.body}</p> : null}
                   {i.screenshot_path && shotUrls.get(i.screenshot_path) ? (
                     <a
                       href={shotUrls.get(i.screenshot_path)}
@@ -167,7 +180,7 @@ export default async function AdminIdeasPage({
                   <FactList className="mt-3">
                     <Fact
                       label={t("adminIdeas.from", locale)}
-                      value={[who?.name ?? "-", business].filter(Boolean).join(" · ")}
+                      value={[who?.name, business].filter(Boolean).join(" · ") || t("adminIdeas.fromGone", locale)}
                     />
                     {i.page_path ? <Fact label={t("adminIdeas.page", locale)} value={i.page_path} /> : null}
                     {i.reply ? <Fact label={t("ideas.replyLabel", locale)} value={i.reply} /> : null}
@@ -207,10 +220,10 @@ export default async function AdminIdeasPage({
                       </form>
                     </DialogForm>
                     <DialogForm
-                      trigger={t("adminIdeas.assessmentSave", locale)}
+                      trigger={t(assessed ? "adminIdeas.assessmentEdit" : "adminIdeas.assessmentAdd", locale)}
                       triggerVariant="secondary"
                       triggerSize="sm"
-                      title={t("adminIdeas.assessment", locale)}
+                      title={t("adminIdeas.assessmentTitle", locale)}
                       description={i.title}
                       closeLabel={t("ui.close", locale)}
                       size="lg"
@@ -223,7 +236,7 @@ export default async function AdminIdeasPage({
                             name="assessment"
                             rows={8}
                             maxLength={12000}
-                            label={t("adminIdeas.assessment", locale)}
+                            label={t("adminIdeas.assessmentTitle", locale)}
                             defaultValue={assessed?.assessment ?? ""}
                             required
                           />
@@ -236,13 +249,11 @@ export default async function AdminIdeasPage({
                   </div>
 
                   {/* Read here; changed in its own dialog (a screen shows what is, a button asks). */}
-                  <Disclosure variant="inline" summary={t("adminIdeas.assessment", locale)} className="mt-3">
-                    {assessed ? (
-                      <p className="whitespace-pre-line text-sm text-sand-700">{assessed.assessment}</p>
-                    ) : (
-                      <p className="text-sm text-sand-500">{t("adminIdeas.noAssessment", locale)}</p>
-                    )}
-                  </Disclosure>
+                  {assessed ? (
+                    <Disclosure variant="inline" summary={t("adminIdeas.assessmentTitle", locale)} className="mt-3">
+                      <p className="whitespace-pre-line break-words text-sm text-ink-muted">{assessed.assessment}</p>
+                    </Disclosure>
+                  ) : null}
                 </Card>
               </li>
             );

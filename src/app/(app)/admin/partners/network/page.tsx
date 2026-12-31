@@ -10,6 +10,8 @@ import { partnerNetwork, type NetDoc, type NetFarm, type NetLink, type NetWorksh
 
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { LinkRow, RowList } from "@/components/ui/link-row";
+import { ShowMore } from "@/components/ui/show-more";
 import { Stat, StatGrid } from "@/components/ui/stat";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { buttonVariants } from "@/components/ui/button";
@@ -74,51 +76,38 @@ export default async function AdminPartnerNetworkPage({ searchParams }: { search
       <Card>
         <CardHeader><CardTitle>{t("adminNetwork.partnersTitle", locale)}</CardTitle></CardHeader>
         {n.partners.length === 0 ? (
-          <p className="text-sm text-sand-600">{t("adminNetwork.none", locale)}</p>
+          <p className="text-sm text-ink-muted">{t("adminNetwork.none", locale)}</p>
         ) : (
-          <ul className="flex flex-col divide-y divide-sand-100">
+          <RowList bleed>
             {n.partners.map((p) => (
-              <li key={p.id} className="flex flex-col gap-1.5 py-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Link href={`/admin/partners/${p.id}`} className="focus-ring rounded font-medium text-brand-ink hover:underline">{p.name}</Link>
-                  {p.isTest ? <Badge>Test</Badge> : null}
-                  <span className="ml-auto text-xs text-sand-500">
-                    {t("adminNetwork.docs90", locale).replace("{n}", num(p.docs90d))}
-                  </span>
-                </div>
-                {p.farms.length === 0 ? (
-                  <p className="text-sm text-sand-500">{t("adminNetwork.noFarms", locale)}</p>
-                ) : (
-                  <div className="flex flex-wrap gap-1.5">
-                    {p.farms.map((f) => (
-                      <Badge key={f.farmId} tone={f.pending ? "neutral" : "ok"}>
-                        {f.name}
-                        {f.pending
-                          ? ` · ${t("adminNetwork.pendingOne", locale)}`
-                          : f.accessUntil
-                            ? ` · ${t("adminNetwork.until", locale).replace("{when}", shortDate(f.accessUntil.slice(0, 10), locale))}`
-                            : ""}
-                      </Badge>
-                    ))}
-                  </div>
-                )}
-              </li>
+              <LinkRow
+                key={p.id}
+                href={`/admin/partners/${p.id}`}
+                title={p.name}
+                sub={p.farms.map((f) => f.name + (f.pending
+                  ? ` (${t("adminNetwork.pendingOne", locale)})`
+                  : f.accessUntil ? ` (${t("adminNetwork.until", locale).replace("{when}", shortDate(f.accessUntil, locale))})` : "")).join(", ") || t("adminNetwork.noFarms", locale)}
+                figure={p.docs90d === 1 ? t("adminNetwork.docOne", locale) : t("adminNetwork.docsCount", locale).replace("{n}", num(p.docs90d))}
+                figureNote={t("adminNetwork.docs90", locale)}
+                badges={p.isTest ? <Badge>{t("adminHome.testBadge", locale)}</Badge> : null}
+              />
             ))}
-          </ul>
+          </RowList>
         )}
       </Card>
 
       {n.farmsWithout.length > 0 ? (
         <Card>
           <CardHeader><CardTitle>{t("adminNetwork.withoutTitle", locale)}</CardTitle></CardHeader>
-          <p className="mb-2 text-sm text-sand-600">{t("adminNetwork.withoutHint", locale)}</p>
-          <div className="flex flex-wrap gap-1.5">
-            {n.farmsWithout.map((f) => (
-              <Link key={f.id} href={`/admin/farms/${f.id}`} className="focus-ring rounded">
-                <Badge tone="neutral">{f.name}</Badge>
-              </Link>
-            ))}
-          </div>
+          <p className="mb-3 text-sm text-ink-muted">{t("adminNetwork.withoutHint", locale)}</p>
+          <ShowMore
+            more={n.farmsWithout.length > 5}
+            label={t("adminNetwork.showAll", locale).replace("{n}", num(n.farmsWithout.length))}
+            region={t("adminNetwork.withoutTitle", locale)}
+            className="-mx-4 divide-y divide-edge-soft border-t border-edge-soft sm:-mx-5"
+          >
+            {n.farmsWithout.map((f) => <LinkRow key={f.id} href={`/admin/farms/${f.id}`} title={f.name} />)}
+          </ShowMore>
         </Card>
       ) : null}
     </PageContainer>

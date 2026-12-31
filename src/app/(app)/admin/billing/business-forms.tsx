@@ -3,6 +3,7 @@ import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-
 import { Field, SelectField, TextField } from "@/components/ui/field";
 import { RequestIdInput } from "@/components/ui/request-id-input";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { UndoIcon } from "@/components/ui/icons";
 import { UploadField } from "@/components/upload/upload-field";
 import {
   outstandingCents,
@@ -307,7 +308,7 @@ export function InvoiceService({ farmId, farmName, catalogue, locale }: Shared &
 export function ReversePayment({ farmId, payment, locale }: Pick<Shared, "farmId" | "locale"> & { payment: PaymentRow }) {
   return (
     <DialogForm
-      triggerLook="menuItem" triggerTone="danger" trigger={t("adminBilling.reverseOpen", locale)} title={t("adminBilling.reverseTitle", locale)}
+      triggerLook="menuItem" triggerIcon={<UndoIcon />} triggerTone="danger" trigger={t("adminBilling.reverseOpen", locale)} title={t("adminBilling.reverseTitle", locale)}
       description={t("adminBilling.reverseLead", locale)} closeLabel={t("ui.close", locale)} size="md"
     >
       <form action={adminReversePayment}>

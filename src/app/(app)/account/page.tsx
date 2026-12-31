@@ -318,7 +318,7 @@ export default async function AccountPage({
               >
                 <form action={changeMyPassword}>
                   <DialogFields columns={1}>
-                    <Field label={t("account.newPassword", locale)} hint={t("account.passwordHint", locale)} htmlFor="password">
+                    <Field label={t("account.newPassword", locale)} hint={t("account.passwordHint", locale)} htmlFor="password" required>
                       <PasswordInput
                         id="password"
                         name="password"
@@ -328,7 +328,7 @@ export default async function AccountPage({
                         revealLabel={t("auth.revealPassword", locale)}
                       />
                     </Field>
-                    <Field label={t("account.newPasswordAgain", locale)} htmlFor="password_again">
+                    <Field label={t("account.newPasswordAgain", locale)} htmlFor="password_again" required>
                       <PasswordInput
                         id="password_again"
                         name="password_again"

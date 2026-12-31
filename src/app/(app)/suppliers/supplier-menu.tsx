@@ -4,7 +4,7 @@ import { ActionMenu } from "@/components/ui/action-menu";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
 import { Field, TextField, TextareaField } from "@/components/ui/field";
-import { TrashIcon } from "@/components/ui/icons";
+import { TrashIcon, PauseIcon, PlayIcon, EditIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { deleteSupplier, setSupplierActive, updateSupplier } from "./actions";
@@ -54,7 +54,7 @@ export function SupplierMenu({ row, locale }: { row: SupplierDetails; locale: La
   return (
     <ActionMenu title={row.name} label={t("common.actions", locale)} closeLabel={closeLabel}>
       <DialogForm
-        triggerLook="menuItem"
+        triggerLook="menuItem" triggerIcon={<EditIcon />}
         trigger={t("supplier.editOpen", locale)}
         title={t("supplier.editOpen", locale)}
         description={row.name}
@@ -87,7 +87,7 @@ export function SupplierMenu({ row, locale }: { row: SupplierDetails; locale: La
       <form action={setSupplierActive}>
         <input type="hidden" name="supplier_id" value={row.id} />
         <input type="hidden" name="active" value={row.active ? "0" : "1"} />
-        <SubmitButton look="menuItem">{row.active ? t("supplier.deactivate", locale) : t("supplier.reactivate", locale)}</SubmitButton>
+        <SubmitButton look="menuItem" leftIcon={row.active ? <PauseIcon /> : <PlayIcon />}>{row.active ? t("supplier.deactivate", locale) : t("supplier.reactivate", locale)}</SubmitButton>
       </form>
 
       <ConfirmDialog

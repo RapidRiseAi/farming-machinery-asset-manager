@@ -115,12 +115,12 @@ export const WIDGETS: WidgetDef[] = [
   { type: "spend_month", category: "costs", ...KPI, options: { compare: COMPARE, colour: KPI_COLOUR },
     needs: { costs: true, feature: "tco" }, sources: ["machines", "costs"], href: () => "/reports?tab=costs&period=thisMonth" },
   { type: "spend_trend", category: "costs", ...SERIES, options: { months: MONTHS, chart: SERIES_CHART, colour: LINE_COLOUR },
-    needs: { costs: true, feature: "tco" }, sources: ["machines", "costs"], href: () => "/reports?tab=costs&period=thisYear" },
+    needs: { costs: true, feature: "tco" }, sources: ["machines", "costs"], href: () => "/reports?tab=costs&period=last12" },
   { type: "spend_by_type", category: "costs", ...BREAKDOWN, options: { months: MONTHS, chart: BREAKDOWN_CHART, colours: CATEGORY_COLOURS },
-    needs: { costs: true, feature: "tco" }, sources: ["machines", "jobCards"], href: () => "/reports?tab=costs&period=thisYear" },
+    needs: { costs: true, feature: "tco" }, sources: ["machines", "jobCards"], href: () => "/reports?tab=costs&period=last12" },
   { type: "top_cost_machines", category: "costs", ...BREAKDOWN, size: { w: 6, h: 4 },
     options: { months: MONTHS, rows: ROWS, chart: { choices: ["bars", "donut", "pie", "list"], default: "bars" }, colours: CATEGORY_COLOURS },
-    needs: { costs: true, feature: "tco" }, sources: ["machines", "costs"], href: () => "/reports?tab=costs&period=thisYear" },
+    needs: { costs: true, feature: "tco" }, sources: ["machines", "costs"], href: () => "/reports?tab=costs&period=last12" },
 
   // == Fuel ======================================================================
   { type: "fuel_litres_month", category: "fuel", ...KPI, options: { compare: COMPARE, colour: KPI_COLOUR },
@@ -128,7 +128,7 @@ export const WIDGETS: WidgetDef[] = [
   { type: "fuel_spend_month", category: "fuel", ...KPI, options: { compare: COMPARE, colour: KPI_COLOUR },
     needs: { costs: true, feature: "fuel", module: "fuel" }, sources: ["machines", "fuel"], href: () => "/fuel" },
   { type: "fuel_trend", category: "fuel", ...SERIES, options: { months: MONTHS, chart: SERIES_CHART, colour: { choices: HUE_KEYS, default: "gold", custom: true } },
-    needs: { feature: "fuel", module: "fuel" }, sources: ["machines", "fuel"], href: () => "/reports?tab=fuel&period=thisYear" },
+    needs: { feature: "fuel", module: "fuel" }, sources: ["machines", "fuel"], href: () => "/reports?tab=fuel&period=last12" },
   { type: "fuel_flags", category: "fuel", ...KPI, options: { colour: KPI_COLOUR },
     needs: { feature: "fuel", module: "fuel" }, sources: ["machines", "fuel"], href: () => "/fuel" },
 

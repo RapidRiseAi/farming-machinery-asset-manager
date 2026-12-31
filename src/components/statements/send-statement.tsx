@@ -134,7 +134,7 @@ function SendFields({
       }}
     >
       <DialogFields columns={1}>
-        <Field label={t("email.to", locale)} htmlFor="stmt-email">
+        <Field label={t("email.to", locale)} htmlFor="stmt-email" required>
           <Input
             id="stmt-email"
             type="email"

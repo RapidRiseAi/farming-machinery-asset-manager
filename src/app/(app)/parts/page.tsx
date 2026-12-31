@@ -13,7 +13,7 @@ import { Input } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { EmptyState, NoMatches } from "@/components/ui/empty-state";
 import { Flash } from "@/components/ui/flash";
-import { BoxIcon, ChecklistIcon, OutTrayIcon, PlusIcon, TrashIcon, WarningIcon } from "@/components/ui/icons";
+import { BoxIcon, ChecklistIcon, OutTrayIcon, PlusIcon, TrashIcon, WarningIcon, EditIcon } from "@/components/ui/icons";
 import { ActionTileBody, actionTileClass } from "@/components/ui/action-tile";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
@@ -242,11 +242,11 @@ export default async function PartsPage({ searchParams }: { searchParams: Promis
                       {canTrackRow(p) ? (
                         <form action={trackPart}>
                           <input type="hidden" name="part_catalogue_id" value={p.id} />
-                          <SubmitButton look="menuItem">{t("stock.track", locale)}</SubmitButton>
+                          <SubmitButton look="menuItem" leftIcon={<BoxIcon />}>{t("stock.track", locale)}</SubmitButton>
                         </form>
                       ) : null}
                       {canEditRow(p) ? (
-                        <DialogForm triggerLook="menuItem" trigger={t("common.edit", locale)} title={name} description={t("common.edit", locale)} closeLabel={closeLabel}>
+                        <DialogForm triggerLook="menuItem" triggerIcon={<EditIcon />} trigger={t("common.edit", locale)} title={name} description={t("common.edit", locale)} closeLabel={closeLabel}>
                           <form action={updatePart}>
                             <input type="hidden" name="id" value={p.id} />
                             <DialogFields>

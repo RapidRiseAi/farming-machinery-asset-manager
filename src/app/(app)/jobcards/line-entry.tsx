@@ -200,7 +200,7 @@ export function LineEntry({
           </Select>
         </Field>
       ) : null}
-      <Field label={t(kind === "labour" ? "jobcards.qWork" : "jobcards.description", locale)} htmlFor="line-desc">
+      <Field label={t(kind === "labour" ? "jobcards.qWork" : "jobcards.description", locale)} htmlFor="line-desc" required={kind !== "part" || !partNo.trim()}>
         <Input id="line-desc" name="description" required={kind !== "part" || !partNo.trim()} value={desc} onChange={(e) => setDesc(e.target.value)} />
       </Field>
 
@@ -210,7 +210,7 @@ export function LineEntry({
             <Input id="line-partno" name="part_no" value={partNo} onChange={(e) => setPartNo(e.target.value)} />
           </Field>
           <DialogPair>
-            <Field label={t("jobcards.qty", locale)} htmlFor="line-qty">
+            <Field label={t("jobcards.qty", locale)} htmlFor="line-qty" required>
               <Input id="line-qty" name="qty" type="number" inputMode="decimal" step="0.01" min="0.01" required value={qty} onChange={(e) => setQty(e.target.value)} />
             </Field>
             {costsVisible ? <Field label={t("jobcards.unitCost", locale)} htmlFor="line-unit">
@@ -220,7 +220,7 @@ export function LineEntry({
         </>
       ) : kind === "labour" ? (
         <DialogPair>
-          <Field label={t("jobcards.hours", locale)} htmlFor="line-hours">
+          <Field label={t("jobcards.hours", locale)} htmlFor="line-hours" required>
             <Input id="line-hours" name="hours" type="number" inputMode="decimal" step="0.01" min="0.01" required value={hours} onChange={(e) => setHours(e.target.value)} />
           </Field>
           {costsVisible ? <Field label={t("jobcards.rate", locale)} htmlFor="line-rate">

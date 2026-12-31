@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { remindValue, shortTime, startRemind, type CalendarTask } from "@/lib/calendar-tasks";
 import type { CalendarWords } from "@/lib/calendar-words";
 import { shiftDay } from "@/lib/days";
@@ -50,6 +50,8 @@ export function TaskFields({
   const timeBox = useRef<HTMLInputElement>(null);
   const remindBox = useRef<HTMLSelectElement>(null);
   const remindChosen = useRef(!!task);
+  // With no time a reminder counts from seven that morning (20261228120000), and "At the time" did not say so.
+  const [timed, setTimed] = useState(!!task?.due_time);
   const who = task?.assigned_to ?? "";
   // A task given to someone who has since left the team still names them.
   const shown = who && !people.some((p) => p.id === who) ? [...people, { id: who, name: words.someoneElse }] : people;
@@ -77,7 +79,7 @@ export function TaskFields({
             <Input ref={dateBox} id={id("date")} name="due_date" type="date" required defaultValue={task?.due_date ?? day} onChange={followDay} />
           </Field>
           <Field label={words.taskTime} htmlFor={id("time")}>
-            <Input ref={timeBox} id={id("time")} name="due_time" type="time" defaultValue={shortTime(task?.due_time)} onChange={followDay} aria-describedby={id("timehint")} />
+            <Input ref={timeBox} id={id("time")} name="due_time" type="time" defaultValue={shortTime(task?.due_time)} onChange={(e) => { followDay(); setTimed(!!e.target.value); }} aria-describedby={id("timehint")} />
           </Field>
         </div>
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label={words.quickDay}>
@@ -132,7 +134,7 @@ export function TaskFields({
             onChange={() => { remindChosen.current = true; }}
           >
             {words.remind.map((o) => (
-              <option key={o.value} value={o.value}>{o.label}</option>
+              <option key={o.value} value={o.value}>{o.value === "0" && !timed ? words.remindMorning : o.label}</option>
             ))}
           </Select>
         </Field>

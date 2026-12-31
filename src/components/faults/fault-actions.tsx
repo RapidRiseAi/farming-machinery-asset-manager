@@ -2,7 +2,7 @@ import { acknowledgeFault, assignFault, reopenFault, resolveFault, startFault } 
 import { ActionMenu } from "@/components/ui/action-menu";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
 import { Field } from "@/components/ui/field";
-import { CheckIcon } from "@/components/ui/icons";
+import { CheckIcon, UndoIcon, EyeIcon, PlayIcon, UserIcon } from "@/components/ui/icons";
 import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { t, type Lang } from "@/lib/i18n";
@@ -44,7 +44,7 @@ export function FaultMenu({ fault, actions, title, team, names, here = false, lo
   return (
     <ActionMenu title={title} label={t("common.actions", locale)} closeLabel={closeLabel}>
       {actions.includes("give") && people.length > 0 ? (
-        <DialogForm triggerLook="menuItem" trigger={t("faults.assign", locale)} title={t("faults.assign", locale)} description={title} closeLabel={closeLabel} size="md">
+        <DialogForm triggerLook="menuItem" triggerIcon={<UserIcon />} trigger={t("faults.assign", locale)} title={t("faults.assign", locale)} description={title} closeLabel={closeLabel} size="md">
           <form action={assignFault}>
             <Which id={fault.id} here={here} />
             <DialogFields columns={1}>
@@ -63,13 +63,13 @@ export function FaultMenu({ fault, actions, title, team, names, here = false, lo
       ) : null}
       {actions.includes("sorted") ? <FaultSorted id={fault.id} title={title} look="menuItem" here={here} locale={locale} /> : null}
       {actions.includes("start") ? (
-        <form action={startFault}><Which id={fault.id} here={here} /><SubmitButton look="menuItem">{t("faults.startWork", locale)}</SubmitButton></form>
+        <form action={startFault}><Which id={fault.id} here={here} /><SubmitButton look="menuItem" leftIcon={<PlayIcon />}>{t("faults.startWork", locale)}</SubmitButton></form>
       ) : null}
       {actions.includes("seen") ? (
-        <form action={acknowledgeFault}><Which id={fault.id} here={here} /><SubmitButton look="menuItem">{t("faults.acknowledge", locale)}</SubmitButton></form>
+        <form action={acknowledgeFault}><Which id={fault.id} here={here} /><SubmitButton look="menuItem" leftIcon={<EyeIcon />}>{t("faults.acknowledge", locale)}</SubmitButton></form>
       ) : null}
       {actions.includes("reopen") ? (
-        <form action={reopenFault}><Which id={fault.id} here={here} /><SubmitButton look="menuItem">{t("faults.reopen", locale)}</SubmitButton></form>
+        <form action={reopenFault}><Which id={fault.id} here={here} /><SubmitButton look="menuItem" leftIcon={<UndoIcon />}>{t("faults.reopen", locale)}</SubmitButton></form>
       ) : null}
     </ActionMenu>
   );
@@ -82,7 +82,7 @@ export function FaultMenu({ fault, actions, title, team, names, here = false, lo
 export function FaultSorted({ id, title, look = "button", here = false, locale }: { id: string; title: string; look?: "button" | "menuItem"; here?: boolean; locale: Lang }) {
   return (
     <DialogForm
-      triggerLook={look} triggerVariant="secondary" triggerIcon={look === "button" ? <CheckIcon /> : undefined}
+      triggerLook={look} triggerVariant="secondary" triggerIcon={<CheckIcon />}
       trigger={t("faults.itsSorted", locale)} title={t("faults.itsSorted", locale)} description={title} closeLabel={t("ui.close", locale)} size="md"
     >
       <form action={resolveFault}>

@@ -76,7 +76,7 @@ import { RowFacts, RowHead } from "@/components/ui/row-head";
 import { menuItemClass } from "@/components/ui/menu-item";
 import { DialogActions, DialogFields, DialogForm, DialogSection, DialogPair } from "@/components/ui/dialog-form";
 import { Checkbox } from "@/components/ui/checkbox";
-import { PlusIcon, TrashIcon, CheckIcon, ChevronRightIcon } from "@/components/ui/icons";
+import { PlusIcon, TrashIcon, CheckIcon, ChevronRightIcon, EditIcon, DownloadIcon, QrIcon, SwapIcon, FlagIcon, FaultsIcon, ChecklistIcon, HeadsetIcon, RepeatIcon } from "@/components/ui/icons";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { kitReadiness, type KitReadiness, type ShelfRow } from "@/lib/kit-readiness";
 import { GoToLinks } from "@/components/ui/action-bar";
@@ -783,6 +783,7 @@ export default async function MachineDetailPage({
   const editMachineDialog = (look: "menuItem" | "button") => (
     <DialogForm
       triggerLook={look}
+      triggerIcon={look === "menuItem" ? <EditIcon /> : undefined}
       trigger={look === "menuItem" ? t("machine.editMachine", locale) : t("common.edit", locale)}
       triggerVariant="secondary"
       triggerSize="sm"
@@ -833,7 +834,7 @@ export default async function MachineDetailPage({
     : null;
   const convertDialog = conversion ? (
     <DialogForm
-      triggerLook="menuItem"
+      triggerLook="menuItem" triggerIcon={<RepeatIcon />}
       trigger={t(isEquipment ? "assets.convertToFull" : "assets.convertToEquipment", locale)}
       title={t(isEquipment ? "assets.convertToFull" : "assets.convertToEquipment", locale)}
       description={machine.name}
@@ -855,7 +856,7 @@ export default async function MachineDetailPage({
   ) : null;
   const reviewDialog = canEdit ? (
     <DialogForm
-      triggerLook="menuItem"
+      triggerLook="menuItem" triggerIcon={<HeadsetIcon />}
       trigger={t("assets.reviewRequest", locale)}
       title={t("assets.reviewRequest", locale)}
       description={t("assets.reviewHint", locale)}
@@ -1111,20 +1112,20 @@ export default async function MachineDetailPage({
               closeLabel={closeLabel}
             >
               {canFill ? (
-                <Link href={`/machines/${machine.id}/checklists/new`} className={menuItemClass()}>
+                <Link href={`/machines/${machine.id}/checklists/new`} className={menuItemClass()}><ChecklistIcon />
                   {t("checklists.fillTitle", locale)}
                 </Link>
               ) : null}
               {canReportFault ? (
                 // Opens the report dialog on /faults with this machine already chosen.
-                <Link href={`/faults?report=1&machine=${machine.id}`} className={menuItemClass()}>
+                <Link href={`/faults?report=1&machine=${machine.id}`} className={menuItemClass()}><FaultsIcon />
                   {t("faults.report", locale)}
                 </Link>
               ) : null}
               {canEdit ? editMachineDialog("menuItem") : null}
               {canEdit ? (
                 <DialogForm
-                  triggerLook="menuItem"
+                  triggerLook="menuItem" triggerIcon={<FlagIcon />}
                   trigger={t("machine.changeStatus", locale)}
                   title={t("machine.changeStatus", locale)}
                   description={machine.name}
@@ -1150,7 +1151,7 @@ export default async function MachineDetailPage({
               ) : null}
               {canEdit && otherSites.length > 0 && !machine.moved_to_machine_id ? (
                 <DialogForm
-                  triggerLook="menuItem"
+                  triggerLook="menuItem" triggerIcon={<SwapIcon />}
                   trigger={t("machineMove.menuItem", locale)}
                   title={t("machineMove.menuItem", locale)}
                   description={t("machineMove.hint", locale)}
@@ -1160,7 +1161,7 @@ export default async function MachineDetailPage({
                   <form action={moveMachineToSite}>
                     <input type="hidden" name="id" value={machine.id} />
                     <DialogFields columns={1}>
-                      <Field label={t("machineMove.to", locale)} htmlFor="mv-to">
+                      <Field label={t("machineMove.to", locale)} htmlFor="mv-to" required>
                         <Select id="mv-to" name="to" required defaultValue={otherSites[0]?.id}>
                           {otherSites.map((s) => (
                             <option key={s.id} value={s.id}>{s.name}</option>
@@ -1174,10 +1175,10 @@ export default async function MachineDetailPage({
                   </form>
                 </DialogForm>
               ) : null}
-              <Link href={`/machines/${machine.id}/qr`} className={menuItemClass()}>
+              <Link href={`/machines/${machine.id}/qr`} className={menuItemClass()}><QrIcon />
                 {t("machine.qrSticker", locale)}
               </Link>
-              <DownloadLink href={`/machines/${machine.id}/file.pdf`} className={menuItemClass()} labels={downloadLabels(locale)}>
+              <DownloadLink href={`/machines/${machine.id}/file.pdf`} className={menuItemClass()} labels={downloadLabels(locale)}><DownloadIcon />
                 {t("machine.machineFile", locale)}
               </DownloadLink>
               {convertDialog}
@@ -1310,7 +1311,7 @@ export default async function MachineDetailPage({
                                 closeLabel={closeLabel}
                               >
                                 <DialogForm
-                                  triggerLook="menuItem"
+                                  triggerLook="menuItem" triggerIcon={<CheckIcon />}
                                   trigger={t("machine.markDone", locale)}
                                   title={t("machine.markDone", locale)}
                                   description={l.task}
@@ -1321,7 +1322,7 @@ export default async function MachineDetailPage({
                                 </DialogForm>
 
                                 <DialogForm
-                                  triggerLook="menuItem"
+                                  triggerLook="menuItem" triggerIcon={<EditIcon />}
                                   trigger={t("machine.editServiceLine", locale)}
                                   title={t("machine.editServiceLine", locale)}
                                   description={l.task}
@@ -1434,7 +1435,7 @@ export default async function MachineDetailPage({
                               closeLabel={closeLabel}
                             >
                               <DialogForm
-                                triggerLook="menuItem"
+                                triggerLook="menuItem" triggerIcon={<PlusIcon />}
                                 trigger={t("machine.addKitItem", locale)}
                                 title={t("machine.addKitItem", locale)}
                                 description={kit.name}
@@ -1543,7 +1544,7 @@ export default async function MachineDetailPage({
                                         closeLabel={closeLabel}
                                       >
                                         <DialogForm
-                                          triggerLook="menuItem"
+                                          triggerLook="menuItem" triggerIcon={<EditIcon />}
                                           trigger={t("common.edit", locale)}
                                           title={t("common.editThing", locale).replace("{thing}", () => partName)}
                                           closeLabel={closeLabel}
@@ -1748,7 +1749,7 @@ export default async function MachineDetailPage({
                               closeLabel={closeLabel}
                             >
                               <DialogForm
-                                triggerLook="menuItem"
+                                triggerLook="menuItem" triggerIcon={<EditIcon />}
                                 trigger={t("common.edit", locale)}
                                 title={t("budget.edit", locale)}
                                 description={rands(bp.budget.amount_cents)}
@@ -1941,7 +1942,7 @@ export default async function MachineDetailPage({
                             <DialogFields columns={1}>
                               <Field
                                 label={t("machine.correctReadingLabel", locale)}
-                                htmlFor="reading_id"
+                                htmlFor="reading_id" required
                               >
                                 <Select id="reading_id" name="reading_id" required defaultValue="">
                                   <option value="" disabled>
@@ -1982,7 +1983,7 @@ export default async function MachineDetailPage({
                           <DialogFields>
                             <Field
                               label={t("machine.meterReplacedReading", locale)}
-                              htmlFor="new_reading"
+                              htmlFor="new_reading" required
                             >
                               <Input id="new_reading" name="new_reading" type="number" inputMode="decimal" step="0.1" min={0} required />
                             </Field>
@@ -2045,7 +2046,7 @@ export default async function MachineDetailPage({
                               <FactList><Fact label={t("fuel.tank", locale)} value={fuelTanks[0].name} /></FactList>
                             </div>
                           ) : (
-                            <Field label={t("fuel.tank", locale)} htmlFor="f_tank">
+                            <Field label={t("fuel.tank", locale)} htmlFor="f_tank" required>
                               <Select id="f_tank" name="tank_id" required defaultValue={fuelTanks[0]?.id ?? ""}>
                                 {fuelTanks.map((tk) => (
                                   <option key={tk.id} value={tk.id}>{tk.name}</option>
@@ -2288,7 +2289,7 @@ export default async function MachineDetailPage({
                           <input type="hidden" name="farm_id" value={machine.farm_id} />
                           <DialogFields>
                             <div className="sm:col-span-2">
-                              <Field label={t("work.contractor", locale)} htmlFor="wr_workshop">
+                              <Field label={t("work.contractor", locale)} htmlFor="wr_workshop" required>
                                 <Select id="wr_workshop" name="workshop_id" required defaultValue={linkedWorkshops[0]?.id ?? ""}>
                                   {linkedWorkshops.map((w) => (
                                     <option key={w.id} value={w.id}>{w.name}</option>
@@ -2354,7 +2355,7 @@ export default async function MachineDetailPage({
                     <form method="get">
                       <input type="hidden" name="tab" value="history" />
                       <DialogFields columns={1}>
-                        <Field label={t("machine.driverOnDate", locale)} htmlFor="usageDate">
+                        <Field label={t("machine.driverOnDate", locale)} htmlFor="usageDate" required>
                           <Input id="usageDate" name="usageDate" type="date" defaultValue={usageDate ?? todayYmd} max={todayYmd} required />
                         </Field>
                       </DialogFields>
@@ -2522,7 +2523,7 @@ export default async function MachineDetailPage({
                                   closeLabel={closeLabel}
                                 >
                                   <DialogForm
-                                    triggerLook="menuItem"
+                                    triggerLook="menuItem" triggerIcon={<EditIcon />}
                                     trigger={t("common.edit", locale)}
                                     title={t("common.editThing", locale).replace("{thing}", () => licenceTypeLabel(l.type, locale))}
                                     closeLabel={closeLabel}

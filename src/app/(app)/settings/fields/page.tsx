@@ -14,7 +14,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { RequestIdInput } from "@/components/ui/request-id-input";
-import { PlusIcon } from "@/components/ui/icons";
+import { PlusIcon, BanIcon, EditIcon } from "@/components/ui/icons";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { UpgradeNotice } from "@/components/entitlement/upgrade-notice";
 import { defineField, retireField, updateField } from "./actions";
@@ -127,7 +127,7 @@ export default async function CustomFieldsPage({ searchParams }: { searchParams:
                 <RowHead
                   menu={
                     <ActionMenu title={d.label} label={t("common.actions", locale)} closeLabel={t("ui.close", locale)}>
-                      <DialogForm triggerLook="menuItem" trigger={t("customFields.edit", locale)} title={t("customFields.editTitle", locale).replace("{label}", d.label)}
+                      <DialogForm triggerLook="menuItem" triggerIcon={<EditIcon />} trigger={t("customFields.edit", locale)} title={t("customFields.editTitle", locale).replace("{label}", d.label)}
                         closeLabel={t("ui.close", locale)} size="md">
                         <form action={updateField}>
                           <input type="hidden" name="id" value={d.id} />
@@ -137,7 +137,7 @@ export default async function CustomFieldsPage({ searchParams }: { searchParams:
                           </DialogActions>
                         </form>
                       </DialogForm>
-                      <ConfirmDialog action={retireField} triggerLook="menuItem" triggerLabel={t("customFields.retire", locale)}
+                      <ConfirmDialog action={retireField} triggerLook="menuItem" triggerIcon={<BanIcon />} triggerLabel={t("customFields.retire", locale)}
                         title={t("customFields.retireTitle", locale).replace("{label}", d.label)} intro={t("customFields.retireIntro", locale)}
                         confirmLabel={t("customFields.retire", locale)} cancelLabel={t("common.cancel", locale)} closeLabel={t("ui.close", locale)}>
                         <input type="hidden" name="id" value={d.id} />

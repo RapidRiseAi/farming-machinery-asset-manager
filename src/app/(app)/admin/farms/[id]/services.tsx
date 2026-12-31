@@ -22,6 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { keepWords } from "@/components/ui/keep-words";
 import { InfoTip } from "@/components/ui/info-tip";
 import { Checkbox } from "@/components/ui/checkbox";
+import { BanIcon, CheckIcon, ReceiptIcon, CalendarIcon, UndoIcon } from "@/components/ui/icons";
 
 type Agreement = {
   id: string; reference: string; status: string; billing_period: string; recurring_incl_cents: number | null;
@@ -100,14 +101,14 @@ export async function AdminServices({ farmId }: { farmId: string }) {
                 menu={["offered", "accepted", "active"].includes(a.status) ? (
                 <ActionMenu title={a.reference} label="Actions" closeLabel="Close">
                   {a.status !== "active" ? (
-                    <ConfirmDialog action={cancelAgreement} triggerLook="menuItem" triggerLabel="Withdraw the offer"
+                    <ConfirmDialog action={cancelAgreement} triggerLook="menuItem" triggerIcon={<UndoIcon />} triggerLabel="Withdraw the offer"
                       title={`Withdraw ${a.reference}`} intro="The owner can no longer accept it." confirmLabel="Withdraw"
                       cancelLabel="Cancel" closeLabel="Close">
                       <input type="hidden" name="farm_id" value={farmId} />
                       <input type="hidden" name="quote_id" value={a.id} />
                     </ConfirmDialog>
                   ) : (
-                    <ConfirmDialog action={endAgreement} triggerLook="menuItem" triggerLabel="End at the next renewal"
+                    <ConfirmDialog action={endAgreement} triggerLook="menuItem" triggerIcon={<CalendarIcon />} triggerLabel="End at the next renewal"
                       title={`End ${a.reference}`} intro="The plan chosen lands at the next renewal on the current price list." confirmLabel="End it"
                       cancelLabel="Cancel" closeLabel="Close">
                       <input type="hidden" name="farm_id" value={farmId} />
@@ -151,7 +152,7 @@ export async function AdminServices({ farmId }: { farmId: string }) {
                 menu={["offered", "accepted", "invoiced"].includes(o.status) ? (
                 <ActionMenu title={names.get(o.code)?.name_en ?? o.code} label="Actions" closeLabel="Close">
                   {o.status === "accepted" ? (
-                    <ConfirmDialog action={invoiceOrder} triggerLook="menuItem" triggerLabel="Raise the invoice"
+                    <ConfirmDialog action={invoiceOrder} triggerLook="menuItem" triggerIcon={<ReceiptIcon />} triggerLabel="Raise the invoice"
                       title="Raise the invoice" intro={`One service invoice for ${rands(o.amount_incl_cents)}, the accepted amount.`}
                       confirmLabel="Raise it" cancelLabel="Cancel" closeLabel="Close" tone="brand">
                       <RequestIdInput action="admin:service-invoice" />
@@ -160,7 +161,7 @@ export async function AdminServices({ farmId }: { farmId: string }) {
                     </ConfirmDialog>
                   ) : null}
                   {o.status !== "offered" ? (
-                    <ConfirmDialog action={closeOrder} triggerLook="menuItem" triggerLabel="Mark done"
+                    <ConfirmDialog action={closeOrder} triggerLook="menuItem" triggerIcon={<CheckIcon />} triggerLabel="Mark done"
                       title="Mark the work done" intro="Record that the agreed work was delivered." confirmLabel="Done"
                       cancelLabel="Cancel" closeLabel="Close" tone="brand">
                       <input type="hidden" name="farm_id" value={farmId} />
@@ -169,7 +170,7 @@ export async function AdminServices({ farmId }: { farmId: string }) {
                     </ConfirmDialog>
                   ) : null}
                   {o.status !== "invoiced" ? (
-                    <ConfirmDialog action={closeOrder} triggerLook="menuItem" triggerLabel="Cancel the order"
+                    <ConfirmDialog action={closeOrder} triggerLook="menuItem" triggerIcon={<BanIcon />} triggerLabel="Cancel the order"
                       title="Cancel the order" intro="Not invoiced, so nothing is owed." confirmLabel="Cancel the order"
                       cancelLabel="Keep it" closeLabel="Close">
                       <input type="hidden" name="farm_id" value={farmId} />

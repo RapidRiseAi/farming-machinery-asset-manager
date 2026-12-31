@@ -18,7 +18,7 @@ import { menuItemClass } from "@/components/ui/menu-item";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Flash } from "@/components/ui/flash";
-import { ChevronRightIcon } from "@/components/ui/icons";
+import { ChevronRightIcon, DocumentsIcon, HistoryIcon } from "@/components/ui/icons";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui/table";
 import { Tabs } from "@/components/ui/tabs";
@@ -214,8 +214,8 @@ export default async function TripsPage({ searchParams }: { searchParams: Promis
         }
         menu={
           <ActionMenu title={t("trips.title", locale)} label={t("nav.more", locale)} closeLabel={t("ui.close", locale)}>
-            <Link href="/trips/hours" className={menuItemClass()}>{t("trips.hoursLink", locale)}</Link>
-            {canPlan ? <Link href="/trips/report" className={menuItemClass()}>{t("trips.reportLink", locale)}</Link> : null}
+            <Link href="/trips/hours" className={menuItemClass()}><HistoryIcon />{t("trips.hoursLink", locale)}</Link>
+            {canPlan ? <Link href="/trips/report" className={menuItemClass()}><DocumentsIcon />{t("trips.reportLink", locale)}</Link> : null}
           </ActionMenu>
         }
       />

@@ -177,7 +177,7 @@ export default async function TripReportPage() {
                 trigger={t("routes.toleranceSet", locale)}
                 triggerVariant="secondary"
                 triggerSize="sm"
-                title={t("routes.tolerance", locale)}
+                title={t("routes.toleranceTitle", locale)}
                 description={t("routes.toleranceHint", locale)}
                 closeLabel={t("ui.close", locale)}
               >

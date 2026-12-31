@@ -165,7 +165,7 @@ export default async function AiSettingsPage({ searchParams }: { searchParams: P
             <form action={setFarmAiLimit}>
               <input type="hidden" name="farm_id" value={farmId} />
               <DialogFields>
-                <Field label={t("aiUsage.limitField", locale)} htmlFor="ai-limit">
+                <Field label={t("aiUsage.limitField", locale)} htmlFor="ai-limit" required>
                   <Input id="ai-limit" name="limit" inputMode="decimal" required defaultValue={usage.budget ? amountBox(usage.limit_cents) : ""} />
                 </Field>
               </DialogFields>
@@ -397,7 +397,7 @@ export default async function AiSettingsPage({ searchParams }: { searchParams: P
               <form action={linkOpenAiKey}>
                 <input type="hidden" name="farm_id" value={farmId} />
                 <DialogFields>
-                  <Field label={t("aiUsage.keyField", locale)} htmlFor="openai-key">
+                  <Field label={t("aiUsage.keyField", locale)} htmlFor="openai-key" required>
                     <Input id="openai-key" name="key" type="password" autoComplete="off" spellCheck={false} required placeholder="sk-..." />
                   </Field>
                 </DialogFields>

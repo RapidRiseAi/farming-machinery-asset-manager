@@ -26,7 +26,7 @@ import { AllClear } from "@/components/ui/empty-state";
 import { TextField, SelectField } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { TrashIcon, MailIcon, PlusIcon } from "@/components/ui/icons";
+import { TrashIcon, MailIcon, PlusIcon, PauseIcon, PlayIcon, EditIcon } from "@/components/ui/icons";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DialogActions, DialogFields, DialogForm, DialogPair, DialogSection } from "@/components/ui/dialog-form";
 import { ActionMenu } from "@/components/ui/action-menu";
@@ -285,7 +285,7 @@ export default async function ReportSchedulePage({
       closeLabel={t("ui.close", locale)}
     >
       <DialogForm
-        triggerLook="menuItem"
+        triggerLook="menuItem" triggerIcon={<EditIcon />}
         trigger={t("reportSchedules.editAction", locale)}
         title={t("reportSchedules.settingsTitle", locale)}
         closeLabel={t("ui.close", locale)}
@@ -296,7 +296,7 @@ export default async function ReportSchedulePage({
       <form action={toggleReportSchedule}>
         <input type="hidden" name="id" value={schedule.id} />
         <input type="hidden" name="active" value={schedule.active ? "0" : "1"} />
-        <SubmitButton look="menuItem">
+        <SubmitButton look="menuItem" leftIcon={schedule.active ? <PauseIcon /> : <PlayIcon />}>
           {schedule.active ? t("reportSchedules.pause", locale) : t("reportSchedules.resume", locale)}
         </SubmitButton>
       </form>

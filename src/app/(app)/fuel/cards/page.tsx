@@ -244,7 +244,7 @@ export default async function FuelCardsPage({
       description={t("fuelCards.bringInHint", locale)} closeLabel={closeLabel} size="md">
       <form action={importStatement}>
         <DialogFields columns={1}>
-          <Field label={t("fuelCards.file", locale)} htmlFor="fc_file">
+          <Field label={t("fuelCards.file", locale)} htmlFor="fc_file" required>
             <FileInput id="fc_file" name="file" chooseLabel={t("upload.chooseFile", locale)} accept={SHEET_ACCEPT} required />
           </Field>
         </DialogFields>

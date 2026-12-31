@@ -13,7 +13,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
 import { DownloadLink } from "@/components/ui/download-link";
-import { ChatIcon, MailIcon, DownloadIcon } from "@/components/ui/icons";
+import { ChatIcon, MailIcon, DownloadIcon, FlagIcon } from "@/components/ui/icons";
 import { CopyField } from "@/components/ui/copy-field";
 import {
   endClientLink, makeClientLink, markClientMessage, putAwayClientLink, setClientVehicleStatus,
@@ -224,7 +224,7 @@ export function VehicleStatusDialog({
 }) {
   return (
     <DialogForm
-      triggerLook="menuItem"
+      triggerLook="menuItem" triggerIcon={<FlagIcon />}
       trigger={t("clientPage.setStatus", locale)}
       title={t("clientPage.statusTitle", locale).replace("{name}", () => vehicle.name)}
       description={t("clientPage.statusHint", locale)}

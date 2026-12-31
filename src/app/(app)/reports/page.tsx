@@ -51,13 +51,14 @@ import { InfoTip } from "@/components/ui/info-tip";
  * workbook in the same menu.
  */
 
-const PERIODS = ["thisMonth", "last3", "thisYear", "all"] as const;
+const PERIODS = ["thisMonth", "last3", "last12", "thisYear", "all"] as const;
 type Period = (typeof PERIODS)[number];
-/** The period with no URL param. */
-const DEFAULT_PERIOD: Period = "thisYear";
+/** The period with no URL param. Twelve months back, and not "this year": on 1 January this year is one day old, and every figure would read R0. */
+const DEFAULT_PERIOD: Period = "last12";
 const PERIOD_LABEL: Record<Period, string> = {
   thisMonth: "reports.thisMonth",
   last3: "reports.last3",
+  last12: "reports.last12",
   thisYear: "reports.thisYear",
   all: "reports.allTime",
 };
@@ -74,6 +75,8 @@ function periodRange(p: Period, today: string): { from: string | null; to: strin
       return { from: monthStart(year, month0), to: today };
     case "last3":
       return { from: monthStart(year, month0 - 2), to: today };
+    case "last12":
+      return { from: monthStart(year, month0 - 11), to: today };
     case "thisYear":
       return { from: `${year}-01-01`, to: today };
     default:
@@ -110,7 +113,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
 
   // Resolve the period: a named one wins; a bare from/to is a custom range; otherwise
-  // the default. "thisYear" in the URL is accepted too and means the same as none.
+  // the default. "last12" in the URL is accepted too and means the same as none.
   const today = todayLocal();
   const named = PERIODS.find((p) => p === sp.period);
   const custom = !named && Boolean(isIsoDate(sp.from) || isIsoDate(sp.to));
@@ -284,7 +287,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
               {data.costPerMachine.map((r) => (
                 <Tr key={r.machineId}>
                   <Td label={t("reports.machine", locale)} className="font-medium">
-                    <Link href={`/machines/${r.machineId}`} className="focus-ring rounded text-brand-ink hover:underline">{r.name}</Link>
+                    <span className="block"><Link href={`/machines/${r.machineId}`} className="focus-ring rounded text-brand-ink hover:underline">{r.name}</Link></span>
                     {r.equipment ? <span className="block text-xs font-normal text-ink-muted">{t("reports.equipmentNoTco", locale)}</span> : null}
                   </Td>
                   <Td label={t("reports.fuel", locale)} className="text-right tabular-nums">{spent(r.fuel)}</Td>

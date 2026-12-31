@@ -9,9 +9,11 @@ import { t } from "@/lib/i18n";
 import { dateTime, roleLabel } from "@/lib/format";
 import { isUuid } from "@/lib/ids";
 import { dueState, isCustomerKind } from "@/lib/support/sla";
-import { mailtoHref, telHref, waHref } from "@/lib/contact";
 
-import { Card, CardTitle } from "@/components/ui/card";
+import { ContactButtons } from "@/components/contact-buttons";
+import { buttonVariants } from "@/components/ui/button";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { ListHeading } from "@/components/ui/link-row";
 import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -23,7 +25,7 @@ import { ActionMenu } from "@/components/ui/action-menu";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { RequestIdInput } from "@/components/ui/request-id-input";
-import { ChatIcon } from "@/components/ui/icons";
+import { ChatIcon, UserIcon, FlagIcon, ComposeIcon, EyeIcon } from "@/components/ui/icons";
 import { MessageThread, StaffStatusBadge, type ThreadMessage } from "@/components/support/support-parts";
 import { impersonateFarm } from "@/app/(app)/admin/farms/[id]/actions";
 
@@ -87,10 +89,6 @@ export default async function AdminTicketPage({
   const customer = isCustomerKind(ticket.kind);
   const due = dueState(ticket.next_due, new Date());
   const asker = ticket.asker;
-  const tel = telHref(asker?.phone);
-  const wa = waHref(asker?.phone);
-  const mail = mailtoHref(asker?.email, ticket.subject);
-  const link = "focus-ring rounded font-medium text-brand-ink underline underline-offset-2 break-all";
 
   const reply = customer ? (
     <DialogForm
@@ -125,7 +123,7 @@ export default async function AdminTicketPage({
   const menu = (
     <ActionMenu title={ticket.subject} label={t("common.actions", locale)} closeLabel={closeLabel}>
       <DialogForm
-        triggerLook="menuItem"
+        triggerLook="menuItem" triggerIcon={<ComposeIcon />}
         trigger={t("support.noteAction", locale)}
         title={t("support.noteTitle", locale)}
         description={t("support.noteHint", locale)}
@@ -155,7 +153,7 @@ export default async function AdminTicketPage({
       </DialogForm>
 
       <DialogForm
-        triggerLook="menuItem"
+        triggerLook="menuItem" triggerIcon={<FlagIcon />}
         trigger={t("support.statusAction", locale)}
         title={t("support.statusTitle", locale)}
         description={t("support.statusHint", locale)}
@@ -183,7 +181,7 @@ export default async function AdminTicketPage({
       </DialogForm>
 
       <DialogForm
-        triggerLook="menuItem"
+        triggerLook="menuItem" triggerIcon={<UserIcon />}
         trigger={t("support.assignAction", locale)}
         title={t("support.assignTitle", locale)}
         description={ticket.subject}
@@ -211,7 +209,7 @@ export default async function AdminTicketPage({
   );
 
   return (
-    <PageContainer size="default">
+    <PageContainer size="wide">
       <PageHeader
         title={ticket.subject}
         back={{ href: "/admin/support", label: t("support.queueTitle", locale) }}
@@ -237,94 +235,89 @@ export default async function AdminTicketPage({
 
       {ticket.is_test ? <Flash tone="info" clearParams={false} message={t("support.testCaseNote", locale)} /> : null}
 
-      <Card>
-        <FactList>
-          <Fact
-            label={t("support.colDue", locale)}
-            value={due === "none" ? t("support.dueNothing", locale) : `${t(`support.due.${due}`, locale)}, ${dateTime(ticket.next_due, locale)}`}
-          />
-          {customer ? (
-            <Fact
-              label={t("support.firstAnswer", locale)}
-              value={ticket.first_response_at ? dateTime(ticket.first_response_at, locale) : t("support.notYet", locale)}
-              hint={ticket.first_response_due_at ? t("support.promisedBy", locale).replace("{when}", dateTime(ticket.first_response_due_at, locale)) : undefined}
-            />
-          ) : null}
-          <Fact label={t("support.colAssignee", locale)} value={ticket.assignee?.name ?? t("support.assigneeNone", locale)} />
-          <Fact label={t("support.channelLabel", locale)} value={t(`support.channel.${ticket.channel}`, locale)} />
-          {ticket.context?.path ? <Fact label={t("support.cameFrom", locale)} value={ticket.context.path} /> : null}
-          {ticket.external_ref ? <Fact label={t("support.externalRef", locale)} value={ticket.external_ref} /> : null}
-          {ticket.resolution ? (
-            <Fact
-              label={t("support.resolution", locale)}
-              value={ticket.resolution}
-              hint={ticket.resolved_by_name ? t("support.resolvedBy", locale).replace("{name}", ticket.resolved_by_name) : undefined}
-            />
-          ) : null}
-        </FactList>
-      </Card>
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <section className="flex min-w-0 flex-col gap-3" aria-labelledby="ticket-thread">
+          <ListHeading id="ticket-thread">{t("support.threadTitle", locale)}</ListHeading>
+          {ticket.messages.length ? (
+            <MessageThread messages={ticket.messages} locale={locale} staffView />
+          ) : (
+            <p className="text-sm text-ink-muted">{t("support.threadEmpty", locale)}</p>
+          )}
+        </section>
 
-      <section className="flex flex-col gap-3" aria-labelledby="ticket-thread">
-        <h2 id="ticket-thread" className="text-base font-bold text-sand-900">{t("support.threadTitle", locale)}</h2>
-        {ticket.messages.length ? (
-          <MessageThread messages={ticket.messages} locale={locale} staffView />
-        ) : (
-          <p className="text-sm text-sand-600">{t("support.threadEmpty", locale)}</p>
-        )}
-      </section>
-
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        {asker ? (
+        <div className="flex min-w-0 flex-col gap-5">
           <Card>
-            <CardTitle>{t("support.askerTitle", locale)}</CardTitle>
-            <FactList className="mt-2">
-              <Fact label={t("support.askerName", locale)} value={asker.name} hint={roleLabel(asker.role, locale)} />
-              {asker.email && mail ? <Fact label={t("support.channelEmail", locale)} value={<a href={mail} className={link}>{asker.email}</a>} /> : null}
-              {asker.phone && tel ? (
+            <CardHeader><CardTitle>{t("support.factsTitle", locale)}</CardTitle></CardHeader>
+            <FactList>
+              <Fact
+                label={t("support.colDue", locale)}
+                value={due === "none" ? t("support.dueNothing", locale) : dateTime(ticket.next_due, locale)}
+                hint={due === "overdue" || due === "today" ? t(`support.due.${due}`, locale) : undefined}
+              />
+              {customer ? (
                 <Fact
-                  label={t("support.channelPhone", locale)}
-                  value={
-                    <span className="flex flex-wrap gap-3">
-                      <a href={tel} className={link}>{asker.phone}</a>
-                      {wa ? <a href={wa} className={link} target="_blank" rel="noopener noreferrer">{t("support.channel.whatsapp", locale)}</a> : null}
-                    </span>
-                  }
+                  label={t("support.firstAnswer", locale)}
+                  value={ticket.first_response_at ? dateTime(ticket.first_response_at, locale) : t("support.notYet", locale)}
+                  hint={ticket.first_response_due_at ? t("support.promisedBy", locale).replace("{when}", dateTime(ticket.first_response_due_at, locale)) : undefined}
                 />
               ) : null}
-              <Fact label={t("support.askerLanguage", locale)} value={asker.language === "af" ? t("settings.afrikaans", locale) : t("settings.english", locale)} />
+              <Fact label={t("support.colAssignee", locale)} value={ticket.assignee?.name ?? t("support.assigneeNone", locale)} muted={!ticket.assignee} />
+              <Fact label={t("support.channelLabel", locale)} value={t(`support.channel.${ticket.channel}`, locale)} />
+              {ticket.context?.path ? <Fact label={t("support.cameFrom", locale)} value={ticket.context.path} /> : null}
+              {ticket.external_ref ? <Fact label={t("support.externalRef", locale)} value={ticket.external_ref} /> : null}
+              {ticket.resolution ? (
+                <Fact
+                  label={t("support.resolution", locale)}
+                  value={ticket.resolution}
+                  hint={ticket.resolved_by_name ? t("support.resolvedBy", locale).replace("{name}", ticket.resolved_by_name) : undefined}
+                  wide
+                />
+              ) : null}
             </FactList>
           </Card>
-        ) : null}
 
-        {ticket.farm ? (
-          <Card>
-            <CardTitle>{t("support.clientTitle", locale)}</CardTitle>
-            <FactList className="mt-2">
-              <Fact
-                label={t("adminHome.clientName", locale)}
-                value={<Link href={`/admin/farms/${ticket.farm.id}`} className={link}>{ticket.farm.name}</Link>}
-                hint={ticket.farm.is_test ? t("adminHome.testBadge", locale) : undefined}
-              />
-              <Fact label={t("adminHome.plan", locale)} value={t(`plan.${ticket.farm.plan}`, locale)} />
-              <Fact
-                label={t("adminHome.billing", locale)}
-                value={<Link href={`/admin/billing?farm=${ticket.farm.id}`} className={link}>{t("adminHome.seeBilling", locale)}</Link>}
-              />
-            </FactList>
-            <form action={impersonateFarm} className="mt-4">
-              <input type="hidden" name="id" value={ticket.farm.id} />
-              <input type="hidden" name="ticket_id" value={ticket.id} />
-              <SubmitButton variant="secondary" size="sm">{t("adminHome.lookInsideForCase", locale)}</SubmitButton>
-            </form>
-          </Card>
-        ) : ticket.workshop ? (
-          <Card>
-            <CardTitle>{t("support.clientTitle", locale)}</CardTitle>
-            <p className="mt-2 text-sm text-sand-700">
-              {ticket.workshop.name} {ticket.workshop.is_test ? <Badge tone="warning">{t("adminHome.testBadge", locale)}</Badge> : null}
-            </p>
-          </Card>
-        ) : null}
+          {asker ? (
+            <Card>
+              <CardHeader><CardTitle>{t("support.askerTitle", locale)}</CardTitle></CardHeader>
+              <FactList>
+                <Fact label={t("support.askerName", locale)} value={asker.name} hint={roleLabel(asker.role, locale)} />
+                <Fact label={t("support.askerLanguage", locale)} value={asker.language === "af" ? t("settings.afrikaans", locale) : t("settings.english", locale)} />
+                {asker.phone ? <Fact label={t("support.channelPhone", locale)} value={asker.phone} /> : null}
+                {asker.email ? <Fact label={t("support.channelEmail", locale)} value={asker.email} /> : null}
+              </FactList>
+              <div className="mt-4">
+                <ContactButtons name={asker.name} phone={asker.phone} email={asker.email} subject={ticket.subject} locale={locale} />
+              </div>
+            </Card>
+          ) : null}
+
+          {ticket.farm ? (
+            <Card>
+              <CardHeader action={ticket.farm.is_test ? <Badge>{t("adminHome.testBadge", locale)}</Badge> : undefined}><CardTitle>{t("support.clientTitle", locale)}</CardTitle></CardHeader>
+              <FactList>
+                <Fact label={t("adminHome.clientName", locale)} value={ticket.farm.name} />
+                <Fact label={t("adminHome.plan", locale)} value={t(`plan.${ticket.farm.plan}`, locale)} />
+              </FactList>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Link href={`/admin/farms/${ticket.farm.id}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>{t("support.openClient", locale)}</Link>
+                <Link href={`/admin/billing?farm=${ticket.farm.id}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>{t("support.openBills", locale)}</Link>
+                <form action={impersonateFarm} className="contents">
+                  <input type="hidden" name="id" value={ticket.farm.id} />
+                  <input type="hidden" name="ticket_id" value={ticket.id} />
+                  <SubmitButton variant="secondary" size="sm" leftIcon={<EyeIcon />}>{t("adminHome.lookInsideForCase", locale)}</SubmitButton>
+                </form>
+              </div>
+            </Card>
+          ) : ticket.workshop ? (
+            <Card>
+              <CardHeader action={ticket.workshop.is_test ? <Badge>{t("adminHome.testBadge", locale)}</Badge> : undefined}><CardTitle>{t("support.clientTitle", locale)}</CardTitle></CardHeader>
+              <p className="text-sm font-medium text-ink">{ticket.workshop.name}</p>
+              <div className="mt-3">
+                <Link href={`/admin/partners/${ticket.workshop.id}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>{t("support.openPartner", locale)}</Link>
+              </div>
+            </Card>
+          ) : null}
+        </div>
       </div>
     </PageContainer>
   );

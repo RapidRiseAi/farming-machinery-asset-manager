@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/auth";
+import { announceLink } from "@/lib/announce-link";
+import { siteUrl } from "@/lib/public-url";
 import { runOnce } from "@/lib/request-claim";
 import { errorCode } from "@/lib/action-errors";
 
@@ -26,15 +28,16 @@ export async function sendAnnouncement(formData: FormData): Promise<void> {
       const body = String(formData.get("body") ?? "").trim().slice(0, 2000);
       const rawAudience = String(formData.get("audience") ?? "everyone");
       const audience = (AUDIENCES as readonly string[]).includes(rawAudience) ? rawAudience : "everyone";
-      const link = String(formData.get("link") ?? "").trim();
+      const link = announceLink(String(formData.get("link") ?? ""), siteUrl());
       if (!title) redirect("/admin/announcements?error=announce-failed");
+      if (link === "bad") redirect("/admin/announcements?error=announce-link");
 
       const supabase = await createClient();
       const { data, error } = await supabase.rpc("send_announcement", {
         p_title: title,
         p_body: body,
         p_audience: audience,
-        p_link: link || null,
+        p_link: link,
       });
       if (error) redirect(`/admin/announcements?error=${errorCode(error, "admin/announcements:send", "announce-failed")}`);
       revalidatePath("/admin/announcements");

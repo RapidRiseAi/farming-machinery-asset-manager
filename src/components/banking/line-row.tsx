@@ -7,7 +7,7 @@ import type { MatchConfidence } from "@/lib/banking";
 import { cn } from "@/components/ui/cn";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { InTrayIcon, OutTrayIcon, TrashIcon } from "@/components/ui/icons";
+import { InTrayIcon, OutTrayIcon, TrashIcon, UndoIcon, DocumentsIcon } from "@/components/ui/icons";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { menuItemClass } from "@/components/ui/menu-item";
 import { RowHead } from "@/components/ui/row-head";
@@ -99,9 +99,9 @@ export function BankLineRow({ locale, line, suggestions = [], instead, insteadIn
               </form>
             ) : (
               <>
-                {matched ? <Link href={matched.href} className={menuItemClass()}>{matched.open}</Link> : null}
+                {matched ? <Link href={matched.href} className={menuItemClass()}><DocumentsIcon />{matched.open}</Link> : null}
                 <ConfirmDialog
-                  action={undoMatch} triggerLabel={t("bank.undo", locale)} triggerLook="menuItem"
+                  action={undoMatch} triggerLabel={t("bank.undo", locale)} triggerLook="menuItem" triggerIcon={<UndoIcon />}
                   title={t("bank.undoTitle", locale)} intro={title}
                   consequences={[
                     t(line.matched_expense_id ? "bank.undoConsequenceOut" : "bank.undoConsequence1", locale),

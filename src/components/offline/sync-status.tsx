@@ -9,6 +9,7 @@ import { flush } from "@/lib/offline/sync";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { menuItemClass } from "@/components/ui/menu-item";
 import { cn } from "@/components/ui/cn";
+import { EyeIcon, Spinner, RepeatIcon } from "@/components/ui/icons";
 
 type Mode = "online" | "offline" | "syncing" | "pending";
 
@@ -147,9 +148,10 @@ export function SyncStatus({ locale }: { locale: Lang }) {
           }}
           className={cn(menuItemClass(), "disabled:cursor-not-allowed disabled:opacity-50")}
         >
+          {syncing ? <Spinner /> : <RepeatIcon />}
           {syncing ? t("offline.syncing", locale) : t("offline.syncNow", locale)}
         </button>
-        <Link href="/queue" className={menuItemClass()}>
+        <Link href="/queue" className={menuItemClass()}><EyeIcon />
           {t("offline.review", locale)}
         </Link>
       </ActionMenu>

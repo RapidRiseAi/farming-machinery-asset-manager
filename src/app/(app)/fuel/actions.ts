@@ -164,7 +164,8 @@ export async function addFuelIssue(formData: FormData) {
       const rawBack = String(formData.get("redirect_to") ?? "");
       const back = rawBack.startsWith("/machines/") ? rawBack : "/fuel";
       // The machine page keeps its fuel under History: go back to the tab the form was on.
-      const land = (query: string) => (back === "/fuel" ? `${back}?${query}` : withTab(`${back}?${query}`, "history"));
+      const toFuel = await backToFuel();
+      const land = (query: string) => (back === "/fuel" ? toFuel(`?${query}`) : withTab(`${back}?${query}`, "history"));
       const fail = (msg: string): never => redirect(land(`error=${encodeURIComponent(msg)}`));
       const tankId = String(formData.get("tank_id") ?? "").trim();
       const machineRaw = String(formData.get("machine_id") ?? "").trim();

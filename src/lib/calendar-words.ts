@@ -84,6 +84,7 @@ export function calendarWords(locale: Lang) {
     taskUndo: c("taskUndo"),
     taskDone: c("taskDoneBadge"),
     remind: REMIND_OPTIONS.map((o) => ({ value: o.value as string, label: t(o.key, locale) })),
+    remindMorning: c("remindMorning"),
     repeat: REPEAT_OPTIONS.map((r) => ({ value: r as string, label: c(`repeat.${r}`) })),
     save: t("common.save", locale),
     cancel: t("common.cancel", locale),

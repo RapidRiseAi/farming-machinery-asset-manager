@@ -7,6 +7,7 @@ import { SubmitButton } from "./submit-button";
 import { menuItemClass } from "./menu-item";
 import { cn } from "./cn";
 import { WarningIcon } from "./icons";
+import { keepWords } from "./keep-words";
 import { PendingGuardProvider, usePendingContainer } from "./pending-guard";
 
 type ConfirmTone = "danger" | "brand";
@@ -166,12 +167,12 @@ export function ConfirmDialog({
               <WarningIcon />
             </span>
             <div className="min-w-0 flex-1">
-              <h2 id={titleId} className="text-xl font-bold tracking-tight text-sand-900">
-                {title}
+              <h2 id={titleId} className="text-xl font-bold tracking-tight text-balance text-sand-900">
+                {keepWords(title)}
               </h2>
               {intro ? (
                 <p id={introId} className="mt-1.5 text-base leading-relaxed text-sand-600">
-                  {intro}
+                  {keepWords(intro)}
                 </p>
               ) : null}
             </div>
@@ -184,7 +185,7 @@ export function ConfirmDialog({
                   <dt className="text-sm text-sand-600">{f.label}</dt>
                   <dd className="text-right">
                     <span className="text-base font-semibold tabular-nums text-sand-900">
-                      {f.value}
+                      {keepWords(f.value)}
                     </span>
                     {f.hint ? <span className="block text-xs text-sand-500">{f.hint}</span> : null}
                   </dd>

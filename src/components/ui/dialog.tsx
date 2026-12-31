@@ -10,6 +10,7 @@ import {
 import { createPortal } from "react-dom";
 import { cn } from "./cn";
 import { CloseIcon } from "./icons";
+import { keepWords } from "./keep-words";
 import { useScrollMemory } from "./use-scroll-memory";
 import { useBackCloses } from "./back-closes";
 
@@ -249,8 +250,8 @@ function DialogHeader({
 }) {
   return (
     <div className="flex items-center justify-between gap-3 border-b border-sand-100 px-5 py-3.5">
-      <h2 id={titleId} className="min-w-0 break-words text-lg font-semibold leading-snug tracking-tight text-ink">
-        {title}
+      <h2 id={titleId} className="min-w-0 break-words text-lg font-semibold leading-snug tracking-tight text-balance text-ink">
+        {keepWords(title)}
       </h2>
       <button
         type="button"

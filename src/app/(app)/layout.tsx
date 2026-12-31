@@ -82,6 +82,7 @@ import {
 } from "@/lib/preferences";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { AppVersion } from "@/components/app-version";
+import { CheckoutNotice } from "@/components/billing/checkout-notice";
 import { PageTransition } from "@/components/ui/page-transition";
 import { UiWordsProvider } from "@/components/ui/ui-words";
 import { cn } from "@/components/ui/cn";
@@ -413,7 +414,7 @@ export default async function AppLayout({
   const adminOverview: NavItemData = { href: "/admin", label: t("adminHome.navOverview", locale), icon: "dashboard" };
   const adminSupport: NavItemData = { href: "/admin/support", label: t("adminHome.navSupport", locale), icon: "inbox", badge: supportWaiting || undefined };
   const admin: NavItemData = { href: "/admin/farms", label: t("adminHome.navClients", locale), icon: "admin" };
-  const adminDriverIntegrations: NavItemData = { href: "/admin/driver-integrations", label: t("adminHome.navDriverIntegrations", locale), icon: "pin" };
+  const adminDriverIntegrations: NavItemData = { href: "/admin/driver-integrations", label: t("driving.integrations", locale), icon: "pin" };
   const adminPartners: NavItemData = { href: "/admin/partners", label: t("nav.adminPartners", locale), icon: "partners" };
   const adminSecurity: NavItemData = { href: "/admin/security", label: t("adminSecurity.title", locale), icon: "lock" };
   const adminAnnouncements: NavItemData = { href: "/admin/announcements", label: t("adminAnnounce.title", locale), icon: "send" };
@@ -719,6 +720,8 @@ export default async function AppLayout({
   // founder): the business's settings for an owner or manager, the partner's for a partner, and
   // the person's own settings for everyone else (then the account row would say the same thing).
   const settingsHref = isManagerPlus ? "/settings" : isWorkshop ? "/contractor/settings" : "/account";
+  // One line, whole: "Teksgrootte" beside its four buttons is wider than a narrow phone, and then the buttons go under it.
+  const controlLabel = "flex-1 whitespace-nowrap text-base font-medium text-ink sm:text-sm";
   const accountMenuRows = (
     <>
       {settingsHref === "/account" ? null : (
@@ -735,23 +738,22 @@ export default async function AppLayout({
           these three had no icon and less padding, so their labels sat a column to the left. */}
       <div className={MENU_CONTROL_ROW}>
         <GlobeIcon className="shrink-0 text-xl text-sand-500" aria-hidden />
-        <span className="flex-1 text-sm font-medium text-sand-800">{languageLabel}</span>
+        <span className={controlLabel}>{languageLabel}</span>
         <LanguageSwitcher current={languageChoice} label={languageLabel} />
       </div>
       <div className={MENU_CONTROL_ROW}>
         <ContrastIcon className="shrink-0 text-xl text-sand-500" aria-hidden />
-        <span className="flex-1 text-sm font-medium text-sand-800">{themeLabel}</span>
+        <span className={controlLabel}>{themeLabel}</span>
         <ThemeToggle label={themeLabel} labels={themeLabels} />
       </div>
       {/* Text size one tap from anywhere (3 Dec 2026), not only on /account. */}
       <div className={MENU_CONTROL_ROW}>
         <TextSizeIcon className="shrink-0 text-xl text-sand-500" aria-hidden />
-        <span className="flex-1 text-sm font-medium text-sand-800">{t("account.textSize", locale)}</span>
-        <TextSizeControl compact label={t("account.textSize", locale)} labels={textSizeLabels} />
+        <span className={controlLabel}>{t("account.textSize", locale)}</span>
+        <TextSizeControl compact className="ml-auto" label={t("account.textSize", locale)} labels={textSizeLabels} />
       </div>
       <AssistantSafeSignOutForm action={signOut} locale={locale}>
-        <SubmitButton look="menuItem">
-          <SignOutIcon className="text-xl text-sand-500" />
+        <SubmitButton look="menuItem" leftIcon={<SignOutIcon />}>
           {signOutLabel}
         </SubmitButton>
       </AssistantSafeSignOutForm>
@@ -868,7 +870,7 @@ export default async function AppLayout({
       {/* `pt-safe pb-safe`: an Android tablet wide enough for the sidebar draws under its
           status bar and gesture strip too (globals.css, --safe-top). 0px in a browser. */}
       {/* A quiet light column since 5 Dec 2026 (globals.css, --nav): the page leads. */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-sand-200 bg-nav pb-safe pt-safe text-nav-muted lg:flex">
+      <aside aria-label={t("nav.menu", locale)} className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-sand-200 bg-nav pb-safe pt-safe text-nav-muted lg:flex">
         <div className="flex h-16 items-center px-3">
           <Link href={logoHref} className="focus-ring flex min-h-[48px] items-center gap-2.5 rounded-lg px-1">
             {brandMark}
@@ -902,7 +904,7 @@ export default async function AppLayout({
           rememberKey="nav-sidebar"
           revealActive
         >
-          <nav className="space-y-4 py-2">
+          <nav aria-label={t("nav.menu", locale)} className="space-y-4 py-2">
             {/* Each group folds and remembers; the first two stand open on a new device. */}
             <NavGroups
               groups={groups}
@@ -1048,6 +1050,7 @@ export default async function AppLayout({
           {supporting ? null : <PushPrompt locale={locale} userId={profile.id} nativeReady={nativePushConfigured()} />}
           {/* The app's first start on a phone: every permission asked at once (26 Dec 2026). */}
           {supporting ? null : <PermissionsIntro locale={locale} userId={profile.id} nativeReady={nativePushConfigured()} />}
+        <CheckoutNotice words={{ paid: t("billing.checkoutPaid", locale), pending: t("billing.checkoutPending", locale), failed: t("billing.checkoutFailed", locale) }} />
         <PageTransition>{children}</PageTransition>
         </main>
       </div>

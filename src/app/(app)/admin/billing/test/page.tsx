@@ -17,7 +17,7 @@ export default async function TestSignupPage({ searchParams }: {
   const ready = chargingEnabled("test") && !!billingSiteUrl();
   return (
     <PageContainer size="wide">
-      <PageHeader title={t("adminBilling.testBanner", locale)} back={{ href: "/admin/billing", label: t("adminBilling.title", locale) }} />
+      <PageHeader title={t("adminBilling.testTitle", locale)} back={{ href: "/admin/billing", label: t("adminBilling.title", locale) }} />
       <p role="status" className="max-w-prose rounded-xl border border-callout-warn-edge bg-callout-warn-bg px-4 py-3 text-sm text-callout-warn-ink">
         {t(ready ? "adminBilling.testExplain" : "adminBilling.testDisabled", locale)}
       </p>
