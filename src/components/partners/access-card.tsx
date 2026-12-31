@@ -13,6 +13,7 @@ import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
+import { BanIcon, CalendarIcon, EyeIcon } from "@/components/ui/icons";
 import { setPartnerAccess, setPartnerAccessUntil, revokePartnerAccess } from "@/app/(app)/partners/actions";
 
 export type PartnerAccess = {
@@ -96,7 +97,7 @@ export function PartnerAccessDialog({
   const id = (name: string) => `acc_${access.workshop_id}_${name}`;
   return (
     <DialogForm
-      triggerLook="menuItem"
+      triggerLook="menuItem" triggerIcon={<EyeIcon />}
       trigger={t("access.title", locale)}
       title={t("access.titleFor", locale).replace("{name}", access.name)}
       description={t("access.baseline", locale)}
@@ -231,7 +232,7 @@ export function PartnerAccessDurationDialog({
 }) {
   return (
     <DialogForm
-      triggerLook="menuItem"
+      triggerLook="menuItem" triggerIcon={<CalendarIcon />}
       trigger={t("access.changeDuration", locale)}
       title={t("access.changeDurationFor", locale).replace("{name}", () => access.name)}
       description={t("access.changeDurationHint", locale)}
@@ -271,7 +272,7 @@ export function PartnerDisconnect({
   return (
     <ConfirmDialog
       action={revokePartnerAccess}
-      triggerLook="menuItem"
+      triggerLook="menuItem" triggerIcon={<BanIcon />}
       triggerLabel={t("access.disconnect", locale)}
       title={t("access.disconnectTitle", locale)}
       intro={t("access.disconnectBody", locale).replace("{name}", access.name)}

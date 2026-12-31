@@ -44,7 +44,7 @@ import {
   DialogForm,
   DialogSection,
 } from "@/components/ui/dialog-form";
-import { PlusIcon, TrashIcon } from "@/components/ui/icons";
+import { PlusIcon, TrashIcon, JobCardsIcon } from "@/components/ui/icons";
 
 import { recordIncident, removeIncident, updateIncident } from "./actions";
 import { Textarea } from "@/components/ui/textarea";
@@ -504,7 +504,7 @@ export default async function IncidentsPage({
                           closeLabel={closeLabel}
                         >
                           {r.job_card_id ? (
-                            <Link href={`/jobcards/${r.job_card_id}`} className={menuItemClass()}>
+                            <Link href={`/jobcards/${r.job_card_id}`} className={menuItemClass()}><JobCardsIcon />
                               {t("incidents.viewJobCard", locale)}
                             </Link>
                           ) : null}

@@ -23,7 +23,7 @@ import { ActionMenu } from "@/components/ui/action-menu";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { RequestIdInput } from "@/components/ui/request-id-input";
-import { ChatIcon } from "@/components/ui/icons";
+import { ChatIcon, UserIcon, FlagIcon, ComposeIcon } from "@/components/ui/icons";
 import { MessageThread, StaffStatusBadge, type ThreadMessage } from "@/components/support/support-parts";
 import { impersonateFarm } from "@/app/(app)/admin/farms/[id]/actions";
 
@@ -125,7 +125,7 @@ export default async function AdminTicketPage({
   const menu = (
     <ActionMenu title={ticket.subject} label={t("common.actions", locale)} closeLabel={closeLabel}>
       <DialogForm
-        triggerLook="menuItem"
+        triggerLook="menuItem" triggerIcon={<ComposeIcon />}
         trigger={t("support.noteAction", locale)}
         title={t("support.noteTitle", locale)}
         description={t("support.noteHint", locale)}
@@ -155,7 +155,7 @@ export default async function AdminTicketPage({
       </DialogForm>
 
       <DialogForm
-        triggerLook="menuItem"
+        triggerLook="menuItem" triggerIcon={<FlagIcon />}
         trigger={t("support.statusAction", locale)}
         title={t("support.statusTitle", locale)}
         description={t("support.statusHint", locale)}
@@ -183,7 +183,7 @@ export default async function AdminTicketPage({
       </DialogForm>
 
       <DialogForm
-        triggerLook="menuItem"
+        triggerLook="menuItem" triggerIcon={<UserIcon />}
         trigger={t("support.assignAction", locale)}
         title={t("support.assignTitle", locale)}
         description={ticket.subject}

@@ -54,6 +54,7 @@ import { PendingGuardProvider, usePendingContainer } from "./pending-guard";
 import { heldFields, heldLine } from "./fold-holds";
 import { restoreFields, useFieldsRestored } from "./fields-restored";
 import { KeptNote } from "./kept-note";
+import { keepWords } from "./keep-words";
 
 /**
  * A form that lives in a dialog instead of on the page.
@@ -337,8 +338,8 @@ export function DialogForm({
               */}
               <div className="sticky top-0 z-10 border-b border-sand-100 bg-surface px-5 py-3">
                 <div className="flex items-center justify-between gap-3">
-                  <h2 id={titleId} className="min-w-0 break-words text-lg font-semibold leading-snug tracking-tight text-ink">
-                    {title}
+                  <h2 id={titleId} className="min-w-0 break-words text-lg font-semibold leading-snug tracking-tight text-balance text-ink">
+                    {keepWords(title)}
                   </h2>
                 <button
                   type="button"
@@ -351,7 +352,7 @@ export function DialogForm({
                 </button>
                 </div>
                 {/* Under the title and Close, not beside Close: four words a line made it six lines tall. */}
-                {description ? <p id={descId} className="pb-1 text-sm text-sand-600">{description}</p> : null}
+                {description ? <p id={descId} className="pb-1 text-sm text-sand-600">{keepWords(description)}</p> : null}
               </div>
               {kept ? <KeptNote className="border-b" onStartOver={startOver} /> : null}
               <div key={round} className="px-5 py-4" onInputCapture={touched} onChangeCapture={touched}>{children}</div>

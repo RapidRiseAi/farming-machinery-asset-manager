@@ -13,7 +13,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { DialogActions, DialogFields, DialogForm, DialogSection } from "@/components/ui/dialog-form";
-import { TrashIcon } from "@/components/ui/icons";
+import { TrashIcon, EditIcon, InTrayIcon, OutTrayIcon } from "@/components/ui/icons";
 import Link from "next/link";
 import { RequestIdInput } from "@/components/ui/request-id-input";
 import {
@@ -139,7 +139,7 @@ export function StoreCard({
                     <ActionMenu title={partName(r)} label={t("common.actions", locale)} closeLabel={closeLabel}>
                       {/* Issue, to a machine. The cost goes to that vehicle. */}
                       <DialogForm
-                        triggerLook="menuItem"
+                        triggerLook="menuItem" triggerIcon={<OutTrayIcon />}
                         trigger={t("stock.takeOut", locale)}
                         title={partName(r)}
                         description={`${t("stock.takeOut", locale)}. ${onShelf(r)}`}
@@ -181,7 +181,7 @@ export function StoreCard({
 
                       {/* Receive one part, no machine, no cost to any vehicle. */}
                       <DialogForm
-                        triggerLook="menuItem"
+                        triggerLook="menuItem" triggerIcon={<InTrayIcon />}
                         trigger={t("stock.receiveOne", locale)}
                         title={partName(r)}
                         description={`${t("stock.receiveOne", locale)}. ${onShelf(r)}`}
@@ -208,7 +208,7 @@ export function StoreCard({
 
                       {/* Where it lives and when to reorder. Never the quantity. */}
                       <DialogForm
-                        triggerLook="menuItem"
+                        triggerLook="menuItem" triggerIcon={<EditIcon />}
                         trigger={t("stock.editPlace", locale)}
                         title={partName(r)}
                         description={t("stock.editPlace", locale)}

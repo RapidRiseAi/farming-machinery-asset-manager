@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { formatQty, qty, type PurchaseOrderLine } from "@/lib/purchase-orders";
 import { receiveSome } from "@/app/(app)/orders/actions";
+import { EditIcon } from "@/components/ui/icons";
 
 /**
  * A part of the order came: how many of each item are here by now, one box an item, standing on what is known already.
@@ -21,6 +22,7 @@ export function ReceiveSome({ orderId, lines, menu = false, locale }: {
       trigger={t(menu ? "po.receiveFix" : "po.receiveSome", locale)}
       triggerVariant="secondary"
       triggerLook={menu ? "menuItem" : "button"}
+      triggerIcon={menu ? <EditIcon /> : undefined}
       title={t("po.receiveTitle", locale)}
       description={t("po.receiveHint", locale)}
       closeLabel={t("ui.close", locale)}

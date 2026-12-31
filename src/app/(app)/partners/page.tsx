@@ -21,7 +21,7 @@ import { Flash } from "@/components/ui/flash";
 import { Disclosure } from "@/components/ui/disclosure";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { buttonVariants } from "@/components/ui/button";
-import { CheckIcon, ChatIcon, MailIcon, LinkIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
+import { CheckIcon, ChatIcon, MailIcon, LinkIcon, PlusIcon, TrashIcon, EditIcon, BanIcon } from "@/components/ui/icons";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { DialogActions, DialogFields, DialogForm, DialogPair, DialogSection } from "@/components/ui/dialog-form";
@@ -423,7 +423,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
               menu={isAdmin && canEditRow(p) ? (
                 <ActionMenu title={p.name} label={actionsLabel} closeLabel={closeLabel}>
                   <DialogForm
-                    triggerLook="menuItem"
+                    triggerLook="menuItem" triggerIcon={<EditIcon />}
                     trigger={t("common.edit", locale)}
                     title={t("common.editThing", locale).replace("{thing}", () => p.name)}
                     closeLabel={closeLabel}
@@ -734,7 +734,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
                         {canInvite && invite && !invite.redeemed_at ? (
                           <ConfirmDialog
                             action={revokePartnerInvite}
-                            triggerLook="menuItem"
+                            triggerLook="menuItem" triggerIcon={<BanIcon />}
                             triggerLabel={t("partners.cancelLink", locale)}
                             title={t("partners.cancelLink", locale)}
                             intro={t("partners.cancelLinkBody", locale).replace("{name}", () => p.name)}
@@ -756,7 +756,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
 
                         {canEditRow(p) ? (
                           <DialogForm
-                            triggerLook="menuItem"
+                            triggerLook="menuItem" triggerIcon={<EditIcon />}
                             trigger={t("common.edit", locale)}
                             title={t("common.editThing", locale).replace("{thing}", () => p.name)}
                             closeLabel={closeLabel}

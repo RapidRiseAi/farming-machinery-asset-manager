@@ -36,7 +36,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { DialogActions, DialogFields, DialogForm, DialogSection } from "@/components/ui/dialog-form";
 import { ExpiryStatus, FineStatus } from "@/components/ui/status";
-import { PlusIcon, TrashIcon } from "@/components/ui/icons";
+import { PlusIcon, TrashIcon, FlagIcon, CheckIcon } from "@/components/ui/icons";
 import { isIsoDate } from "@/lib/ids";
 import { SelectReveals } from "@/components/ui/select-reveals";
 import { whoDrove, type Drove, droveLines } from "@/lib/who-drove";
@@ -306,13 +306,13 @@ export default async function FinesPage({
           <form key={next} action={updateFineStatus}>
             <input type="hidden" name="id" value={f.id} />
             <input type="hidden" name="status" value={next} />
-            <SubmitButton look="menuItem">
+            <SubmitButton look="menuItem" leftIcon={next === "paid" ? <CheckIcon /> : <FlagIcon />}>
               {t("fines.markAs", locale).replace("{status}", fineStatusLabel(next, locale))}
             </SubmitButton>
           </form>
         ))}
         <DialogForm
-          triggerLook="menuItem"
+          triggerLook="menuItem" triggerIcon={<FlagIcon />}
           trigger={t("fines.otherStatus", locale)}
           title={t("fines.setStatus", locale)}
           description={f.notice_number ?? undefined}

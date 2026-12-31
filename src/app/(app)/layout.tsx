@@ -719,6 +719,8 @@ export default async function AppLayout({
   // founder): the business's settings for an owner or manager, the partner's for a partner, and
   // the person's own settings for everyone else (then the account row would say the same thing).
   const settingsHref = isManagerPlus ? "/settings" : isWorkshop ? "/contractor/settings" : "/account";
+  // One line, whole: "Teksgrootte" beside its four buttons is wider than a narrow phone, and then the buttons go under it.
+  const controlLabel = "flex-1 whitespace-nowrap text-base font-medium text-ink sm:text-sm";
   const accountMenuRows = (
     <>
       {settingsHref === "/account" ? null : (
@@ -735,23 +737,22 @@ export default async function AppLayout({
           these three had no icon and less padding, so their labels sat a column to the left. */}
       <div className={MENU_CONTROL_ROW}>
         <GlobeIcon className="shrink-0 text-xl text-sand-500" aria-hidden />
-        <span className="flex-1 text-sm font-medium text-sand-800">{languageLabel}</span>
+        <span className={controlLabel}>{languageLabel}</span>
         <LanguageSwitcher current={languageChoice} label={languageLabel} />
       </div>
       <div className={MENU_CONTROL_ROW}>
         <ContrastIcon className="shrink-0 text-xl text-sand-500" aria-hidden />
-        <span className="flex-1 text-sm font-medium text-sand-800">{themeLabel}</span>
+        <span className={controlLabel}>{themeLabel}</span>
         <ThemeToggle label={themeLabel} labels={themeLabels} />
       </div>
       {/* Text size one tap from anywhere (3 Dec 2026), not only on /account. */}
       <div className={MENU_CONTROL_ROW}>
         <TextSizeIcon className="shrink-0 text-xl text-sand-500" aria-hidden />
-        <span className="flex-1 text-sm font-medium text-sand-800">{t("account.textSize", locale)}</span>
-        <TextSizeControl compact label={t("account.textSize", locale)} labels={textSizeLabels} />
+        <span className={controlLabel}>{t("account.textSize", locale)}</span>
+        <TextSizeControl compact className="ml-auto" label={t("account.textSize", locale)} labels={textSizeLabels} />
       </div>
       <AssistantSafeSignOutForm action={signOut} locale={locale}>
-        <SubmitButton look="menuItem">
-          <SignOutIcon className="text-xl text-sand-500" />
+        <SubmitButton look="menuItem" leftIcon={<SignOutIcon />}>
           {signOutLabel}
         </SubmitButton>
       </AssistantSafeSignOutForm>

@@ -25,7 +25,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { Flash } from "@/components/ui/flash";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { PlusIcon } from "@/components/ui/icons";
+import { PlusIcon, BanIcon, CheckIcon, MailIcon } from "@/components/ui/icons";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { BillingArrangements } from "./arrangements";
 import { Fact, FactList } from "@/components/ui/facts";
@@ -437,7 +437,7 @@ export default async function ClientPage({
                       {p.email && p.active ? (
                         <ConfirmDialog
                           action={adminResendInvite}
-                          triggerLook="menuItem"
+                          triggerLook="menuItem" triggerIcon={<MailIcon />}
                           triggerLabel={t("adminHome.resendInvite", locale)}
                           title={t("adminHome.resendTitle", locale).replace("{name}", p.name)}
                           intro={t("adminHome.resendBody", locale).replace("{email}", p.email)}
@@ -453,7 +453,7 @@ export default async function ClientPage({
                       ) : null}
                       <ConfirmDialog
                         action={adminSetUserActive}
-                        triggerLook="menuItem"
+                        triggerLook="menuItem" triggerIcon={p.active ? <BanIcon /> : <CheckIcon />}
                         triggerLabel={p.active ? t("adminHome.deactivate", locale) : t("adminHome.activate", locale)}
                         title={(p.active ? t("adminHome.deactivateTitle", locale) : t("adminHome.activateTitle", locale)).replace("{name}", p.name)}
                         intro={p.active ? t("adminHome.deactivateBody", locale) : t("adminHome.activateBody", locale)}

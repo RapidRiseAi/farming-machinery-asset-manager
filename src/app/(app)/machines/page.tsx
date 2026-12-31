@@ -34,7 +34,7 @@ import { Photo } from "@/components/ui/photo";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { menuItemClass } from "@/components/ui/menu-item";
-import { MachinesIcon, PlusIcon, ChevronRightIcon } from "@/components/ui/icons";
+import { MachinesIcon, PlusIcon, ChevronRightIcon, GaugeIcon, InTrayIcon, QrIcon } from "@/components/ui/icons";
 import { mustAll, soft } from "@/lib/supabase/must";
 import { MachineTypeIcon } from "@/components/ui/machine-icons";
 import { keepWords } from "@/components/ui/keep-words";
@@ -658,13 +658,13 @@ export default async function MachinesPage({ searchParams }: { searchParams: Pro
         label={t("nav.more", locale)}
         closeLabel={closeLabel}
       >
-        <Link href={qrHref} className={menuItemClass()}>
+        <Link href={qrHref} className={menuItemClass()}><QrIcon />
           {t("machines.printQrStickers", locale)}
         </Link>
-        <Link href="/machines/import" className={menuItemClass()}>
+        <Link href="/machines/import" className={menuItemClass()}><InTrayIcon />
           {t("machines.import", locale)}
         </Link>
-        <Link href="/imports" className={menuItemClass()}>
+        <Link href="/imports" className={menuItemClass()}><GaugeIcon />
           {t("imports.title", locale)}
         </Link>
       </ActionMenu>

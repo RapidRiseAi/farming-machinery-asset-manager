@@ -690,6 +690,48 @@ export const OutTrayIcon = (p: IconProps) => (
   </Svg>
 );
 
+/** Taken back: the step before this one. */
+export const UndoIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M9 14 4 9l5-5" />
+    <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+  </Svg>
+);
+
+/** Look at it, or it was looked at. */
+export const EyeIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" />
+    <circle cx="12" cy="12" r="2.75" />
+  </Svg>
+);
+
+/** The state something is in. */
+export const FlagIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M5 21V4.5" />
+    <path d="M5 5c4.5-2.5 8.5 2 14 0v9.5c-5.5 2-9.5-2.5-14 0" />
+  </Svg>
+);
+
+/** Not any more: cancelled, switched off, no longer used. */
+export const BanIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="m6 6 12 12" />
+  </Svg>
+);
+
+/** A QR sticker. */
+export const QrIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="3.5" y="3.5" width="6" height="6" rx="1" />
+    <rect x="14.5" y="3.5" width="6" height="6" rx="1" />
+    <rect x="3.5" y="14.5" width="6" height="6" rx="1" />
+    <path d="M14.5 14.5h2.5v2.5M20.5 14.5v2M14.5 20.5h2M20.5 20.5v-.5" />
+  </Svg>
+);
+
 /** Moved from one place to another. */
 export const SwapIcon = (p: IconProps) => (
   <Svg {...p}>

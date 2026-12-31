@@ -4,6 +4,7 @@ import { useCallback, useId, useState, type ReactNode } from "react";
 import { Overlay } from "./dialog";
 import { Button } from "./button";
 import { CloseIcon, MoreIcon } from "./icons";
+import { keepWords } from "./keep-words";
 import { PendingGuardProvider, usePendingContainer } from "./pending-guard";
 
 /**
@@ -117,8 +118,8 @@ export function ActionMenu({
         <PendingGuardProvider value={guard}>
           <div ref={rootRef} className="contents">
             <div className="flex items-center justify-between gap-3 border-b border-sand-100 px-5 py-3.5">
-              <h2 id={titleId} className="min-w-0 break-words text-lg font-semibold leading-snug tracking-tight text-ink">
-                {title}
+              <h2 id={titleId} className="min-w-0 break-words text-lg font-semibold leading-snug tracking-tight text-balance text-ink">
+                {keepWords(title)}
               </h2>
               <button
                 type="button"
@@ -135,7 +136,7 @@ export function ActionMenu({
               trigger in and get one column of equal-width rows without each call site
               repeating the layout. Server Components render the rows; this only stacks them.
             */}
-            <div className="flex flex-col gap-1.5 px-4 py-3 [&>*]:w-full [&>form]:contents">
+            <div className="flex flex-col gap-0.5 px-3 py-2.5 [&>*]:w-full [&>form]:contents">
               {children}
             </div>
           </div>

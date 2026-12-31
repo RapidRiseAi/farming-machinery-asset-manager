@@ -17,7 +17,7 @@ import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Flash } from "@/components/ui/flash";
 import { buttonVariants } from "@/components/ui/button";
 import { GoToLinks } from "@/components/ui/action-bar";
-import { CheckIcon, PlusIcon, DownloadIcon, SwapIcon, TrashIcon } from "@/components/ui/icons";
+import { CheckIcon, PlusIcon, DownloadIcon, SwapIcon, TrashIcon, UndoIcon } from "@/components/ui/icons";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { JobStatus } from "@/components/ui/status";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -256,7 +256,7 @@ export default async function JobCardDetail({ params, searchParams }: {
       <form key="leave" action={takeJob}>
         <input type="hidden" name="id" value={id} />
         <input type="hidden" name="on" value="0" />
-        <SubmitButton look="menuItem">{t("jobview.leave", locale)}</SubmitButton>
+        <SubmitButton look="menuItem" leftIcon={<UndoIcon />}>{t("jobview.leave", locale)}</SubmitButton>
       </form>
     ) : null,
     mayRemove ? (

@@ -16,7 +16,7 @@ import { Flash } from "@/components/ui/flash";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
-import { PlusIcon, TrashIcon } from "@/components/ui/icons";
+import { PlusIcon, TrashIcon, EditIcon } from "@/components/ui/icons";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { num } from "@/lib/format";
@@ -129,7 +129,7 @@ export default async function TemplatesPage({
                     closeLabel="Close"
                   >
                     <DialogForm
-                      triggerLook="menuItem"
+                      triggerLook="menuItem" triggerIcon={<EditIcon />}
                       trigger="Edit"
                       title="Edit template"
                       description={tpl.name}

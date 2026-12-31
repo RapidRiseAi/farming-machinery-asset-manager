@@ -18,7 +18,7 @@ import { Flash } from "@/components/ui/flash";
 import { Badge } from "@/components/ui/badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { CheckIcon, EditIcon, PhoneIcon, TrashIcon } from "@/components/ui/icons";
+import { CheckIcon, EditIcon, PhoneIcon, TrashIcon, BanIcon, UndoIcon } from "@/components/ui/icons";
 import { OrderStatus } from "@/components/ui/status";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Fact, FactList } from "@/components/ui/facts";
@@ -131,7 +131,7 @@ export default async function OrderPage({
   );
   const closeOrder = (main: boolean) => (
     <ConfirmDialog
-      action={setOrderStatus} triggerLabel={t("po.close", locale)} triggerLook={main ? undefined : "menuItem"} triggerVariant="primary"
+      action={setOrderStatus} triggerLabel={t("po.close", locale)} triggerLook={main ? undefined : "menuItem"} triggerIcon={<CheckIcon />} triggerVariant="primary"
       tone="brand" title={t("po.closeTitle", locale)} intro={t("po.closeIntro", locale)} consequences={[t("po.closeConsequence", locale)]}
       confirmLabel={t("po.close", locale)} cancelLabel={cancelLabel} closeLabel={closeLabel}
     >
@@ -167,15 +167,15 @@ export default async function OrderPage({
               <form action={setOrderStatus}>
                 {status("sent")}
                 <input type="hidden" name="reopen" value="1" />
-                <SubmitButton look="menuItem">{t("po.openAgain", locale)}</SubmitButton>
+                <SubmitButton look="menuItem" leftIcon={<UndoIcon />}>{t("po.openAgain", locale)}</SubmitButton>
               </form>
             ) : null}
             {order.status === "sent" && invoices.length === 0 ? (
-              <form action={setOrderStatus}>{status("draft")}<SubmitButton look="menuItem">{t("po.reopen", locale)}</SubmitButton></form>
+              <form action={setOrderStatus}>{status("draft")}<SubmitButton look="menuItem" leftIcon={<UndoIcon />}>{t("po.reopen", locale)}</SubmitButton></form>
             ) : null}
             {!cancelled ? (
               <ConfirmDialog
-                action={setOrderStatus} triggerLook="menuItem" triggerLabel={t("po.cancel", locale)}
+                action={setOrderStatus} triggerLook="menuItem" triggerIcon={<BanIcon />} triggerLabel={t("po.cancel", locale)}
                 title={t("po.cancelTitle", locale)} intro={`${order.supplier_name} · ${rands(order.total_cents)}`}
                 consequences={[t("po.cancelConsequence", locale), t("po.cancelKeeps", locale)]}
                 confirmLabel={t("po.cancel", locale)} cancelLabel={cancelLabel} closeLabel={closeLabel}

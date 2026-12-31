@@ -32,7 +32,7 @@ import { ActionMenu } from "@/components/ui/action-menu";
 import { menuItemClass } from "@/components/ui/menu-item";
 import { Fact, FactList } from "@/components/ui/facts";
 import { Stepper } from "@/components/ui/stepper";
-import { JobCardsIcon, DocumentsIcon } from "@/components/ui/icons";
+import { JobCardsIcon, DocumentsIcon, MachinesIcon, UserIcon, PaperclipIcon, ComposeIcon, PartnersIcon, CashIcon, ReceiptIcon } from "@/components/ui/icons";
 import { DocStatus as DocStatusBadge } from "@/components/ui/status";
 import { RequestIdInput } from "@/components/ui/request-id-input";
 import { isUuid } from "@/lib/ids";
@@ -208,7 +208,7 @@ export default async function WorkRequestDetailPage({
   // The ways to put a quote or invoice on this request, the preferred one first. `main` is the page's one green button.
   type Look = "main" | "button" | "menuItem";
   const pressed = (look: Look) => (look === "main" ? { variant: "primary" as const } : { variant: "secondary" as const, size: "sm" as const });
-  const opens = (look: Look) => look === "menuItem" ? { triggerLook: "menuItem" as const }
+  const opens = (look: Look, icon: ReactNode) => look === "menuItem" ? { triggerLook: "menuItem" as const, triggerIcon: icon }
     : look === "main" ? { triggerVariant: "primary" as const } : { triggerVariant: "secondary" as const, triggerSize: "sm" as const };
   const amountDialog = (which: "quote" | "invoice", look: Look) => (
     <DialogForm
@@ -216,7 +216,7 @@ export default async function WorkRequestDetailPage({
       trigger={t(which === "quote" ? "work.recordIssuedQuote" : "work.recordIssuedInvoice", locale)}
       title={t(which === "quote" ? "work.recordIssuedQuote" : "work.recordIssuedInvoice", locale)}
       description={which === "invoice" ? t("work.zeroInvoiceHint", locale) : title}
-      {...opens(look)} closeLabel={closeLabel} size="md"
+      {...opens(look, <CashIcon />)} closeLabel={closeLabel} size="md"
     >
       <form action={which === "quote" ? setWorkRequestQuote : setWorkRequestInvoice} className="flex flex-col gap-3">
         <input type="hidden" name="id" value={wr.id} />
@@ -236,7 +236,7 @@ export default async function WorkRequestDetailPage({
       <form key="convert" action={convertQuoteToInvoice}>
         <RequestIdInput action="documents:convert" />
         <input type="hidden" name="document_id" value={acceptedQuote.id} />
-        <SubmitButton {...pressed(look)} look={look === "menuItem" ? look : undefined}>
+        <SubmitButton {...pressed(look)} look={look === "menuItem" ? look : undefined} leftIcon={look === "menuItem" ? <ReceiptIcon /> : undefined}>
           {t("work.invoiceFromQuote", locale).replace("{number}", acceptedQuote.number)}
         </SubmitButton>
       </form>
@@ -249,13 +249,13 @@ export default async function WorkRequestDetailPage({
         <input type="hidden" name="work_request_id" value={wr.id} />
         <input type="hidden" name="kind" value={canInvoice ? "invoice" : "quote"} />
         <input type="hidden" name="subject" value={wr.title || kind} />
-        <SubmitButton {...pressed(look)} look={look === "menuItem" ? look : undefined}>{t(canInvoice ? "work.createInvoice" : "work.createQuote", locale)}</SubmitButton>
+        <SubmitButton {...pressed(look)} look={look === "menuItem" ? look : undefined} leftIcon={look === "menuItem" ? <DocumentsIcon /> : undefined}>{t(canInvoice ? "work.createInvoice" : "work.createQuote", locale)}</SubmitButton>
       </form>
     )] : []),
     ...(amountKinds.includes("quote") ? [(look: Look) => amountDialog("quote", look)] : []),
     ...(amountKinds.includes("invoice") ? [(look: Look) => amountDialog("invoice", look)] : []),
     ...(canFileSupplied ? [(look: Look) => (
-      <DialogForm key="file" trigger={t(isProvider ? "work.fileOwnDocument" : "work.fileSupplierDocument", locale)} title={t(isProvider ? "work.fileOwnDocument" : "work.fileSupplierDocument", locale)} description={title} {...opens(look)} closeLabel={closeLabel}>
+      <DialogForm key="file" trigger={t(isProvider ? "work.fileOwnDocument" : "work.fileSupplierDocument", locale)} title={t(isProvider ? "work.fileOwnDocument" : "work.fileSupplierDocument", locale)} description={title} {...opens(look, <PaperclipIcon />)} closeLabel={closeLabel}>
         <UploadDocument locale={locale} actorId={profile.id} isPartner={isProvider}
           parties={[{ id: wr.workshop_id!, name: workshop?.name ?? "" }]}
           work={{ id: wr.id, farmId: wr.farm_id, machineId: wr.machine_id, workshopId: wr.workshop_id!,
@@ -284,7 +284,7 @@ export default async function WorkRequestDetailPage({
         menu={
           <ActionMenu title={title} label={t("nav.more", locale)} closeLabel={closeLabel}>
             {canAssign ? (
-              <DialogForm trigger={t("work.assignProvider", locale)} triggerLook="menuItem" title={t("work.assignProvider", locale)} description={title} closeLabel={closeLabel} size="md">
+              <DialogForm trigger={t("work.assignProvider", locale)} triggerLook="menuItem" triggerIcon={<PartnersIcon />} title={t("work.assignProvider", locale)} description={title} closeLabel={closeLabel} size="md">
                 <form action={assignWorkRequestProvider} className="flex flex-col gap-3">
                   <input type="hidden" name="id" value={wr.id} />
                   <Field label={t("work.contractor", locale)} htmlFor="assign_provider">
@@ -297,7 +297,7 @@ export default async function WorkRequestDetailPage({
               </DialogForm>
             ) : null}
             {canWork && !isClosed ? (
-              <DialogForm trigger={t("work.addNote", locale)} triggerLook="menuItem" title={t("work.addNote", locale)} description={title} closeLabel={closeLabel} size="md">
+              <DialogForm trigger={t("work.addNote", locale)} triggerLook="menuItem" triggerIcon={<ComposeIcon />} title={t("work.addNote", locale)} description={title} closeLabel={closeLabel} size="md">
                 <form action={addWorkRequestNote} className="flex flex-col gap-3">
                   <input type="hidden" name="id" value={wr.id} />
                   <Field label={t("work.addNote", locale)} htmlFor="progress_note">
@@ -308,13 +308,13 @@ export default async function WorkRequestDetailPage({
               </DialogForm>
             ) : null}
             {canWork && !isClosed ? (
-              <DialogForm trigger={t("work.uploadProof", locale)} triggerLook="menuItem" title={t("work.uploadProof", locale)} description={title} closeLabel={closeLabel} size="md">
+              <DialogForm trigger={t("work.uploadProof", locale)} triggerLook="menuItem" triggerIcon={<PaperclipIcon />} title={t("work.uploadProof", locale)} description={title} closeLabel={closeLabel} size="md">
                 <WorkRequestMedia workRequestId={wr.id} farmId={wr.farm_id} locale={locale} allowedKinds={["photo"]} />
               </DialogForm>
             ) : null}
-            {wr.job_card_id ? <Link href={`/jobcards/${wr.job_card_id}`} className={menuItemClass()}>{t("work.openJobCard", locale)}</Link> : null}
-            {client ? <Link href={`/contractor/clients/${client.id}`} className={menuItemClass()}>{t("workview.openClient", locale)}</Link> : null}
-            <Link href={`/machines/${wr.machine_id}`} className={menuItemClass()}>{t("jobcards.openMachine", locale)}</Link>
+            {wr.job_card_id ? <Link href={`/jobcards/${wr.job_card_id}`} className={menuItemClass()}><JobCardsIcon />{t("work.openJobCard", locale)}</Link> : null}
+            {client ? <Link href={`/contractor/clients/${client.id}`} className={menuItemClass()}><UserIcon />{t("workview.openClient", locale)}</Link> : null}
+            <Link href={`/machines/${wr.machine_id}`} className={menuItemClass()}><MachinesIcon />{t("jobcards.openMachine", locale)}</Link>
           </ActionMenu>
         }
       />

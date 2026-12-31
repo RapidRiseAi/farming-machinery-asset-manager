@@ -26,7 +26,7 @@ import { Disclosure } from "@/components/ui/disclosure";
 import { Field } from "@/components/ui/field";
 import { Flash } from "@/components/ui/flash";
 import { Input } from "@/components/ui/input";
-import { ArrowUpIcon, ChevronLeftIcon, ComposeIcon, HeadsetIcon, MicIcon, PanelIcon, PlusIcon, SpeakerIcon, StopIcon, WaveIcon } from "@/components/ui/icons";
+import { ArrowUpIcon, CalendarIcon, ChevronLeftIcon, ComposeIcon, FaultsIcon, FuelIcon, GaugeIcon, HeadsetIcon, MicIcon, PanelIcon, PartsIcon, PlusIcon, SpeakerIcon, StopIcon, WarningIcon, WaveIcon } from "@/components/ui/icons";
 import { menuItemClass } from "@/components/ui/menu-item";
 import { TopBarSlot } from "@/components/ui/top-bar-slot";
 import { Sheet } from "@/components/ui/dialog";
@@ -102,6 +102,11 @@ const VOICE_QUIET_MS = 2_500;
 const VOICE_FIRST_WORDS_MS = 8_000;
 /** A machine match this good, from the live transcript alone, is sent without a second hearing. */
 const CONFIDENT_MATCH = 0.75;
+
+/** A picture for each thing to ask quickly, by its key. */
+const QUICK_ICON: Record<string, React.ReactNode> = {
+  fault: <FaultsIcon />, reading: <GaugeIcon />, service: <PartsIcon />, due: <CalendarIcon />, faults: <WarningIcon />, diesel: <FuelIcon />,
+};
 /** Below this, a read names no machine at all: a fleet question, not a garbled name. */
 const NO_MACHINE_NAMED = 0.45;
 /** Azure re-hearing a short clip took about 1 s in testing; the AI models 2.5 to 6.5 s. */
@@ -2065,7 +2070,7 @@ export function AssistantClient({
         title={t("assistant.quick.title", locale)}
         closeLabel={t("ui.close", locale)}
       >
-        <div className="flex flex-col gap-1.5 pb-2">
+        <div className="-mx-2 flex flex-col gap-0.5 pb-2">
           {quickActions.map((action) => (
             <button
               key={action.key}
@@ -2077,6 +2082,7 @@ export function AssistantClient({
               }}
               className={menuItemClass()}
             >
+              {QUICK_ICON[action.key]}
               {action.label}
             </button>
           ))}

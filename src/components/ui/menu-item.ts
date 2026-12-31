@@ -41,25 +41,32 @@ export function menuItemClass(
   className?: string,
 ): string {
   return cn(
-    "focus-ring inline-flex min-h-[48px] w-full items-center justify-start gap-2.5 rounded-lg",
-    "border px-3.5 text-left text-sm font-medium transition-colors",
-    // The icon stands at the end of the row: some rows have one and some do not, and the words must still line up.
-    "[&>svg]:order-last [&>svg]:ml-auto",
+    "focus-ring inline-flex min-h-[52px] w-full items-center justify-start gap-3 rounded-xl px-2 py-1 text-left text-base",
+    "font-medium leading-snug transition-colors focus-visible:ring-inset sm:min-h-[48px] sm:text-sm",
+    PICTURE,
     // `callout-danger-ink` and not `danger-600`: the callout triple is the one pair
     // verified to clear 4.5:1 on its own tint in BOTH themes, and this row is tinted
     // on hover. A fixed shade from the scale fails that in dark mode.
     tone === "danger"
-      ? "border-callout-danger-edge text-callout-danger-ink hover:bg-callout-danger-bg"
-      : "border-sand-200 text-sand-800 hover:bg-sand-50",
+      ? "text-callout-danger-ink hover:bg-callout-danger-bg [&>svg]:bg-callout-danger-bg [&>svg]:text-callout-danger-ink"
+      : cn("text-ink hover:bg-surface-sunken active:bg-sand-100", PLAIN),
     className,
   );
 }
 
 /**
+ * The picture every row carries (`menu-rows.test.ts` keeps it so): a soft square before the words, as the phone's own
+ * menu draws it, so that two lists of things to do look like one app (31 Dec 2026). Drawn from here, on whatever icon the
+ * row holds and wherever it stands in it. A spinner takes the same place without the square: a turning square looks broken.
+ */
+const PICTURE =
+  "[&>svg]:order-first [&>svg]:size-9 [&>svg]:shrink-0 [&>svg]:rounded-xl [&>svg]:p-2 [&>svg.animate-spin]:bg-transparent";
+const PLAIN = "[&>svg]:bg-brand-tint [&>svg]:text-brand-ink";
+
+/**
  * A menu row that holds a control (language, appearance, text size) rather than being one.
- * The same box as `menuItemClass()` (height, border, padding, icon gap) so its icon and
+ * The same box as `menuItemClass()` (height, padding, icon gap) so its icon and
  * label start on the same line as the link rows around it, and no hover, because the row
  * itself does nothing when pressed: the control on its right does (8 Dec 2026).
  */
-export const MENU_CONTROL_ROW =
-  "flex min-h-[48px] w-full items-center gap-2.5 rounded-lg border border-sand-200 px-3.5 py-1 text-left";
+export const MENU_CONTROL_ROW = cn("flex min-h-[52px] w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-2 py-1 text-left sm:min-h-[48px]", PICTURE, PLAIN);

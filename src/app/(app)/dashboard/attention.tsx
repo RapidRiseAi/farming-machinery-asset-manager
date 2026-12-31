@@ -4,12 +4,16 @@ import { buttonVariants } from "@/components/ui/button";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { menuItemClass } from "@/components/ui/menu-item";
 import { AllClear } from "@/components/ui/empty-state";
-import { ChevronRightIcon } from "@/components/ui/icons";
+import { ChevronRightIcon, MachinesIcon, FaultsIcon, PartsIcon, Icon, ReceiptIcon, DocumentsIcon } from "@/components/ui/icons";
 import { ShowMore } from "@/components/ui/show-more";
 import { ExpiryStatus, FineStatus, ServiceStatus, UrgencyStatus } from "@/components/ui/status";
 import { type Attend, type AttendGroup } from "@/lib/dashboard/attention";
 import { StatusBadge } from "@/components/ui/badge";
 import { fill } from "@/lib/fill";
+
+/** What the row is about, for its picture in the menu. */
+const attendIcon = (s: Attend["status"]) =>
+  s.kind === "urgency" ? <FaultsIcon /> : s.kind === "service" ? <PartsIcon /> : s.kind === "tyre" ? <Icon name="tyre" /> : s.kind === "fine" ? <ReceiptIcon /> : <DocumentsIcon />;
 
 /** How many rows a phone shows before "Show more" (components/ui/show-more.tsx keeps the same number). */
 const ATTENTION_FIRST = 5;
@@ -60,14 +64,14 @@ export function AttentionList({ groups, locale }: { groups: AttendGroup[]; local
               <div className="flex shrink-0 items-center pr-2">
                 <ActionMenu title={top.machineName} label={`${t("common.actions", locale)}: ${top.machineName}`} closeLabel={t("ui.close", locale)}>
                   {g.items.map((i) => (
-                    <Link key={i.key} href={i.ctaHref} className={menuItemClass()}>
+                    <Link key={i.key} href={i.ctaHref} className={menuItemClass()}>{attendIcon(i.status)}
                       <span className="min-w-0">
                         <span className="block">{i.ctaLabel}</span>
                         <span className="block truncate text-xs font-normal text-sand-600">{i.detail}</span>
                       </span>
                     </Link>
                   ))}
-                  <Link href={`/machines/${g.machineId}`} className={menuItemClass()}>{t("dashboard.ctaSeeMachine", locale)}</Link>
+                  <Link href={`/machines/${g.machineId}`} className={menuItemClass()}><MachinesIcon />{t("dashboard.ctaSeeMachine", locale)}</Link>
                 </ActionMenu>
               </div>
             ) : null}

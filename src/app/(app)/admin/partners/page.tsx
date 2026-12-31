@@ -30,6 +30,7 @@ import { Disclosure } from "@/components/ui/disclosure";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Stat, StatGrid } from "@/components/ui/stat";
 import { EmailText } from "@/components/ui/email-text";
+import { CheckIcon, UndoIcon, SwapIcon, TrashIcon, EyeIcon } from "@/components/ui/icons";
 
 /**
  * Which product each partner is on (F14e). Internal, English-only like the rest of the
@@ -114,7 +115,7 @@ function ApplicationRow({ a, locale }: { a: Application; locale: "en" }) {
       </Td>
       <Td corner className="text-right">
         <ActionMenu title={a.business_name} label={`Actions for ${a.business_name}`} closeLabel={close}>
-          <DialogForm triggerLook="menuItem" trigger="Review" title={a.business_name} closeLabel={close} size="md">
+          <DialogForm triggerLook="menuItem" triggerIcon={<EyeIcon />} trigger="Review" title={a.business_name} closeLabel={close} size="md">
             <dl className="flex flex-col gap-2 text-sm">
               {facts.map(([label, value]) =>
                 value ? (
@@ -147,7 +148,7 @@ function ApplicationRow({ a, locale }: { a: Application; locale: "en" }) {
 
           {a.status === "approved" ? null : (
             <DialogForm
-              triggerLook="menuItem"
+              triggerLook="menuItem" triggerIcon={<CheckIcon />}
               trigger="Approve"
               title={`Approve ${a.business_name}`}
               description="This makes their account and emails them a sign-in link. Agree the terms with them first."
@@ -179,7 +180,7 @@ function ApplicationRow({ a, locale }: { a: Application; locale: "en" }) {
           {a.status === "approved" || a.status === "declined" ? (
             <ConfirmDialog
               action={deleteApplication}
-              triggerLook="menuItem"
+              triggerLook="menuItem" triggerIcon={<TrashIcon />}
               triggerLabel={t("common.delete", "en")}
               title={`Delete the request from ${a.business_name}`}
               intro="This removes what they sent, including anyone they named. An approved partner keeps their account."
@@ -362,7 +363,7 @@ export default async function AdminPartnersPage({
                   <Td corner className="text-right">
                     <ActionMenu title={name} label={`Actions for ${name}`} closeLabel={t("ui.close", "en")}>
                       <DialogForm
-                        triggerLook="menuItem"
+                        triggerLook="menuItem" triggerIcon={<SwapIcon />}
                         trigger="Change product"
                         title="Change product"
                         description={name}
@@ -394,7 +395,7 @@ export default async function AdminPartnersPage({
                       {p.partner_approved_at ? (
                         <ConfirmDialog
                           action={setPartnerApproval}
-                          triggerLook="menuItem"
+                          triggerLook="menuItem" triggerIcon={<UndoIcon />}
                           triggerLabel="Withdraw partner approval"
                           title={`Withdraw partner approval for ${name}?`}
                           intro="They become a contractor by link again."
@@ -409,7 +410,7 @@ export default async function AdminPartnersPage({
                       ) : (
                         <ConfirmDialog
                           action={setPartnerApproval}
-                          triggerLook="menuItem"
+                          triggerLook="menuItem" triggerIcon={<CheckIcon />}
                           triggerLabel="Approve as FLEETWISE partner"
                           title={`Approve ${name} as a FLEETWISE partner?`}
                           intro="Use this when terms have been agreed with them outside the product."
