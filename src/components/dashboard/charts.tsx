@@ -6,10 +6,11 @@ import { num } from "@/lib/format";
 import { rands } from "@/lib/money";
 import type { BreakdownData, KpiData, ListData, SeriesData, Tone, ValueFormat } from "@/lib/dashboard/compute";
 import { PALETTES, STATUS, swatchOf, swatchStyle, type PaletteKey, type Swatch } from "@/lib/dashboard/palettes";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/badge";
 import { cn } from "@/components/ui/cn";
-import { ChevronRightIcon } from "@/components/ui/icons";
-import { Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui/table";
+import { ChevronRightIcon, ArrowUpIcon, ArrowDownIcon } from "@/components/ui/icons";
+import { buttonVariants } from "@/components/ui/button";
+import { fill } from "@/lib/fill";
 
 /**
  * The dashboard's charts. Server components, no client JavaScript: plain HTML and SVG
@@ -56,25 +57,11 @@ const styled = (s: Swatch, extra?: CSSProperties) => ({ ...swatchStyle(s), ...ex
 /** The chart's numbers for a screen reader: the kit's table, visually hidden. */
 function DataTable({ caption, rows, format, locale }: { caption: string; rows: { label: string; value: number }[]; format: ValueFormat; locale: Lang }) {
   return (
-    <div className="sr-only">
-      <Table>
-        <caption>{caption}</caption>
-        <Thead>
-          <Tr>
-            <Th>{t("dash.dataTable", locale)}</Th>
-            <Th>{t("dash.total", locale)}</Th>
-          </Tr>
-        </Thead>
-        <Tbody>
-          {rows.map((r, i) => (
-            <Tr key={i}>
-              <Td>{r.label}</Td>
-              <Td>{formatValue(r.value, format, locale)}</Td>
-            </Tr>
-          ))}
-        </Tbody>
-      </Table>
-    </div>
+    <ul className="sr-only" aria-label={caption}>
+      {rows.map((r, i) => (
+        <li key={i}>{r.label}: {formatValue(r.value, format, locale)}</li>
+      ))}
+    </ul>
   );
 }
 
@@ -135,8 +122,8 @@ function Tip({ children, side = "center" }: { children: ReactNode; side?: "start
 
 /**
  * A big number with what it means: the figure in ink (text never wears a series colour),
- * a coloured dot for its state beside the line under it, a pill for the change against
- * last month, and a sparkline of the same measure over earlier periods when there is one.
+ * a coloured dot for its state beside the line under it (or the change against last month,
+ * in words), and a sparkline of the same measure over earlier periods when there is one.
  * The widget's colour setting paints the dot and the sparkline; "auto" uses the state.
  */
 export function KpiTile({
@@ -145,7 +132,8 @@ export function KpiTile({
   const sw = hueSwatch(colour, data.tone);
   const deltaText = data.delta
     ? t(data.delta.more ? "dash.deltaMore" : "dash.deltaLess", locale)
-        .replace("{amount}", formatValue(data.delta.amount, data.format, locale))
+        // Whole rands, like the figure above it.
+        .replace("{amount}", data.format === "rands" ? wholeRands(data.delta.amount) : formatValue(data.delta.amount, data.format, locale))
         .replace("{month}", data.delta.month)
     : null;
   const trend = showTrend && data.trend && data.trend.some((v) => v > 0) ? data.trend : null;
@@ -175,21 +163,13 @@ export function KpiTile({
           title={formatValue(data.value, data.format, locale)}>
           {figure}
         </p>
-        {data.delta && deltaText ? (
-          <span
-            title={deltaText}
-            className={cn(
-              "inline-flex shrink-0 items-center gap-0.5 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums",
-              data.delta.tone === "bad" ? "bg-callout-danger-bg text-callout-danger-ink" : "bg-callout-ok-bg text-callout-ok-ink",
-            )}
-          >
-            <span aria-hidden="true">{data.delta.more ? "↑" : "↓"}</span>
-            {compactValue(data.delta.amount, data.format, locale)}
-            <span className="sr-only">{deltaText}</span>
-          </span>
-        ) : null}
       </div>
-      {data.sub ? (
+      {data.delta && deltaText ? (
+        <p className={cn("mt-1 flex min-w-0 items-baseline gap-1 text-sm font-medium", data.delta.tone === "bad" ? "text-status-overdue" : "text-status-ok")}>
+          {data.delta.more ? <ArrowUpIcon aria-hidden className="shrink-0 self-center text-xs" /> : <ArrowDownIcon aria-hidden className="shrink-0 self-center text-xs" />}
+          <span className="line-clamp-2">{deltaText}</span>
+        </p>
+      ) : data.sub ? (
         <p className="mt-1 flex min-w-0 items-center gap-1.5 text-sm text-sand-600">
           <span aria-hidden="true" className="viz-c viz-bg size-2 shrink-0 rounded-full" style={styled(sw)} />
           {/* Two lines before it gives up: in half a phone, "2 standing still" read "2 stan…". */}
@@ -241,7 +221,7 @@ export function SeriesChart({
     <figure className="flex h-full min-h-0 flex-col" aria-label={title}>
       <div className="relative flex min-h-0 flex-1">
         {/* Recessive scale: the top gridline and the baseline, labelled once. */}
-        <span className="absolute left-0 top-0 text-2xs tabular-nums text-sand-600">{compactValue(top, data.format, locale)}</span>
+        <span className="absolute left-0 top-0 z-[1] bg-surface pr-1 text-2xs tabular-nums text-sand-600">{compactValue(top, data.format, locale)}</span>
         <div aria-hidden="true" className="absolute inset-x-0 top-2 border-t border-dashed border-sand-200" />
         <div className="relative ml-0 mt-2 flex min-h-0 flex-1 items-stretch gap-[2px] border-b border-sand-300">
           {chart === "bar"
@@ -250,7 +230,10 @@ export function SeriesChart({
                   {/* Never cut: "R6,4k" read "R6…" over a phone's narrow bar (7 Dec 2026). Centred
                       on its bar, it may reach past the bar's edges; only two bars are labelled. */}
                   {labelled.has(i) && p.value > 0 ? (
-                    <span className="mb-0.5 flex justify-center whitespace-nowrap text-2xs font-medium tabular-nums text-sand-700">{compactValue(p.value, data.format, locale)}</span>
+                    // On the card's own colour and over the bars beside it: "166 L" was written across its taller neighbour.
+                    <span className="relative z-[1] mb-0.5 flex justify-center whitespace-nowrap text-2xs font-medium tabular-nums text-sand-700">
+                      <span className="rounded bg-surface px-1">{compactValue(p.value, data.format, locale)}</span>
+                    </span>
                   ) : null}
                   <div
                     className="viz-c viz-bg mx-auto w-full max-w-12 rounded-t-[4px]"
@@ -302,7 +285,8 @@ function LineArea({
             style={styled(sw, { bottom: `${pct(p.value)}%` })}
           />
           {labelled.has(i) && p.value > 0 ? (
-            <span className="absolute left-1/2 -translate-x-1/2 truncate text-2xs font-medium tabular-nums text-sand-700" style={{ bottom: `calc(${pct(p.value)}% + 8px)` }}>
+            // On the card's own colour: a line coming down to its last point ran through the figure above it (29 Dec 2026).
+            <span className="absolute left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-surface px-1 text-2xs font-medium tabular-nums text-sand-700" style={{ bottom: `calc(${pct(p.value)}% + 7px)` }}>
               {compactValue(p.value, format, locale)}
             </span>
           ) : null}
@@ -326,11 +310,13 @@ function niceCeiling(max: number): number {
 // == Shares ======================================================================
 
 export function BreakdownChart({
-  data: given, chart, colours, title, locale, sort = "value", overrides = {},
+  data: given, chart, colours, title, locale, sort = "value", overrides = {}, legend = true,
 }: {
   data: BreakdownData; chart: string; colours: string; title: string; locale: Lang; sort?: "value" | "name";
   /** Colours picked per slice (settings `c.<key>`): by the slice's key, or by rank (`r1`, `r2` ...). */
   overrides?: Record<string, string>;
+  /** Off where the page lists the same slices beside the ring. */
+  legend?: boolean;
 }) {
   // "A to Z" reorders the slices; colours follow the slice's place, never its rank.
   const data = sort === "name"
@@ -392,8 +378,8 @@ export function BreakdownChart({
   return (
     // Ring and legend side by side at every width: stacked, a phone-height widget cut the
     // legend (the values) off. The ring is a share of the width, capped.
-    <figure className="flex h-full min-h-0 flex-row items-center gap-3 sm:gap-4" aria-label={title}>
-      <div className="relative aspect-square w-[42%] max-w-44 shrink-0">
+    <figure className={cn("flex h-full min-h-0 flex-row items-center gap-3 sm:gap-4", !legend && "justify-center")} aria-label={title}>
+      <div className={cn("relative aspect-square shrink-0", legend ? "w-[42%] max-w-44" : "h-full")}>
         <svg viewBox="0 0 100 100" className="h-full w-full" aria-hidden="true">
           {slices.map((s) => (
             <path key={s.key} d={s.d} className="viz-c viz-fill stroke-surface" strokeWidth={slices.length > 1 ? 1.5 : 0} style={styled(s.sw)}>
@@ -408,7 +394,7 @@ export function BreakdownChart({
           </span>
         )}
       </div>
-      <ul className="flex min-w-0 flex-1 flex-col gap-1 overflow-y-auto">
+      {legend ? <ul className="flex min-w-0 flex-1 flex-col gap-1 overflow-y-auto">
         {shown.map((it) => (
           <li key={it.key}>
             <RowLink href={it.href}>
@@ -422,7 +408,7 @@ export function BreakdownChart({
             </RowLink>
           </li>
         ))}
-      </ul>
+      </ul> : null}
       <DataTable caption={title} rows={shown} format={data.format} locale={locale} />
     </figure>
   );
@@ -451,27 +437,41 @@ function RowLink({ href, children }: { href?: string; children: ReactNode }) {
 
 // == Lists =======================================================================
 
-export function ListWidget({ data, locale }: { data: ListData; locale: Lang }) {
+/** What a row of a list takes: two lines, its padding and the line between. */
+const LIST_ROW = 61;
+
+/**
+ * `room` is the height the widget has for its body on a laptop (its rows are of a fixed height there). Rows that do not
+ * fit wrap into a second column out of sight, so none is cut through; the button under them leads to all of them. (A row
+ * was sliced in half at the foot of the box, and the ones after it were neither shown nor counted, 31 Dec 2026.)
+ */
+export function ListWidget({ data, href, room = 258, locale }: { data: ListData; href?: string; room?: number; locale: Lang }) {
   if (data.rows.length === 0) return <DashEmpty text={data.empty} ghost="list" />;
+  const total = data.rows.length + data.more;
+  const fits = data.more === 0 && total * LIST_ROW <= room + 1;
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <ul className="-mx-1.5 flex min-h-0 flex-1 flex-col divide-y divide-sand-100 overflow-y-auto">
+      <ul className="-mx-1.5 flex min-h-0 flex-1 flex-col divide-y divide-sand-100 overflow-hidden lg:flex-wrap lg:content-start">
         {data.rows.map((r) => (
-          <li key={r.key}>
+          <li key={r.key} className="w-full">
             <Link href={r.href} className="focus-ring flex items-center gap-3 rounded-md px-1.5 py-2 hover:bg-surface-hover">
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2">
                   <span className="truncate font-medium text-sand-900">{r.title}</span>
-                  {r.badge ? <Badge tone={r.badge.tone}>{r.badge.label}</Badge> : null}
+                  {r.badge ? <StatusBadge label={r.badge.label} tone={r.badge.tone} shape={r.badge.shape} className="shrink-0" /> : null}
                 </span>
-                <span className="block truncate text-sm text-sand-600">{r.sub}</span>
+                <span className="block truncate text-sm text-ink-muted">{r.sub}</span>
               </span>
               <ChevronRightIcon className="shrink-0 text-base text-sand-400" />
             </Link>
           </li>
         ))}
       </ul>
-      {data.more > 0 ? <p className="pt-1.5 text-xs text-sand-600">{t("dash.more", locale).replace("{n}", String(data.more))}</p> : null}
+      {href && !fits ? (
+        <Link href={href} className={buttonVariants({ variant: "ghost", size: "sm", fullWidth: true, className: cn("mt-2 shrink-0", data.more === 0 && "max-lg:hidden") })}>
+          {fill(t("dash.allOf", locale), { n: num(total, 0) })}
+        </Link>
+      ) : null}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { currentFarmId, effectiveFarmRole, farmAllows, requireProfile } from "@/lib/auth";
 import { num, shortDate } from "@/lib/format";
+import { newOn } from "@/lib/days";
 import { t } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
 import { mustAll } from "@/lib/supabase/must";
@@ -15,6 +16,9 @@ import { RouteLine } from "@/components/trips/route-line";
 import { NewTripDialog } from "@/components/trips/new-trip-dialog";
 import { SheetHeader, hubRowClass } from "@/components/map/hub-ui";
 import { SheetAt } from "@/components/map/map-stage";
+import { tripVehicles } from "@/lib/trip-vehicles";
+import { addPeopleOnRecord } from "@/lib/people";
+import { keepWords } from "@/components/ui/keep-words";
 
 /**
  * Trips, a panel of the map (27 Dec 2026, open request 45: "easy to ... see a route, start a route").
@@ -40,7 +44,7 @@ type Row = {
   created_at: string;
 };
 
-export default async function MapTripsPage({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
+export default async function MapTripsPage({ searchParams }: { searchParams: Promise<{ show?: string; new?: string; on?: string }> }) {
   const sp = await searchParams;
   const profile = await requireProfile();
   const locale = profile.lang;
@@ -53,16 +57,25 @@ export default async function MapTripsPage({ searchParams }: { searchParams: Pro
     supabase.from("trips")
       .select("id, number, status, machine_id, driver_id, origin, destination, planned_start, started_at, ended_at, opening_reading, closing_reading, created_at")
       .eq("farm_id", farmId).is("deleted_at", null).order("created_at", { ascending: false }).limit(100),
-    supabase.from("machines").select("id, name, type, profile").eq("farm_id", farmId).is("deleted_at", null).neq("status", "retired").order("name").limit(2000),
+    supabase.from("machines").select("id, name, type, profile, meter_type").eq("farm_id", farmId).is("deleted_at", null).neq("status", "retired").order("name").limit(2000),
     supabase.rpc("driving_people", { p_farm: farmId }),
   ]);
   mustAll(results, "map:trips");
   const [{ data: tripData }, { data: machineData }, { data: peopleData }] = results;
   const trips = (tripData ?? []) as Row[];
-  const machines = (machineData ?? []) as { id: string; name: string; type: string; profile: string }[];
+  const machines = (machineData ?? []) as { id: string; name: string; type: string; profile: string; meter_type: string | null }[];
   const people = (peopleData ?? []) as { id: string; name: string }[];
   const vehicleName = new Map(machines.map((m) => [m.id, m.name]));
-  const personName = new Map(people.map((p) => [p.id, p.name]));
+  // Hours on an hour clock are not kilometres.
+  const hourClock = new Set(machines.filter((m) => m.meter_type === "hours").map((m) => m.id));
+  // A driver's trip on a vehicle that is not assigned to them, or an old trip of a retired one.
+  for (const v of (await tripVehicles(farmId, trips.filter((x) => !vehicleName.has(x.machine_id)).map((x) => ({ machine_id: x.machine_id })))).values()) {
+    vehicleName.set(v.id, v.name);
+    if (v.meter_type === "hours") hourClock.add(v.id);
+  }
+  const personName = await addPeopleOnRecord(supabase, new Map(people.map((p) => [p.id, p.name])), trips.map((x) => x.driver_id));
+  /** Who drives it; a driver's own list does not say their name on every row. */
+  const driverOf = (x: Row) => (!x.driver_id ? t("trips.noDriver", locale) : x.driver_id === profile.id && role === "operator" ? null : personName.get(x.driver_id));
 
   // Still to drive (under way first, then the next to start) and done (finished or called off).
   const open = trips
@@ -86,6 +99,7 @@ export default async function MapTripsPage({ searchParams }: { searchParams: Pro
       locale={locale}
       size="sm"
       back="map"
+      day={newOn(sp)}
       vehicles={machines.filter((m) => !TRAILER_TYPES.includes(m.type) && m.profile !== "equipment")}
       trailers={machines.filter((m) => TRAILER_TYPES.includes(m.type))}
       people={people}
@@ -124,7 +138,10 @@ export default async function MapTripsPage({ searchParams }: { searchParams: Pro
         ) : (
           <ul className="flex flex-col gap-2">
             {rows.map((x) => {
-              const km = plannedKm.get(x.id) ?? tripDistance(x);
+              // The planned road is kilometres; what the clock counted is in the vehicle's own unit.
+              const planned = plannedKm.get(x.id);
+              const n = planned ?? tripDistance(x);
+              const far = n == null ? null : `${num(Math.round(n * 10) / 10)} ${t(planned == null && hourClock.has(x.machine_id) ? "machine.hrs" : "machine.kmShort", locale)}`;
               const when = x.started_at ?? x.planned_start ?? x.created_at;
               return (
                 <li key={x.id}>
@@ -138,7 +155,7 @@ export default async function MapTripsPage({ searchParams }: { searchParams: Pro
                       </span>
                       <RouteLine from={x.origin} to={x.destination} labels={routeLabels} />
                       <span className="block text-xs text-ink-muted">
-                        {[shortDate(when, locale), x.driver_id ? personName.get(x.driver_id) : t("trips.noDriver", locale), km == null ? null : `${num(Math.round(km * 10) / 10)} km`].filter(Boolean).join(" · ")}
+                        {keepWords([shortDate(when, locale), driverOf(x), far].filter(Boolean).join(" · "))}
                       </span>
                     </span>
                     <ChevronRightIcon aria-hidden className="mt-1 shrink-0 text-sand-400" />

@@ -43,7 +43,7 @@ import { PendingGuardProvider, usePendingContainer } from "./pending-guard";
 export type ActionMenuProps = {
   /** Names the row the actions belong to, e.g. the machine or tyre. */
   title: ReactNode;
-  /** Accessible name for the trigger, which is an icon on a row. */
+  /** Accessible name for the trigger, which is an icon on a row; the title is added to it when it does not say it. */
   label: string;
   closeLabel: string;
   /** Trigger text. Omit for the icon-only `...` button a dense row wants. */
@@ -74,6 +74,8 @@ export function ActionMenu({
   children,
 }: ActionMenuProps) {
   const [open, setOpen] = useState(false);
+  // Twenty buttons called "Actions" on one list say nothing to somebody who hears the page (31 Dec 2026).
+  const named = typeof title === "string" && !label.includes(title) ? `${label}: ${title}` : label;
   const uid = useId();
   const titleId = `action-menu-title-${uid}`;
   // Each row is its own form, so without this one row's save left the others pressable,
@@ -101,12 +103,11 @@ export function ActionMenu({
       ) : (
         <Button
           type="button"
-          variant={trigger ? "secondary" : "ghost"}
+          variant={trigger ? "secondary" : "icon"}
           size="sm"
-          aria-label={trigger ? undefined : label}
+          aria-label={trigger ? undefined : named}
           aria-haspopup="dialog"
           onClick={() => setOpen(true)}
-          className={trigger ? undefined : "px-2"}
         >
           {trigger ?? <MoreIcon />}
         </Button>
@@ -116,7 +117,7 @@ export function ActionMenu({
         <PendingGuardProvider value={guard}>
           <div ref={rootRef} className="contents">
             <div className="flex items-center justify-between gap-3 border-b border-sand-100 px-5 py-3.5">
-              <h2 id={titleId} className="min-w-0 truncate text-lg font-semibold tracking-tight text-ink">
+              <h2 id={titleId} className="min-w-0 break-words text-lg font-semibold leading-snug tracking-tight text-ink">
                 {title}
               </h2>
               <button

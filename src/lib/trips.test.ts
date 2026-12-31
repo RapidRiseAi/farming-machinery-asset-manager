@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { driverHours } from "./driver-hours";
 import { langOf } from "./i18n";
 import { marginPerKmCents, randsToCents, tripDistance, tripFields, tripReport, tripResultCents } from "./trips";
+import { timeBox, typedTimeIso } from "./days";
 
 test("each kind of company is asked about what it carries", () => {
   assert.deepEqual(tripFields(langOf("en", "friendly", "game_drive")), { goods: false, passengers: true });
@@ -25,6 +26,8 @@ test("margin per kilometre is after trip costs", () => {
 test("money typed by a person", () => {
   assert.equal(randsToCents("1 250,50"), 125050);
   assert.equal(randsToCents("R1250.50"), 125050);
+  assert.equal(randsToCents("1,500"), 150000);
+  assert.equal(randsToCents("R 12,500.00"), 1250000);
   assert.equal(randsToCents(""), null);
   assert.equal(randsToCents("-5"), null);
   assert.equal(randsToCents("lots"), null);
@@ -134,4 +137,16 @@ test("only each trip's own expenses are counted: one trip's costs never reach an
   const m2 = report.vehicles.find((v) => v.machineId === "m2");
   assert.equal(m1?.expenseCents, 400);
   assert.equal(m2?.expenseCents, 0);
+});
+
+// 28 Dec 2026 (open request 48): "14:00" typed on a phone was kept as 14:00 UTC, so the trip stood at 16:00.
+test("a planned time is the time on the clock in South Africa", () => {
+  assert.equal(typedTimeIso("2026-12-29T14:00"), "2026-12-29T12:00:00.000Z");
+  assert.equal(typedTimeIso("2026-12-29T00:30"), "2026-12-28T22:30:00.000Z", "half past midnight is the evening before in UTC");
+  assert.equal(typedTimeIso(" 2026-12-29T14:00:30 "), "2026-12-29T12:00:30.000Z");
+  assert.equal(timeBox("2026-12-28T22:30:59.418+00:00"), "2026-12-29T00:30", "and back into the box");
+});
+
+test("a planned time that is not one is left out, never guessed", () => {
+  for (const raw of [null, undefined, "", "tomorrow", "2026-12-29", "2026-13-40T99:99", "2026-12-29T14:00Z"]) assert.equal(typedTimeIso(raw), null, String(raw));
 });

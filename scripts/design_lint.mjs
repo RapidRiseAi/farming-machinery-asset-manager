@@ -117,6 +117,27 @@ const darkBlockDrift = (() => {
 const twSrcPath = join(ROOT, "tailwind.config.ts");
 const files = existsSync(SRC) ? walk(SRC) : [];
 const rel = (p) => relative(ROOT, p).split(sep).join("/");
+
+/** Every opening tag of one component, its attributes' names only: `{...}` and strings are left out. */
+function openTags(src, name) {
+  const tags = [];
+  for (let at = src.indexOf(`<${name}`); at !== -1; at = src.indexOf(`<${name}`, at + 1)) {
+    if (!/[\s>]/.test(src[at + name.length + 1] ?? "")) continue;
+    let depth = 0, quote = "", kept = "";
+    for (let i = at + name.length + 1; i < src.length; i++) {
+      const c = src[i];
+      if (quote) { if (c === quote && src[i - 1] !== "\\") quote = ""; continue; }
+      if (c === '"' || c === "'" || c === "`") { quote = c; continue; }
+      if (c === "{") { depth++; continue; }
+      if (c === "}") { depth--; continue; }
+      if (depth > 0) continue;
+      if (c === ">") break;
+      kept += c;
+    }
+    tags.push(kept);
+  }
+  return tags;
+}
 /** The one spelling of an (app) page title. See rule 10. */
 const PAGE_TITLE = "text-2xl font-semibold tracking-tight text-ink";
 
@@ -355,26 +376,21 @@ for (const f of files) {
    * value with nothing saying which figure it is, and the failure is invisible on a
    * desktop, which is where it would be written.
    *
-   * Counted rather than matched per cell, because an actions column legitimately has no
-   * label and its header is an empty `<Th />`. So the rule is: no more unlabelled cells
-   * than there are empty headers. Measured across the ten converted pages, every one of
-   * them sits exactly at that bound, which is what makes it safe to enforce rather than
-   * a checker that cries wolf.
+   * Counted rather than matched per cell. A cell that legitimately has no label says so: the
+   * row's own headline (`lead`), its menu in the corner (`corner`), a message across the whole
+   * row (`colSpan`). Since 28 Dec 2026 a heading is never empty either (axe:
+   * empty-table-header): an actions column is named for a screen reader and hidden from the eye.
    */
   if (/\.tsx$/.test(rel(f)) && /<Table stacked/.test(src)) {
     const tds = (src.match(/<Td[\s>]/g) || []).length;
     // A `<Td lead>` is the card's headline (7 Dec 2026): the name the card is ABOUT, so it
     // carries no label by design and counts as labelled.
-    const labelled = (src.match(/<Td (?:label=|lead[\s>])/g) || []).length;
-    const emptyHeaders = (src.match(/<Th ?\/>/g) || []).length;
+    // The attribute may stand anywhere in the tag (`<Td figure label=...>`, one on a line of its own), so the whole tag is
+    // read, its `{...}` and its strings taken out first: a word inside a value is not an attribute.
+    const labelled = openTags(src, "Td").filter((tag) => /\s(?:label|lead|corner|colSpan)(?=[\s=]|$)/.test(tag)).length;
     const bare = tds - labelled;
-    if (bare > emptyHeaders)
-      add(
-        "stacked-table-labels",
-        f,
-        0,
-        `${bare} <Td> without a label but only ${emptyHeaders} empty <Th />; a stacked cell needs its column name`,
-      );
+    if (bare > 0) add("stacked-table-labels", f, 0, `${bare} <Td> without a label; a stacked cell needs its column name`);
+    if (/<Th ?\/>|<Th[^>]*><\/Th>/.test(src)) add("stacked-table-labels", f, 0, "an empty <Th />; name the column (sr-only when it is not shown)");
   }
 
   // 9, theme colours must be tokens, checked across config files below too.

@@ -48,12 +48,14 @@ let lookupResult: Result = { data: [], error: null };
 let lookupThrows = false;
 let uploadError: Failure | null = null;
 let role = "rr_admin";
+let updated: Result = { data: null, error: null };
 
 const ADMIN = "e9a00000-0000-0000-0000-000000000009";
 const FARM = "e9000000-0000-0000-0000-000000000001";
 const INVOICE = "e9800000-0000-0000-0000-000000000001";
 const PAYMENT = "e9900000-0000-0000-0000-000000000001";
 const SUBSCRIPTION = "e9700000-0000-0000-0000-000000000001";
+const QUOTE = "e9600000-0000-0000-0000-000000000001";
 
 const fakeClient = {
   storage: {
@@ -86,6 +88,11 @@ const fakeClient = {
         if (lookupThrows) throw new TypeError("fetch failed");
         return lookupResult;
       },
+      update: (values: Record<string, unknown>) => {
+        calls.push({ kind: "update", args: [table, values] });
+        return query;
+      },
+      maybeSingle: async () => updated,
     };
     return query;
   },
@@ -101,6 +108,7 @@ const STUBS: Record<string, unknown> = {
   "@/lib/auth": { requireProfile: async () => ({ id: ADMIN, role, lang: "en" }) },
   "@/lib/observability": { captureError: (...args: unknown[]) => calls.push({ kind: "captureError", args }) },
   "@/lib/supabase/service": { createServiceClient: () => fakeClient },
+  "@/lib/supabase/server": { createClient: async () => fakeClient },
   // Not exercised here; stubbed so the provider adapter is never loaded at all.
   "@/lib/billing/worker": { reconcileAttemptById: async () => ({}), retryInvoiceCharge: async () => ({}) },
   // As the real one: a request id that already finished lands on its first result without
@@ -135,6 +143,7 @@ function reset(): void {
   lookupThrows = false;
   uploadError = null;
   role = "rr_admin";
+  updated = { data: null, error: null };
 }
 
 async function run(action: (fd: FormData) => Promise<void>, fd: FormData): Promise<URL> {
@@ -311,6 +320,62 @@ test("Keep open returns to the farm it was done for (app-7)", async () => {
   const url = await run(actions.adminExtendAccess, extendForm());
   assert.equal(`${url.pathname}${url.search}`, `/admin/billing?farm=${FARM}&saved=access-extended`);
   assert.deepEqual(rpcCall(), { p_farm: FARM, p_until: "2026-11-15", p_reason: "EFT confirmed by the bank", p_by: ADMIN });
+});
+
+// == One customer's bill is a page of its own (31 Dec 2026) ===================
+
+test("a plan change that is refused says why, on that customer's page", async () => {
+  const REFUSED: [string, string][] = [
+    ["BILLING: a paused subscription cannot change its slots or plan until it is paid", "errors.billingChangePaused"],
+    ["BILLING: that plan needs at least 5 vehicle slots; add slots first", "errors.billingPlanNeedsSlots"],
+    ["BILLING: subscription has ended", "errors.billingSubscriptionEnded"],
+    ["BILLING: no confirmed price for that plan", "errors.billingPlanUnpriced"],
+  ];
+  for (const [message, key] of REFUSED) {
+    reset();
+    rpcResult = { data: null, error: { code: "23514", message } };
+    const url = await run(actions.adminSetPlan, form({ farmId: FARM, subscription_id: SUBSCRIPTION, plan: "complete", billing_period: "monthly" }));
+    assert.equal(shown(url).en, t(key, "en"), message);
+    assert.equal(shown(url).farm, FARM);
+  }
+});
+
+test("a deal that is saved, or refused, stays on that customer's page", async () => {
+  reset();
+  const refused = await run(actions.adminSetDiscount, form({ farm_id: FARM, subscription_id: SUBSCRIPTION, percent: "10" }));
+  assert.equal(refused.searchParams.get("error"), "billing-discount-needs-end");
+  assert.equal(refused.searchParams.get("farm"), FARM);
+  const saved = await run(actions.adminSetDiscount, form({ farm_id: FARM, subscription_id: SUBSCRIPTION, percent: "10", until: "2099-06-30" }));
+  assert.equal(`${saved.pathname}${saved.search}`, `/admin/billing?farm=${FARM}&saved=discount`);
+});
+
+test("a quote request that is answered says who answered it, and one put back to new forgets that", async () => {
+  reset();
+  updated = { data: { id: QUOTE }, error: null };
+  const url = await run(actions.adminUpdateQuoteRequest, form({ quote_request: QUOTE, status: "quoted" }));
+  assert.equal(`${url.pathname}${url.search}`, "/admin/billing?saved=quote");
+  const change = calls.find((c) => c.kind === "update")?.args as [string, Record<string, unknown>];
+  assert.equal(change[0], "capacity_quote_requests");
+  assert.equal(change[1].status, "quoted");
+  assert.equal(change[1].handled_by, ADMIN);
+
+  reset();
+  updated = { data: { id: QUOTE }, error: null };
+  await run(actions.adminUpdateQuoteRequest, form({ quote_request: QUOTE, status: "new" }));
+  assert.equal((calls.find((c) => c.kind === "update")?.args[1] as Record<string, unknown>).handled_by, null);
+});
+
+test("a quote request is Rapid Rise's to change, takes only a known state, and says when it is gone", async () => {
+  reset();
+  role = "owner";
+  await run(actions.adminUpdateQuoteRequest, form({ quote_request: QUOTE, status: "quoted" }));
+  assert.equal(count("update"), 0);
+  reset();
+  await run(actions.adminUpdateQuoteRequest, form({ quote_request: QUOTE, status: "deleted" }));
+  assert.equal(count("update"), 0);
+  reset();
+  const gone = await run(actions.adminUpdateQuoteRequest, form({ quote_request: QUOTE, status: "closed" }));
+  assert.equal(gone.searchParams.get("error"), "not-found");
 });
 
 // == The proof outlives a lost answer (app-3) =================================

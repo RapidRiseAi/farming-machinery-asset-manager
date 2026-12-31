@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { requireProfile, homePathFor, currentPlan } from "@/lib/auth";
-import { START_COOKIE, destinationsFor, resolveStartPath } from "@/lib/preferences";
+import { requireProfileHere, currentPlan } from "@/lib/auth";
+import { START_COOKIE, destinationsFor, resolveStartPath, standardHomeFor } from "@/lib/preferences";
 
 /**
  * Post-login dispatch. A magic link is generated before anyone has signed in, so it
@@ -12,10 +12,9 @@ import { START_COOKIE, destinationsFor, resolveStartPath } from "@/lib/preferenc
  * downgrade or a hand-edited cookie falls back to the role's standard home.
  */
 export default async function HomeDispatchPage() {
-  const profile = await requireProfile();
-  const fallback = homePathFor(profile.role);
-  const stored = (await cookies()).get(START_COOKIE)?.value;
-  if (!stored) redirect(fallback);
+  const profile = await requireProfileHere();
+  const { role } = profile;
   const { plan } = await currentPlan(profile);
-  redirect(resolveStartPath(stored, destinationsFor(profile.role, plan), fallback));
+  const stored = (await cookies()).get(START_COOKIE)?.value;
+  redirect(resolveStartPath(stored, destinationsFor(role, plan), standardHomeFor(role, plan)));
 }

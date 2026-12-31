@@ -8,6 +8,7 @@ import { farmPermissionState } from "@/lib/permissions";
 import { parseRandsToCents, exVatCents } from "@/lib/money";
 import { partRowsFrom, planPartRows } from "@/lib/parts-many";
 import { runOnce } from "@/lib/request-claim";
+import { backToList } from "@/lib/back-to-list";
 
 // Who may maintain the parts catalogue (Scope §6): farm crew for their own farm's
 // rows, RR admin for the GLOBAL library. Operators/workshop are read-only.
@@ -23,9 +24,9 @@ async function requireCatalogueManager() {
 }
 
 /** Log the raw database message for us, and send the person a translated slug. */
-function failed(where: string, message: string): never {
+function failed(where: string, message: string, back?: (result: string) => string): never {
   console.error(`[parts] ${where}`, message);
-  redirect("/parts?error=save-failed");
+  redirect(back ? back("?error=save-failed") : "/parts?error=save-failed");
 }
 
 function s(fd: FormData, k: string): string | null {
@@ -69,9 +70,10 @@ export async function createPart(formData: FormData) {
 
 export async function updatePart(formData: FormData) {
   const { farmId, isAdmin } = await requireCatalogueManager();
+  const back = await backToList("/parts");
   const id = String(formData.get("id") ?? "");
   const partNo = s(formData, "part_no");
-  if (!id || !partNo) redirect("/parts?error=Part+number+is+required");
+  if (!id || !partNo) redirect(back("?error=Part+number+is+required"));
 
   const supabase = await createClient();
   // RLS restricts this to own-farm rows (or global rows for RR admin); a blocked row
@@ -88,16 +90,17 @@ export async function updatePart(formData: FormData) {
     .eq("id", id);
   query = isAdmin ? query.is("farm_id", null) : query.eq("farm_id", farmId);
   const { data, error } = await query.select("id").maybeSingle();
-  if (error) failed("updatePart", error.message);
-  if (!data) redirect("/parts?error=Part+not+found");
+  if (error) failed("updatePart", error.message, back);
+  if (!data) redirect(back("?error=Part+not+found"));
   revalidatePath("/parts");
-  redirect("/parts?saved=1");
+  redirect(back("?saved=1"));
 }
 
 export async function deletePart(formData: FormData) {
   const { profile, farmId, isAdmin } = await requireCatalogueManager();
+  const back = await backToList("/parts");
   const id = String(formData.get("id") ?? "");
-  if (!id) redirect("/parts?error=Missing+id");
+  if (!id) redirect(back("?error=Missing+id"));
   const supabase = await createClient();
   let query = supabase
     .from("parts_catalogue")
@@ -105,10 +108,10 @@ export async function deletePart(formData: FormData) {
     .eq("id", id);
   query = isAdmin ? query.is("farm_id", null) : query.eq("farm_id", farmId);
   const { data, error } = await query.select("id").maybeSingle();
-  if (error) failed("deletePart", error.message);
-  if (!data) redirect("/parts?error=Part+not+found");
+  if (error) failed("deletePart", error.message, back);
+  if (!data) redirect(back("?error=Part+not+found"));
   revalidatePath("/parts");
-  redirect("/parts?saved=1");
+  redirect(back("?saved=1"));
 }
 
 /**

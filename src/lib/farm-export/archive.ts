@@ -131,12 +131,14 @@ export function buildManifest(input: ManifestInput) {
     generated_at: input.generatedAt,
     scope: [
       "Records and files of this one business that the person who asked may read, by the same rules as the app.",
+      "Records are given twice: as Excel workbooks (excel/) and as one line of JSON for each record (records/).",
       "Records are as they stood when each table was read; rows created after cutoff_at are left out where the table records when a row was created (tables[].cutoff).",
       "Files are those stored when the export started; a file removed since then is listed under missing.",
     ],
     omitted: [
       "Staff chat conversations and their attachments: private to their members, never part of a business export.",
       "Temporary spoken-command audio, sign-in data, payment card details and system ledgers.",
+      "Settings, alerts and reports that were sent, and what a contractor keeps about their own work.",
       ...(unavailable.length ? [`Tables this person may not read: ${unavailable.join(", ")}.`] : []),
       ...(capped.length ? [`Tables cut at the row limit: ${capped.join(", ")}.`] : []),
       ...(input.filesCapped ? [`Only the first ${MAX_FILES} files are listed; ask Rapid Rise for the rest.`] : []),

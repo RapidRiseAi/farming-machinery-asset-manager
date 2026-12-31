@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { t } from "@/lib/i18n";
-import { currentPlan, homePathFor, requireProfile } from "@/lib/auth";
+import { currentPlan, homePathFor, currentFarmId, requireProfileHere } from "@/lib/auth";
 import { hourOfDay, quietHoursRange, shortDate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/server";
 import { must } from "@/lib/supabase/must";
@@ -50,6 +50,7 @@ import {
   turnOffTwoStep,
 } from "./actions";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { EmailText } from "@/components/ui/email-text";
 
 /**
  * Your account and preferences: the one place a person, in any role, changes what is
@@ -113,7 +114,7 @@ export default async function AccountPage({
   }>;
 }) {
   const sp = await searchParams;
-  const profile = await requireProfile();
+  const profile = await requireProfileHere();
   const locale = profile.lang;
 
   const supabase = await createClient();
@@ -125,6 +126,7 @@ export default async function AccountPage({
   // Two-step sign-in (B9): on when the person has a verified authenticator factor.
   // must: a failed lookup said "two-step is off" and offered to set it up again.
   const factorList = must(await supabase.auth.mfa.listFactors(), "account:mfa-factors");
+  const farmId = await currentFarmId(profile);
   const twoStepOn = (factorList?.totp ?? []).some((f) => f.status === "verified");
   const [accountRes, farmRes, { plan }, store] = await Promise.all([
     supabase
@@ -132,8 +134,8 @@ export default async function AccountPage({
       .select("email_verified_at, notify_inapp, notify_push, notify_email, notify_nudges, quiet_hours_start, quiet_hours_end")
       .eq("id", profile.id)
       .maybeSingle(),
-    profile.farm_id
-      ? supabase.from("farms").select("settings").eq("id", profile.farm_id).maybeSingle()
+    farmId
+      ? supabase.from("farms").select("settings").eq("id", farmId).maybeSingle()
       : Promise.resolve({ data: null, error: null }),
     currentPlan(profile),
     cookies(),
@@ -253,7 +255,7 @@ export default async function AccountPage({
             label={t("account.emailTitle", locale)}
             value={
               <>
-                <span className="break-all">{profile.email ?? "-"}</span>
+                {profile.email ? <EmailText value={profile.email} /> : "-"}
                 {verifiedAt ? (
                   <span className="mt-0.5 block text-xs font-normal text-status-ok">
                     {t("account.verified", locale).replace("{date}", shortDate(verifiedAt, locale))}

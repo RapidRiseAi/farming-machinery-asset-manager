@@ -1,6 +1,6 @@
 import { getProfile, checkEntitlement, currentFarmId } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { getReportData, parseFilters, toCsv, csvResponse } from "../data";
+import { getReportData, parseFilters, spreadsheetResponse } from "../data";
 import { reportGrid } from "@/lib/report-export";
 
 /** Service-compliance CSV: status counts + current overdue list (Scope §4.8).
@@ -17,5 +17,5 @@ export async function GET(request: Request) {
   const data = await getReportData(supabase, parseFilters(sp), await currentFarmId(profile));
 
   const grid = reportGrid(data, "compliance");
-  return csvResponse(grid.filename, toCsv(grid.rows));
+  return spreadsheetResponse(request, grid.filename.replace(/\.csv$/, ""), grid.title, grid.rows);
 }

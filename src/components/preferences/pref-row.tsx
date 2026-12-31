@@ -25,7 +25,7 @@ export function PrefRow({
   className?: string;
 }) {
   return (
-    <div className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 py-3", className)}>
+    <div className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 sm:py-3", className)}>
       <dt className="col-start-1 text-sm text-sand-600">{label}</dt>
       <dd
         className={cn(

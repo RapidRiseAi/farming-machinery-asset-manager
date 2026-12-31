@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { errorMessage } from "@/lib/errors";
 import { RequestIdInput } from "@/components/ui/request-id-input";
 import { notFound, redirect } from "next/navigation";
@@ -8,7 +7,7 @@ import { must, mustAll } from "@/lib/supabase/must";
 import { t } from "@/lib/i18n";
 import { shortDate, num } from "@/lib/format";
 import { rands } from "@/lib/money";
-import { telHref, waHref, mailtoHref } from "@/lib/contact";
+import { mailtoHref, waChatHref } from "@/lib/contact";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Flash } from "@/components/ui/flash";
@@ -19,8 +18,8 @@ import { backHref } from "@/components/ui/back-href";
 import { TextField, TextareaField } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
-import { TrashIcon, PlusIcon, PhoneIcon, ChatIcon, MailIcon } from "@/components/ui/icons";
+import { DialogActions, DialogFields, DialogForm, DialogSection } from "@/components/ui/dialog-form";
+import { TrashIcon, PlusIcon, ChatIcon, MailIcon } from "@/components/ui/icons";
 import { isUuid } from "@/lib/ids";
 import { createServiceClient } from "@/lib/supabase/service";
 import { captureError } from "@/lib/observability";
@@ -41,6 +40,18 @@ import {
   updateClientRecord, removeClientRecord, addClientVehicle,
   removeClientVehicle, requestClientLink, syncClientVehicles,
 } from "../actions";
+import { amountBox } from "@/lib/typed-number";
+import { LinkRow, RowList } from "@/components/ui/link-row";
+import { RowHead } from "@/components/ui/row-head";
+import { ContactButtons } from "@/components/contact-buttons";
+import { GoToLinks } from "@/components/ui/action-bar";
+import { InfoTip } from "@/components/ui/info-tip";
+import { EmailText } from "@/components/ui/email-text";
+import { cn } from "@/components/ui/cn";
+import { referralLink } from "@/lib/referrals";
+import { siteUrl } from "@/lib/public-url";
+import { keepWords } from "@/components/ui/keep-words";
+import { SeenMark } from "@/components/seen-mark";
 
 /**
  * One client in the partner's book (F15).
@@ -189,7 +200,7 @@ export default async function PartnerClientPage({
   const fromHere = encodeURIComponent(`/contractor/clients/${id}`);
   const link = ((linkData ?? []) as ClientLinkRow[])[0] ?? null;
   const freshUrl = await readFreshClientLink(id);
-  const messages = await clientMessages(supabase, id, (msgData ?? []) as MessageRow[], (vData ?? []) as Vehicle[]);
+  const messages = await clientMessages(supabase, (msgData ?? []) as MessageRow[], (vData ?? []) as Vehicle[]);
 
   const vehicles = (vData ?? []) as Vehicle[];
   const vehicleName = new Map(vehicles.map((v) => [v.id, v.name]));
@@ -205,6 +216,17 @@ export default async function PartnerClientPage({
   const farm = farmData as { id: string; name: string } | null;
   const toCopy = vehicles.filter((v) => !v.machine_id).length;
   const connected = !!client.farm_id;
+  const waitingMessages = messages.some((m) => !m.handled_at);
+  // The invitation carries this workshop's own link, so whoever joins through it is known to have come from them.
+  let invite = "";
+  if (!connected && client.link_status === "requested") {
+    const { data: code, error } = await supabase.rpc("my_referral_link", { p_farm: null });
+    if (error) captureError(error, { where: "contractor-client:invite-link" });
+    invite = t("clients.inviteMessage", locale).replace("{url}", typeof code === "string" ? referralLink(siteUrl(), code) : `${siteUrl()}/signup`);
+  }
+  const closeLabel = t("ui.close", locale);
+  const cancelLabel = t("common.cancel", locale);
+  const clientId = <input type="hidden" name="client_id" value={client.id} />;
   const exposure = (Array.isArray(expData) ? expData[0] : expData) as {
     has_limit: boolean;
     limit_cents: number;
@@ -223,15 +245,33 @@ export default async function PartnerClientPage({
             <Badge tone="ok">{t("clients.connected", locale)}</Badge>
           ) : client.link_status === "requested" ? (
             <Badge tone="info">{t("clients.asked", locale)}</Badge>
+          ) : client.link_status === "declined" ? (
+            <Badge tone="warning">{t("clients.declined", locale)}</Badge>
           ) : null
         }
         meta={client.trading_name && client.trading_name !== client.name ? client.trading_name : undefined}
+        menu={
+          <ActionMenu title={client.name} label={t("common.actions", locale)} closeLabel={closeLabel}>
+            <ConfirmDialog
+              action={removeClientRecord} triggerLabel={t("clients.removeClient", locale)} triggerIcon={<TrashIcon />} triggerLook="menuItem"
+              title={t("clients.removeClientTitle", locale)} intro={client.name}
+              consequences={[t("clients.removeClientConsequence", locale)]}
+              footnote={connected ? t("clients.removeClientKeepsLink", locale) : undefined}
+              confirmLabel={t("clients.removeClient", locale)} cancelLabel={cancelLabel} closeLabel={closeLabel}
+            >
+              {clientId}
+            </ConfirmDialog>
+          </ActionMenu>
+        }
       />
+
+      <ContactButtons phone={client.phone} whatsapp={client.whatsapp} email={client.email} locale={locale} />
+      {messages.some((m) => !m.read_at) ? <SeenMark what="client-messages" id={client.id} /> : null}
 
       <Flash tone="error" message={sp.error === "already-synced" ? t("clients.alreadySynced", locale) : errorMessage(sp.error, locale)} />
       <Flash tone="success" message={sp.saved || sp.added ? t("ui.saved", locale) : undefined} />
       <Flash tone="success" message={sp.asked ? t("clients.askedFlash", locale) : undefined} />
-      <Flash tone="success" message={sp.link === "made" ? t("clientPage.madeFlash", locale) : sp.link === "ended" ? t("clientPage.endedFlash", locale) : undefined} />
+      <Flash clearParams={["link"]} tone="success" message={sp.link === "made" ? t("clientPage.madeFlash", locale) : sp.link === "ended" ? t("clientPage.endedFlash", locale) : undefined} />
       <Flash tone="success" message={sp.connected ? t("clients.connectedFlash", locale) : undefined} />
       {/* A partial copy is a warning, not a success: the offer stays open and the rest
           are still waiting, so saying "done" would be a lie. */}
@@ -244,126 +284,16 @@ export default async function PartnerClientPage({
         }
       />
 
-      {/* == Where this client stands =============================== */}
-      <Card>
-        <CardHeader><CardTitle>{t("clients.statusTitle", locale)}</CardTitle></CardHeader>
-        {connected ? (
-          <div className="flex flex-col gap-3">
-            <p className="text-sm text-sand-700">
-              {t("clients.connectedBody", locale)} <span className="font-medium">{farm?.name}</span>
-              {client.linked_at ? ` · ${shortDate(client.linked_at, locale)}` : ""}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <Link href="/machines" className={buttonVariants({ variant: "secondary", size: "sm" })}>
-                {t("clients.seeFleet", locale)}
-              </Link>
-              <Link href="/work" className={buttonVariants({ variant: "secondary", size: "sm" })}>
-                {t("nav.work", locale)}
-              </Link>
-              <Link href="/documents" className={buttonVariants({ variant: "secondary", size: "sm" })}>
-                {t("nav.documents", locale)}
-              </Link>
-            </div>
+      <GoToLinks
+        label={t("goTo.label", locale)}
+        links={[
+          { href: `/statements?party=${client.farm_id ? `farm:${client.farm_id}` : `client:${client.id}`}`, label: t("clients.statement", locale) },
+          ...(connected ? [{ href: "/machines", label: t("clients.seeFleet", locale) }] : []),
+        ]}
+      />
 
-            {toCopy > 0 && !client.synced_at ? (
-              <div className="rounded-xl border border-brand-200 bg-brand-tint/60 p-3">
-                <p className="text-sm font-medium text-sand-900">{t("clients.syncTitle", locale)}</p>
-                <p className="mb-3 mt-1 text-sm text-sand-600">
-                  {t("clients.syncBody", locale).replace("{n}", String(toCopy))}
-                </p>
-                <ConfirmDialog
-                  action={syncClientVehicles}
-                  triggerLabel={t("clients.syncAction", locale)}
-                  triggerVariant="primary"
-                  triggerSize="sm"
-                  title={t("clients.syncConfirmTitle", locale)}
-                  intro={t("clients.syncConfirmBody", locale).replace("{n}", String(toCopy)).replace("{farm}", farm?.name ?? "")}
-                  consequences={[t("clients.syncConsequence", locale)]}
-                  confirmLabel={t("clients.syncAction", locale)}
-                  cancelLabel={t("common.cancel", locale)}
-                  closeLabel={t("ui.close", locale)}
-                  tone="brand"
-                >
-                  <input type="hidden" name="client_id" value={client.id} />
-                </ConfirmDialog>
-              </div>
-            ) : client.synced_at ? (
-              <p className="text-sm text-sand-500">
-                {t("clients.syncedAlready", locale)} {shortDate(client.synced_at, locale)}
-              </p>
-            ) : null}
-          </div>
-        ) : client.link_status === "requested" ? (
-          <div className="flex flex-col gap-2">
-            <p className="text-sm text-sand-700">{t("clients.askedBody", locale)}</p>
-            {client.requested_at ? (
-              <p className="text-sm text-sand-500">
-                {t("clients.askedOn", locale)} {shortDate(client.requested_at, locale)}
-              </p>
-            ) : null}
-            <p className="text-sm text-sand-500">{t("clients.askedShare", locale)}</p>
-            <div className="flex flex-wrap gap-2">
-              {client.whatsapp ? (
-                <a
-                  href={waHref(client.whatsapp, t("clients.inviteMessage", locale)) ?? "#"}
-                  target="_blank"
-                  rel="noreferrer"
-                  className={buttonVariants({ variant: "secondary", size: "sm" })}
-                >
-                  {t("clients.shareWhatsapp", locale)}
-                </a>
-              ) : null}
-              {client.email ? (
-                <a href={mailtoHref(client.email, t("clients.inviteSubject", locale), t("clients.inviteMessage", locale)) ?? "#"} className={buttonVariants({ variant: "secondary", size: "sm" })}>
-                  {t("clients.shareEmail", locale)}
-                </a>
-              ) : null}
-            </div>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-3">
-            <p className="text-sm text-sand-700">{t("clients.notConnectedBody", locale)}</p>
-            {client.email ? (
-              <form action={requestClientLink}>
-                <input type="hidden" name="client_id" value={client.id} />
-                <SubmitButton size="sm">{t("clients.askToConnect", locale)}</SubmitButton>
-              </form>
-            ) : (
-              <p className="text-sm text-sand-500">{t("clients.needEmail", locale)}</p>
-            )}
-          </div>
-        )}
-      </Card>
-
-      {/* == What they owe against their limit (0500) =================
-          Sits immediately above the card where the limit is typed, so the number and the
-          setting that governs it are read together. Shown whenever a limit is filed, not
-          only when it is breached: "you have used 40% of it" is the useful state, and a
-          panel that appears only in trouble teaches people it is not watching. */}
-      {exposure?.has_limit ? (
-        <Card>
-          <CardHeader><CardTitle>{t("credit.title", locale)}</CardTitle></CardHeader>
-          <FactList>
-            <Fact label={t("credit.outstanding", locale)} value={rands(exposure.outstanding_cents)} />
-            <Fact label={t("credit.limit", locale)} value={rands(exposure.limit_cents)} />
-          </FactList>
-          {exposure.pct_used != null ? (
-            <div className="mt-2">
-              <Badge tone={exposure.over_cents > 0 ? "danger" : exposure.pct_used >= 80 ? "warning" : "ok"}>
-                {t("credit.pctUsed", locale).replace("{pct}", num(exposure.pct_used, 0))}
-              </Badge>
-            </div>
-          ) : null}
-          {exposure.over_cents > 0 ? (
-            <p className="mt-3 rounded-lg bg-status-overdue/10 px-3 py-2 text-sm text-sand-800">
-              {t("credit.over", locale).replace("{amount}", rands(exposure.over_cents))}
-            </p>
-          ) : null}
-          {/* Said plainly, because the alternative is someone believing an invoice will be
-              refused. It will not, see the 0500 header for why that is deliberate. */}
-          <p className="mt-2 text-xs text-sand-500">{t("credit.advisory", locale)}</p>
-        </Card>
-      ) : null}
+      {/* What they sent and nobody has answered comes before everything we know about them. */}
+      {waitingMessages ? <ClientMessagesCard data-span="half" locale={locale} clientId={client.id} messages={messages} /> : null}
 
       {/* == Documents and money (9 Dec 2026) ========================
           A client record that could not say what the customer owes, or list what was
@@ -385,18 +315,28 @@ export default async function PartnerClientPage({
           <Stat size="md" label={t("clients.billed", locale)} value={rands(money.billedCents)} />
           <Stat size="md" label={t("clients.paid", locale)} value={rands(money.paidCents)} />
         </StatGrid>
+        {/* Against the limit filed for them (0500): said whenever there is one, not only when it is passed. "You have used
+            40% of it" is the useful state, and a line that appears only in trouble teaches people nobody is watching. */}
+        {exposure?.has_limit ? (
+          <p className={cn("mt-3 text-sm", exposure.over_cents > 0 ? "font-medium text-status-overdue" : "text-ink-muted")}>
+            {exposure.over_cents > 0
+              ? t("credit.over", locale).replace("{amount}", rands(exposure.over_cents))
+              : `${t("credit.limit", locale)}: ${rands(exposure.limit_cents)}${exposure.pct_used != null ? `, ${t("credit.pctUsed", locale).replace("{pct}", num(exposure.pct_used, 0))}` : ""}`}{" "}
+            <InfoTip>{t("credit.advisory", locale)}</InfoTip>
+          </p>
+        ) : null}
         {docs.length === 0 ? (
           <p className="mt-3 text-sm text-sand-500">{t("clients.noDocsYet", locale)}</p>
         ) : (
-          <div className="mt-3 flex flex-col gap-2">
-            <ul className="flex flex-col gap-2">
+          <div className="mt-4">
+            <RowList bleed>
               {docs.slice(0, SHOW_FIRST).map((d) => <ClientDocRow key={d.id} d={d} notes={notesFor.get(d.id)} locale={locale} from={fromHere} vehicle={d.partner_client_vehicle_id ? vehicleName.get(d.partner_client_vehicle_id) : undefined} />)}
-            </ul>
+            </RowList>
             {docs.length > SHOW_FIRST ? (
-              <Disclosure summary={t("clients.olderDocs", locale).replace("{n}", String(docs.length - SHOW_FIRST))}>
-                <ul className="flex flex-col gap-2">
+              <Disclosure variant="inline" summary={t("clients.olderDocs", locale).replace("{n}", String(docs.length - SHOW_FIRST))}>
+                <RowList bleed>
                   {docs.slice(SHOW_FIRST).map((d) => <ClientDocRow key={d.id} d={d} notes={notesFor.get(d.id)} locale={locale} from={fromHere} vehicle={d.partner_client_vehicle_id ? vehicleName.get(d.partner_client_vehicle_id) : undefined} />)}
-                </ul>
+                </RowList>
               </Disclosure>
             ) : null}
           </div>
@@ -409,22 +349,17 @@ export default async function PartnerClientPage({
           {jobs.length === 0 ? (
             <p className="text-sm text-sand-500">{t("clients.noJobsYet", locale)}</p>
           ) : (
-            <ul className="flex flex-col gap-2">
+            <RowList bleed>
               {jobs.slice(0, SHOW_FIRST * 2).map((j) => (
-                <li key={j.id}>
-                  <Link
-                    href={`/work/${j.id}?from=${fromHere}`}
-                    className="focus-ring flex flex-wrap items-center gap-2 rounded-lg border border-sand-200 px-3 py-2 hover:border-brand-300 hover:bg-brand-tint/40"
-                  >
-                    <span className="min-w-0 font-medium text-sand-900">
-                      {workKindLabel(j.kind, locale)}{j.title ? ` · ${j.title}` : ""}
-                    </span>
-                    <WorkStatus value={j.status} locale={locale} />
-                    <span className="ml-auto text-xs text-sand-500">{shortDate(j.created_at, locale)}</span>
-                  </Link>
-                </li>
+                <LinkRow
+                  key={j.id}
+                  href={`/work/${j.id}?from=${fromHere}`}
+                  title={j.title || workKindLabel(j.kind, locale)}
+                  badges={<WorkStatus value={j.status} locale={locale} />}
+                  meta={[j.title ? workKindLabel(j.kind, locale) : null, shortDate(j.created_at, locale)].filter(Boolean).join(" · ")}
+                />
               ))}
-            </ul>
+            </RowList>
           )}
         </Card>
       ) : null}
@@ -445,52 +380,37 @@ export default async function PartnerClientPage({
               closeLabel={t("ui.close", locale)}
             >
               <form action={updateClientRecord}>
-                <DialogFields columns={1}>
-                  <input type="hidden" name="client_id" value={client.id} />
+                {clientId}
+                <DialogFields>
                   <TextField name="name" label={t("clients.name", locale)} defaultValue={client.name} required />
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <TextField name="contact_name" label={t("clients.contactName", locale)} defaultValue={client.contact_name ?? ""} />
-                    <TextField name="phone" type="tel" label={t("clients.phone", locale)} defaultValue={client.phone ?? ""} />
-                    <TextField name="whatsapp" type="tel" label={t("clients.whatsapp", locale)} defaultValue={client.whatsapp ?? ""} />
-                    <TextField name="email" type="email" label={t("clients.email", locale)} defaultValue={client.email ?? ""} />
-                  </div>
-                  <TextareaField name="address" rows={2} label={t("clients.address", locale)} defaultValue={client.address ?? ""} />
-  
+                  <TextField name="contact_name" label={t("clients.contactName", locale)} defaultValue={client.contact_name ?? ""} />
+                  <TextField name="phone" type="tel" label={t("clients.phone", locale)} defaultValue={client.phone ?? ""} />
+                  <TextField name="whatsapp" type="tel" label={t("clients.whatsapp", locale)} defaultValue={client.whatsapp ?? ""} />
+                  <TextField name="email" type="email" label={t("clients.email", locale)} defaultValue={client.email ?? ""} fieldClassName="sm:col-span-2" />
                   {/* Billing identity (0410). Held on the client so it is not retyped, and so it
                       is right on the invoice, where a missing VAT number costs them the claim. */}
-                  <fieldset className="flex flex-col gap-3 rounded-lg border border-sand-200 bg-sand-50 p-3">
-                    <legend className="px-1 text-sm font-semibold text-sand-900">{t("clients.billing", locale)}</legend>
-                    <p className="-mt-1 text-sm text-sand-600">{t("clients.billingHint", locale)}</p>
-                    <TextField name="trading_name" label={t("clients.tradingName", locale)} defaultValue={client.trading_name ?? ""} />
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <TextField
-                        name="vat_number"
-                        label={t("clients.vatNo", locale)}
-                        hint={t("clients.vatNoHint", locale)}
-                        defaultValue={client.vat_number ?? ""}
-                      />
-                      <TextField name="reg_number" label={t("clients.regNo", locale)} defaultValue={client.reg_number ?? ""} />
-                    </div>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <TextField
-                        name="payment_terms_days"
-                        type="number"
-                        min={0}
-                        max={365}
-                        label={t("clients.terms", locale)}
-                        hint={t("clients.termsHint", locale)}
-                        defaultValue={client.payment_terms_days != null ? String(client.payment_terms_days) : ""}
-                      />
-                      <TextField
-                        name="credit_limit"
-                        label={t("clients.creditLimit", locale)}
-                        hint={t("clients.creditLimitHint", locale)}
-                        defaultValue={client.credit_limit_cents != null ? (client.credit_limit_cents / 100).toFixed(2) : ""}
-                      />
-                    </div>
-                  </fieldset>
-  
-                  <TextareaField name="notes" rows={3} label={t("clients.notes", locale)} defaultValue={client.notes ?? ""} />
+                  <DialogSection title={t("clients.billing", locale)}>
+                    <TextField
+                      name="trading_name" label={t("clients.tradingName", locale)} hint={t("clients.billingHint", locale)}
+                      defaultValue={client.trading_name ?? ""} fieldClassName="sm:col-span-2"
+                    />
+                    <TextField
+                      name="vat_number" label={t("clients.vatNo", locale)} hint={t("clients.vatNoHint", locale)} defaultValue={client.vat_number ?? ""}
+                    />
+                    <TextField name="reg_number" label={t("clients.regNo", locale)} defaultValue={client.reg_number ?? ""} />
+                    <TextField
+                      name="payment_terms_days" type="number" min={0} max={365} label={t("clients.terms", locale)} hint={t("clients.termsHint", locale)}
+                      defaultValue={client.payment_terms_days != null ? String(client.payment_terms_days) : ""}
+                    />
+                    <TextField
+                      name="credit_limit" inputMode="decimal" label={t("clients.creditLimit", locale)} hint={t("clients.creditLimitHint", locale)}
+                      defaultValue={amountBox(client.credit_limit_cents)}
+                    />
+                  </DialogSection>
+                  <DialogSection title={t("clients.addressNotes", locale)}>
+                    <TextareaField name="address" rows={2} label={t("clients.address", locale)} defaultValue={client.address ?? ""} fieldClassName="sm:col-span-2" />
+                    <TextareaField name="notes" rows={3} label={t("clients.notes", locale)} defaultValue={client.notes ?? ""} fieldClassName="sm:col-span-2" />
+                  </DialogSection>
                 </DialogFields>
                 <DialogActions cancelLabel={t("common.cancel", locale)}>
                   <SubmitButton variant="primary">{t("common.save", locale)}</SubmitButton>
@@ -512,43 +432,17 @@ export default async function PartnerClientPage({
           {client.whatsapp && client.whatsapp !== client.phone ? (
             <Fact label={t("clients.whatsapp", locale)} value={client.whatsapp} />
           ) : null}
-          {client.email ? <Fact label={t("clients.email", locale)} value={<span className="break-all">{client.email}</span>} /> : null}
-          {client.address ? <Fact label={t("clients.address", locale)} value={<span className="whitespace-pre-line">{client.address}</span>} /> : null}
-          <Fact
-            label={t("clients.vatNo", locale)}
-            value={client.vat_number ?? t("settings.notSet", locale)}
-            muted={!client.vat_number}
-          />
+          {client.email ? <Fact wide label={t("clients.email", locale)} value={<EmailText value={client.email} />} /> : null}
+          {client.address ? <Fact wide label={t("clients.address", locale)} value={<span className="whitespace-pre-line">{client.address}</span>} /> : null}
+          <Fact label={t("clients.vatNo", locale)} value={client.vat_number ?? t("settings.notSet", locale)} muted={!client.vat_number} />
           <Fact
             label={t("clients.terms", locale)}
             value={client.payment_terms_days != null ? num(client.payment_terms_days, 0) : t("settings.notSet", locale)}
             muted={client.payment_terms_days == null}
           />
           {client.reg_number ? <Fact label={t("clients.regNo", locale)} value={client.reg_number} /> : null}
-          {client.credit_limit_cents != null ? (
-            <Fact label={t("credit.limit", locale)} value={rands(client.credit_limit_cents)} />
-          ) : null}
-          {client.notes ? <Fact label={t("clients.notes", locale)} value={<span className="whitespace-pre-line">{client.notes}</span>} /> : null}
+          {client.notes ? <Fact wide label={t("clients.notes", locale)} value={<span className="whitespace-pre-line">{client.notes}</span>} /> : null}
         </FactList>
-        {client.phone || client.whatsapp || client.email ? (
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {client.phone ? (
-              <a href={telHref(client.phone) ?? "#"} className={buttonVariants({ variant: "secondary", size: "sm" })}>
-                <PhoneIcon className="text-base" /> {t("contact.call", locale)}
-              </a>
-            ) : null}
-            {client.whatsapp ? (
-              <a href={waHref(client.whatsapp) ?? "#"} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "secondary", size: "sm" })}>
-                <ChatIcon className="text-base" /> {t("contact.whatsapp", locale)}
-              </a>
-            ) : null}
-            {client.email ? (
-              <a href={mailtoHref(client.email) ?? "#"} className={buttonVariants({ variant: "secondary", size: "sm" })}>
-                <MailIcon className="text-base" /> {t("contact.email", locale)}
-              </a>
-            ) : null}
-          </div>
-        ) : null}
       </Card>
 
       {/* == Their vehicles ========================================= */}
@@ -575,7 +469,7 @@ export default async function PartnerClientPage({
                   </div>
                   <TextField name="make" label={t("clients.make", locale)} />
                   <TextField name="model" label={t("clients.model", locale)} />
-                  <TextField name="reg_no" label={t("clients.regNo", locale)} />
+                  <TextField name="reg_no" label={t("machines.regNo", locale)} />
                   <TextField name="year" type="number" min={1900} max={2200} label={t("clients.year", locale)} />
                   <div className="sm:col-span-2">
                     <TextField name="serial_no" label={t("clients.serialNo", locale)} />
@@ -591,25 +485,44 @@ export default async function PartnerClientPage({
             </DialogForm>
           }
         >
-          <CardTitle>{t("clients.vehiclesTitle", locale)}</CardTitle>
+          <CardTitle>
+            <span className="inline-flex items-center gap-1.5">
+              {t("clients.vehiclesTitle", locale)}
+              <InfoTip>{t(connected ? "clients.vehiclesConnectedHint" : "clients.vehiclesHint", locale)}</InfoTip>
+            </span>
+          </CardTitle>
         </CardHeader>
-        <p className="mb-3 text-sm text-sand-600">
-          {connected ? t("clients.vehiclesConnectedHint", locale) : t("clients.vehiclesHint", locale)}
-        </p>
+        {connected && toCopy > 0 && !client.synced_at ? (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-brand-tint/60 px-3.5 py-3">
+            <p className="min-w-0 flex-1 basis-56 text-sm text-ink">{t("clients.syncBody", locale).replace("{n}", String(toCopy))}</p>
+            <ConfirmDialog
+              action={syncClientVehicles} triggerLabel={t("clients.syncAction", locale)} triggerVariant="primary" triggerSize="sm" tone="brand"
+              title={t("clients.syncConfirmTitle", locale)}
+              intro={t("clients.syncConfirmBody", locale).replace("{n}", String(toCopy)).replace("{farm}", () => farm?.name ?? "")}
+              consequences={[t("clients.syncConsequence", locale)]}
+              confirmLabel={t("clients.syncAction", locale)} cancelLabel={cancelLabel} closeLabel={closeLabel}
+            >
+              {clientId}
+            </ConfirmDialog>
+          </div>
+        ) : connected && client.synced_at ? (
+          <p className="mb-3 text-sm text-ink-muted">{t("clients.syncedAlready", locale)} {shortDate(client.synced_at, locale)}</p>
+        ) : null}
 
         {vehicles.length > 0 ? (
-          <ul className="mb-4 flex flex-col gap-2">
-            {vehicles.map((v) => (
-              <li key={v.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-sand-200 px-3 py-2">
-                <span className="font-medium text-sand-900">{v.name}</span>
-                <span className="text-sm text-sand-600">
-                  {[v.make, v.model, v.year ? String(v.year) : null, v.reg_no].filter(Boolean).join(" · ")}
-                </span>
-                {v.machine_id ? (
-                  <Badge tone="ok">{t("clients.inFleet", locale)}</Badge>
-                ) : null}
-                <VehicleStatusBadge status={v.status} locale={locale} />
-                <span className="ml-auto">
+          <ul className="flex flex-col divide-y divide-edge-soft">
+            {vehicles.map((v) => {
+              const docsOn = vehicleDocs.get(v.id);
+              return (
+              <li key={v.id} className="py-3.5 first:pt-1 last:pb-0">
+                <RowHead
+                  badges={
+                    <>
+                      <VehicleStatusBadge status={v.status} locale={locale} />
+                      {v.machine_id ? <Badge tone="neutral">{t("clients.inFleet", locale)}</Badge> : null}
+                    </>
+                  }
+                  menu={
                   <ActionMenu title={v.name} label={t("common.actions", locale)} closeLabel={t("ui.close", locale)}>
                   <VehicleStatusDialog locale={locale} clientId={client.id} vehicle={v} />
                   <ConfirmDialog
@@ -627,53 +540,70 @@ export default async function PartnerClientPage({
                     <input type="hidden" name="vehicle_id" value={v.id} />
                   </ConfirmDialog>
                   </ActionMenu>
-                </span>
-                {v.status_note ? <p className="w-full text-sm text-sand-600">{v.status_note}</p> : null}
-                {vehicleDocs.has(v.id) ? (
-                  <p className="w-full text-xs text-sand-500">
-                    {t(vehicleDocs.get(v.id)!.n === 1 ? "clients.vehicleDocsOne" : "clients.vehicleDocsMany", locale)
-                      .replace("{n}", String(vehicleDocs.get(v.id)!.n))
-                      .replace("{date}", shortDate(vehicleDocs.get(v.id)!.last, locale))}
+                  }
+                >
+                  <p className="font-semibold text-ink">{v.name}</p>
+                  <p className="mt-0.5 text-sm text-ink-muted">{keepWords([v.make, v.model, v.year ? String(v.year) : null, v.reg_no].filter(Boolean).join(" · "))}</p>
+                </RowHead>
+                {v.status_note ? <p className="mt-2 text-sm text-ink">{v.status_note}</p> : null}
+                {docsOn ? (
+                  <p className="mt-1.5 text-xs text-ink-muted">
+                    {t(docsOn.n === 1 ? "clients.vehicleDocsOne" : "clients.vehicleDocsMany", locale)
+                      .replace("{n}", String(docsOn.n))
+                      .replace("{date}", shortDate(docsOn.last, locale))}
                   </p>
                 ) : null}
               </li>
-            ))}
+              );
+            })}
           </ul>
         ) : (
-          <p className="mb-4 text-sm text-sand-500">{t("clients.noVehiclesYet", locale)}</p>
+          <p className="text-sm text-ink-muted">{t("clients.noVehiclesYet", locale)}</p>
         )}
-
       </Card>
 
       <ClientPageLinkCard
-        locale={locale}
-        clientId={client.id}
-        clientName={client.name}
-        link={link}
-        freshUrl={freshUrl}
-        whatsapp={client.whatsapp}
-        email={client.email}
+        data-span="half" locale={locale} clientId={client.id} clientName={client.name} link={link} freshUrl={freshUrl}
+        phone={client.phone} whatsapp={client.whatsapp} email={client.email}
       />
-      <ClientMessagesCard locale={locale} clientId={client.id} messages={messages} />
+      {waitingMessages || messages.length === 0 ? null : <ClientMessagesCard data-span="half" locale={locale} clientId={client.id} messages={messages} />}
 
-      <div>
-        <ConfirmDialog
-          action={removeClientRecord}
-          triggerLabel={t("clients.removeClient", locale)}
-          triggerIcon={<TrashIcon />}
-          triggerVariant="ghost"
-          triggerSize="sm"
-          title={t("clients.removeClientTitle", locale)}
-          intro={client.name}
-          consequences={[t("clients.removeClientConsequence", locale)]}
-          footnote={connected ? t("clients.removeClientKeepsLink", locale) : undefined}
-          confirmLabel={t("clients.removeClient", locale)}
-          cancelLabel={t("common.cancel", locale)}
-          closeLabel={t("ui.close", locale)}
-        >
-          <input type="hidden" name="client_id" value={client.id} />
-        </ConfirmDialog>
-      </div>
+      {connected ? null : (
+        <Card>
+          <CardHeader><CardTitle>{t("clients.togetherTitle", locale)}</CardTitle></CardHeader>
+          {client.link_status === "requested" ? (
+            <div className="flex flex-col gap-3">
+              <p className="text-sm text-ink-muted">
+                {t("clients.askedBody", locale)}
+                {client.requested_at ? ` ${t("clients.askedOn", locale)} ${shortDate(client.requested_at, locale)}.` : ""}
+              </p>
+              {client.whatsapp || client.phone || client.email ? <p className="text-sm text-ink-muted">{t("clients.askedShare", locale)}</p> : null}
+              <div className="flex flex-wrap gap-2">
+                {waChatHref(client.whatsapp, client.phone, invite) ? (
+                  <a href={waChatHref(client.whatsapp, client.phone, invite)!} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+                    <ChatIcon className="text-base" /> {t("clients.shareWhatsapp", locale)}
+                  </a>
+                ) : null}
+                {client.email ? (
+                  <a href={mailtoHref(client.email, t("clients.inviteSubject", locale), invite) ?? "#"} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+                    <MailIcon className="text-base" /> {t("clients.shareEmail", locale)}
+                  </a>
+                ) : null}
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3">
+              <p className="text-sm text-ink-muted">{t("clients.notConnectedBody", locale)}{client.email ? "" : ` ${t("clients.needEmail", locale)}`}</p>
+              {client.email ? (
+                <form action={requestClientLink}>
+                  {clientId}
+                  <SubmitButton size="sm" variant="secondary">{t("clients.askToConnect", locale)}</SubmitButton>
+                </form>
+              ) : null}
+            </div>
+          )}
+        </Card>
+      )}
     </PageContainer>
   );
 }
@@ -686,38 +616,29 @@ function ClientDocRow({ d, notes, locale, from, vehicle }: {
   // its own page and the client's total (invoiceOwedCents).
   const due = d.kind === "invoice" ? invoiceOwedCents(d, notes) : d.total_cents;
   return (
-    <li>
-      <Link
-        href={`/documents/${d.id}?from=${from}`}
-        className="focus-ring flex flex-col gap-1 rounded-lg border border-sand-200 px-3 py-2 hover:border-brand-300 hover:bg-brand-tint/40"
-      >
-        <span className="flex flex-wrap items-center gap-2">
-          <Badge tone={d.kind === "invoice" ? "brand" : "neutral"}>{t(`doc.kind${KIND_KEY[d.kind]}`, locale)}</Badge>
-          <span className="font-mono text-sm font-medium tabular-nums text-sand-700">{shownNumber(d.number, t("doc.unnumberedShort", locale))}</span>
-          <DocStatusBadge value={d.status} locale={locale} />
-          <span className="ml-auto font-semibold tabular-nums text-sand-900">{rands(due)}</span>
-        </span>
-        <span className="text-xs text-sand-500">
-          {shortDate(d.issue_date, locale)}
-          {vehicle ? ` · ${vehicle}` : ""}
-          {d.subject ? ` · ${d.subject}` : ""}
-          {d.due_date && (d.status === "sent" || d.status === "part_paid")
-            ? ` · ${t(d.kind === "quote" ? "doc.validUntil" : "doc.dueBy", locale)} ${shortDate(d.due_date, locale)}`
-            : ""}
-        </span>
-      </Link>
-    </li>
+    <LinkRow
+      href={`/documents/${d.id}?from=${from}`}
+      title={shownNumber(d.number, t("doc.unnumberedShort", locale))}
+      figure={rands(due)}
+      figureNote={t(`doc.kind${KIND_KEY[d.kind]}`, locale)}
+      sub={d.subject ?? vehicle}
+      badges={<DocStatusBadge value={d.status} locale={locale} />}
+      meta={[
+        shortDate(d.issue_date, locale),
+        d.subject ? vehicle : null,
+        d.due_date && (d.status === "sent" || d.status === "part_paid") ? `${t(d.kind === "quote" ? "doc.validUntil" : "doc.dueBy", locale)} ${shortDate(d.due_date, locale)}` : null,
+      ].filter(Boolean).join(" · ")}
+    />
   );
 }
 
 /**
  * What the client sent, ready to show: the vehicle and document named, and a ten-minute link
  * to any file. The rows were read through the partner's own login, so every path here is one
- * of theirs before the service role signs it. Opening the page marks them read.
+ * of theirs before the service role signs it. Marking them read is SeenMark's, on the page.
  */
 async function clientMessages(
   supabase: Awaited<ReturnType<typeof createClient>>,
-  clientId: string,
   rows: MessageRow[],
   vehicles: Vehicle[],
 ): Promise<ClientMessage[]> {
@@ -739,14 +660,6 @@ async function clientMessages(
     .filter((x) => x.path && x.signedUrl).map((x) => [x.path as string, x.signedUrl]));
   const vehicleName = new Map(vehicles.map((v) => [v.id, v.name]));
 
-  if (rows.some((r) => !r.read_at)) {
-    const { error } = await supabase
-      .from("partner_client_messages")
-      .update({ read_at: new Date().toISOString() })
-      .eq("client_id", clientId)
-      .is("read_at", null);
-    if (error) captureError(error, { where: "contractor-client:mark-read" });
-  }
   return rows.map((r) => ({
     ...r,
     fileUrl: r.file_path ? fileUrl.get(r.file_path) ?? null : null,

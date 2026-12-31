@@ -91,9 +91,7 @@ export const EMPTY_CONVERSION: QuoteConversion = {
  * this product uses everywhere else silently becomes a point.
  */
 export function ratePercent(bps: number): string {
-  const whole = Math.round(bps / 100);
-  const exact = bps / 100;
-  return Number.isInteger(exact) ? `${whole}%` : `${String(exact).replace(".", ",")}%`;
+  return `${Math.round(bps / 100)}%`;
 }
 
 /** Sum a column across an ageing table, so the screen and its total cannot disagree. */

@@ -27,9 +27,39 @@ export function isWorkPriority(v: string): v is WorkPriority {
   return (WORK_PRIORITIES as readonly string[]).includes(v);
 }
 
+/**
+ * Whose move a request waits for (31 Dec 2026, open request 48). The list was one heap called "In progress", with a
+ * request nobody had answered for three weeks and an invoice waiting for a yes side by side.
+ */
+export type WorkTurn = "yours" | "theirs" | "closed";
+export function workTurn(r: { status: string; workshop_id: string | null }, side: "farm" | "contractor"): WorkTurn {
+  if (r.status === "closed") return "closed";
+  const answer = r.status === "quoted" || r.status === "invoiced";
+  if (side === "contractor") return answer ? "theirs" : "yours";
+  // Sent to nobody yet: only the farm can choose who gets it.
+  return answer || !r.workshop_id ? "yours" : "theirs";
+}
+
+/** Asked and not answered: no quote yet, whether it was opened or not. */
+export const awaitingAnswer = (status: string) => status === "requested" || status === "viewed";
+
+/** What was asked for: its own short title, else the first words of what was written, else its kind ("Repair"). */
+export function workAsked(r: { kind: string; title: string | null; description?: string | null }, locale: Lang): string {
+  const title = r.title?.trim();
+  if (title) return title;
+  const line = (r.description ?? "").trim().split("\n")[0].trim();
+  if (!line) return workKindLabel(r.kind, locale);
+  if (line.length <= ASKED_LONGEST) return line;
+  const cut = line.slice(0, ASKED_LONGEST);
+  return `${cut.slice(0, cut.lastIndexOf(" ") > 40 ? cut.lastIndexOf(" ") : ASKED_LONGEST)}…`;
+}
+const ASKED_LONGEST = 100;
+
 export const workKindLabel = (k: string, locale: Lang) => t(`workKind.${k}`, locale);
 export const workStatusLabel = (s: string, locale: Lang) => t(`workStatus.${s}`, locale);
 export const workPriorityLabel = (p: string, locale: Lang) => t(`workPriority.${p}`, locale);
+/** On a chip of its own, where "High" alone does not say what is high. */
+export const workPriorityChip = (p: string, locale: Lang) => t(`workPriorityChip.${p}`, locale);
 
 type Tone = "neutral" | "info" | "ok" | "warning" | "danger";
 

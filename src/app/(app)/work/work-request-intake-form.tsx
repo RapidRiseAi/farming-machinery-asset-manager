@@ -57,7 +57,7 @@ export function WorkRequestIntakeForm({ actorId, machineId, locale, children }: 
       {storageError ? <p role="status" className="mb-3 text-sm text-status-due">{t("jobcards.workflow.draftStorageUnavailable", locale)}</p> : null}
       <fieldset disabled={!capture} className="min-w-0">{children}</fieldset>
       <DialogActions cancelLabel={t("common.cancel", locale)}>
-        <Button type="button" variant="ghost" disabled={!capture} onClick={discard}>{t("jobcards.workflow.discardDraft", locale)}</Button>
+        {restored ? <Button type="button" variant="ghost" onClick={discard}>{t("jobcards.workflow.discardDraft", locale)}</Button> : null}
         <SubmitButton variant="primary" disabled={!capture}>{t("work.send", locale)}</SubmitButton>
       </DialogActions>
     </form>

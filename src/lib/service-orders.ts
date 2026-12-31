@@ -1,3 +1,5 @@
+import { qtyText } from "@/lib/num";
+
 /**
  * The optional activation catalogue and Done-For-You agreements (20261120100000).
  *
@@ -117,10 +119,8 @@ export function dfyPriceRefusal(p: DfyPrices): "service-invalid" | null {
   return null;
 }
 
-/** A quantity as people write it: "12", "1.5". */
-export function quantityLabel(quantity: number): string {
-  return Number.isInteger(quantity) ? String(quantity) : String(Number(quantity.toFixed(2)));
-}
+/** A quantity as people write it: "12", "1,5". */
+export const quantityLabel = (quantity: number): string => qtyText(Number(quantity.toFixed(2)));
 
 /** Statuses of an agreement and of an order, for the screens' labels. */
 export const AGREEMENT_STATUSES = ["offered", "accepted", "active", "superseded", "ended", "cancelled", "expired"] as const;

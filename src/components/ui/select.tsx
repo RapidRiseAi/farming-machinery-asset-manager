@@ -1,9 +1,11 @@
-import type { SelectHTMLAttributes } from "react";
+import type { Ref, SelectHTMLAttributes } from "react";
 import { cn } from "./cn";
 import { controlBase } from "./input";
 import { ChevronDownIcon } from "./icons";
 
 export type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & {
+  /** React 19 passes a ref as a prop; it reaches the <select> through the spread below. */
+  ref?: Ref<HTMLSelectElement>;
   invalid?: boolean;
 };
 

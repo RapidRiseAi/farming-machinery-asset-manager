@@ -29,6 +29,7 @@ import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-
 import { Disclosure } from "@/components/ui/disclosure";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Stat, StatGrid } from "@/components/ui/stat";
+import { EmailText } from "@/components/ui/email-text";
 
 /**
  * Which product each partner is on (F14e). Internal, English-only like the rest of the
@@ -94,24 +95,24 @@ function ApplicationRow({ a, locale }: { a: Application; locale: "en" }) {
   ];
   return (
     <Tr>
-      <Td>
+      <Td label="Business">
         <span className="font-medium text-sand-900">{a.business_name}</span>
         <span className="block text-xs text-sand-500">{a.area}</span>
       </Td>
-      <Td>
+      <Td label="Trade">
         <Badge tone="neutral">{t(`partnerKind.${a.kind}`, "en")}</Badge>
       </Td>
-      <Td>
+      <Td label="Contact" wide>
         <span className="block">{a.contact_name}</span>
-        <span className="block break-all text-xs text-sand-500">{a.email}</span>
+        <span className="block text-xs text-ink-muted"><EmailText value={a.email} /></span>
       </Td>
-      <Td className="tnum">{shortDate(a.created_at, locale)}</Td>
-      <Td>
+      <Td label="Asked" className="tnum">{shortDate(a.created_at, locale)}</Td>
+      <Td label="Status">
         <Badge tone={a.status === "approved" ? "ok" : a.status === "new" ? "brand" : "neutral"}>
           {STATUS_LABEL[a.status] ?? a.status}
         </Badge>
       </Td>
-      <Td className="text-right">
+      <Td corner className="text-right">
         <ActionMenu title={a.business_name} label={`Actions for ${a.business_name}`} closeLabel={close}>
           <DialogForm triggerLook="menuItem" trigger="Review" title={a.business_name} closeLabel={close} size="md">
             <dl className="flex flex-col gap-2 text-sm">
@@ -197,25 +198,23 @@ function ApplicationRow({ a, locale }: { a: Application; locale: "en" }) {
 
 function ApplicationTable({ rows }: { rows: Application[] }) {
   return (
-    <div className="overflow-x-auto">
-      <Table>
-        <Thead>
-          <Tr>
-            <Th>Business</Th>
-            <Th>Trade</Th>
-            <Th>Contact</Th>
-            <Th>Asked</Th>
-            <Th>Status</Th>
-            <Th><span className="sr-only">{t("common.actions", "en")}</span></Th>
-          </Tr>
-        </Thead>
-        <Tbody>
-          {rows.map((a) => (
-            <ApplicationRow key={a.id} a={a} locale="en" />
-          ))}
-        </Tbody>
-      </Table>
-    </div>
+    <Table stacked>
+      <Thead>
+        <Tr>
+          <Th>Business</Th>
+          <Th>Trade</Th>
+          <Th>Contact</Th>
+          <Th>Asked</Th>
+          <Th>Status</Th>
+          <Th><span className="sr-only">{t("common.actions", "en")}</span></Th>
+        </Tr>
+      </Thead>
+      <Tbody>
+        {rows.map((a) => (
+          <ApplicationRow key={a.id} a={a} locale="en" />
+        ))}
+      </Tbody>
+    </Table>
   );
 }
 
@@ -323,123 +322,121 @@ export default async function AdminPartnersPage({
 
       <Card>
         <CardHeader><CardTitle>Every partner</CardTitle></CardHeader>
-        <div className="overflow-x-auto">
-          <Table>
-            <Thead>
-              <Tr>
-                <Th>Partner</Th>
-                <Th>Trade</Th>
-                <Th>Clients</Th>
-                <Th>Documents</Th>
-                <Th>Product</Th>
-                <Th><span className="sr-only">{t("common.actions", "en")}</span></Th>
-              </Tr>
-            </Thead>
-            <Tbody>
-              {partners.map((p) => {
-                const name = p.trading_name || p.name;
-                return (
-                  <Tr key={p.id}>
-                    <Td>
-                      <Link href={`/admin/partners/${p.id}`} className="font-medium text-brand-ink hover:underline" title={t("adminPartnerView.view", locale)}>{name}</Link>
-                      {p.is_test ? <Badge className="ml-2" title="A test business: left out of the totals">Test</Badge> : null}
-                      {p.area ? <span className="block text-xs text-sand-500">{p.area}</span> : null}
-                      <span className="mt-0.5 block">
-                        {p.partner_approved_at ? (
-                          <Badge tone="info">FLEETWISE partner</Badge>
-                        ) : (
-                          <span className="text-xs text-sand-500">Contractor by link, 7 days at a time</span>
-                        )}
-                      </span>
-                    </Td>
-                    <Td>
-                      <Badge tone="neutral">{t(`partnerKind.${p.kind}`, "en")}</Badge>
-                    </Td>
-                    <Td className="tnum">{num(clientsBy.get(p.id) ?? 0)}</Td>
-                    <Td className="tnum">{num(docsBy.get(p.id) ?? 0)}</Td>
-                    <Td>
-                      <Badge tone={p.plan === "books" ? "brand" : "neutral"}>{planName(p.plan)}</Badge>
-                      <span className="tnum mt-0.5 block text-xs text-sand-500">{priceLabel(p.plan)}</span>
-                    </Td>
-                    <Td className="text-right">
-                      <ActionMenu title={name} label={`Actions for ${name}`} closeLabel={t("ui.close", "en")}>
-                        <DialogForm
+        <Table stacked>
+          <Thead>
+            <Tr>
+              <Th>Partner</Th>
+              <Th>Trade</Th>
+              <Th>Clients</Th>
+              <Th>Documents</Th>
+              <Th>Product</Th>
+              <Th><span className="sr-only">{t("common.actions", "en")}</span></Th>
+            </Tr>
+          </Thead>
+          <Tbody>
+            {partners.map((p) => {
+              const name = p.trading_name || p.name;
+              return (
+                <Tr key={p.id}>
+                  <Td label="Partner">
+                    <Link href={`/admin/partners/${p.id}`} className="font-medium text-brand-ink hover:underline" title={t("adminPartnerView.view", locale)}>{name}</Link>
+                    {p.is_test ? <Badge className="ml-2" title="A test business: left out of the totals">Test</Badge> : null}
+                    {p.area ? <span className="block text-xs text-sand-500">{p.area}</span> : null}
+                    <span className="mt-0.5 block">
+                      {p.partner_approved_at ? (
+                        <Badge tone="info">FLEETWISE partner</Badge>
+                      ) : (
+                        <span className="text-xs text-sand-500">Contractor by link, 7 days at a time</span>
+                      )}
+                    </span>
+                  </Td>
+                  <Td label="Trade">
+                    <Badge tone="neutral">{t(`partnerKind.${p.kind}`, "en")}</Badge>
+                  </Td>
+                  <Td label="Clients" className="tnum">{num(clientsBy.get(p.id) ?? 0)}</Td>
+                  <Td label="Documents" className="tnum">{num(docsBy.get(p.id) ?? 0)}</Td>
+                  <Td label="Product">
+                    <Badge tone={p.plan === "books" ? "brand" : "neutral"}>{planName(p.plan)}</Badge>
+                    <span className="tnum mt-0.5 block text-xs text-sand-500">{priceLabel(p.plan)}</span>
+                  </Td>
+                  <Td corner className="text-right">
+                    <ActionMenu title={name} label={`Actions for ${name}`} closeLabel={t("ui.close", "en")}>
+                      <DialogForm
+                        triggerLook="menuItem"
+                        trigger="Change product"
+                        title="Change product"
+                        description={name}
+                        closeLabel={t("ui.close", "en")}
+                        size="md"
+                      >
+                        <form action={setPartnerPlan}>
+                          <input type="hidden" name="workshop_id" value={p.id} />
+                          <DialogFields columns={1}>
+                            <SelectField
+                              name="plan"
+                              id={`plan-${p.id}`}
+                              label="Product"
+                              defaultValue={p.plan}
+                              hint="This records which product they are on. It charges nobody."
+                            >
+                              {WORKSHOP_PLANS.map((plan) => (
+                                <option key={plan} value={plan}>
+                                  {priceOf(plan) == null ? planName(plan) : `${planName(plan)}, ${priceLabel(plan)}`}
+                                </option>
+                              ))}
+                            </SelectField>
+                          </DialogFields>
+                          <DialogActions cancelLabel={t("common.cancel", "en")}>
+                            <SubmitButton>{t("common.save", "en")}</SubmitButton>
+                          </DialogActions>
+                        </form>
+                      </DialogForm>
+                      {p.partner_approved_at ? (
+                        <ConfirmDialog
+                          action={setPartnerApproval}
                           triggerLook="menuItem"
-                          trigger="Change product"
-                          title="Change product"
-                          description={name}
+                          triggerLabel="Withdraw partner approval"
+                          title={`Withdraw partner approval for ${name}?`}
+                          intro="They become a contractor by link again."
+                          consequences={["Every farm's access for them ends within 7 days, unless the farm renews it, 7 days at a time."]}
+                          confirmLabel="Withdraw approval"
+                          cancelLabel={t("common.cancel", "en")}
                           closeLabel={t("ui.close", "en")}
-                          size="md"
                         >
-                          <form action={setPartnerPlan}>
-                            <input type="hidden" name="workshop_id" value={p.id} />
-                            <DialogFields columns={1}>
-                              <SelectField
-                                name="plan"
-                                id={`plan-${p.id}`}
-                                label="Product"
-                                defaultValue={p.plan}
-                                hint="This records which product they are on. It charges nobody."
-                              >
-                                {WORKSHOP_PLANS.map((plan) => (
-                                  <option key={plan} value={plan}>
-                                    {priceOf(plan) == null ? planName(plan) : `${planName(plan)}, ${priceLabel(plan)}`}
-                                  </option>
-                                ))}
-                              </SelectField>
-                            </DialogFields>
-                            <DialogActions cancelLabel={t("common.cancel", "en")}>
-                              <SubmitButton>{t("common.save", "en")}</SubmitButton>
-                            </DialogActions>
-                          </form>
-                        </DialogForm>
-                        {p.partner_approved_at ? (
-                          <ConfirmDialog
-                            action={setPartnerApproval}
-                            triggerLook="menuItem"
-                            triggerLabel="Withdraw partner approval"
-                            title={`Withdraw partner approval for ${name}?`}
-                            intro="They become a contractor by link again."
-                            consequences={["Every farm's access for them ends within 7 days, unless the farm renews it, 7 days at a time."]}
-                            confirmLabel="Withdraw approval"
-                            cancelLabel={t("common.cancel", "en")}
-                            closeLabel={t("ui.close", "en")}
-                          >
-                            <input type="hidden" name="workshop_id" value={p.id} />
-                            <input type="hidden" name="approve" value="0" />
-                          </ConfirmDialog>
-                        ) : (
-                          <ConfirmDialog
-                            action={setPartnerApproval}
-                            triggerLook="menuItem"
-                            triggerLabel="Approve as FLEETWISE partner"
-                            title={`Approve ${name} as a FLEETWISE partner?`}
-                            intro="Use this when terms have been agreed with them outside the product."
-                            consequences={["Farms can then give them access with no end date, instead of 7 days at a time."]}
-                            confirmLabel="Approve"
-                            cancelLabel={t("common.cancel", "en")}
-                            closeLabel={t("ui.close", "en")}
-                            tone="brand"
-                          >
-                            <input type="hidden" name="workshop_id" value={p.id} />
-                            <input type="hidden" name="approve" value="1" />
-                          </ConfirmDialog>
-                        )}
-                      </ActionMenu>
-                    </Td>
-                  </Tr>
-                );
-              })}
-              {partners.length === 0 ? (
-                <Tr>
-                  <Td colSpan={6} className="text-sand-500">
-                    No partners yet.
+                          <input type="hidden" name="workshop_id" value={p.id} />
+                          <input type="hidden" name="approve" value="0" />
+                        </ConfirmDialog>
+                      ) : (
+                        <ConfirmDialog
+                          action={setPartnerApproval}
+                          triggerLook="menuItem"
+                          triggerLabel="Approve as FLEETWISE partner"
+                          title={`Approve ${name} as a FLEETWISE partner?`}
+                          intro="Use this when terms have been agreed with them outside the product."
+                          consequences={["Farms can then give them access with no end date, instead of 7 days at a time."]}
+                          confirmLabel="Approve"
+                          cancelLabel={t("common.cancel", "en")}
+                          closeLabel={t("ui.close", "en")}
+                          tone="brand"
+                        >
+                          <input type="hidden" name="workshop_id" value={p.id} />
+                          <input type="hidden" name="approve" value="1" />
+                        </ConfirmDialog>
+                      )}
+                    </ActionMenu>
                   </Td>
                 </Tr>
-              ) : null}
-            </Tbody>
-          </Table>
-        </div>
+              );
+            })}
+            {partners.length === 0 ? (
+              <Tr>
+                <Td colSpan={6} className="text-sand-500">
+                  No partners yet.
+                </Td>
+              </Tr>
+            ) : null}
+          </Tbody>
+        </Table>
       </Card>
 
       <Disclosure summary="What the three products are" variant="card">

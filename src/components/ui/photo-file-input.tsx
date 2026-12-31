@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { compressImage } from "@/lib/image-compress";
-import { Input } from "@/components/ui/input";
+import { FileInput } from "@/components/ui/file-input";
 
 /**
  * A file field for a form that sends its file through one server action: the client page
@@ -25,6 +25,7 @@ export function PhotoFileInput({
   maxBytes,
   tooBigLabel,
   preparingLabel,
+  chooseLabel,
   accept = "image/jpeg,image/png,image/webp,application/pdf",
 }: {
   id: string;
@@ -32,6 +33,7 @@ export function PhotoFileInput({
   maxBytes: number;
   tooBigLabel: string;
   preparingLabel: string;
+  chooseLabel: string;
   accept?: string;
 }) {
   const [hold, setHold] = useState<Hold>("none");
@@ -88,10 +90,10 @@ export function PhotoFileInput({
 
   return (
     <div ref={wrapRef} data-file-hold={hold}>
-      <Input
+      <FileInput
         id={id}
         name={name}
-        type="file"
+        chooseLabel={chooseLabel}
         accept={accept}
         onChange={onChange}
         data-needs-js=""

@@ -46,12 +46,12 @@ insert into public.fuel_tanks (id, farm_id, name) values
   ('fc300000-0000-4000-9000-000000000002', 'fc000000-0000-4000-9000-000000000001', 'Empty-history tank');
 
 -- Two deliveries into the priced tank: 1 000 L at R20,00 a litre 30 days ago and 500 L at
--- R23,00 ten days ago (ex VAT, as the Fuel page stores them).
+-- R23,00 ten days ago, as the Fuel page stores them (diesel carries no VAT, 20261230100000).
 insert into public.fuel_deliveries (id, farm_id, tank_id, date, litres, price_per_l_cents, vat_rate_bps) values
   ('fc400000-0000-4000-9000-000000000001', 'fc000000-0000-4000-9000-000000000001',
-   'fc300000-0000-4000-9000-000000000001', (now() at time zone 'Africa/Johannesburg')::date - 30, 1000, 2000, 1500),
+   'fc300000-0000-4000-9000-000000000001', (now() at time zone 'Africa/Johannesburg')::date - 30, 1000, 2000, 0),
   ('fc400000-0000-4000-9000-000000000002', 'fc000000-0000-4000-9000-000000000001',
-   'fc300000-0000-4000-9000-000000000001', (now() at time zone 'Africa/Johannesburg')::date - 10, 500, 2300, 1500);
+   'fc300000-0000-4000-9000-000000000001', (now() at time zone 'Africa/Johannesburg')::date - 10, 500, 2300, 0);
 
 create temporary table _ftc (k text primary key, id uuid);
 grant all on table _ftc to public;
@@ -129,10 +129,10 @@ reset role;
 do $$
 declare r record; v_ledger bigint;
 begin
-  -- (1000 x 2000 + 500 x 2300) / 1500 = 2100 c/L; 100 L = R2 100,00 ex VAT.
+  -- (1000 x 2000 + 500 x 2300) / 1500 = 2100 c/L; 100 L = R2 100,00.
   select * into r from public.fuel_issues where id = (select id from _ftc where k = 'estimated');
   if r.price_per_l_cents is distinct from 2100 or r.cost_cents is distinct from 210000
-     or not r.cost_estimated or r.vat_rate_bps is distinct from 1500 then
+     or not r.cost_estimated or r.vat_rate_bps is distinct from 0 then
     raise exception 'TANK COSTING FAIL: estimated draw is % c/L, % c, estimated %, vat %',
       r.price_per_l_cents, r.cost_cents, r.cost_estimated, r.vat_rate_bps;
   end if;
@@ -143,9 +143,9 @@ begin
     raise exception 'TANK COSTING FAIL: the vehicle''s cost ledger holds % for the draw', v_ledger;
   end if;
 
-  -- R1 150,00 inclusive at 15% = R1 000,00 ex VAT, typed, so never estimated.
+  -- R1 150,00 typed is R1 150,00, and never estimated.
   select * into r from public.fuel_issues where id = (select id from _ftc where k = 'typed');
-  if r.cost_cents is distinct from 100000 or r.cost_estimated then
+  if r.cost_cents is distinct from 115000 or r.cost_estimated then
     raise exception 'TANK COSTING FAIL: typed draw is % c, estimated %', r.cost_cents, r.cost_estimated;
   end if;
 
@@ -165,9 +165,9 @@ end $$;
 -- == (c) A new delivery re-prices the estimates, never a typed cost =============
 insert into public.fuel_deliveries (id, farm_id, tank_id, date, litres, price_per_l_cents, vat_rate_bps) values
   ('fc400000-0000-4000-9000-000000000003', 'fc000000-0000-4000-9000-000000000001',
-   'fc300000-0000-4000-9000-000000000001', (now() at time zone 'Africa/Johannesburg')::date, 500, 2600, 1500),
+   'fc300000-0000-4000-9000-000000000001', (now() at time zone 'Africa/Johannesburg')::date, 500, 2600, 0),
   ('fc400000-0000-4000-9000-000000000004', 'fc000000-0000-4000-9000-000000000001',
-   'fc300000-0000-4000-9000-000000000002', (now() at time zone 'Africa/Johannesburg')::date, 200, 1900, 1500);
+   'fc300000-0000-4000-9000-000000000002', (now() at time zone 'Africa/Johannesburg')::date, 200, 1900, 0);
 
 do $$
 declare r record; v_ledger bigint;
@@ -184,7 +184,7 @@ begin
   end if;
 
   select * into r from public.fuel_issues where id = (select id from _ftc where k = 'typed');
-  if r.cost_cents is distinct from 100000 or r.cost_estimated then
+  if r.cost_cents is distinct from 115000 or r.cost_estimated then
     raise exception 'TANK COSTING FAIL: a delivery re-priced a typed cost (% c)', r.cost_cents;
   end if;
 

@@ -12,8 +12,11 @@
  */
 
 import type { BadgeTone } from "@/components/ui/badge";
+import { monthRange, shiftMonth } from "@/lib/days";
 import { enumLabel } from "@/lib/format";
 import type { Lang } from "@/lib/i18n";
+
+export * from "@/lib/days";
 
 /** `public.calendar_item_kind`. */
 export const CALENDAR_KINDS = [
@@ -28,9 +31,15 @@ export const CALENDAR_KINDS = [
   "contract_end",
   // Tasks and reminders people add (20261228120000).
   "task",
+  // What else has a date (20261228140000): a trip planned for a day, the last day to name a driver on a
+  // fine, the end of a warranty, and an invoice's due date (never its amount).
+  "trip",
+  "fine_deadline",
+  "warranty_end",
+  "invoice_due",
 ] as const;
 
-type CalendarKind = (typeof CALENDAR_KINDS)[number];
+export type CalendarKind = (typeof CALENDAR_KINDS)[number];
 export type CalendarState = "overdue" | "due_soon" | "ok";
 
 export type CalendarItem = {
@@ -63,58 +72,6 @@ export function calendarItemTitle(item: Pick<CalendarItem, "kind" | "title">, lo
   return item.title ?? enumLabel("calendarKind", item.kind, locale);
 }
 
-/** Is this a `YYYY-MM` we can work with? Anything else falls back to the current month. */
-export function isMonth(value: string | null | undefined): value is string {
-  return typeof value === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
-}
-
-/** Days in a month, without constructing a single Date in the server's timezone. */
-export function daysInMonth(month: string): number {
-  const [y, m] = month.split("-").map(Number);
-  if (m === 2) return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 ? 29 : 28;
-  return [4, 6, 9, 11].includes(m) ? 30 : 31;
-}
-
-/** The first and last day of a month, as `YYYY-MM-DD`. */
-export function monthRange(month: string): { from: string; to: string } {
-  return { from: `${month}-01`, to: `${month}-${String(daysInMonth(month)).padStart(2, "0")}` };
-}
-
-/** The month before or after, wrapping the year. */
-export function shiftMonth(month: string, by: number): string {
-  const [y, m] = month.split("-").map(Number);
-  const total = y * 12 + (m - 1) + by;
-  const year = Math.floor(total / 12);
-  const mon = (total % 12) + 1;
-  return `${String(year).padStart(4, "0")}-${String(mon).padStart(2, "0")}`;
-}
-
-/**
- * Which weekday a day falls on, 0 = Monday.
- *
- * Zeller's congruence rather than `new Date(...).getDay()`: the point of this module is
- * that no server timezone can shift a date, and constructing a Date here would reintroduce
- * exactly that.
- */
-export function weekdayIndex(day: string): number {
-  let [y, m, d] = day.split("-").map(Number);
-  if (m < 3) {
-    m += 12;
-    y -= 1;
-  }
-  const k = y % 100;
-  const j = Math.floor(y / 100);
-  // Zeller gives 0 = Saturday. Shift so 0 = Monday.
-  const h =
-    (d + Math.floor((13 * (m + 1)) / 5) + k + Math.floor(k / 4) + Math.floor(j / 4) + 5 * j) % 7;
-  return (h + 5) % 7;
-}
-
-/** How many blank cells sit before the 1st in a Monday-first grid. */
-export function leadingBlanks(month: string): number {
-  return weekdayIndex(`${month}-01`);
-}
-
 /** The worst state present, so a day cell can be one colour. */
 export function worstState(items: readonly CalendarItem[]): CalendarState | null {
   if (items.some((i) => i.state === "overdue")) return "overdue";
@@ -139,14 +96,6 @@ export function byDay(items: readonly CalendarItem[]): Map<string, CalendarItem[
 
 function stateOrder(s: CalendarState): number {
   return s === "overdue" ? 0 : s === "due_soon" ? 1 : 2;
-}
-
-/** Every day of the month in order, so the agenda can skip the empty ones. */
-export function monthDays(month: string): string[] {
-  const n = daysInMonth(month);
-  const out: string[] = [];
-  for (let d = 1; d <= n; d += 1) out.push(`${month}-${String(d).padStart(2, "0")}`);
-  return out;
 }
 
 /** Badge shape and words for a calendar state. */
@@ -182,9 +131,15 @@ export function itemHref(item: CalendarItem): string {
     case "contract_notice":
     case "contract_end":
       return "/finance";
-    // A task opens where it is, on its month.
+    // A task opens where it is, on its day.
     case "task":
-      return `/calendar?m=${item.on_date.slice(0, 7)}#task-${item.item_id}`;
+      return `/calendar?d=${item.on_date}#task-${item.item_id}`;
+    case "trip":
+      return `/trips/${item.item_id}`;
+    case "fine_deadline":
+      return `/fines#fine-${item.item_id}`;
+    case "invoice_due":
+      return `/documents/${item.item_id}`;
     default:
       return item.machine_id ? `/machines/${item.machine_id}` : "/machines";
   }

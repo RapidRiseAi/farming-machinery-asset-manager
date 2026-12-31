@@ -8,6 +8,7 @@ test("manual kilometre log preserves stop order, decimal commas, unknown time an
   const args=manualDriveArgs(draft,context)!;
   assert.deepEqual(args.p_stops,["Depot","Mill"]);assert.equal(args.p_at,null);assert.equal(args.p_km,0);
   assert.equal(manualDriveArgs({...draft,km:"125,7"},context)?.p_km,125.7);
+  assert.equal(manualDriveArgs({...draft,km:"69 029,5"},context)?.p_km,69029.5);
   assert.equal(manualDriveArgs({...draft,km:""},context)?.p_km,null);
   assert.equal(manualDriveArgs({...draft,at:"2026-11-17T10:20"},context)?.p_at,"2026-11-17T08:20:00.000Z");
 });

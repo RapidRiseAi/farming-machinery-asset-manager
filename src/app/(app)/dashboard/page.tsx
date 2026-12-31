@@ -6,14 +6,12 @@ import { createClient } from "@/lib/supabase/server";
 import { canViewFarmCosts } from "@/lib/cost-visibility";
 import { t, type Lang } from "@/lib/i18n";
 import { errorMessage } from "@/lib/errors";
-import { UpgradeNotice } from "@/components/entitlement/upgrade-notice";
 import { ReportFaultDialog } from "@/components/report-fault-dialog";
 // Import from specific modules (not the barrel) so this Server Component stays
 // free of the kit's client chunk, see src/components/ui/README.md.
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/components/ui/cn";
 import { Flash } from "@/components/ui/flash";
-import { Card } from "@/components/ui/card";
 import { GetStarted } from "@/components/ui/empty-state";
 import { buttonVariants } from "@/components/ui/button";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
@@ -23,9 +21,8 @@ import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { MachinesIcon, PlusIcon } from "@/components/ui/icons";
 import { RequestIdInput } from "@/components/ui/request-id-input";
-import { meterReading, shortDate } from "@/lib/format";
+import { lastReadingLine, greeting } from "@/lib/format";
 import { weekdayDayMonth } from "@/lib/month-names";
-import { setupSteps } from "@/lib/setup-steps";
 import { SETTING_NUMBERS } from "@/lib/settings";
 import { MODULE_KEYS, moduleOn } from "@/lib/modules";
 import { soft } from "@/lib/supabase/must";
@@ -37,8 +34,12 @@ import type { LayoutItem } from "@/lib/dashboard/layout";
 import { WIDGETS, WIDGET_BY_TYPE, widgetBlock, type SourceKey, type WidgetAccess } from "@/lib/dashboard/widgets";
 import { WidgetBody } from "@/components/dashboard/widget-body";
 import { CustomiseButton, DashboardGrid, type CatalogEntry, type WidgetFrameInfo } from "@/components/dashboard/dashboard-grid";
-import { AttentionList, buildAttention } from "./attention";
-import { dismissSetupCard, recordDashboardReading, recordDashboardReadings, saveDashboardLayout } from "./actions";
+import { AttentionList } from "./attention";
+import { recordDashboardReading, recordDashboardReadings, saveDashboardLayout } from "./actions";
+import { buildAttention } from "@/lib/dashboard/attention";
+import { SetupCard } from "@/components/setup/setup-card";
+import { setupProgress, teamSize } from "@/lib/setup-progress";
+import { DeniedNote } from "@/components/denied-note";
 
 /** The stale-meters dialog is one field per machine; past this it stops being quick. */
 const STALE_FORM_MAX = 12;
@@ -49,7 +50,7 @@ const SAVED_KEYS: Record<string, string> = {
 };
 
 /** The attention list and the header's count read these on every board. */
-const ALWAYS: SourceKey[] = ["machines", "service", "faults", "licences", "fines"];
+const ALWAYS: SourceKey[] = ["machines", "service", "faults", "jobCards", "licences", "fines"];
 
 /**
  * The dashboard: a board of widgets each person arranges for themselves, starting from
@@ -63,7 +64,7 @@ const ALWAYS: SourceKey[] = ["machines", "service", "faults", "licences", "fines
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ saved?: string; error?: string }>;
+  searchParams: Promise<{ saved?: string; error?: string; denied?: string }>;
 }) {
   const sp = await searchParams;
   // Dashboard is a Professional+ feature (FR-19.2). Deny server-side for under-plan
@@ -74,14 +75,9 @@ export default async function DashboardPage({
   // A contractor (workshop role) has no single "farm", their home is the aggregated
   // contractor dashboard (F12c), not this farm-centric one.
   if (profile.role === "workshop") redirect("/contractor");
-  if (!gate.allowed) {
-    return (
-      <PageContainer>
-        <PageHeader title={t("nav.dashboard", locale)} infoKey="dashboard" locale={locale} />
-        <UpgradeNotice feature="dashboard" requiredPlan={gate.requiredPlan} currentPlan={gate.plan} locale={locale} />
-      </PageContainer>
-    );
-  }
+  // Without it the vehicle list is the first screen (standardHomeFor): a locked page was the
+  // first thing an owner on that plan saw after signing in (30 Dec 2026).
+  if (!gate.allowed) redirect(sp.denied ? "/machines?denied=1" : "/machines");
   const supabase = await createClient();
   // Multi-site (F7): every widget reads the farm the person is acting in. rr_admin
   // (farmId null) keeps its all-farms view, on the FLEETWISE board, not customisable.
@@ -120,6 +116,7 @@ export default async function DashboardPage({
   const needed = new Set<SourceKey>(ALWAYS);
   for (const item of items) if (!blockOf(item)) for (const s of WIDGET_BY_TYPE.get(item.type)!.sources) needed.add(s);
   if (!aarto.allowed) needed.delete("fines");
+  if (access.modules.tyres) needed.add("tyres");
   const data = await loadDashData(supabase, farmId, needed);
 
   const staleSetting = settings.stale_reading_days;
@@ -132,11 +129,7 @@ export default async function DashboardPage({
     .filter((m) => m.meter_type !== "none")
     .sort((a, b) => (a.current_reading_date ?? "").localeCompare(b.current_reading_date ?? "") || a.name.localeCompare(b.name));
   const lastReadingText = (m: DashMachine) =>
-    m.current_reading != null && m.current_reading_date
-      ? t("dashboard.lastReading", locale)
-          .replace("{reading}", meterReading(m.current_reading, m.meter_type, locale))
-          .replace("{when}", shortDate(m.current_reading_date, locale))
-      : t("dashboard.noReadingYet", locale);
+    lastReadingLine(m.current_reading, m.meter_type, m.current_reading_date, locale) ?? t("dashboard.noReadingYet", locale);
 
   // == Widget bodies ===========================================================
   const contents: Record<string, ReactNode> = {};
@@ -156,8 +149,11 @@ export default async function DashboardPage({
     }
     const computed = computeWidget(item.type, item.settings, data, { locale, staleDays });
     if (!computed) continue;
-    const body = <WidgetBody type={item.type} settings={item.settings} data={computed} locale={locale} />;
-    contents[item.id] = item.type === "stale_meters" && computed.kind === "list" && computed.rows.length > 0 ? (
+    const writeDown = item.type === "stale_meters" && computed.kind === "list" && computed.rows.length > 0;
+    // What a widget of h rows has for its body: 72 px a row and 16 between, less its padding and its title.
+    const room = item.h * 88 - 16 - 78 - (writeDown ? 48 : 0);
+    const body = <WidgetBody type={item.type} settings={item.settings} data={computed} href={frames[item.id].href} room={room} locale={locale} />;
+    contents[item.id] = writeDown && computed.kind === "list" ? (
       <div className="flex h-full min-h-0 flex-col gap-2">
         <div className="min-h-0 flex-1">{body}</div>
         <StaleReadingsDialog machines={metered.filter((m) => computed.rows.some((r) => r.key === m.id))} lastReadingText={lastReadingText} locale={locale} />
@@ -170,12 +166,7 @@ export default async function DashboardPage({
   });
 
   // == Header ==================================================================
-  // Greeting. South Africa is UTC+2 all year, so the hour is derived rather than
-  // guessed from a server timezone that is almost certainly UTC.
   const now = data.now;
-  const sastHour = new Date(now.getTime() + 2 * 3_600_000).getUTCHours();
-  const greetKey = sastHour < 12 ? "dashboard.goodMorning" : sastHour < 18 ? "dashboard.goodAfternoon" : "dashboard.goodEvening";
-  const firstName = profile.name.trim().split(/\s+/)[0] || profile.name;
   // Only a one-farm account is told its farm's name here; with more, the switcher says it.
   const farmName = farms.length > 1 ? null : farmRow?.name ?? null;
   // Same rule as /faults: the bosses and the mechanic report on any machine, an operator on their own.
@@ -185,24 +176,13 @@ export default async function DashboardPage({
   const canReport = ["rr_admin", "owner", "manager", "mechanic", "operator"].includes(role) && reportMachines.length > 0;
 
   // == Set-up progress ========================================================
-  let setup: { done: number; total: number; next: ReturnType<typeof setupSteps>[number] } | null = null;
-  if (isBoss && farmId && !settings.setup_card_dismissed_at && active.length > 0) {
-    const usersRes = await supabase.from("users").select("id", { count: "exact", head: true }).eq("active", true);
-    // soft: the card is a nudge, not the board. A failed count is reported and the card left out.
-    soft(usersRes, "dashboard:setup-users");
-    const steps = setupSteps({
-      machines: data.machines.length,
-      plans: data.service.length,
-      qrLabelsDone: !!settings.qr_labels_printed_at,
-      users: usersRes.count ?? 0,
-    });
-    const next = steps.find((s) => !s.done);
-    if (next && !usersRes.error) setup = { done: steps.filter((s) => s.done).length, total: steps.length, next };
-  }
+  const setup = isBoss && farmId && !settings.setup_card_dismissed_at && active.length > 0
+    ? setupProgress(settings, { machines: data.machines.length, plans: data.service.length, users: await teamSize(supabase, farmId) })
+    : null;
 
   const savedKey = sp.saved ? (SAVED_KEYS[sp.saved] ?? "ui.saved") : null;
   const headerActions = (
-    <div className="flex flex-wrap gap-2">
+    <>
       {metered.length > 0 ? (
         <DialogForm
           trigger={t("dashboard.quickCaptureHours", locale)}
@@ -224,7 +204,7 @@ export default async function DashboardPage({
                 </Select>
               </Field>
               <Field label={t("dashboard.readingValue", locale)} htmlFor="dash-reading-value" required>
-                <Input id="dash-reading-value" name="reading" type="number" inputMode="decimal" min={0} step="any" required />
+                <Input id="dash-reading-value" name="reading" type="number" inputMode="decimal" min={0} step="0.1" required />
               </Field>
             </DialogFields>
             <DialogActions cancelLabel={t("common.cancel", locale)}>
@@ -249,18 +229,18 @@ export default async function DashboardPage({
       ) : null}
       {/* Customising is rare, so on a phone it waits at the foot of the board (5 Dec 2026). */}
       {farmId && active.length > 0 ? <div className="hidden lg:block"><CustomiseButton locale={locale} /></div> : null}
-    </div>
+    </>
   );
 
   return (
     <PageContainer size="wide">
       <PageHeader
-        title={t(greetKey, locale).replace("{name}", firstName)}
+        title={greeting(profile.name, now, locale)}
         infoKey="dashboard"
         locale={locale}
         // State before controls (5 Dec 2026): the date above the greeting, then one status line
         // with a dot that is amber when something needs you and green when nothing does.
-        eyebrow={<span className="capitalize">{weekdayDayMonth(now, locale)}{farmName ? <> · {farmName}</> : null}</span>}
+        eyebrow={<><span className="capitalize">{weekdayDayMonth(now, locale)}</span>{farmName ? <> · {farmName}</> : null}</>}
         meta={
           <span className={cn("inline-flex items-center gap-2", attention.total > 0 ? "font-medium text-ink" : "")}>
             <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", attention.total > 0 ? "bg-status-due" : "bg-status-ok")} />
@@ -274,44 +254,11 @@ export default async function DashboardPage({
         actions={headerActions}
       />
 
+      <DeniedNote denied={sp.denied} role={role} locale={locale} />
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
       <Flash tone="success" message={savedKey ? t(savedKey, locale) : undefined} />
 
-      {setup ? (
-        // One slim card: where you are (a bar), the next step and one button (5 Dec 2026).
-        <Card className="flex flex-col gap-3">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="font-semibold text-ink">{t("dashboard.setupTitle", locale)}</p>
-              <p className="mt-0.5 text-sm text-ink-muted">
-                {t("dashboard.setupNext", locale).replace("{step}", t(`onboarding.${setup.next.key}Title`, locale))}
-              </p>
-            </div>
-            <form action={dismissSetupCard} className="-mr-2 -mt-2 shrink-0">
-              <SubmitButton variant="ghost" size="sm">{t("dashboard.setupHide", locale)}</SubmitButton>
-            </form>
-          </div>
-          <div className="flex items-center gap-3">
-            <span
-              role="progressbar"
-              aria-valuemin={0}
-              aria-valuemax={setup.total}
-              aria-valuenow={setup.done}
-              aria-label={t("dashboard.setupTitle", locale)}
-              className="h-1.5 flex-1 overflow-hidden rounded-full bg-sand-100"
-            >
-              <span className="block h-full rounded-full bg-brand-600" style={{ width: `${Math.round((setup.done / setup.total) * 100)}%` }} />
-            </span>
-            <span className="shrink-0 text-xs font-medium tabular-nums text-ink-muted">
-              {t("dashboard.setupProgress", locale).replace("{done}", String(setup.done)).replace("{total}", String(setup.total))}
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Link href={setup.next.cta} className={buttonVariants({ variant: "primary", size: "sm" })}>{t(setup.next.ctaKey, locale)}</Link>
-            <Link href="/onboarding" className={buttonVariants({ variant: "ghost", size: "sm" })}>{t("dashboard.setupAll", locale)}</Link>
-          </div>
-        </Card>
-      ) : null}
+      {setup ? <SetupCard setup={setup} from="/dashboard" locale={locale} /> : null}
 
       {active.length === 0 ? (
         <GetStarted
@@ -363,7 +310,7 @@ function StaleReadingsDialog({
         <DialogFields columns={2}>
           {machines.slice(0, STALE_FORM_MAX).map((m) => (
             <Field key={m.id} label={m.name} htmlFor={`dash-stale-${m.id}`} hint={lastReadingText(m)}>
-              <Input id={`dash-stale-${m.id}`} name={`reading:${m.id}`} type="number" inputMode="decimal" min={0} step="any" />
+              <Input id={`dash-stale-${m.id}`} name={`reading:${m.id}`} type="number" inputMode="decimal" min={0} step="0.1" />
             </Field>
           ))}
         </DialogFields>

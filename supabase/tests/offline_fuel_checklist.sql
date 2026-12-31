@@ -100,13 +100,12 @@ begin
 
   select * into v_issue from public.fuel_issues where id = (v_res->>'entity_id')::uuid;
   if v_issue.litres <> 120 then raise exception 'OFFLINE FUEL FAIL: litres %', v_issue.litres; end if;
-  -- R115,00 inclusive at 15% is R100,00 ex-VAT, the same arithmetic as the online command,
-  -- now through app.ex_vat_cents rather than a third copy of the expression.
-  if v_issue.cost_cents <> 10000 then
-    raise exception 'OFFLINE FUEL FAIL: ex-VAT cost % not 10000', v_issue.cost_cents;
+  -- What was paid is the cost, as online: diesel carries no VAT (20261230100000).
+  if v_issue.cost_cents <> 11500 then
+    raise exception 'OFFLINE FUEL FAIL: the cost is % not 11500', v_issue.cost_cents;
   end if;
-  if v_issue.vat_rate_bps <> 1500 then
-    raise exception 'OFFLINE FUEL FAIL: VAT rate not captured (%)', v_issue.vat_rate_bps;
+  if v_issue.vat_rate_bps <> 0 then
+    raise exception 'OFFLINE FUEL FAIL: a VAT rate of % on diesel', v_issue.vat_rate_bps;
   end if;
   if v_issue.by_user <> '0f100000-0000-4000-9000-000000000001' then
     raise exception 'OFFLINE FUEL FAIL: the draw lost its author';

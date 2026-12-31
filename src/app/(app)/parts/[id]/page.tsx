@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { requireProfile } from "@/lib/auth";
@@ -16,11 +15,12 @@ import { Fact, FactList } from "@/components/ui/facts";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
-import { ChevronRightIcon } from "@/components/ui/icons";
+import { LinkRow, RowList } from "@/components/ui/link-row";
 import { Flash } from "@/components/ui/flash";
 import { errorMessage } from "@/lib/errors";
 import { ReceiveDeliveryDialog, TakeOutDialog, type StoreRow } from "@/components/stock/store-card";
+import { qtyText } from "@/lib/num";
+import { addPeopleOnRecord } from "@/lib/people";
 
 export const dynamic = "force-dynamic";
 
@@ -72,18 +72,16 @@ export default async function PartPage({ params, searchParams }: { params: Promi
       .eq("stock_item_id", id).is("deleted_at", null)
       .order("occurred_on", { ascending: false }).order("created_at", { ascending: false }).limit(HISTORY_LIMIT),
     supabase.from("machines").select("id, name, status").eq("farm_id", item.farm_id).is("deleted_at", null).order("name"),
-    supabase.from("users").select("id, name, email").is("deleted_at", null),
     supabase.from("service_kit_items").select("service_kit_id, qty, part_no, part_catalogue_id, service_kits(id, name, machine_id, machine_type, deleted_at)")
       .eq("farm_id", item.farm_id).is("deleted_at", null),
   ]);
   mustAll(results, "part:page");
-  const [partRes, moveRes, machineRes, peopleRes, kitRes] = results;
+  const [partRes, moveRes, machineRes, kitRes] = results;
   const part = partRes.data as { part_no: string; description: string | null; supplier: string | null; typical_cost_cents: number | null } | null;
   const moves = (moveRes.data as Movement[] | null) ?? [];
   const machines = (machineRes.data as { id: string; name: string; status: string }[] | null) ?? [];
   const machineName = new Map(machines.map((m) => [m.id, m.name]));
-  const personName = new Map(((peopleRes.data as { id: string; name: string | null; email: string | null }[] | null) ?? [])
-    .map((p) => [p.id, p.name || p.email || ""]));
+  const personName = await addPeopleOnRecord(supabase, new Map(), moves.map((m) => m.by_user));
   const row: StoreRow = {
     ...item,
     part_no: part?.part_no ?? "-",
@@ -118,7 +116,7 @@ export default async function PartPage({ params, searchParams }: { params: Promi
     <PageContainer>
       <PageHeader
         title={row.description || row.part_no}
-        eyebrow={row.description ? row.part_no : undefined}
+        meta={row.description ? row.part_no : undefined}
         back={{ href: "/parts?view=shelf#store", label: t("part.back", locale) }}
         actions={canManageStock ? (
           <>
@@ -131,8 +129,7 @@ export default async function PartPage({ params, searchParams }: { params: Promi
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
       <Flash tone="success" message={sp.saved ? t("ui.saved", locale) : undefined} />
       <Card>
-        <div className="flex items-start justify-between gap-3">
-          <FactList className="min-w-0 flex-1">
+          <FactList>
             <Fact label={t("part.onShelf", locale)} value={
               <span className="inline-flex flex-wrap items-center gap-2">
                 <span className="text-lg font-bold tabular-nums">{qtyLabel(Number(item.on_hand), item.unit)}</span>
@@ -148,31 +145,24 @@ export default async function PartPage({ params, searchParams }: { params: Promi
             {row.typical_cost_cents ? <Fact label={t("part.typicalCost", locale)} value={rands(row.typical_cost_cents)} /> : null}
             {lastIn ? <Fact label={t("part.lastIn", locale)} value={shortDate(lastIn.occurred_on, locale)} /> : null}
           </FactList>
-        </div>
       </Card>
 
       {kits.length > 0 ? (
         <Card>
           <CardHeader><CardTitle>{t("part.kits", locale)}</CardTitle></CardHeader>
-          <ul className="flex flex-col divide-y divide-sand-100">
+          <RowList bleed>
             {kits.map((k) => (
-              <li key={`${k.service_kit_id}`} className="flex items-center justify-between gap-3 py-2.5 text-sm">
-                <span className="min-w-0">
-                  <span className="block font-medium text-ink">{k.service_kits!.name}</span>
-                  <span className="block text-xs text-sand-600">
-                    {k.service_kits!.machine_id ? machineName.get(k.service_kits!.machine_id) ?? "" : t("part.kitForType", locale)}
-                    {" · "}{t("machine.qtyShort", locale)} {num(Number(k.qty ?? 1), 2)}
-                  </span>
-                </span>
-                {k.service_kits!.machine_id ? (
-                  <Link href={`/machines/${k.service_kits!.machine_id}?tab=servicing`} aria-label={machineName.get(k.service_kits!.machine_id) ?? ""}
-                    className={buttonVariants({ variant: "secondary", size: "sm" })}>
-                    <ChevronRightIcon />
-                  </Link>
-                ) : null}
-              </li>
+              <LinkRow
+                key={k.service_kit_id}
+                href={k.service_kits!.machine_id ? `/machines/${k.service_kits!.machine_id}?tab=servicing` : undefined}
+                title={k.service_kits!.name}
+                sub={[
+                  k.service_kits!.machine_id ? machineName.get(k.service_kits!.machine_id) : t("part.kitForType", locale),
+                  `${t("machine.qtyShort", locale)} ${qtyText(Number(k.qty ?? 1))}`,
+                ].filter(Boolean).join(" · ")}
+              />
             ))}
-          </ul>
+          </RowList>
         </Card>
       ) : null}
 
@@ -181,41 +171,26 @@ export default async function PartPage({ params, searchParams }: { params: Promi
         {moves.length === 0 ? (
           <EmptyState title={t("part.noHistory", locale)} />
         ) : (
-          <ul className="flex flex-col divide-y divide-sand-100">
-            {moves.map((m) => {
-              const where = [
-                m.machine_id ? machineName.get(m.machine_id) : null,
-                m.by_user ? personName.get(m.by_user) : null,
-                m.unit_cost_cents ? rands(m.unit_cost_cents) : null,
-              ].filter(Boolean).join(" · ");
-              return (
-                <li key={m.id} className="flex items-start justify-between gap-3 py-2.5">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-ink">
-                      {t(`part.move.${m.kind}`, locale)}
-                      <span className="ml-2 text-xs font-normal text-sand-600">{shortDate(m.occurred_on, locale)}</span>
-                    </p>
-                    {where ? <p className="mt-0.5 text-xs text-sand-600">{where}</p> : null}
-                    {m.note ? <p className="mt-0.5 whitespace-pre-wrap text-xs text-sand-600">{m.note}</p> : null}
-                    {m.job_card_id ? (
-                      <Link href={`/jobcards/${m.job_card_id}`} className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-1.5" })}>
-                        {t("part.openJobCard", locale)}
-                        <ChevronRightIcon />
-                      </Link>
-                    ) : null}
-                  </div>
-                  <span className={
-                    "shrink-0 rounded-full px-2.5 py-1 text-sm font-semibold tabular-nums " +
-                    (m.kind === "issue" ? "bg-sand-100 text-ink" : "bg-brand-tint text-brand-ink")
-                  }>
-                    {signed(m)}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
+          <RowList bleed>
+            {moves.map((m) => (
+              <LinkRow
+                key={m.id}
+                // A move made on a job card opens that card.
+                href={m.job_card_id ? `/jobcards/${m.job_card_id}` : undefined}
+                title={t(`part.move.${m.kind}`, locale)}
+                figure={<span className={m.kind === "issue" ? undefined : "text-brand-ink"}>{signed(m)}</span>}
+                sub={m.note || undefined}
+                meta={[
+                  shortDate(m.occurred_on, locale),
+                  m.machine_id ? machineName.get(m.machine_id) : null,
+                  m.by_user ? personName.get(m.by_user) : null,
+                  m.unit_cost_cents ? rands(m.unit_cost_cents) : null,
+                ].filter(Boolean).join(" · ")}
+              />
+            ))}
+          </RowList>
         )}
-        {moves.length === HISTORY_LIMIT ? <p className="mt-2 text-xs text-sand-600">{t("part.historyCapped", locale).replace("{n}", String(HISTORY_LIMIT))}</p> : null}
+        {moves.length === HISTORY_LIMIT ? <p className="mt-3 text-xs text-ink-muted">{t("part.historyCapped", locale).replace("{n}", String(HISTORY_LIMIT))}</p> : null}
       </Card>
     </PageContainer>
   );

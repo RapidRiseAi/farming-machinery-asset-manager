@@ -6,7 +6,7 @@ import { must } from "@/lib/supabase/must";
 import { APP_NAME } from "@/lib/env";
 import { t } from "@/lib/i18n";
 import type { Lang } from "@/lib/i18n";
-import { telHref, waHref, waShareHref, mailtoHref, shareMailHref } from "@/lib/contact";
+import { waHref, waShareHref, shareMailHref } from "@/lib/contact";
 import { shortDate } from "@/lib/format";
 import { partnerMatchKey } from "@/lib/partner-match";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
@@ -21,11 +21,11 @@ import { Flash } from "@/components/ui/flash";
 import { Disclosure } from "@/components/ui/disclosure";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { buttonVariants } from "@/components/ui/button";
-import { CheckIcon, PhoneIcon, ChatIcon, MailIcon, LinkIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
+import { CheckIcon, ChatIcon, MailIcon, LinkIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ActionMenu } from "@/components/ui/action-menu";
-import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
-import { CopyButton, CopyField } from "./copy-field";
+import { DialogActions, DialogFields, DialogForm, DialogPair, DialogSection } from "@/components/ui/dialog-form";
+import { CopyButton, CopyField } from "@/components/ui/copy-field";
 import {
   AccessDurationField,
   PartnerAccessDialog,
@@ -50,6 +50,9 @@ import {
   approveLinkRequest,
   declineLinkRequest,
 } from "./actions";
+import { RowHead } from "@/components/ui/row-head";
+import { ContactButtons } from "@/components/contact-buttons";
+import { keepWords } from "@/components/ui/keep-words";
 
 type WorkshopBrief = {
   id: string;
@@ -97,51 +100,15 @@ type SP = {
   linkerror?: string;
 };
 
-/*
-  Call / WhatsApp / Email. On a phone they share one row in equal thirds, icon over the
-  word, so a card never wraps them onto two lines; from `sm` up they are ordinary small
-  buttons. Hand-built rather than `buttonVariants`, whose `flex-row` and `px-3` cannot be
-  overridden through `cn` (it does not de-duplicate conflicting utilities).
-*/
-const CONTACT_CLASS =
-  "inline-flex min-h-[48px] min-w-0 select-none flex-col items-center justify-center gap-0.5 rounded-lg border border-sand-300 bg-surface px-1.5 py-1 text-xs font-medium text-sand-800 shadow-xs transition-colors focus-ring hover:bg-sand-50 active:bg-sand-100 sm:min-h-[36px] sm:flex-row sm:gap-1.5 sm:px-3 sm:text-sm";
-
-/** Provider-free quick-contact buttons (tel / wa.me / mailto). */
-function ContactButtons({ p, locale }: { p: Partner; locale: Lang }) {
-  const tel = telHref(p.phone);
-  const wa = waHref(p.whatsapp ?? p.phone, t("contact.waPrefill", locale));
-  const mail = mailtoHref(p.email);
-  if (!tel && !wa && !mail) {
-    return <p className="text-xs text-sand-500">{t("contact.none", locale)}</p>;
-  }
-  return (
-    <div className="grid auto-cols-fr grid-flow-col gap-2 sm:flex sm:flex-wrap">
-      {tel ? (
-        <a href={tel} className={CONTACT_CLASS}>
-          <PhoneIcon className="shrink-0 text-base" />
-          <span className="max-w-full truncate">{t("contact.call", locale)}</span>
-        </a>
-      ) : null}
-      {wa ? (
-        <a href={wa} target="_blank" rel="noopener noreferrer" className={CONTACT_CLASS}>
-          <ChatIcon className="shrink-0 text-base" />
-          <span className="max-w-full truncate">{t("contact.whatsapp", locale)}</span>
-        </a>
-      ) : null}
-      {mail ? (
-        <a href={mail} className={CONTACT_CLASS}>
-          <MailIcon className="shrink-0 text-base" />
-          <span className="max-w-full truncate">{t("contact.email", locale)}</span>
-        </a>
-      ) : null}
-    </div>
-  );
-}
+/** One column of rows on a phone (a frame round each inside the card was a box in a box), two framed columns on a laptop. */
+const PARTNER_LIST = "flex flex-col divide-y divide-sand-200 sm:grid sm:grid-cols-2 sm:gap-3 sm:divide-y-0";
+const PARTNER_ROW =
+  "flex min-w-0 flex-col gap-3 py-4 max-sm:first:pt-0 max-sm:last:pb-0 sm:rounded-xl sm:border sm:border-sand-200 sm:p-4";
 
 /** The add / edit form fields (shared markup). */
-function KindSelect({ locale, value }: { locale: Lang; value?: string }) {
+function KindSelect({ id, locale, value }: { id: string; locale: Lang; value?: string }) {
   return (
-    <Select name="kind" defaultValue={value ?? "other"}>
+    <Select id={id} name="kind" defaultValue={value ?? "other"}>
       {KINDS.map((k) => (
         <option key={k} value={k}>
           {t(`partnerKind.${k}`, locale)}
@@ -357,43 +324,49 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
   const canGiveAccess = canInvite && !!viewingFarmId;
   const addVariant = requests.length > 0 || canGiveAccess ? "secondary" : "primary";
 
+  // Rapid Rise adds to the list every customer sees; a business to a list of its own.
+  const addWord = t(isAdmin ? "partners.addGlobal" : "partners.add", locale);
   const addPartner = canManageDirectory || isAdmin ? (
     <DialogForm
-      trigger={t("partners.add", locale)}
+      trigger={addWord}
       triggerIcon={<PlusIcon />}
       triggerVariant={addVariant}
-      title={t("partners.add", locale)}
+      title={addWord}
       description={isAdmin ? t("partners.addHintAdmin", locale) : t("partners.addHint", locale)}
       closeLabel={closeLabel}
     >
       <form action={createPartner}>
         <DialogFields>
-          <Field label={t("partners.name", locale)} htmlFor="new_name">
+          <Field label={t("partners.name", locale)} htmlFor="new_name" required>
             <Input id="new_name" name="name" required placeholder={t("partners.namePlaceholder", locale)} />
           </Field>
           <Field label={t("partners.kind", locale)} htmlFor="new_kind">
-            <KindSelect locale={locale} />
+            <KindSelect id="new_kind" locale={locale} />
           </Field>
           <Field label={t("partners.area", locale)} htmlFor="new_area">
             <Input id="new_area" name="area" placeholder={t("partners.areaPlaceholder", locale)} />
           </Field>
-          <Field label={t("partners.phone", locale)} htmlFor="new_phone">
-            <Input id="new_phone" name="phone" inputMode="tel" placeholder="082 555 0134" />
-          </Field>
-          <Field label={t("partners.whatsapp", locale)} htmlFor="new_wa">
-            <Input id="new_wa" name="whatsapp" inputMode="tel" placeholder="+27 82 555 0134" />
-          </Field>
-          <Field label={t("partners.email", locale)} htmlFor="new_email">
-            <Input id="new_email" name="email" type="email" inputMode="email" />
-          </Field>
-          <div className="sm:col-span-2">
-            <Field label={t("partners.notes", locale)} htmlFor="new_notes">
-              <Textarea id="new_notes" name="notes" rows={2} />
+          <DialogPair>
+            <Field label={t("partners.phone", locale)} htmlFor="new_phone">
+              <Input id="new_phone" name="phone" inputMode="tel" placeholder="082 555 0134" />
             </Field>
-          </div>
+            <Field label={t("partners.whatsapp", locale)} htmlFor="new_wa">
+              <Input id="new_wa" name="whatsapp" inputMode="tel" placeholder="+27 82 555 0134" />
+            </Field>
+          </DialogPair>
+          <DialogSection title={t("common.moreDetails", locale)}>
+            <Field label={t("partners.email", locale)} htmlFor="new_email">
+              <Input id="new_email" name="email" type="email" inputMode="email" />
+            </Field>
+            <div className="sm:col-span-2">
+              <Field label={t("partners.notes", locale)} htmlFor="new_notes">
+                <Textarea id="new_notes" name="notes" rows={2} />
+              </Field>
+            </div>
+          </DialogSection>
         </DialogFields>
         <DialogActions cancelLabel={cancelLabel}>
-          <SubmitButton variant="primary">{t("partners.add", locale)}</SubmitButton>
+          <SubmitButton variant="primary">{addWord}</SubmitButton>
         </DialogActions>
       </form>
     </DialogForm>
@@ -416,7 +389,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
             <Input id="ga_name" name="name" required placeholder={t("partners.namePlaceholder", locale)} />
           </Field>
           <Field label={t("partners.kind", locale)} htmlFor="ga_kind">
-            <KindSelect locale={locale} />
+            <KindSelect id="ga_kind" locale={locale} />
           </Field>
         </DialogFields>
         <p className="mb-1 mt-4 text-sm font-medium text-sand-800">{t("partners.giveAccessSee", locale)}</p>
@@ -438,29 +411,21 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
   ) : null;
 
   const suggestedList = (
-    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <ul className={PARTNER_LIST}>
       {suggested.map((p) => {
         const alreadyYours = yourKeys.has(partnerMatchKey(p.name, p.phone));
         return (
-          <li key={p.id} className="flex min-w-0 flex-col gap-3 rounded-xl border border-sand-200 p-3.5">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="min-w-0 break-words font-semibold text-sand-900">{p.name}</span>
-                  <Badge tone="info">{t(`partnerKind.${p.kind}`, locale)}</Badge>
-                  {p.workshop_id ? <Badge tone="brand">{t("partners.fleetwisePartner", locale)}</Badge> : null}
-                </div>
-                {p.area ? <p className="mt-0.5 text-xs text-sand-500">{p.area}</p> : null}
-              </div>
-              {/* The RR-curated global catalogue, editable by rr_admin only. Same
-                  treatment as a farm's own row, so both look like one product. */}
-              {isAdmin && canEditRow(p) ? (
+          <li key={p.id} className={PARTNER_ROW}>
+            {/* The RR-curated global catalogue, editable by rr_admin only. Same
+                treatment as a farm's own row, so both look like one product. */}
+            <RowHead
+              badges={p.workshop_id ? <Badge tone="brand">{t("partners.fleetwisePartner", locale)}</Badge> : undefined}
+              menu={isAdmin && canEditRow(p) ? (
                 <ActionMenu title={p.name} label={actionsLabel} closeLabel={closeLabel}>
                   <DialogForm
                     triggerLook="menuItem"
                     trigger={t("common.edit", locale)}
-                    title={t("common.edit", locale)}
-                    description={p.name}
+                    title={t("common.editThing", locale).replace("{thing}", () => p.name)}
                     closeLabel={closeLabel}
                   >
                     <form action={updatePartner}>
@@ -470,7 +435,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
                           <Input id={`g_name_${p.id}`} name="name" defaultValue={p.name} required />
                         </Field>
                         <Field label={t("partners.kind", locale)} htmlFor={`g_kind_${p.id}`}>
-                          <KindSelect locale={locale} value={p.kind} />
+                          <KindSelect id={`g_kind_${p.id}`} locale={locale} value={p.kind} />
                         </Field>
                         <Field label={t("partners.area", locale)} htmlFor={`g_area_${p.id}`}>
                           <Input id={`g_area_${p.id}`} name="area" defaultValue={p.area ?? ""} />
@@ -511,9 +476,14 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
                     <input type="hidden" name="id" value={p.id} />
                   </ConfirmDialog>
                 </ActionMenu>
-              ) : null}
-            </div>
-            <ContactButtons p={p} locale={locale} />
+              ) : undefined}
+            >
+              <p className="break-words font-semibold text-ink">{p.name}</p>
+              <p className="mt-0.5 text-sm text-ink-muted">
+                {keepWords([t(`partnerKind.${p.kind}`, locale), p.area].filter(Boolean).join(" · "))}
+              </p>
+            </RowHead>
+            <ContactButtons name={p.name} phone={p.phone} whatsapp={p.whatsapp} email={p.email} prefill={t("contact.waPrefill", locale)} variant="ghost" locale={locale} />
             {canManageDirectory && !isAdmin ? (
               alreadyYours ? (
                 <p className="flex items-center gap-1.5 text-sm text-sand-500">
@@ -544,10 +514,10 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
         locale={locale}
         actions={
           giveAccess || addPartner ? (
-            <div className="flex flex-wrap gap-2">
+            <>
               {giveAccess}
               {addPartner}
-            </div>
+            </>
           ) : null
         }
       />
@@ -559,7 +529,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
 
       {/* A fresh access link. Shown once: the database keeps only its hashes. */}
       {pendingLink ? (
-        <Card className="border-brand-200 bg-brand-tint/40">
+        <Card tone="brand">
           <CardHeader>
             <CardTitle>
               {t("partners.linkReadyFor", locale).replace("{name}", () => linkPartner?.name ?? t("partners.thisContractor", locale))}
@@ -569,11 +539,11 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
           <div className="flex flex-col gap-3">
             <div>
               <p className="mb-1 text-sm font-medium text-sand-800">{t("partners.linkLabel", locale)}</p>
-              <CopyField value={pendingLink.url} copyLabel={t("partners.copy", locale)} copiedLabel={t("partners.copied", locale)} />
+              <CopyField label={t("partners.linkLabel", locale)} value={pendingLink.url} copyLabel={t("partners.copy", locale)} copiedLabel={t("partners.copied", locale)} />
             </div>
             <div>
               <p className="mb-1 text-sm font-medium text-sand-800">{t("partners.codeLabel", locale)}</p>
-              <CopyField value={pendingLink.code} copyLabel={t("partners.copy", locale)} copiedLabel={t("partners.copied", locale)} />
+              <CopyField label={t("partners.codeLabel", locale)} value={pendingLink.code} copyLabel={t("partners.copy", locale)} copiedLabel={t("partners.copied", locale)} />
             </div>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -605,9 +575,9 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
         <Card>
           <CardHeader><CardTitle>{t("partners.requestsTitle", locale)}</CardTitle></CardHeader>
           <p className="mb-3 text-sm text-sand-600">{t("partners.requestsHint", locale)}</p>
-          <ul className="flex flex-col gap-3">
+          <ul className="flex flex-col divide-y divide-sand-200">
             {requests.map((r) => (
-              <li key={r.workshop_id} className="flex flex-col gap-2 rounded-xl border border-sand-200 p-3">
+              <li key={r.workshop_id} className="flex flex-col gap-2 py-4 first:pt-0 last:pb-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="min-w-0 break-words font-medium text-sand-900">{r.shop!.trading_name || r.shop!.name}</span>
                   <Badge tone="neutral">{t(`partnerKind.${r.shop!.kind}`, locale)}</Badge>
@@ -615,7 +585,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
                   {r.shop!.area ? <span className="text-sm text-sand-500">{r.shop!.area}</span> : null}
                 </div>
                 <p className="break-words text-sm text-sand-600">
-                  {[r.shop!.phone ?? r.shop!.whatsapp, r.shop!.email].filter(Boolean).join(" · ")}
+                  {keepWords([r.shop!.phone ?? r.shop!.whatsapp, r.shop!.email].filter(Boolean).join(" · "))}
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <ConfirmDialog
@@ -664,7 +634,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
             hint={canManageDirectory ? t("partners.yoursEmptyHint", locale) : undefined}
           />
         ) : (
-          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <ul className={PARTNER_LIST}>
             {yours.map((p) => {
               const access = p.workshop_id ? accessByWorkshop.get(p.workshop_id) : undefined;
               const invite = inviteByPartner.get(p.id);
@@ -675,18 +645,19 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
               const connected = !!p.workshop_id && (canInvite && viewingFarmId ? !!access : true);
               const linkLabel = invite && !invite.redeemed_at ? t("partners.newLink", locale) : t("partners.invite", locale);
               return (
-                <li key={p.id} className="flex min-w-0 flex-col gap-3 rounded-xl border border-sand-200 p-3.5">
+                <li key={p.id} className={PARTNER_ROW}>
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="min-w-0 break-words font-semibold text-sand-900">{p.name}</span>
-                        <Badge tone="neutral">{t(`partnerKind.${p.kind}`, locale)}</Badge>
-                        {connected ? (
-                          <Badge tone="ok">{t("partners.connected", locale)}</Badge>
-                        ) : null}
-                        {access?.approved ? <Badge tone="brand">{t("partners.fleetwisePartner", locale)}</Badge> : null}
-                      </div>
-                      {p.area ? <p className="mt-0.5 text-xs text-sand-500">{p.area}</p> : null}
+                      <p className="break-words font-semibold text-ink">{p.name}</p>
+                      <p className="mt-0.5 text-sm text-ink-muted">
+                        {keepWords([t(`partnerKind.${p.kind}`, locale), p.area].filter(Boolean).join(" · "))}
+                      </p>
+                      {connected || access?.approved ? (
+                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          {connected ? <Badge tone="ok">{t("partners.connected", locale)}</Badge> : null}
+                          {access?.approved ? <Badge tone="brand">{t("partners.fleetwisePartner", locale)}</Badge> : null}
+                        </div>
+                      ) : null}
                       {access ? <PartnerAccessSummary access={access} locale={locale} className="mt-1 text-sm text-sand-600" /> : null}
                       {access ? <PartnerAccessEnd access={access} locale={locale} className="text-sm text-sand-600" /> : null}
                       {invite ? (
@@ -715,13 +686,13 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
                             trigger={t("partners.sendLogin", locale)}
                             triggerIcon={<MailIcon className="text-base" />}
                             title={t("partners.sendLogin", locale)}
-                            description={t("partners.sendLoginHint", locale).replace("{name}", () => p.name)}
                             closeLabel={closeLabel}
                             size="md"
                           >
                             <form action={emailPartnerSignIn}>
                               <RequestIdInput action="partners:sign-in-email" />
                               <input type="hidden" name="id" value={p.id} />
+                              <p className="pb-3 text-sm text-ink">{t("partners.sendLoginHint", locale).replace("{name}", () => p.name)}</p>
                               <DialogActions cancelLabel={cancelLabel}>
                                 <SubmitButton variant="primary" leftIcon={<MailIcon className="text-base" />}>
                                   {t("partners.sendLogin", locale)}
@@ -787,8 +758,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
                           <DialogForm
                             triggerLook="menuItem"
                             trigger={t("common.edit", locale)}
-                            title={t("common.edit", locale)}
-                            description={p.name}
+                            title={t("common.editThing", locale).replace("{thing}", () => p.name)}
                             closeLabel={closeLabel}
                           >
                             <form action={updatePartner}>
@@ -798,7 +768,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
                                   <Input id={`e_name_${p.id}`} name="name" defaultValue={p.name} required />
                                 </Field>
                                 <Field label={t("partners.kind", locale)} htmlFor={`e_kind_${p.id}`}>
-                                  <KindSelect locale={locale} value={p.kind} />
+                                  <KindSelect id={`e_kind_${p.id}`} locale={locale} value={p.kind} />
                                 </Field>
                                 <Field label={t("partners.area", locale)} htmlFor={`e_area_${p.id}`}>
                                   <Input id={`e_area_${p.id}`} name="area" defaultValue={p.area ?? ""} />
@@ -854,7 +824,7 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
                     ) : null}
                   </div>
 
-                  <ContactButtons p={p} locale={locale} />
+                  <ContactButtons name={p.name} phone={p.phone} whatsapp={p.whatsapp} email={p.email} prefill={t("contact.waPrefill", locale)} variant="ghost" locale={locale} />
                 </li>
               );
             })}
@@ -867,23 +837,28 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
         <Card>
           <CardHeader><CardTitle>{t("partners.connectedOthers", locale)}</CardTitle></CardHeader>
           <p className="mb-3 text-sm text-sand-600">{t("partners.connectedOthersHint", locale)}</p>
-          <ul className="flex flex-col divide-y divide-sand-100">
+          <ul className="flex flex-col divide-y divide-edge-soft">
             {unlistedAccess.map((a) => (
-              <li key={a.workshop_id} className="flex items-start justify-between gap-2 py-2.5 first:pt-0 last:pb-0">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="min-w-0 break-words font-semibold text-sand-900">{a.name}</span>
-                    <Badge tone="ok">{t("partners.connected", locale)}</Badge>
-                    {a.approved ? <Badge tone="brand">{t("partners.fleetwisePartner", locale)}</Badge> : null}
-                  </div>
-                  <PartnerAccessSummary access={a} locale={locale} className="mt-1 text-sm text-sand-600" />
-                  <PartnerAccessEnd access={a} locale={locale} className="text-sm text-sand-600" />
-                </div>
-                <ActionMenu title={a.name} label={actionsLabel} closeLabel={closeLabel}>
-                  <PartnerAccessDialog access={a} locale={locale} closeLabel={closeLabel} cancelLabel={cancelLabel} />
-                  <PartnerAccessDurationDialog access={a} locale={locale} closeLabel={closeLabel} cancelLabel={cancelLabel} />
-                  <PartnerDisconnect access={a} locale={locale} closeLabel={closeLabel} />
-                </ActionMenu>
+              <li key={a.workshop_id} className="py-3.5 first:pt-0 last:pb-0">
+                <RowHead
+                  badges={
+                    <>
+                      <Badge tone="ok">{t("partners.connected", locale)}</Badge>
+                      {a.approved ? <Badge tone="brand">{t("partners.fleetwisePartner", locale)}</Badge> : null}
+                    </>
+                  }
+                  menu={
+                    <ActionMenu title={a.name} label={actionsLabel} closeLabel={closeLabel}>
+                      <PartnerAccessDialog access={a} locale={locale} closeLabel={closeLabel} cancelLabel={cancelLabel} />
+                      <PartnerAccessDurationDialog access={a} locale={locale} closeLabel={closeLabel} cancelLabel={cancelLabel} />
+                      <PartnerDisconnect access={a} locale={locale} closeLabel={closeLabel} />
+                    </ActionMenu>
+                  }
+                >
+                  <p className="break-words font-semibold text-ink">{a.name}</p>
+                  <PartnerAccessSummary access={a} locale={locale} className="mt-0.5 text-sm text-ink-muted" />
+                  <PartnerAccessEnd access={a} locale={locale} className="text-sm text-ink-muted" />
+                </RowHead>
               </li>
             ))}
           </ul>
@@ -898,16 +873,12 @@ export default async function PartnersPage({ searchParams }: { searchParams: Pro
         >
           {suggestedList}
         </Disclosure>
-      ) : (
+      ) : suggested.length > 0 ? (
         <Card>
           <CardHeader><CardTitle>{t("partners.suggested", locale)}</CardTitle></CardHeader>
-          {suggested.length === 0 ? (
-            <EmptyState title={t("partners.suggestedEmpty", locale)} />
-          ) : (
-            suggestedList
-          )}
+          {suggestedList}
         </Card>
-      )}
+      ) : null}
     </PageContainer>
   );
 }

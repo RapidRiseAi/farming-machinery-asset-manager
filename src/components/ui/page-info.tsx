@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { Overlay } from "./dialog";
 import { Button } from "./button";
-import { InfoIcon, CheckIcon } from "./icons";
+import { InfoIcon } from "./icons";
+import { AnswerLines } from "./answer-lines";
 import { cn } from "./cn";
 
 export type PageInfoContent = {
@@ -85,18 +86,7 @@ export function PageInfo({
           <h2 id={headingId} className="text-lg font-bold text-sand-950">
             {content.title}
           </h2>
-          <p className="text-base leading-relaxed text-sand-700">{content.what}</p>
-
-          <ul className="flex flex-col gap-2">
-            {content.does.map((line) => (
-              <li key={line} className="flex items-start gap-2.5 text-sm text-sand-700">
-                <span className="mt-0.5 shrink-0 text-base text-brand-ink">
-                  <CheckIcon />
-                </span>
-                <span>{line}</span>
-              </li>
-            ))}
-          </ul>
+          <AnswerLines what={content.what} does={content.does} />
 
           {content.note ? (
             <p className="rounded-lg bg-sand-50 px-3 py-2.5 text-sm text-sand-600">{content.note}</p>

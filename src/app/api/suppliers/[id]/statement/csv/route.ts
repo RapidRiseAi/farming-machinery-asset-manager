@@ -1,6 +1,6 @@
 import { requireRole, currentWorkshop, workshopEntitlementOr403 } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { toCsv, csvResponse, centsToR } from "@/app/(app)/reports/data";
+import { spreadsheetResponse, centsToR } from "@/app/(app)/reports/data";
 import { readSupplierStatement } from "@/lib/statement-read";
 import {
   withSupplierRunningBalance, supplierStatementTotals, supplierStatementLabel,
@@ -85,5 +85,5 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     ["Balance owed", centsToR(totals.closingCents)],
   );
 
-  return csvResponse(`supplier-statement-${from}-to-${to}.csv`, toCsv(out));
+  return spreadsheetResponse(request, `supplier-statement-${from}-to-${to}`, "Statement", out);
 }

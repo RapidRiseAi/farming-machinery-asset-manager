@@ -6,10 +6,8 @@ import { downloadLabels } from "@/lib/interaction-labels";
 import {
   addDays,
   bpsToPercentInput,
-  centsToInput,
   contractGrossCents,
   contractPaymentDates,
-  contractTone,
   agreementTone,
   lenderKnown,
 } from "@/lib/asset-finance";
@@ -52,10 +50,12 @@ import {
   agreementKindLabel,
   agreementStatusLabel,
   contractKindLabel,
-  contractStatusLabel,
+  contractChip,
   frequencyLabel,
   instalmentStatusLabel,
 } from "./labels";
+import { RowHead } from "@/components/ui/row-head";
+import { amountBox } from "@/lib/typed-number";
 
 type Common = {
   locale: Lang;
@@ -202,25 +202,13 @@ export function AgreementCard({
 
   return (
     <li className="p-4 sm:p-5">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="break-words font-semibold text-ink">{title}</p>
-          <p className="mt-0.5 text-sm text-sand-600">
-            {agreementKindLabel(a.kind, locale)}
-            {machineName && machineId ? (
-              <>
-                {" · "}
-                <Link href={`/machines/${machineId}?tab=costs`} className="font-medium text-brand-ink hover:underline">
-                  {machineName}
-                </Link>
-              </>
-            ) : null}
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-1">
+      <RowHead
+        badges={
           <Badge tone={agreementTone(a.status, overdue)}>
             {overdue > 0 && active ? L("statusOverdue") : agreementStatusLabel(a.status, locale)}
           </Badge>
+        }
+        menu={
           <ActionMenu title={title} label={t("common.actions", locale)} closeLabel={closeLabel}>
             {active && open.length > 0 ? (
               <DialogForm
@@ -298,7 +286,7 @@ export function AgreementCard({
                         id={`st-bal-${a.id}`}
                         name="statement_balance"
                         inputMode="decimal"
-                        defaultValue={centsToInput(a.statement_balance_cents)}
+                        defaultValue={amountBox(a.statement_balance_cents)}
                       />
                     </Field>
                     <Field label={L("fieldStatementOn")} htmlFor={`st-on-${a.id}`}>
@@ -340,7 +328,7 @@ export function AgreementCard({
                         name="amount"
                         inputMode="decimal"
                         required
-                        defaultValue={centsToInput(nextOpen?.amount_cents)}
+                        defaultValue={amountBox(nextOpen?.amount_cents)}
                       />
                     </Field>
                   </DialogFields>
@@ -421,7 +409,7 @@ export function AgreementCard({
                         name="settlement"
                         inputMode="decimal"
                         required
-                        defaultValue={centsToInput(summary?.outstanding_capital_cents ?? null)}
+                        defaultValue={amountBox(summary?.outstanding_capital_cents ?? null)}
                       />
                     </Field>
                   </DialogFields>
@@ -447,8 +435,21 @@ export function AgreementCard({
               <input type="hidden" name="back" value={back} />
             </ConfirmDialog>
           </ActionMenu>
-        </div>
-      </div>
+        }
+      >
+        <p className="break-words font-semibold text-ink">{title}</p>
+        <p className="mt-0.5 text-sm text-sand-600">
+          {agreementKindLabel(a.kind, locale)}
+          {machineName && machineId ? (
+            <>
+              {" · "}
+              <Link href={`/machines/${machineId}?tab=costs`} className="font-medium text-brand-ink hover:underline">
+                {machineName}
+              </Link>
+            </>
+          ) : null}
+        </p>
+      </RowHead>
 
       <FactList className="mt-3">
         {active && summary ? (
@@ -456,7 +457,7 @@ export function AgreementCard({
         ) : null}
         {active && summary?.next_due_date ? (
           <Fact
-            label={summary.next_kind === "balloon" ? L("nextBalloon") : L("nextInstalment")}
+            label={summary.next_due_date < today ? L("oldestUnpaid") : summary.next_kind === "balloon" ? L("nextBalloon") : L("nextInstalment")}
             value={`${shortDate(summary.next_due_date, locale)} · ${rands(summary.next_due_cents ?? 0)}`}
           />
         ) : null}
@@ -544,6 +545,7 @@ export function ContractCard({
   const cancelLabel = t("common.cancel", locale);
   const title = c.reference ? `${c.party} · ${c.reference}` : c.party;
   const active = c.status === "active";
+  const chip = contractChip(c, today, locale);
   const anchor = c.first_payment_date ?? c.start_date;
   const horizon = addDays(today, 400);
   const nextPayment = active && c.amount_cents > 0
@@ -552,23 +554,11 @@ export function ContractCard({
 
   return (
     <li className="p-4 sm:p-5">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="break-words font-semibold text-ink">{title}</p>
-          <p className="mt-0.5 text-sm text-sand-600">
-            {contractKindLabel(c.kind, locale)}
-            {" · "}
-            {machineName && machineId ? (
-              <Link href={`/machines/${machineId}?tab=costs`} className="font-medium text-brand-ink hover:underline">
-                {machineName}
-              </Link>
-            ) : c.machine_id ? null : (
-              L("wholeFarm")
-            )}
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-1">
-          <Badge tone={contractTone(c, today)}>{contractStatusLabel(c.status, locale)}</Badge>
+      <RowHead
+        badges={
+          <Badge tone={chip.tone}>{chip.label}</Badge>
+        }
+        menu={
           <ActionMenu title={title} label={t("common.actions", locale)} closeLabel={closeLabel}>
             {c.status !== "cancelled" ? (
               <DialogForm
@@ -663,8 +653,21 @@ export function ContractCard({
               <input type="hidden" name="back" value={back} />
             </ConfirmDialog>
           </ActionMenu>
-        </div>
-      </div>
+        }
+      >
+        <p className="break-words font-semibold text-ink">{title}</p>
+        <p className="mt-0.5 text-sm text-sand-600">
+          {contractKindLabel(c.kind, locale)}
+          {machineName && machineId ? (
+            <>
+              {" · "}
+              <Link href={`/machines/${machineId}?tab=costs`} className="font-medium text-brand-ink hover:underline">
+                {machineName}
+              </Link>
+            </>
+          ) : c.machine_id ? null : ` · ${L("wholeFarm")}`}
+        </p>
+      </RowHead>
 
       <FactList className="mt-3">
         {c.amount_cents > 0 ? (

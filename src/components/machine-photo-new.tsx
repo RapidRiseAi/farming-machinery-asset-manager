@@ -15,7 +15,7 @@ export function MachinePhotoNew({ locale = "en", farmId, machineId }: { locale?:
   return (
     <UploadField
       locale={locale}
-      label={t("machines.choosePhoto", locale)}
+      label={t("machines.primaryPhoto", locale)}
       accept="photo"
       capture
       uploadLabel="photo"

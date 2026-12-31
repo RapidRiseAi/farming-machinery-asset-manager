@@ -1,10 +1,9 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { t, type Lang } from "@/lib/i18n";
-import { downloadLabels } from "@/lib/interaction-labels";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
-import { DownloadLink } from "@/components/ui/download-link";
 
 /**
  * What a business saved with a feature its plan no longer includes (decision 37): readable
@@ -34,22 +33,18 @@ export function SavedRecords({
   return (
     <Card>
       <CardHeader>
-        <CardTitle as="h3">{t("savedRecords.title", locale)}</CardTitle>
+        <CardTitle>{t("savedRecords.title", locale)}</CardTitle>
       </CardHeader>
-      <p className="mb-3 text-sm text-sand-600">
+      <p className="mb-3 text-sm text-ink-muted">
         {t("savedRecords.hint", locale).replace("{feature}", name)}{" "}
         {t("savedRecords.newest", locale).replace("{n}", String(shown))}
       </p>
       {children}
       {canExport && farmId ? (
         <div className="mt-3">
-          <DownloadLink
-            href={`/api/farm/export?farm=${farmId}`}
-            className={buttonVariants({ variant: "secondary", size: "sm" })}
-            labels={downloadLabels(locale)}
-          >
+          <Link href="/settings?tab=records#export" className={buttonVariants({ variant: "secondary", size: "sm" })}>
             {t("savedRecords.export", locale)}
-          </DownloadLink>
+          </Link>
         </div>
       ) : null}
     </Card>

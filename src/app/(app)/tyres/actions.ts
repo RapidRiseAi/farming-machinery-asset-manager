@@ -2,167 +2,347 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-
+import { reportUnlessRefused } from "@/lib/action-errors";
+import { currentFarmId, homePathFor, requireRole } from "@/lib/auth";
+import { backToList } from "@/lib/back-to-list";
+import { canViewFarmCosts } from "@/lib/cost-visibility";
+import { todayLocal } from "@/lib/format";
+import { t, type Lang } from "@/lib/i18n";
+import { isIsoDate, isUuid } from "@/lib/ids";
+import { parseRandsToCents } from "@/lib/money";
+import { runOnce } from "@/lib/request-claim";
+import { safePath } from "@/lib/safe-path";
+import { must } from "@/lib/supabase/must";
 import { createClient } from "@/lib/supabase/server";
-import { currentFarmId, homePathFor, requireProfile, requireUsableFarm } from "@/lib/auth";
-import { TYRE_AXLES } from "@/lib/tyres";
+import { placeKey, samePlace } from "@/lib/tyre-words";
+import { typedNumber } from "@/lib/typed-number";
+import { IN_STORE, OTHER_PLACE, PLACE_KEYS, TYRE_AXLES, wheelPlaces, type TyreAxle } from "@/lib/tyres";
 
 /**
- * Buying, fitting, checking and scrapping tyres.
+ * Buying, fitting, checking, moving and scrapping tyres.
  *
- * == Fitting goes through an RPC, not an insert ===============================
- * `public.fit_tyre` takes the tyre off whatever it was on and puts it on the new machine in
- * one statement. A rotation is a removal and a fitment, and doing those as two round trips
- * from here is how a farm ends up with a tyre recorded in two places, or in none. The
- * database also holds the rule that only one fitment per tyre may be open, and a partial
- * unique index cannot be satisfied halfway through a pair of client calls.
+ * == One save, one step in the database =======================================
+ * A set of four is written down, put on, and what stood there taken off, in `put_tyres`; a rotation is `swap_tyres`.
+ * Done as separate calls from here, a save that stopped half way left a tyre in two places or in none.
  *
  * == Money and meters are typed as a person types them ========================
- * Rands, and hours or kilometres with a decimal point or a comma. Converted here once;
- * everything below this line is cents and numerics.
+ * Rands, and hours or kilometres with a decimal point or a comma. Converted here once; everything below is cents and
+ * numerics.
+ *
+ * The first four take the field names of the forms before 30 Dec 2026 too: a save kept on a phone is sent with those.
  */
 
 const READING_MAX = 10_000_000;
+const TREAD_MAX = 100;
+const PRESSURE_MAX = 2000;
+/** Four axles of duals and a spare for two rigs: more at once is a typing mistake. */
+const MANY = 40;
 
-function bounce(code: string): never {
-  redirect(`/tyres?error=${encodeURIComponent(code)}`);
-}
+type Bounce = (code: string) => never;
+type Place = { axle: TyreAxle; position: string | null };
 
-async function requireFarmUser() {
-  const profile = await requireProfile();
+/** Who is asking, and the way back to the page the form was on: a tyre's own, a vehicle's, or the list as it was filtered. */
+async function begin(formData: FormData) {
+  // Fitting a tyre is workshop work; a driver reports a problem with one.
+  const profile = await requireRole(["owner", "manager", "mechanic", "rr_admin"]);
   const farmId = await currentFarmId(profile);
-  // Owner, manager and mechanic. Fitting a tyre is workshop work; an operator reports a
-  // problem with one through the fault they already have.
-  if (!farmId || !["owner", "manager", "mechanic", "rr_admin"].includes(profile.role)) {
-    redirect(`${homePathFor(profile.role)}?denied=1`);
+  if (!farmId) redirect(`${homePathFor(profile.role)}?denied=1`);
+  const from = safePath(String(formData.get("redirect_to") ?? ""), "/tyres");
+  const back = await backToList(/^\/(tyres|machines)\/[0-9a-f-]{36}$/i.test(from) ? from : "/tyres");
+  function bounce(code: string): never {
+    redirect(back(`?error=${encodeURIComponent(code)}`));
   }
-  await requireUsableFarm(farmId, profile);
-  return { profile, farmId };
+  return { profile, farmId, back, bounce: bounce as Bounce, supabase: await createClient() };
 }
 
-function dateOrNull(raw: string): string | null {
-  const v = raw.trim();
-  if (v === "") return null;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) bounce("tyre-bad-date");
+const text = (formData: FormData, name: string) => String(formData.get(name) ?? "").trim() || null;
+
+/** A day that has been. */
+function dayOf(formData: FormData, name: string, bounce: Bounce): string | null {
+  const v = text(formData, name);
+  if (v == null) return null;
+  if (!isIsoDate(v)) bounce("tyre-bad-date");
+  if (v > todayLocal()) bounce("fuel-future");
   return v;
 }
 
 /** A decimal a person typed: "12,5" and "12.5" are the same number. */
-function numberOrNull(raw: string, max = READING_MAX): number | null {
-  const v = raw.trim().replace(/\s/g, "").replace(",", ".");
-  if (v === "") return null;
-  const n = Number(v);
-  if (!Number.isFinite(n) || n < 0 || n > max) bounce("tyre-bad-number");
+function numberOf(formData: FormData, name: string, max: number, bounce: Bounce): number | null {
+  const v = text(formData, name);
+  if (v == null) return null;
+  const n = typedNumber(v);
+  if (n == null || n < 0 || n > max) bounce("tyre-bad-number");
   return n;
 }
 
-/** Rands as typed to ex-VAT cents. */
-function centsOrNull(raw: string): number | null {
-  const n = numberOrNull(raw, 100_000_000);
-  return n == null ? null : Math.round(n * 100);
+/** What a tyre is, as its form has it. The price only when the form asked: somebody who may not see costs is not asked. */
+function detailsOf(formData: FormData, bounce: Bounce) {
+  const rands = text(formData, "purchase_cost_cents");
+  const cents = rands == null ? null : parseRandsToCents(rands);
+  if (rands != null && (cents == null || cents < 0 || cents > 10_000_000_000)) bounce("tyre-bad-number");
+  const tread = numberOf(formData, "new_tread_mm", TREAD_MAX, bounce);
+  return {
+    brand: text(formData, "brand"),
+    pattern: text(formData, "pattern"),
+    size: text(formData, "size"),
+    serial_no: text(formData, "serial_no"),
+    purchase_date: dayOf(formData, "purchase_date", bounce),
+    supplier: text(formData, "supplier"),
+    // Nothing at all is not what a new tyre has.
+    new_tread_mm: tread === 0 ? null : tread,
+    notes: text(formData, "notes"),
+    ...(formData.has("purchase_cost_cents") ? { purchase_cost_cents: cents } : {}),
+  };
 }
 
-function uuidOrNull(raw: string): string | null {
-  const v = raw.trim();
-  if (v === "") return null;
-  if (!/^[0-9a-f-]{36}$/i.test(v)) bounce("tyre-missing");
-  return v;
+/** Say why the database refused, and hand the rest to the error report. */
+function refuse(error: { code?: string; message: string }, where: string, missing: "tyre-missing" | "tyre-not-fitted", bounce: Bounce): never {
+  if (error.code === "P0002") bounce(missing);
+  if (error.code === "23514" && /less than it went on/.test(error.message)) bounce("tyre-runs-back");
+  if (error.code === "23514" && /tyre_fitments_dates_ck/.test(error.message)) bounce("tyre-off-before-on");
+  if (error.code === "23514" && /forty/.test(error.message)) bounce("tyre-too-many");
+  reportUnlessRefused(error, where);
+  bounce("tyre-save-failed");
 }
 
-export async function addTyre(formData: FormData): Promise<void> {
-  const { profile, farmId } = await requireFarmUser();
+type Begun = Awaited<ReturnType<typeof begin>>;
 
-  const supabase = await createClient();
-  const { error } = await supabase.from("tyres").insert({
-    farm_id: farmId,
-    brand: String(formData.get("brand") ?? "").trim() || null,
-    pattern: String(formData.get("pattern") ?? "").trim() || null,
-    size: String(formData.get("size") ?? "").trim() || null,
-    serial_no: String(formData.get("serial_no") ?? "").trim() || null,
-    purchase_date: dateOrNull(String(formData.get("purchase_date") ?? "")),
-    purchase_cost_cents: centsOrNull(String(formData.get("purchase_cost_cents") ?? "")),
-    supplier: String(formData.get("supplier") ?? "").trim() || null,
-    // Tread is millimetres, so a small ceiling: 100mm would be a typo, not a tyre.
-    new_tread_mm: numberOrNull(String(formData.get("new_tread_mm") ?? ""), 100),
-    notes: String(formData.get("notes") ?? "").trim() || null,
-    created_by: profile.id,
-  });
-  if (error) bounce("tyre-save-failed");
-
-  revalidatePath("/tyres");
-  redirect("/tyres?saved=added");
-}
-
-export async function fitTyre(formData: FormData): Promise<void> {
-  await requireFarmUser();
-
-  const tyre = uuidOrNull(String(formData.get("tyre_id") ?? ""));
-  const machine = uuidOrNull(String(formData.get("machine_id") ?? ""));
-  if (!tyre) bounce("tyre-missing");
+/** The vehicle of the form, when it is this business's and still here. */
+async function vehicleOf({ supabase, farmId }: Begun, id: string, bounce: Bounce) {
+  if (!isUuid(id)) bounce("tyre-need-machine");
+  const machine = must(await supabase
+    .from("machines").select("id, type").eq("id", id).eq("farm_id", farmId).is("deleted_at", null).maybeSingle(), "tyres:machine") as { id: string; type: string } | null;
   if (!machine) bounce("tyre-need-machine");
+  return machine;
+}
 
-  const axle = String(formData.get("axle") ?? "other").trim();
-  if (!(TYRE_AXLES as readonly string[]).includes(axle)) bounce("tyre-bad-number");
+/** The places somebody tapped or typed, in their own words, each with its axle. */
+function placesOf(formData: FormData, kind: string, lang: Lang, several: boolean, bounce: Bounce): Place[] {
+  const axle = (text(formData, "axle") ?? "other") as TyreAxle;
+  if (!TYRE_AXLES.includes(axle)) bounce("tyre-bad-number");
+  const known = wheelPlaces(kind);
+  const places: Place[] = [];
+  for (const key of formData.getAll("place").map(String)) {
+    if (key === OTHER_PLACE) {
+      const typed = text(formData, "other_place") ?? "";
+      for (const position of several ? typed.split(",") : [typed]) if (position.trim()) places.push({ axle, position: position.trim().slice(0, 40) });
+    } else if (PLACE_KEYS.includes(key)) {
+      places.push({ axle: known.find((p) => p.key === key)?.axle ?? "other", position: t(`tyrePlace.${key}`, lang) });
+    }
+  }
+  // The form of before: one place, typed.
+  if (places.length === 0) places.push({ axle, position: text(formData, "position_label") });
+  if (places.some((a, i) => places.some((b, j) => j > i && samePlace(a.position, b.position)))) bounce("tyre-same-place");
+  return places;
+}
 
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("fit_tyre", {
-    p_tyre: tyre,
-    p_machine: machine,
-    p_axle: axle,
-    p_position: String(formData.get("position_label") ?? "").trim() || null,
-    p_on: dateOrNull(String(formData.get("fitted_on") ?? "")),
-    p_reading: numberOrNull(String(formData.get("fitted_reading") ?? "")),
-  });
-  if (error) bounce(error.code === "P0002" ? "tyre-missing" : "tyre-save-failed");
+/** The tyres that stand at those places now, when the person said they come off. */
+async function comingOff({ supabase }: Begun, formData: FormData, machineId: string, places: Place[], except?: string): Promise<{ off: string[]; scrap: boolean }> {
+  const answer = text(formData, "replaced");
+  if (answer !== "keep" && answer !== "scrap") return { off: [], scrap: false };
+  const there = (must(await supabase
+    .from("tyre_fitments").select("tyre_id, position_label").eq("machine_id", machineId).is("removed_on", null).is("deleted_at", null).limit(200), "tyres:standing") ?? []) as
+    { tyre_id: string; position_label: string | null }[];
+  return {
+    off: there.filter((f) => f.tyre_id !== except && places.some((p) => samePlace(p.position, f.position_label))).map((f) => f.tyre_id),
+    scrap: answer === "scrap",
+  };
+}
 
-  revalidatePath("/tyres");
-  redirect("/tyres?saved=fitted");
+/** Tyres bought: into the store, or straight onto a vehicle, one for each place. */
+export async function addTyre(formData: FormData): Promise<void> {
+  const begun = await begin(formData);
+  const { profile, farmId, back, supabase } = begun;
+  const bounce: Bounce = begun.bounce;
+  await runOnce(formData, "tyres:add", async () => {
+    const details = detailsOf(formData, bounce);
+    const where = text(formData, "machine_id") ?? IN_STORE;
+    let put = {};
+    let count = 1;
+    if (where === IN_STORE) {
+      const many = text(formData, "how_many");
+      count = many == null ? 1 : Number(many);
+      if (!Number.isInteger(count) || count < 1) bounce("tyre-bad-number");
+    } else {
+      const machine = await vehicleOf(begun, where, bounce);
+      const places = placesOf(formData, machine.type, profile.lang, true, bounce);
+      const { off, scrap } = await comingOff(begun, formData, machine.id, places);
+      count = places.length;
+      put = {
+        p_machine: machine.id, p_places: places, p_off: off, p_scrap: scrap,
+        p_on: dayOf(formData, "fitted_on", bounce), p_reading: numberOf(formData, "fitted_reading", READING_MAX, bounce),
+      };
+    }
+    if (count > MANY) bounce("tyre-too-many");
+    const { error } = await supabase.rpc("put_tyres", { p_farm: farmId, p_tyre: details, p_count: count, ...put });
+    if (error) refuse(error, "tyres:add", "tyre-not-fitted", bounce);
+    revalidatePath("/tyres");
+    // A search or a filter left on could hide what was just added: on the list it goes to all of them.
+    return where === IN_STORE || !text(formData, "redirect_to")?.startsWith("/machines/") ? "/tyres?saved=added" : back("?saved=added");
+  }, { whileRunning: back("?error=still-saving") });
+}
+
+/** One tyre onto a vehicle, or to another place on it. */
+export async function fitTyre(formData: FormData): Promise<void> {
+  const begun = await begin(formData);
+  const { profile, farmId, back, supabase } = begun;
+  const bounce: Bounce = begun.bounce;
+  await runOnce(formData, "tyres:fit", async () => {
+    const tyre = text(formData, "tyre_id");
+    if (!isUuid(tyre)) bounce("tyre-missing");
+    const machine = await vehicleOf(begun, text(formData, "machine_id") ?? "", bounce);
+    const places = placesOf(formData, machine.type, profile.lang, false, bounce).slice(0, 1);
+    const { off, scrap } = await comingOff(begun, formData, machine.id, places, tyre!);
+    const { error } = await supabase.rpc("put_tyres", {
+      p_farm: farmId, p_tyre: { id: tyre }, p_machine: machine.id, p_places: places, p_off: off, p_scrap: scrap,
+      p_on: dayOf(formData, "fitted_on", bounce), p_reading: numberOf(formData, "fitted_reading", READING_MAX, bounce),
+    });
+    if (error) refuse(error, "tyres:fit", "tyre-missing", bounce);
+    revalidatePath("/tyres");
+    return back("?saved=fitted");
+  }, { whileRunning: back("?error=still-saving") });
+}
+
+/** Several tyres of one vehicle that change places. */
+export async function swapTyres(formData: FormData): Promise<void> {
+  const begun = await begin(formData);
+  const { farmId, back, supabase } = begun;
+  const bounce: Bounce = begun.bounce;
+  await runOnce(formData, "tyres:swap", async () => {
+    const machine = await vehicleOf(begun, text(formData, "machine_id") ?? "", bounce);
+    const standing = (must(await supabase
+      .from("tyre_fitments").select("tyre_id, position_label, axle").eq("farm_id", farmId).eq("machine_id", machine.id)
+      .is("removed_on", null).is("deleted_at", null).limit(200), "tyres:swap:read") ?? []) as { tyre_id: string; position_label: string | null; axle: TyreAxle }[];
+    const known = wheelPlaces(machine.type);
+    const after = standing.map((f) => ({ ...f, to: text(formData, `to_${f.tyre_id}`) ?? f.position_label }));
+    if (after.some((a, i) => after.some((b, j) => j > i && samePlace(a.to, b.to)))) bounce("tyre-same-place");
+    const moves = after.filter((f) => f.to && !samePlace(f.to, f.position_label)).map((f) => ({
+      id: f.tyre_id, position: f.to,
+      // The axle goes with the place: by its word, else as the tyre that stood there had it.
+      axle: known.find((p) => p.key === placeKey(f.to))?.axle ?? standing.find((s) => samePlace(s.position_label, f.to))?.axle ?? f.axle,
+    }));
+    if (moves.length === 0) return back("");
+    const { error } = await supabase.rpc("swap_tyres", {
+      p_machine: machine.id, p_moves: moves, p_on: dayOf(formData, "fitted_on", bounce), p_reading: numberOf(formData, "fitted_reading", READING_MAX, bounce),
+    });
+    if (error) refuse(error, "tyres:swap", "tyre-not-fitted", bounce);
+    revalidatePath("/tyres");
+    return back("?saved=moved");
+  }, { whileRunning: back("?error=still-saving") });
 }
 
 export async function removeTyre(formData: FormData): Promise<void> {
-  await requireFarmUser();
-
-  const tyre = uuidOrNull(String(formData.get("tyre_id") ?? ""));
-  if (!tyre) bounce("tyre-missing");
-
-  const supabase = await createClient();
+  const begun = await begin(formData);
+  const { back, supabase } = begun;
+  const bounce: Bounce = begun.bounce;
+  const tyre = text(formData, "tyre_id");
+  if (!isUuid(tyre)) bounce("tyre-missing");
   const { error } = await supabase.rpc("remove_tyre", {
-    p_tyre: tyre,
-    p_reason: String(formData.get("removal_reason") ?? "").trim() || null,
-    p_on: dateOrNull(String(formData.get("removed_on") ?? "")),
-    p_reading: numberOrNull(String(formData.get("removed_reading") ?? "")),
-    p_scrap: String(formData.get("scrap") ?? "") === "on",
+    p_tyre: tyre, p_reason: text(formData, "removal_reason"), p_on: dayOf(formData, "removed_on", bounce),
+    p_reading: numberOf(formData, "removed_reading", READING_MAX, bounce), p_scrap: formData.get("scrap") === "on",
   });
-  // P0002 is "that tyre is not fitted to anything", which is a mistake worth its own
-  // sentence rather than the generic apology.
-  if (error) bounce(error.code === "P0002" ? "tyre-not-fitted" : "tyre-save-failed");
-
+  if (error) refuse(error, "tyres:remove", "tyre-not-fitted", bounce);
   revalidatePath("/tyres");
-  redirect("/tyres?saved=removed");
+  redirect(back("?saved=removed"));
 }
 
+/** What was measured: one tyre, or every tyre of a vehicle in one go. */
 export async function recordTyreCheck(formData: FormData): Promise<void> {
-  const { profile, farmId } = await requireFarmUser();
+  const begun = await begin(formData);
+  const { profile, farmId, back, supabase } = begun;
+  const bounce: Bounce = begun.bounce;
+  await runOnce(formData, "tyres:check", async () => {
+    const ids = [...new Set([...formData.keys()].map((k) => /^(?:tread|kpa)_([0-9a-f-]{36})$/i.exec(k)?.[1]).filter((id): id is string => !!id))];
+    const measured = ids.map((id) => ({
+      tyre_id: id, tread_mm: numberOf(formData, `tread_${id}`, TREAD_MAX, bounce), pressure_kpa: numberOf(formData, `kpa_${id}`, PRESSURE_MAX, bounce),
+    }));
+    // The form of before: one tyre, without its id in the names.
+    const one = text(formData, "tyre_id");
+    if (isUuid(one)) {
+      measured.push({ tyre_id: one!, tread_mm: numberOf(formData, "tread_mm", TREAD_MAX, bounce), pressure_kpa: numberOf(formData, "pressure_kpa", PRESSURE_MAX, bounce) });
+    }
+    const rows = measured.filter((m) => m.tread_mm != null || m.pressure_kpa != null);
+    if (rows.length === 0) bounce("tyre-nothing-measured");
+    const checked = { checked_on: dayOf(formData, "checked_on", bounce) ?? todayLocal(), reading: numberOf(formData, "reading", READING_MAX, bounce), notes: text(formData, "notes") };
+    const { error } = await supabase.from("tyre_checks").insert(rows.map((r) => ({ farm_id: farmId, checked_by: profile.id, ...checked, ...r })));
+    if (error) refuse(error, "tyres:check", "tyre-missing", bounce);
+    revalidatePath("/tyres");
+    return back("?saved=checked");
+  }, { whileRunning: back("?error=still-saving") });
+}
 
-  const tyre = uuidOrNull(String(formData.get("tyre_id") ?? ""));
-  if (!tyre) bounce("tyre-missing");
-
-  const tread = numberOrNull(String(formData.get("tread_mm") ?? ""), 100);
-  if (tread == null) bounce("tyre-bad-number");
-
-  const supabase = await createClient();
-  const { error } = await supabase.from("tyre_checks").insert({
-    farm_id: farmId,
-    tyre_id: tyre,
-    checked_on: dateOrNull(String(formData.get("checked_on") ?? "")) ?? undefined,
-    tread_mm: tread,
-    reading: numberOrNull(String(formData.get("reading") ?? "")),
-    pressure_kpa: numberOrNull(String(formData.get("pressure_kpa") ?? ""), 2000),
-    notes: String(formData.get("notes") ?? "").trim() || null,
-    checked_by: profile.id,
-  });
-  if (error) bounce("tyre-save-failed");
-
+/** What a tyre is, written down wrong or not at all. */
+export async function updateTyre(formData: FormData): Promise<void> {
+  const begun = await begin(formData);
+  const { farmId, back, supabase } = begun;
+  const bounce: Bounce = begun.bounce;
+  const id = await ownTyre(begun, formData, bounce);
+  const { purchase_cost_cents: cost, ...details } = detailsOf(formData, bounce);
+  const { error } = await supabase.from("tyres")
+    .update({ ...details, ...(cost !== undefined && await canViewFarmCosts(supabase, farmId) ? { purchase_cost_cents: cost } : {}) })
+    .eq("id", id).eq("farm_id", farmId);
+  if (error) refuse(error, "tyres:edit", "tyre-missing", bounce);
   revalidatePath("/tyres");
-  redirect("/tyres?saved=checked");
+  redirect(back("?saved=edited"));
+}
+
+/** The tyre of the form, when it is this business's and still here. */
+async function ownTyre({ supabase, farmId }: Begun, formData: FormData, bounce: Bounce): Promise<string> {
+  const id = text(formData, "tyre_id");
+  if (!isUuid(id)) bounce("tyre-missing");
+  const row = must(await supabase.from("tyres").select("id").eq("id", id!).eq("farm_id", farmId).is("deleted_at", null).maybeSingle(), "tyres:tyre");
+  if (!row) bounce("tyre-missing");
+  return id!;
+}
+
+/** A tyre written down wrong. One that is worn out is taken off and scrapped: what it cost still counts then. */
+export async function deleteTyre(formData: FormData): Promise<void> {
+  const begun = await begin(formData);
+  const { profile, farmId, supabase } = begun;
+  const bounce: Bounce = begun.bounce;
+  const id = await ownTyre(begun, formData, bounce);
+  // Not asked back: the row is hidden once deleted (CLAUDE.md, soft deletes).
+  const { error } = await supabase.from("tyres").update({ deleted_at: new Date().toISOString(), deleted_by: profile.id }).eq("id", id).eq("farm_id", farmId);
+  if (error) refuse(error, "tyres:delete", "tyre-missing", bounce);
+  revalidatePath("/tyres");
+  redirect("/tyres?saved=gone");
+}
+
+/** One measurement taken back. The one before it counts again. */
+export async function removeTyreCheck(formData: FormData): Promise<void> {
+  const begun = await begin(formData);
+  const { profile, farmId, back, supabase } = begun;
+  const bounce: Bounce = begun.bounce;
+  const id = text(formData, "check_id");
+  if (!isUuid(id)) bounce("tyre-missing");
+  const { error } = await supabase.from("tyre_checks").update({ deleted_at: new Date().toISOString(), deleted_by: profile.id }).eq("id", id!).eq("farm_id", farmId);
+  if (error) refuse(error, "tyres:check:remove", "tyre-missing", bounce);
+  revalidatePath("/tyres");
+  redirect(back("?saved=check-gone"));
+}
+
+/** Where a tyre was, from when and at what reading: one figure typed wrong made everything it ran after that wrong. */
+export async function correctTyrePlace(formData: FormData): Promise<void> {
+  const begun = await begin(formData);
+  const { farmId, back, supabase } = begun;
+  const bounce: Bounce = begun.bounce;
+  const id = text(formData, "fitment_id");
+  if (!isUuid(id)) bounce("tyre-missing");
+  const was = must(await supabase
+    .from("tyre_fitments").select("id, axle, position_label, removed_on, machines(type)").eq("id", id!).eq("farm_id", farmId).is("deleted_at", null).maybeSingle(),
+  "tyres:fitment") as { id: string; axle: TyreAxle; position_label: string | null; removed_on: string | null; machines: { type: string } | null } | null;
+  if (!was) bounce("tyre-missing");
+  const position = text(formData, "position_label");
+  const on = dayOf(formData, "fitted_on", bounce);
+  const off = dayOf(formData, "removed_on", bounce);
+  if (!on || (was.removed_on && !off)) bounce("tyre-bad-date");
+  const { error } = await supabase.from("tyre_fitments").update({
+    position_label: position, fitted_on: on, fitted_reading: numberOf(formData, "fitted_reading", READING_MAX, bounce),
+    // Another place may be on another axle; the spare does not run.
+    axle: samePlace(position, was.position_label) ? was.axle : wheelPlaces(was.machines?.type).find((p) => p.key === placeKey(position))?.axle ?? was.axle,
+    ...(was.removed_on ? { removed_on: off, removed_reading: numberOf(formData, "removed_reading", READING_MAX, bounce) } : {}),
+  }).eq("id", was.id).eq("farm_id", farmId);
+  if (error) refuse(error, "tyres:correct", "tyre-missing", bounce);
+  revalidatePath("/tyres");
+  redirect(back("?saved=edited"));
 }

@@ -68,7 +68,8 @@ export function LogoUpload({
           size="thumb"
           priority
           className={`flex shrink-0 items-center justify-center rounded-xl border border-sand-200 ${bare ? "h-16 w-16" : "h-20 w-20"}`}
-          imgClassName="object-contain p-1"
+          fit="contain"
+          imgClassName="p-1"
           placeholder={<span className="px-1 text-center text-sm text-sand-500">{t("partnerSettings.noLogo", locale)}</span>}
         />
         <div className="flex min-w-0 flex-1 flex-col gap-2">

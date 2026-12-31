@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 
 import { homePathFor, requireProfile } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
-import { createServiceClient } from "@/lib/supabase/service";
 import { must } from "@/lib/supabase/must";
 import { farmPermissionState } from "@/lib/permissions";
 import { errorMessage } from "@/lib/errors";
@@ -35,6 +34,9 @@ import { DialogActions, DialogFields, DialogForm, DialogSection } from "@/compon
 
 import { addDriverCredential, removeDriverCredential, renewDriverCredential } from "./actions";
 import { OTHER_PERSON } from "./credential-person";
+import { RowHead } from "@/components/ui/row-head";
+import { SelectReveals } from "@/components/ui/select-reveals";
+import { teamOf } from "@/lib/team";
 
 export const dynamic = "force-dynamic";
 
@@ -93,34 +95,21 @@ export default async function DriverLicencesPage({
 
   const credentials = (credentialData as CredentialRow[] | null) ?? [];
 
-  /**
-   * The people this farm could file a document against.
-   *
-   * Read with the service client for exactly the reason `/team` does: `users` is readable
-   * only within a farm, and the names wanted here belong to people whose primary farm may
-   * be another one on the same account. Scoped to this farm's own members, never a
-   * directory scan.
-   */
-  const service = createServiceClient();
-  // The add form's list of people and the names on every row come from this.
-  const peopleData = must(
-    await service
-      .from("users")
-      .select("id, name, email, role")
-      .eq("farm_id", farmId)
-      .eq("active", true)
-      .is("deleted_at", null)
-      .order("name", { ascending: true }),
-    "licences:people",
-  );
-  const people = (peopleData ?? []) as { id: string; name: string | null; email: string | null; role: string }[];
-  const nameById = new Map(people.map((p) => [p.id, p.name?.trim() || p.email || ""]));
+  // Who a document can be filed against, and the names on every row: this farm's own people, whichever farm is home.
+  const people = must(await teamOf(await createClient(), farmId), "licences:people");
+  const nameById = new Map(people.map((p) => [p.id, p.name]));
 
   const rows = credentials
     .map((c) => ({ row: c, state: credentialState(c) }))
     .sort((a, b) => expiryOrder(a.state) - expiryOrder(b.state)
       || (a.row.expiry_date ?? "9999").localeCompare(b.row.expiry_date ?? "9999")
       || credentialPerson(a.row, nameById).localeCompare(credentialPerson(b.row, nameById)));
+
+  // One person once, their documents under them; whoever has the most pressing one comes first.
+  const byPerson = [...rows.reduce((map, r) => {
+    const person = credentialPerson(r.row, nameById);
+    return map.set(person, [...(map.get(person) ?? []), r]);
+  }, new Map<string, typeof rows>())];
 
   const expired = rows.filter((r) => r.state === "expired").length;
   const expiring = rows.filter((r) => r.state === "expiring").length;
@@ -138,31 +127,28 @@ export default async function DriverLicencesPage({
     >
       <form action={addDriverCredential}>
         <DialogFields>
-          <Field
+          {/* The name box only for somebody who is not on the list. */}
+          <SelectReveals
             label={t("credentials.person", locale)}
-            htmlFor="dc-user"
             hint={t("credentials.personHint", locale)}
+            id="dc-user"
+            name="user_id"
+            defaultValue=""
             required
+            panels={{
+              [OTHER_PERSON]: (
+                <Field label={t("credentials.personName", locale)} htmlFor="dc-name">
+                  <Input id="dc-name" name="person_name" maxLength={80} />
+                </Field>
+              ),
+            }}
           >
-            <Select id="dc-user" name="user_id" defaultValue="" required>
-              <option value="" disabled>
-                {t("credentials.choosePerson", locale)}
-              </option>
-              {people.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name?.trim() || p.email || p.id.slice(0, 8)}
-                </option>
-              ))}
-              <option value={OTHER_PERSON}>{t("credentials.personOther", locale)}</option>
-            </Select>
-          </Field>
-          <Field
-            label={t("credentials.personName", locale)}
-            htmlFor="dc-name"
-            hint={t("credentials.personNameHint", locale)}
-          >
-            <Input id="dc-name" name="person_name" maxLength={80} />
-          </Field>
+            <option value="" disabled>{t("credentials.choosePerson", locale)}</option>
+            {people.map((p) => (
+              <option key={p.id} value={p.id}>{p.name?.trim() || p.email || p.id.slice(0, 8)}</option>
+            ))}
+            <option value={OTHER_PERSON}>{t("credentials.personOther", locale)}</option>
+          </SelectReveals>
           <Field label={t("credentials.type", locale)} htmlFor="dc-type">
             <Select id="dc-type" name="type" defaultValue="drivers_licence">
               {CREDENTIAL_TYPES.map((k) => (
@@ -274,29 +260,27 @@ export default async function DriverLicencesPage({
           {/* Cards, not a table. Seven columns of dates on a 360px phone is a horizontal
               scroller, and this is a screen somebody reads standing next to a truck. */}
           <ul className="divide-y divide-sand-200">
-            {rows.map(({ row, state }) => {
+            {byPerson.map(([person, docs]) => (
+              <li key={person} className="p-4 sm:p-5">
+                <h3 className="break-words font-semibold text-ink">{person}</h3>
+                <ul className="mt-1 flex flex-col divide-y divide-edge-soft">
+            {docs.map(({ row, state }) => {
               const look = credentialLook(state);
-              const person = credentialPerson(row, nameById);
               const docLabel = enumLabel("credentialType", row.type, locale);
               const expiryText = row.expiry_date
                 ? t(state === "expired" ? "credentials.expiredOn" : "credentials.expiresOn", locale)
                     .replace("{date}", shortDate(row.expiry_date, locale))
                 : t("credentials.noExpiry", locale);
               return (
-                <li key={row.id} className="p-4 sm:p-5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="break-words font-semibold text-ink">{person}</p>
-                      <p className="mt-0.5 text-sm text-sand-600">
-                        {docLabel}
-                        {row.code ? ` · ${row.code}` : ""}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1">
-                      <Badge tone={look.tone}>{t(look.labelKey, locale)}</Badge>
-                      {/* Titled with the person AND the document, so the renewal can never
+                <li key={row.id} className="py-3 last:pb-0">
+                  <RowHead
+                    badges={
+                      <Badge tone={look.tone}>{expiryText}</Badge>
+                    }
+                    menu={
+                      /* Titled with the person AND the document, so the renewal can never
                           be for the wrong licence: that is what the old in-place form,
-                          reached through a ?renew= page reload, was guarding against. */}
+                          reached through a ?renew= page reload, was guarding against. */
                       <ActionMenu
                         title={`${person} · ${docLabel}`}
                         label={t("common.actions", locale)}
@@ -350,16 +334,20 @@ export default async function DriverLicencesPage({
                           <input type="hidden" name="id" value={row.id} />
                         </ConfirmDialog>
                       </ActionMenu>
-                    </div>
-                  </div>
-
-                  <p className="mt-2 text-sm text-sand-700">{expiryText}</p>
-                  {row.notes ? (
-                    <p className="mt-1 break-words text-sm text-sand-600">{row.notes}</p>
-                  ) : null}
+                    }
+                  >
+                    <p className="break-words text-sm font-medium text-ink">
+                      {docLabel}
+                      {row.code ? ` · ${row.code}` : ""}
+                    </p>
+                    {row.notes ? <p className="mt-0.5 break-words text-sm text-ink-muted">{row.notes}</p> : null}
+                  </RowHead>
                 </li>
               );
             })}
+                </ul>
+              </li>
+            ))}
           </ul>
         </Card>
       )}

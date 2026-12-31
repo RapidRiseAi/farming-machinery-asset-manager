@@ -6,6 +6,9 @@ import { t, type Lang } from "@/lib/i18n";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { LengthPicker, describeHours, type Length } from "./length-picker";
+import { dateTag } from "@/lib/days";
+import { DialogForm } from "@/components/ui/dialog-form";
+import { Fact, FactList } from "@/components/ui/facts";
 
 /**
  * The owner sets the longest a team member's WhatsApp may answer (20261216150000, the founder: "the
@@ -21,7 +24,7 @@ export function TeamLimitCard({ locale, farmId, staffMaxHours, staffRiskAt }: {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const current = staffMaxHours === 0
-    ? t("whatsapp.teamNoLimitSince", locale).replace("{date}", staffRiskAt ? new Date(staffRiskAt).toLocaleDateString(locale.startsWith("af") ? "af-ZA" : "en-ZA", { timeZone: "Africa/Johannesburg" }) : "")
+    ? t("whatsapp.teamNoLimitSince", locale).replace("{date}", staffRiskAt ? new Date(staffRiskAt).toLocaleDateString(dateTag(locale), { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Johannesburg" }) : "")
     : describeHours(staffMaxHours, locale);
   async function save() {
     setBusy(true); setMessage("");
@@ -36,20 +39,27 @@ export function TeamLimitCard({ locale, farmId, staffMaxHours, staffRiskAt }: {
   }
   return (
     <Card id="whatsapp-team">
-      <CardHeader><CardTitle>{t("whatsapp.teamTitle", locale)}</CardTitle></CardHeader>
-      <p className="text-sm text-sand-600">{t("whatsapp.teamWhy", locale)}</p>
-      <p className="mt-2 text-sm font-medium text-ink">{t("whatsapp.teamNow", locale).replace("{limit}", current)}</p>
-      <div className="mt-3">
-        <LengthPicker id="wa-team-limit" locale={locale} label={t("whatsapp.teamLongest", locale)} value={value} onChange={setValue}
-          maxHours={8760} allowNoEnd noEndLabel={t("whatsapp.teamNoLimit", locale)} riskLabel={t("whatsapp.teamNoLimitRisk", locale)}
-          standard={t("whatsapp.teamStandard", locale)} disabled={busy} />
-      </div>
-      <div className="mt-3">
-        <Button disabled={busy || (value.hours === 0 && !value.acceptRisk) || (value.hours !== null && value.hours < 0)} onClick={() => void save()}>
-          {t("whatsapp.teamSave", locale)}
-        </Button>
-      </div>
-      {message ? <p className="mt-3 text-sm" role="status">{message}</p> : null}
+      <CardHeader
+        action={
+          <DialogForm trigger={t("common.edit", locale)} triggerVariant="secondary" triggerSize="sm" size="md"
+            title={t("whatsapp.teamTitle", locale)} description={t("whatsapp.teamWhy", locale)} closeLabel={t("ui.close", locale)}>
+            <LengthPicker id="wa-team-limit" locale={locale} label={t("whatsapp.teamLongest", locale)} value={value} onChange={setValue}
+              maxHours={8760} allowNoEnd noEndLabel={t("whatsapp.teamNoLimit", locale)} riskLabel={t("whatsapp.teamNoLimitRisk", locale)}
+              standard={t("whatsapp.teamStandard", locale)} disabled={busy} />
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <Button disabled={busy || (value.hours === 0 && !value.acceptRisk) || (value.hours !== null && value.hours < 0)} onClick={() => void save()}>
+                {t("common.save", locale)}
+              </Button>
+              {message ? <p className="text-sm" role="status">{message}</p> : null}
+            </div>
+          </DialogForm>
+        }
+      >
+        <CardTitle>{t("whatsapp.teamTitle", locale)}</CardTitle>
+      </CardHeader>
+      <FactList>
+        <Fact label={t("whatsapp.teamLongest", locale)} value={current} />
+      </FactList>
     </Card>
   );
 }

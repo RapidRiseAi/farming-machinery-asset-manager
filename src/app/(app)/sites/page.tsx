@@ -13,6 +13,9 @@ import { buttonVariants } from "@/components/ui/button";
 import { DownloadLink } from "@/components/ui/download-link";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { downloadLabels } from "@/lib/interaction-labels";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PinIcon } from "@/components/ui/icons";
+import { ListHeading } from "@/components/ui/link-row";
 
 /**
  * Your farms, side by side (Complete, `multi_site`). See src/lib/sites-overview.ts for
@@ -40,9 +43,7 @@ export default async function SitesPage() {
     return (
       <PageContainer>
         {header}
-        <Card>
-          <p className="text-sm text-sand-700">{t("sites.oneFarm", locale)}</p>
-        </Card>
+        <EmptyState icon={<PinIcon />} title={t("sites.oneTitle", locale)} hint={t("sites.oneFarm", locale)} />
       </PageContainer>
     );
   }
@@ -96,9 +97,9 @@ export default async function SitesPage() {
       ) : null}
 
       <div className="mt-6 flex items-center justify-between gap-3">
-        <h2 className="section-mark text-lg font-bold tracking-tight text-ink">{t("sites.byFarm", locale)}</h2>
+        <ListHeading>{t("sites.byFarm", locale)}</ListHeading>
         <DownloadLink
-          href="/sites/export.csv"
+          href="/sites/export.csv?as=xlsx"
           labels={downloadLabels(locale)}
           className={buttonVariants({ variant: "ghost", size: "sm" })}
         >

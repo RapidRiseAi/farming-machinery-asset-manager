@@ -8,6 +8,7 @@ import { errorCode } from "@/lib/action-errors";
 import { runOnce } from "@/lib/request-claim";
 import { isUuid } from "@/lib/ids";
 import { FIELD_TYPES, FIELD_VISIBILITY, parseChoices, valuesFromForm, type FieldDefinition } from "@/lib/custom-fields";
+import { withTab } from "@/components/ui/tabs-url";
 
 const HERE = "/settings/fields";
 
@@ -88,19 +89,19 @@ export async function setAssetFields(form: FormData) {
   const profile = await requireProfile();
   const machineId = text(form, "machine_id");
   const back = isUuid(machineId) ? `/machines/${machineId}` : "/machines";
-  if (!isUuid(machineId)) redirect(`${back}?error=custom-field-invalid`);
+  if (!isUuid(machineId)) redirect(withTab(`${back}?error=custom-field-invalid`, "papers"));
   const supabase = await createClient();
   // The definitions this person can see on the asset's business (row security decides).
   const machine = await supabase.from("machines").select("farm_id").eq("id", machineId).maybeSingle();
-  if (machine.error || !machine.data) redirect(`${back}?error=${machine.error ? errorCode(machine.error, "settings/fields:set") : "forbidden"}`);
+  if (machine.error || !machine.data) redirect(withTab(`${back}?error=${machine.error ? errorCode(machine.error, "settings/fields:set") : "forbidden"}`, "papers"));
   await requireUsableFarm(machine.data.farm_id, profile);
   const defs = await supabase.from("asset_field_definitions")
     .select("id,key,label,field_type,unit,choices,required,visibility,group_label,sort_order,retired_at")
     .eq("farm_id", machine.data.farm_id);
-  if (defs.error) redirect(`${back}?error=${errorCode(defs.error, "settings/fields:set")}`);
+  if (defs.error) redirect(withTab(`${back}?error=${errorCode(defs.error, "settings/fields:set")}`, "papers"));
   const values = valuesFromForm(form, (defs.data ?? []) as FieldDefinition[]);
   const { error } = await supabase.rpc("asset_field_set", { p_machine: machineId, p_values: values });
-  if (error) redirect(`${back}?error=${errorCode(error, "settings/fields:set")}`);
+  if (error) redirect(withTab(`${back}?error=${errorCode(error, "settings/fields:set")}`, "papers"));
   revalidatePath(back);
-  redirect(`${back}?fields=saved`);
+  redirect(withTab(`${back}?saved=1`, "papers"));
 }

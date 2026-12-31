@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { t } from "@/lib/i18n";
 import { deviceLocale } from "@/lib/locale";
-import { MachinesIcon } from "@/components/ui/icons";
 import { buttonVariants } from "@/components/ui/button";
+import { BrandMark } from "@/components/ui/brand-mark";
 
 /**
  * The 404.
@@ -26,9 +26,7 @@ export default async function NotFound() {
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col items-center justify-center gap-6 px-6 py-16 text-center">
-      <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-600 text-3xl text-white shadow-soft">
-        <MachinesIcon aria-hidden />
-      </span>
+      <BrandMark className="h-14 self-center" />
 
       <div className="flex flex-col gap-3">
         <h1 className="text-2xl font-semibold tracking-tight text-ink">
@@ -48,7 +46,7 @@ export default async function NotFound() {
         </Link>
         <Link
           href="/login"
-          className="focus-ring flex min-h-[48px] items-center justify-center rounded-lg border border-edge bg-surface px-5 text-base font-medium text-ink transition-colors hover:bg-surface-sunken"
+          className={buttonVariants({ variant: "secondary", size: "lg", fullWidth: true })}
         >
           {t("notFound.signIn", locale)}
         </Link>

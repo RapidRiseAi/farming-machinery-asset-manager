@@ -5,11 +5,12 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { captureError } from "@/lib/observability";
 import { requireRole, currentWorkshop, checkWorkshopEntitlement } from "@/lib/auth";
-import { parseRandsToCents, exVatCents } from "@/lib/money";
-import { percentToBps } from "@/lib/format";
+import { centsOrNothing, parseRandsToCents, exVatCents } from "@/lib/money";
+import { percentToBps, todayLocal } from "@/lib/format";
 import { CADENCES, type Cadence } from "@/lib/recurring";
 import { runOnce } from "@/lib/request-claim";
 import { errorCode } from "@/lib/action-errors";
+import { newDocumentLines, typedLinesOf, changedLine } from "@/lib/partner-docs";
 
 /**
  * Standing invoices (G8).
@@ -91,6 +92,8 @@ export async function createSchedule(formData: FormData) {
       if (!name) redirect("/recurring?error=need-name");
 
       const rateBps = percentToBps(String(formData.get("vat_percent") ?? "15")) ?? 1500;
+      const typed = newDocumentLines(typedLinesOf(formData), rateBps, parseRandsToCents, exVatCents);
+      if ("error" in typed) redirect(`/recurring?error=${typed.error}`);
       const { data: created, error } = await supabase
         .from("recurring_invoices")
         .insert({
@@ -100,7 +103,7 @@ export async function createSchedule(formData: FormData) {
           subject: s(formData, "subject"),
           notes: s(formData, "notes"),
           cadence: cadence(formData),
-          next_issue_date: s(formData, "next_issue_date") ?? new Date().toISOString().slice(0, 10),
+          next_issue_date: s(formData, "next_issue_date") ?? todayLocal(),
           ends_on: s(formData, "ends_on"),
           vat_rate_bps: rateBps,
           auto_send: formData.get("auto_send") != null,
@@ -111,21 +114,12 @@ export async function createSchedule(formData: FormData) {
 
       if (error) redirect(`/recurring?error=${errorCode(error, "app/recurring/actions:createSchedule")}`);
 
-      // The first line comes off the same form, because a schedule with no lines raises
-      // nothing and a partner who has to add one on a second screen may not.
-      const description = s(formData, "description");
-      const priceCents = parseRandsToCents(String(formData.get("unit_price") ?? ""));
-      if (description && priceCents != null && priceCents > 0) {
-        const inclusive = formData.get("incl_vat") != null;
-        const { error: lineError } = await supabase.from("recurring_invoice_lines").insert({
-          recurring_id: (created as { id: string }).id,
-          workshop_id: workshop.id,
-          sort_order: 0,
-          kind: "other",
-          description,
-          qty: Number(formData.get("qty") ?? 1) || 1,
-          unit_price_cents: inclusive ? exVatCents(priceCents, rateBps) : priceCents,
-        });
+      // Its lines come off the same form, because a schedule with no lines raises nothing and a
+      // partner who has to add them on a second screen may not.
+      if (typed.lines.length > 0) {
+        const { error: lineError } = await supabase.from("recurring_invoice_lines").insert(
+          typed.lines.map((line, i) => ({ ...line, recurring_id: (created as { id: string }).id, workshop_id: workshop.id, sort_order: i })),
+        );
         // A schedule with no lines raises nothing, silently. Say so on its page, where the
         // line can be added, and tell us.
         if (lineError) {
@@ -142,6 +136,14 @@ export async function createSchedule(formData: FormData) {
   );
 }
 
+/** The rate this schedule bills at. A failed read is not 15%: every price typed with VAT in it is worked out from it. */
+async function scheduleVat(supabase: Awaited<ReturnType<typeof createClient>>, id: string, where: string): Promise<number> {
+  const { data, error } = await supabase.from("recurring_invoices").select("vat_rate_bps").eq("id", id).is("deleted_at", null).maybeSingle();
+  if (error) redirect(`/recurring/${id}?error=${errorCode(error, `app/recurring/actions:${where}`)}`);
+  if (!data) redirect("/recurring?error=not-found");
+  return (data as { vat_rate_bps: number }).vat_rate_bps;
+}
+
 export async function addScheduleLine(formData: FormData) {
   return runOnce(
     formData,
@@ -152,30 +154,23 @@ export async function addScheduleLine(formData: FormData) {
       if (!workshop) redirect("/contractor?error=no-workshop");
 
       const id = String(formData.get("schedule_id") ?? "");
-      const description = s(formData, "description");
-      const priceCents = parseRandsToCents(String(formData.get("unit_price") ?? ""));
-      if (!description || priceCents == null) redirect(`/recurring/${id}?error=need-line`);
-
       const supabase = await createClient();
-      const { data: sched, error: schedError } = await supabase
-        .from("recurring_invoices")
-        .select("vat_rate_bps")
-        .eq("id", id)
-        .maybeSingle();
-      // The line's ex-VAT price is worked out from this rate; a failed read is not 15%.
-      if (schedError) redirect(`/recurring/${id}?error=${errorCode(schedError, "app/recurring/actions:addScheduleLine")}`);
-      const rateBps = (sched as { vat_rate_bps?: number } | null)?.vat_rate_bps ?? 1500;
-      const inclusive = formData.get("incl_vat") != null;
+      const rateBps = await scheduleVat(supabase, id, "addScheduleLine");
+      const typed = newDocumentLines(typedLinesOf(formData), rateBps, parseRandsToCents, exVatCents);
+      if ("error" in typed) redirect(`/recurring/${id}?error=${typed.error}`);
+      if (typed.lines.length === 0) redirect(`/recurring/${id}?error=need-line`);
 
-      const { error } = await supabase.from("recurring_invoice_lines").insert({
-        recurring_id: id,
-        workshop_id: workshop.id,
-        sort_order: Number(formData.get("sort_order") ?? 0) || 0,
-        kind: "other",
-        description,
-        qty: Number(formData.get("qty") ?? 1) || 1,
-        unit_price_cents: inclusive ? exVatCents(priceCents, rateBps) : priceCents,
-      });
+      const { count, error: countError } = await supabase
+        .from("recurring_invoice_lines")
+        .select("id", { count: "exact", head: true })
+        .eq("recurring_id", id)
+        .is("deleted_at", null);
+      if (countError) redirect(`/recurring/${id}?error=${errorCode(countError, "app/recurring/actions:addScheduleLine")}`);
+
+      // One insert, so they go on together or not at all.
+      const { error } = await supabase.from("recurring_invoice_lines").insert(
+        typed.lines.map((line, i) => ({ ...line, recurring_id: id, workshop_id: workshop.id, sort_order: (count ?? 0) + i })),
+      );
       if (error) redirect(`/recurring/${id}?error=${errorCode(error, "app/recurring/actions:addScheduleLine")}`);
 
       revalidatePath(`/recurring/${id}`);
@@ -183,6 +178,28 @@ export async function addScheduleLine(formData: FormData) {
     },
     { whileRunning: `/recurring/${String(formData.get("schedule_id") ?? "")}?error=still-saving` },
   );
+}
+
+/** Change what a line says, how many or the price: next year's rate no longer means taking the line off and typing it again. */
+export async function updateScheduleLine(formData: FormData) {
+  await requireRole(["workshop"]);
+  const id = String(formData.get("schedule_id") ?? "");
+  const supabase = await createClient();
+  const rateBps = await scheduleVat(supabase, id, "updateScheduleLine");
+  const typed = changedLine(formData, rateBps, parseRandsToCents, exVatCents);
+  if ("error" in typed) redirect(`/recurring/${id}?error=${typed.error}`);
+
+  const { data, error } = await supabase
+    .from("recurring_invoice_lines")
+    .update(typed.line)
+    .eq("id", String(formData.get("line_id") ?? ""))
+    .eq("recurring_id", id)
+    .is("deleted_at", null)
+    .select("id");
+  if (error) redirect(`/recurring/${id}?error=${errorCode(error, "app/recurring/actions:updateScheduleLine")}`);
+  if (!data?.length) redirect(`/recurring/${id}?error=not-found`);
+  revalidatePath(`/recurring/${id}`);
+  redirect(`/recurring/${id}?saved=1`);
 }
 
 export async function removeScheduleLine(formData: FormData) {
@@ -219,6 +236,9 @@ export async function toggleSchedule(formData: FormData) {
 export async function updateSchedule(formData: FormData) {
   await requireRole(["workshop"]);
   const id = String(formData.get("schedule_id") ?? "");
+  // Left alone when the form does not carry it (a page open since before the release, a save kept on a phone).
+  const discount = formData.has("discount") ? centsOrNothing(String(formData.get("discount") ?? "")) : undefined;
+  if (discount === null) redirect(`/recurring/${id}?error=discount-unclear`);
   const supabase = await createClient();
   const { error } = await supabase
     .from("recurring_invoices")
@@ -227,9 +247,10 @@ export async function updateSchedule(formData: FormData) {
       subject: s(formData, "subject"),
       notes: s(formData, "notes"),
       cadence: cadence(formData),
-      next_issue_date: s(formData, "next_issue_date") ?? new Date().toISOString().slice(0, 10),
+      next_issue_date: s(formData, "next_issue_date") ?? todayLocal(),
       ends_on: s(formData, "ends_on"),
       auto_send: formData.get("auto_send") != null,
+      ...(discount !== undefined ? { discount_cents: discount } : {}),
       // The client vehicle each invoice names, when the dialog offers it (a schedule for a
       // client). The database keeps it to one of that client's own vehicles (20261209190000).
       ...(formData.has("partner_client_vehicle_id")

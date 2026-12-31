@@ -31,7 +31,9 @@
 
 import type { StatusLook } from "@/components/ui/badge";
 import { exVatCents, vatOfInclCents } from "@/lib/money";
+import { SELF_SERVICE_PLANS, type SelfServicePlan } from "@/lib/billing/calculator";
 import { billableAssetCount } from "@/lib/billing/pricing";
+import { BILLING_PERIODS, type BillingPeriod } from "@/lib/entitlements";
 import { referralDiscountCents } from "@/lib/referrals";
 
 // == The safe column lists ====================================================
@@ -52,6 +54,8 @@ export const SUBSCRIPTION_COLUMNS =
   // subscription predates the quota model and is still metered on what it counts, which is
   // why the screen has to distinguish the two rather than showing 0.
   "id, farm_id, plan, billing_period, status, asset_quota, equipment_extra_quota, pending_quota, pending_quota_on, " +
+  // What the owner booked for the renewal: the next bill is raised on it (renewalTerms).
+  "pending_plan, pending_billing_period, pending_plan_on, " +
   "price_version_id, price_version_label, trial_ends_on, " +
   // The farm's own deal (20260920150000). Read here so the estimate on screen is the same
   // figure the invoice generator will bill.
@@ -59,7 +63,9 @@ export const SUBSCRIPTION_COLUMNS =
   "anchor_day, current_period_start, current_period_end, next_billing_on, " +
   "default_payment_method_id, cancel_at_period_end, cancellation_reason, cancelled_at, " +
   "ended_on, failed_attempt_count, last_failure_code, last_failure_at, next_retry_on, " +
-  "grace_ends_on, plan_before_downgrade, downgraded_at, created_at";
+  "grace_ends_on, plan_before_downgrade, downgraded_at, created_at, " +
+  // Kept open by Rapid Rise past the days of grace (graceLastDay).
+  "access_extended_until, access_extension_reason";
 
 export const INVOICE_COLUMNS =
   "id, farm_id, invoice_ref, status, period_start, period_end, issued_on, due_on, plan, " +
@@ -94,6 +100,10 @@ export type SubscriptionRow = {
   equipment_extra_quota?: number | null;
   pending_quota: number | null;
   pending_quota_on: string | null;
+  /** A lower plan, another term or today's price list, booked for the renewal. */
+  pending_plan?: string | null;
+  pending_billing_period?: string | null;
+  pending_plan_on?: string | null;
   /** The price this subscription is held at, when one has been pinned. */
   price_version_id?: string | null;
   price_version_label: string | null;
@@ -119,6 +129,9 @@ export type SubscriptionRow = {
   last_failure_at: string | null;
   next_retry_on: string | null;
   grace_ends_on: string | null;
+  /** Kept open by Rapid Rise until this day, whatever is overdue, and why. */
+  access_extended_until?: string | null;
+  access_extension_reason?: string | null;
   plan_before_downgrade: string | null;
   downgraded_at: string | null;
   created_at: string;
@@ -190,8 +203,8 @@ export type InvoiceRow = {
   amount_paid_cents: number;
   currency: string;
   voided_reason: string | null;
-  /** 'period', 'proration', 'slots', 'ai_usage' (AI and voice use billed on its own), or
-   *  'service' (a once-off service, 20261029110000). */
+  /** 'period', 'proration', 'slots', 'ai_usage' (AI and voice use billed on its own),
+   *  'service' (a once-off service, 20261029110000), or 'change' (what a change costs now). */
   kind: string;
   /** AI and voice use on this invoice, VAT-inclusive; part of the total. */
   ai_usage_incl_cents: number;
@@ -239,6 +252,8 @@ export type BillingSettingsRow = {
   legal_name: string;
   support_email: string | null;
   billing_email: string | null;
+  /** Days between the bill and the day it is due, which is the day the card on file is charged. */
+  payment_terms_days?: number | null;
   trial_days: number;
   grace_days: number;
   /**
@@ -451,19 +466,6 @@ export function billedUnits(
 }
 
 /**
- * Is this subscription billed on slots bought, or on vehicles counted?
- *
- * The two models want different sentences on screen, and the difference is not cosmetic:
- * under a quota, selling a tractor does NOT reduce the bill until the farm gives the slot
- * back, and a screen that implies otherwise is setting up a support call.
- */
-export function billsOnQuota(
-  sub: Pick<SubscriptionRow, "asset_quota"> | null | undefined,
-): boolean {
-  return typeof sub?.asset_quota === "number";
-}
-
-/**
  * The next charge, given the active price (or its absence), the billable vehicle count
  * and whether the seller is VAT-registered.
  *
@@ -471,6 +473,14 @@ export function billsOnQuota(
  * `app.generate_billing_invoices` uses, so the estimate and the invoice agree. Pass
  * `billedUnits(sub, counted)` as `assetCount`, never the raw count.
  */
+/** One full space for the period this price is for, as app.billing_space_period_cents; null where the price is quoted. */
+export function spacePeriodCents(
+  price: Pick<PriceRow, "per_vehicle_monthly_incl_cents" | "months_charged" | "period_price_incl_cents"> | null,
+): number | null {
+  if (price?.per_vehicle_monthly_incl_cents == null) return null;
+  return price.period_price_incl_cents ?? price.per_vehicle_monthly_incl_cents * price.months_charged;
+}
+
 export function estimateNextCharge({
   price,
   assetCount,
@@ -504,8 +514,7 @@ export function estimateNextCharge({
   // the billed units and the price's minimum (0 on the launch list).
   const counted = Math.max(0, assetCount);
   const billed = Math.max(counted, price.min_billed_slots ?? 0);
-  // The stated period price where the row has one, exactly as app.billing_space_period_cents.
-  const space = price.period_price_incl_cents ?? unit * months;
+  const space = spacePeriodCents(price) ?? 0;
   const equipmentIncluded = price.equipment_included ?? 0;
   const equipmentUnit = price.equipment_period_incl_cents ?? 0;
   const inUse = Math.max(0, Math.floor(equipmentInUse));
@@ -585,6 +594,256 @@ export function subscriptionDiscountCents(
   return 0;
 }
 
+/** The Done-For-You agreement an owner has accepted, until the bill it starts with. */
+export type AcceptedAgreement = {
+  billing_period: string;
+  space_period_incl_cents: number;
+  min_spaces: number;
+  assumed_full_assets: number;
+  equipment_included: number;
+  equipment_period_incl_cents: number;
+  vat_rate_bps: number | null;
+  effective_from: string;
+};
+
+/** What the next bill is raised on: the plan, term, price and spaces the account has on that day. */
+export type RenewalTerms = {
+  plan: string;
+  period: string;
+  price: PriceRow | null;
+  /** Full spaces, before the price's own minimum (the estimate applies that). */
+  units: number;
+  /** Something already agreed starts with this bill, so it differs from the plan in force today. */
+  booked: boolean;
+};
+
+/**
+ * The next bill is raised on what is booked for that day, not on what the account has now. The nightly run first makes
+ * the changes accepted for the renewal (`app.apply_pending_plan_changes`, `app.dfy_apply_due`) and only then raises
+ * the bills. Until 31 Dec 2026 the screen priced the plan being left, so an owner who had booked a cheaper one read the
+ * old amount beside their own booking.
+ *
+ * A booked plan that has no price on the day stays waiting, as it does in SQL.
+ */
+export function renewalTerms({
+  sub,
+  prices,
+  invoices,
+  counted,
+  agreement = null,
+  today = new Date(),
+}: {
+  sub: SubscriptionRow;
+  prices: PriceRow[] | null | undefined;
+  invoices: Pick<InvoiceRow, "status" | "price_version_label" | "plan" | "billing_period">[] | null | undefined;
+  /** Full-space vehicles in use, with those of the sites billed through this account. */
+  counted: number;
+  agreement?: AcceptedAgreement | null;
+  today?: Date;
+}): RenewalTerms {
+  const on = sub.next_billing_on;
+  const lands = (day: string | null | undefined) => !!on && !!day && day <= on;
+  // The price list of the day the bill is raised, which may start after today.
+  const day = on && on > isoDay(today) ? new Date(`${on}T12:00:00`) : today;
+
+  if (agreement && lands(agreement.effective_from)) {
+    return {
+      plan: "done_for_you",
+      period: agreement.billing_period,
+      price: {
+        id: "agreement",
+        version_label: "agreement",
+        plan: "done_for_you",
+        billing_period: agreement.billing_period,
+        per_vehicle_monthly_incl_cents: agreement.space_period_incl_cents,
+        months_charged: 1,
+        vat_rate_bps: agreement.vat_rate_bps ?? 0,
+        min_billed_slots: agreement.min_spaces,
+        period_price_incl_cents: agreement.space_period_incl_cents,
+        equipment_included: agreement.equipment_included,
+        equipment_period_incl_cents: agreement.equipment_period_incl_cents,
+        status: "retired",
+        effective_from: agreement.effective_from,
+        effective_to: null,
+      },
+      units: Math.max(sub.asset_quota ?? 0, agreement.min_spaces, agreement.assumed_full_assets, counted),
+      booked: true,
+    };
+  }
+
+  const quotaLands = sub.pending_quota != null && lands(sub.pending_quota_on);
+  const units = quotaLands ? Math.max(sub.pending_quota as number, counted) : billedUnits(sub, counted);
+  if (sub.pending_plan && lands(sub.pending_plan_on)) {
+    const period = sub.pending_billing_period ?? sub.billing_period;
+    const price = activePrice(prices, sub.pending_plan, period, day);
+    if (price?.per_vehicle_monthly_incl_cents != null) {
+      return { plan: sub.pending_plan, period, price, units, booked: true };
+    }
+  }
+  return {
+    plan: sub.plan,
+    period: sub.billing_period,
+    price: subscriptionPrice(sub, prices, invoices, day),
+    units,
+    booked: quotaLands,
+  };
+}
+
+export type PricedEstimate = Extract<Estimate, { kind: "priced" }>;
+
+/** The next bill as a whole: the plan, the storage that goes on the same invoice, and what is left to pay on it. */
+export type NextBill = {
+  storageCents: number;
+  /** The plan and the storage. AI and voice use is only known when the bill is raised. */
+  totalCents: number;
+  /** How much of it the account's own credit pays. */
+  creditCents: number;
+  payCents: number;
+  /** Only meaningful while a VAT rate applies. */
+  subtotalExVatCents: number;
+  vatCents: number;
+};
+
+/** The statuses whose next invoice takes the account's credit: `app.billing_invoice_spend_credit`. */
+const SPENDS_CREDIT = new Set(["active", "trialing", "past_due", "grace", "non_renewing"]);
+
+/**
+ * What the card pays next. The invoice carries the month's storage blocks beside the plan (`app.billing_attach_storage`)
+ * and is then paid from the account's credit first (`app.billing_invoice_spend_credit`), so a business with two blocks
+ * and a credit was quoted an amount that was wrong in both directions.
+ */
+export function nextBill(
+  estimate: PricedEstimate,
+  { storageCents = 0, creditCents = 0, status = "active" }: { storageCents?: number; creditCents?: number; status?: string } = {},
+): NextBill {
+  const storage = Math.max(0, storageCents);
+  const total = estimate.totalInclCents + storage;
+  const credit = SPENDS_CREDIT.has(status) ? Math.min(Math.max(0, creditCents), total) : 0;
+  return {
+    storageCents: storage,
+    totalCents: total,
+    creditCents: credit,
+    payCents: total - credit,
+    subtotalExVatCents: exVatCents(total, estimate.vatRateBps),
+    vatCents: vatOfInclCents(total, estimate.vatRateBps),
+  };
+}
+
+/**
+ * The next bill as the night's run will raise it: what it is raised on, what it comes to, and the day. The owner's page
+ * and Rapid Rise's page about that owner both ask this, so a support call and a customer can never read two amounts.
+ */
+export function upcomingBill({
+  sub, listPrice, prices, invoices, counted, equipment, agreement, vatRegistered, exempt, rewardBps, storageCents, creditCents,
+}: {
+  sub: SubscriptionRow | null;
+  /** Without a subscription: today's price of the plan it is on. */
+  listPrice: PriceRow | null;
+  prices: PriceRow[];
+  invoices: InvoiceRow[];
+  /** Full spaces in use, with those of the sites billed through this account. */
+  counted: number;
+  equipment: number;
+  agreement: AcceptedAgreement | null;
+  vatRegistered: boolean;
+  exempt: boolean;
+  /** The oldest free referral credit, which the next regular bill takes. */
+  rewardBps: number | null;
+  storageCents: number;
+  creditCents: number;
+}): { terms: RenewalTerms | null; estimate: Estimate; next: NextCharge; bill: NextBill | null } {
+  const terms = sub ? renewalTerms({ sub, prices, invoices, counted, agreement }) : null;
+  // The subscription goes in because the business may have a deal, a Founding Farmer rate, or something agreed at a
+  // kitchen table: the same rule runs in the database when the invoice is raised (`app.billing_discount_cents`), and
+  // `view.test.ts` pins the two together.
+  const estimate = estimateNextCharge({
+    price: terms ? terms.price : listPrice,
+    assetCount: terms?.units ?? counted,
+    vatRegistered,
+    subscription: sub,
+    equipmentInUse: equipment,
+    on: sub?.next_billing_on ?? undefined,
+    referralCreditBps: rewardBps,
+  });
+  return {
+    terms,
+    estimate,
+    next: nextChargeState(sub, estimate, exempt),
+    bill: estimate.kind === "priced" ? nextBill(estimate, { storageCents, creditCents, status: sub?.status }) : null,
+  };
+}
+
+/** One plan on one term, as it would be billed to this account. */
+export type PlanChoice = {
+  plan: SelfServicePlan;
+  period: BillingPeriod;
+  /** One full space for the period. */
+  spaceCents: number;
+  spaces: number;
+  /** The plan bills more spaces than the account has. */
+  atMinimum: boolean;
+  /** The whole bill for the period: spaces and support equipment, after the account's own discount. */
+  totalCents: number;
+  /** What of that is support equipment beyond the plan's own, and what the discount took off. */
+  equipmentCents: number;
+  discountCents: number;
+  current: boolean;
+};
+
+/**
+ * The plans an owner can move to, each with what it would cost THIS account: its own price for the plan it is on, today's
+ * list for every other. Changing plan was two dropdowns without a single price (31 Dec 2026). A plan or term without a
+ * price is left out; what a change costs today is worked out by the engine before anything is accepted.
+ */
+export function planChoices({
+  sub,
+  plan: planNow = sub?.plan ?? "",
+  period: periodNow = sub?.billing_period ?? "",
+  price,
+  prices,
+  units,
+  equipmentInUse,
+  today = new Date(),
+}: {
+  /** Null for a business without a subscription: today's list, and the plan and term it is open on. */
+  sub: (Pick<SubscriptionRow, "plan" | "billing_period" | "next_billing_on"> & SubscriptionDiscount) | null;
+  plan?: string;
+  period?: string;
+  /** What the account pays now (`subscriptionPrice`). */
+  price: PriceRow | null;
+  prices: PriceRow[] | null | undefined;
+  units: number;
+  equipmentInUse: number;
+  today?: Date;
+}): PlanChoice[] {
+  return SELF_SERVICE_PLANS.flatMap((plan) =>
+    BILLING_PERIODS.flatMap((period): PlanChoice[] => {
+      const current = plan === planNow && period === periodNow;
+      const row = current ? price : activePrice(prices, plan, period, today);
+      const bill = estimateNextCharge({
+        price: row,
+        assetCount: units,
+        vatRegistered: false,
+        subscription: sub,
+        on: sub?.next_billing_on ?? undefined,
+        equipmentInUse,
+      });
+      if (!row || bill.kind !== "priced" || bill.assetCount === 0) return [];
+      return [{
+        plan,
+        period,
+        spaceCents: bill.fullCents / bill.assetCount,
+        spaces: bill.assetCount,
+        atMinimum: bill.atMinimum,
+        totalCents: bill.totalInclCents,
+        equipmentCents: bill.equipmentCents,
+        discountCents: bill.discountCents,
+        current,
+      }];
+    }),
+  );
+}
+
 /** Does anything on this screen need a VAT row? One test, used by every total. */
 export function showsVat(vatRegistered: boolean, rateBps: number | null | undefined): boolean {
   return vatRegistered && (rateBps ?? 0) > 0;
@@ -609,8 +868,10 @@ export type NextCharge =
 export function nextChargeState(
   sub: SubscriptionRow | null,
   estimate: Estimate,
+  /** `farms.billing_exempt`: the invoice run moves the period on and raises nothing, so no date is a charge. */
+  exempt = false,
 ): NextCharge {
-  if (!sub) return { kind: "none" };
+  if (!sub || exempt) return { kind: "none" };
   if (sub.status === "cancelled") return { kind: "none" };
   if (sub.status === "non_renewing" || sub.cancel_at_period_end) {
     const on = sub.ended_on ?? sub.current_period_end;
@@ -639,13 +900,23 @@ export function nextChargeState(
  * and the one thing they need told is that nothing has been deleted.
  */
 export type AccountNotice = {
-  tone: "info" | "warning" | "error" | "success";
+  tone: "info" | "warning" | "error";
   /** `billing.notice.<stem>Title` / `…Body` in the dictionaries. */
   stem: string;
-  /** Show the "try the payment again" button beneath it. */
+  /** A payment is outstanding: say that nothing has been deleted, above the card with the button to pay. */
   offerRetry: boolean;
 };
 
+/**
+ * The last day a business with a late payment works as usual. The lifecycle names only the end of its days of grace; the
+ * gate also honours a longer day Rapid Rise gave it (app.farm_billing_gate_on), so an owner who had been given time was
+ * told a day that no longer held (31 Dec 2026).
+ */
+export function graceLastDay(graceEndsOn: string | null | undefined, extendedUntil: string | null | undefined): string | null {
+  return [graceEndsOn, extendedUntil].filter((on): on is string => !!on).sort().at(-1) ?? null;
+}
+
+/** A plan that was cancelled and still runs has a notice of its own, with the button that keeps it. */
 export function accountNotice(sub: SubscriptionRow | null): AccountNotice | null {
   if (!sub) return null;
   switch (sub.status) {
@@ -655,8 +926,6 @@ export function accountNotice(sub: SubscriptionRow | null): AccountNotice | null
       return { tone: "warning", stem: "grace", offerRetry: true };
     case "downgraded":
       return { tone: "error", stem: "downgraded", offerRetry: true };
-    case "non_renewing":
-      return { tone: "info", stem: "nonRenewing", offerRetry: false };
     case "cancelled":
       return { tone: "info", stem: "cancelled", offerRetry: false };
     case "trialing":
@@ -666,128 +935,44 @@ export function accountNotice(sub: SubscriptionRow | null): AccountNotice | null
   }
 }
 
-// == The three answers at the top of the owner's screen =======================
-//
-// People open `/billing` to ask three things, when is the next payment and how much, am I
-// in trouble, will my card still work, and the first of them used to be answered in the
-// footer of the third card. These decide what the summary tiles say. They compute NO new
-// figure: every number is one the page already holds, and the only decision made here is
-// which of them is the answer. That decision is the part worth a test.
-
-/** How loud a tile is. A subset of the kit's `StatTone`, so the page passes it through. */
-type SummaryTone = "default" | "ok" | "due" | "overdue";
+// == The first answer on the owner's screen ====================================
 
 /**
- * The first tile: how much, and when.
+ * How much, and when: what people open `/billing` to ask. It computes NO new figure, every number is one the page already
+ * holds; the only decision made here is which of them is the answer, and that is the part worth a test.
  *
  *  - `checking` beats everything. An attempt the provider has not answered blocks every
- *    other attempt on that bill, and a tile that printed an amount beside it would read as
- *    an invitation to pay it, the one action that takes the money twice.
+ *    other attempt on that bill, and an amount beside it would read as an invitation to pay
+ *    it, the one action that takes the money twice.
  *  - `owed` beats the estimate. With a bill outstanding, a retry charges THAT bill's
  *    balance, and after a failed pro-rata charge that is not the renewal figure. Quoting
  *    the estimate there would be the screen and the engine disagreeing about one number.
+ *  - `covered` when a bill is coming and the account's credit or its own deal pays all of
+ *    it. Said in words for the same reason as `nothing`.
  *  - `nothing` whenever no charge is coming: no subscription, a cancellation taken effect
  *    or waiting on the period end, or no confirmed price. Never an amount of zero, R0,00
  *    is the one wrong price a customer would not think to question.
  */
 export type ChargeSummary =
-  | { kind: "checking"; tone: SummaryTone }
-  | { kind: "owed"; cents: number; invoiceRef: string; tone: SummaryTone }
-  | { kind: "next"; cents: number; tone: SummaryTone }
-  | { kind: "nothing"; tone: SummaryTone };
-
-/** Loud in proportion to the dunning state, the same scale the notice card uses. */
-function troubleTone(sub: Pick<SubscriptionRow, "status"> | null): SummaryTone {
-  if (sub?.status === "downgraded") return "overdue";
-  if (sub?.status === "past_due" || sub?.status === "grace") return "due";
-  return "default";
-}
+  | { kind: "checking" }
+  | { kind: "owed"; cents: number; invoiceRef: string }
+  | { kind: "next"; cents: number }
+  | { kind: "covered" }
+  | { kind: "nothing" };
 
 export function chargeSummary(
-  sub: Pick<SubscriptionRow, "status"> | null,
   next: NextCharge,
   estimate: Estimate,
   offer: RetryOffer,
+  /** What is left to pay on the next bill (`nextBill`), when more than the plan is on it. */
+  payCents?: number,
 ): ChargeSummary {
-  const trouble = troubleTone(sub);
-  // Money outstanding or in flight is worth a look even on an otherwise healthy account.
-  const raised: SummaryTone = trouble === "default" ? "due" : trouble;
-  if (offer.kind === "blocked") return { kind: "checking", tone: raised };
-  if (offer.kind === "offer") {
-    return {
-      kind: "owed",
-      cents: offer.amountCents,
-      invoiceRef: offer.invoice.invoice_ref,
-      tone: raised,
-    };
-  }
-  if (next.kind === "none" || next.kind === "endsOn" || next.kind === "unpriced") {
-    return { kind: "nothing", tone: trouble };
-  }
-  if (estimate.kind !== "priced") return { kind: "nothing", tone: trouble };
-  return { kind: "next", cents: estimate.totalInclCents, tone: trouble };
-}
-
-/**
- * The second tile: slots used against slots bought, or, for a metered farm, which bought
- * none, the vehicles counted.
- *
- * `free` mirrors `app.vehicle_allowance.remaining` exactly, `greatest(quota − used, 0)`,
- * which is what `vehicleSlotsFree` reads when it stops somebody adding a vehicle. The tile
- * and the wall a farmer hits on `/machines/new` must never disagree about whether there is
- * room. A fleet grandfathered above a later quota reads as full, not as a negative number.
- */
-export type FleetSummary =
-  | { kind: "quota"; used: number; bought: number; free: number; tone: SummaryTone }
-  | { kind: "metered"; billed: number; notCounted: number; tone: SummaryTone };
-
-export function fleetSummary(
-  sub: Pick<SubscriptionRow, "asset_quota"> | null | undefined,
-  unitsBilled: number,
-  assets: AssetBreakdown,
-): FleetSummary {
-  if (billsOnQuota(sub)) {
-    const free = Math.max(0, unitsBilled - assets.billable);
-    return {
-      kind: "quota",
-      used: assets.billable,
-      bought: unitsBilled,
-      free,
-      // Full is the same threshold that turns the usage bar amber.
-      tone: free === 0 ? "due" : "default",
-    };
-  }
-  return { kind: "metered", billed: unitsBilled, notCounted: assets.notCounted, tone: "default" };
-}
-
-/**
- * The third tile: will the card still work.
- *
- * The expiry reading is `cardExpiryState`'s, unchanged, the tile only gives it a tone, so
- * it stays silent in exactly the five cases the nightly email is silent. No card at all is
- * worth a look only while something is going to be charged to it.
- */
-export type CardSummary = { kind: "none" | "card"; tone: SummaryTone };
-
-export function cardSummary(
-  card: PaymentMethodRow | null,
-  expiry: CardExpiryState,
-  charge: ChargeSummary,
-): CardSummary {
-  if (!card) {
-    const needed = charge.kind === "next" || charge.kind === "owed";
-    return { kind: "none", tone: needed ? "due" : "default" };
-  }
-  switch (expiry.kind) {
-    case "expired":
-      return { kind: "card", tone: "overdue" };
-    case "soon":
-      return { kind: "card", tone: "due" };
-    case "fine":
-      return { kind: "card", tone: "ok" };
-    default:
-      return { kind: "card", tone: "default" };
-  }
+  if (offer.kind === "blocked") return { kind: "checking" };
+  if (offer.kind === "offer") return { kind: "owed", cents: offer.amountCents, invoiceRef: offer.invoice.invoice_ref };
+  if (next.kind === "none" || next.kind === "endsOn" || next.kind === "unpriced") return { kind: "nothing" };
+  if (estimate.kind !== "priced") return { kind: "nothing" };
+  const cents = payCents ?? estimate.totalInclCents;
+  return cents > 0 ? { kind: "next", cents } : { kind: "covered" };
 }
 
 // == Small formatting decisions, made once ====================================
@@ -986,15 +1171,25 @@ function blockingAttempt(
   );
 }
 
-/** The invoice a "pay now" / "try again" button should act on: the oldest still owed. */
-export function payableInvoice(invoices: InvoiceRow[] | null | undefined): InvoiceRow | null {
-  // Not a once-off service invoice (20261029110000): no pay button behind this offer can
-  // pay one (the checkout and the retry pay the subscription's invoices), so offering its
-  // amount sent a different invoice to the card.
+/**
+ * The invoice a "pay now" / "try again" button acts on, by the server's own rule (`openInvoiceForFarm` in service.ts):
+ * open, still owed, the earliest due first.
+ *
+ * Not a once-off service invoice (20261029110000) and not the price of a change (20261115110000): no button behind this
+ * offer pays either. Not one that has money paid back on it: it stands open again and is deliberately not owed. And not a
+ * draft, which nobody has been asked to pay. Until 31 Dec 2026 the screen offered the last three, and the button behind
+ * the offer paid another invoice or said there was nothing to pay.
+ */
+export function payableInvoice(
+  invoices: InvoiceRow[] | null | undefined,
+  payments?: Pick<PaymentRow, "invoice_id" | "amount_incl_cents">[] | null,
+): InvoiceRow | null {
+  const refunded = new Set((payments ?? []).filter((p) => p.amount_incl_cents < 0).map((p) => p.invoice_id));
   const owed = (invoices ?? []).filter(
-    (i) => (i.status === "open" || i.status === "draft") && outstandingCents(i) > 0 && i.kind !== "service",
+    (i) => i.status === "open" && i.kind !== "service" && i.kind !== "change" && !refunded.has(i.id) && outstandingCents(i) > 0,
   );
-  owed.sort((a, b) => a.period_start.localeCompare(b.period_start));
+  const due = (i: InvoiceRow) => i.due_on ?? "9999-12-31";
+  owed.sort((a, b) => due(a).localeCompare(due(b)) || a.period_start.localeCompare(b.period_start));
   return owed[0] ?? null;
 }
 
@@ -1006,10 +1201,11 @@ const ADMIN_ORDER: Record<string, number> = {
   downgraded: 1,
   grace: 2,
   past_due: 3,
-  trialing: 4,
-  active: 5,
-  non_renewing: 6,
-  cancelled: 7,
+  pending: 4,
+  trialing: 5,
+  active: 6,
+  non_renewing: 7,
+  cancelled: 8,
 };
 
 export function adminRank(status: string): number {
@@ -1071,7 +1267,7 @@ export const PRICE_COLUMNS =
  * is `.eq("singleton", true)`, never a filter on `id`.
  */
 export const SETTINGS_COLUMNS =
-  "vat_registered, vat_rate_bps, legal_name, support_email, billing_email, " +
+  "vat_registered, vat_rate_bps, legal_name, support_email, billing_email, payment_terms_days, " +
   "trial_days, grace_days, grace_retry_days, retry_offsets_days, downgrade_to_plan";
 
 /**
@@ -1087,7 +1283,7 @@ export const SETTINGS_COLUMNS =
 // blank on that document for ever, which is why it is worth saying before the next bill
 // rather than after.
 export const FARM_BILLING_COLUMNS =
-  "id, name, plan, billing_period, status, asset_count, billing_address";
+  "id, name, plan, billing_period, status, asset_count, billing_address, billing_exempt, billed_through";
 
 export type FarmBillingRow = {
   id: string;
@@ -1098,6 +1294,10 @@ export type FarmBillingRow = {
   asset_count: number;
   /** Null means invoices are going out with no address on them. */
   billing_address: string | null;
+  /** Rapid Rise charges this business nothing (docs/BILLING.md): its period moves on and no bill is raised. */
+  billing_exempt?: boolean;
+  /** The main site whose subscription covers this one. */
+  billed_through?: string | null;
   /** A farm Rapid Rise tests or demos with: never a customer, so in no total (20261014110000).
    * Read by the billing console only (it selects it on top of FARM_BILLING_COLUMNS), so the
    * farm's own billing page never depends on the column. */
@@ -1168,7 +1368,13 @@ export function reconcileQueue(attempts: AttemptRow[] | null | undefined): Attem
  */
 export type RetryOffer =
   | { kind: "offer"; invoice: InvoiceRow; amountCents: number }
-  | { kind: "blocked"; by: AttemptRow }
+  /**
+   * `resume`: a payment page somebody opened and did not finish. Going back to it is safe and is the way on:
+   * `beginCheckout` hands out the SAME page while it is fresh, and asks Paystack about an older one before it starts
+   * another (`resolveStaleCheckout`). Until 31 Dec 2026 closing that tab left the owner reading "we are waiting on the
+   * bank" with nothing to press until the night's run.
+   */
+  | { kind: "blocked"; by: AttemptRow; resume: boolean }
   | { kind: "none" };
 
 export function retryOffer(
@@ -1177,7 +1383,9 @@ export function retryOffer(
 ): RetryOffer {
   if (!invoice) return { kind: "none" };
   const blocking = blockingAttempt(attempts, invoice.id);
-  if (blocking) return { kind: "blocked", by: blocking };
+  if (blocking) {
+    return { kind: "blocked", by: blocking, resume: blocking.status === "pending" && blocking.kind === "initial_checkout" };
+  }
   const owed = outstandingCents(invoice);
   if (owed <= 0) return { kind: "none" };
   return { kind: "offer", invoice, amountCents: owed };
@@ -1259,6 +1467,9 @@ export function adminTotals(rows: AdminBillingRow[]): {
  * A non-active farm is EXCLUDED. Signing up a suspended or closed farm is not an
  * oversight to be corrected with one click; it is a decision that belongs on the farm's
  * own admin page, where the status can be changed first.
+ *
+ * Nor one whose bill goes to a main site, or that Rapid Rise does not charge (31 Dec 2026): each was listed as a business
+ * that "cannot pay yet", with a button that would have billed it a second time. `farmsWithoutOwnBill` names those.
  */
 export function farmsWithoutSubscription(
   subs: SubscriptionRow[] | null | undefined,
@@ -1267,8 +1478,48 @@ export function farmsWithoutSubscription(
   const covered = new Set((subs ?? []).map((s) => s.farm_id));
   return (farms ?? [])
     // A test farm is never meant to pay, so it is not a farm missing a subscription.
-    .filter((f) => !covered.has(f.id) && f.status === "active" && !f.is_test)
+    .filter((f) => !covered.has(f.id) && f.status === "active" && !f.is_test && !f.billed_through && !f.billing_exempt)
     .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** The businesses with no bill of their own and nothing to correct: another site pays, or Rapid Rise charges nothing. */
+export function farmsWithoutOwnBill(
+  subs: SubscriptionRow[] | null | undefined,
+  farms: FarmBillingRow[] | null | undefined,
+): FarmBillingRow[] {
+  const covered = new Set((subs ?? []).map((s) => s.farm_id));
+  return (farms ?? [])
+    .filter((f) => !covered.has(f.id) && !f.is_test && (!!f.billed_through || !!f.billing_exempt))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export type Owed = {
+  cents: number;
+  invoices: number;
+  /** The earliest day one of them is due. */
+  due: string | null;
+};
+
+/**
+ * What each business owes on the bills it was sent. A bill with money paid back on it stands open again and is not owed
+ * (`payableInvoice` leaves it out too), so its id goes in `refunded`.
+ */
+export function owedByFarm(
+  invoices: Pick<InvoiceRow, "id" | "farm_id" | "status" | "total_incl_cents" | "amount_paid_cents" | "due_on">[] | null | undefined,
+  refunded: ReadonlySet<string> = new Set(),
+): Map<string, Owed> {
+  const out = new Map<string, Owed>();
+  for (const i of invoices ?? []) {
+    const cents = i.status === "open" && !refunded.has(i.id) ? outstandingCents(i) : 0;
+    if (cents <= 0) continue;
+    const so = out.get(i.farm_id) ?? { cents: 0, invoices: 0, due: null };
+    out.set(i.farm_id, {
+      cents: so.cents + cents,
+      invoices: so.invoices + 1,
+      due: so.due && i.due_on ? (i.due_on < so.due ? i.due_on : so.due) : so.due ?? i.due_on ?? null,
+    });
+  }
+  return out;
 }
 
 /**
@@ -1297,11 +1548,10 @@ export type SavedNotice = { key: string; tone: "success" | "info" };
 /**
  * Turn a `?saved=` code into something worth reading.
  *
- * Every billing action already reports WHICH of several things happened, slots added
- * now and charged, or scheduled for the period after; a plan changed today, or booked for
- * the renewal; a payment taken, or merely being checked. All of it was thrown away by a
- * single `t("ui.savedChanges")`, so a farmer who pressed "Update slots" could not tell
- * whether they had just been charged.
+ * Every billing action already reports WHICH of several things happened: a change made,
+ * booked for the renewal or waiting for its payment; a payment taken, or merely being
+ * checked. All of it was thrown away by a single `t("ui.savedChanges")`, so a farmer
+ * could not tell whether they had just been charged.
  *
  * `checking` is deliberately INFO and not success. It means an attempt settled `unknown`
  * and the reconciler has it, telling somebody their payment went through when we do not
@@ -1314,14 +1564,6 @@ export function savedNotice(code: string | null | undefined): SavedNotice | null
   switch ((code ?? "").trim()) {
     case "":
       return null;
-    case "slots-added":
-      return { key: "billing.savedSlotsAdded", tone: "success" };
-    case "slots-scheduled":
-      return { key: "billing.savedSlotsScheduled", tone: "info" };
-    case "plan-changed":
-      return { key: "billing.savedPlanChanged", tone: "success" };
-    case "plan-scheduled":
-      return { key: "billing.savedPlanScheduled", tone: "info" };
     case "no-change":
       return { key: "billing.savedNoChange", tone: "info" };
     case "paid":
@@ -1334,14 +1576,10 @@ export function savedNotice(code: string | null | undefined): SavedNotice | null
       return { key: "billing.savedCancelled", tone: "info" };
     case "resumed":
       return { key: "billing.savedResumed", tone: "success" };
-    // Success, and therefore a toast: the card was removed, which is what was asked. Its
-    // sentence warns that the next renewal needs another card, and that warning does not
-    // depend on this message staying up, the card tile at the top of the page turns amber
-    // and says "add one before the next charge" for as long as it is true.
+    // Success, and therefore a toast: the card was removed, which is what was asked. What that means for the next bill
+    // does not depend on this message staying up: the card with the bill says it for as long as it is true.
     case "card-removed":
       return { key: "billing.savedCardRemoved", tone: "success" };
-    case "billing-details":
-      return { key: "billing.savedBillingDetails", tone: "success" };
     // Mid-period changes (20261115110000). Made, it is a confirmation the page then shows;
     // scheduled, waiting for its payment, credited or cancelled, it stays put, because the
     // money or the date it names is what the owner has to be able to read again.
@@ -1372,6 +1610,9 @@ export function savedNotice(code: string | null | undefined): SavedNotice | null
       return { key: "adminBilling.savedPlanNow", tone: "success" };
     case "plan-unchanged":
       return { key: "adminBilling.savedPlanUnchanged", tone: "info" };
+    // In our words: until 31 Dec 2026 this one read "You stay on your current plan", said to the person who changed it.
+    case "plan-scheduled":
+      return { key: "adminBilling.savedPlanScheduled", tone: "info" };
     case "charged":
       return { key: "adminBilling.savedCharged", tone: "success" };
     case "subscription":
@@ -1379,6 +1620,9 @@ export function savedNotice(code: string | null | undefined): SavedNotice | null
     // The EFT details customers see on /activate (20261105100000).
     case "eft":
       return { key: "adminBilling.savedEft", tone: "success" };
+    // A larger customer's quote request, moved on or answered.
+    case "quote":
+      return { key: "adminBilling.savedQuote", tone: "success" };
     case "reconciled-paid":
       return { key: "adminBilling.savedReconciledPaid", tone: "success" };
     case "reconciled-closed":
@@ -1424,33 +1668,6 @@ export function savedNotice(code: string | null | undefined): SavedNotice | null
  */
 export function savedIsTransient(notice: SavedNotice): boolean {
   return notice.tone === "success";
-}
-
-/**
- * Turn a quote function's `reason` into a sentence in the reader's own language.
- *
- * `app.billing_quota_quote` and `app.billing_plan_quote` explain a refusal in English
- * prose, 'retire or sell a vehicle first', 'no confirmed price for that plan'. Rendering
- * that straight to the screen puts an untranslated Postgres string in front of an
- * Afrikaans farmer, which is the same mistake `src/lib/errors.ts` exists to prevent for
- * every other refusal in the product.
- *
- * Matched loosely on purpose: these strings are prose in a migration, not an enum, and a
- * future edit that rewords one should degrade to the generic sentence rather than start
- * printing SQL at customers.
- */
-export function quoteReasonKey(reason: string | null | undefined): string {
-  const r = (reason ?? "").toLowerCase();
-  if (!r) return "billing.quoteUnavailableBody";
-  if (r.includes("retire or sell")) return "billing.quotaBelowFleetBody";
-  if (r.includes("no confirmed price")) return "billing.quoteNoPrice";
-  if (r.includes("subscription has ended")) return "billing.quoteEnded";
-  if (r.includes("at least one vehicle")) return "billing.quoteMinOne";
-  // The plan minimum (20261104200000).
-  if (r.includes("minimum on this plan")) return "billing.quoteSlotsMinimum";
-  if (r.includes("needs at least") && r.includes("vehicle slots")) return "billing.quotePlanNeedsSlots";
-  if (r.includes("below what the provider")) return "billing.quoteBelowMinimum";
-  return "billing.quoteUnavailableBody";
 }
 
 // == Mid-period changes (20261115110000) ======================================

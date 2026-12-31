@@ -9,9 +9,11 @@ import { rands } from "@/lib/money";
 import { dateTime, enumLabel, num, shortDate } from "@/lib/format";
 import { gigabytes } from "@/lib/storage-allowance";
 import { isUnnumbered } from "@/lib/partner-docs";
+import { countedUnit } from "@/lib/stock";
 import { isNudgeFeature, isNudgeTemplate, isSetupStep, nudgeKindOf, nudgeUrl } from "@/lib/nudges";
 import { conflictTitle } from "@/lib/conflicts";
 import { flagNotification } from "@/lib/record-flags";
+import { fill as fillText } from "@/lib/fill";
 
 export type NotePayload = Record<string, unknown>;
 
@@ -34,10 +36,31 @@ function storageGb(raw: unknown): string {
   return `${gigabytes(Number(raw ?? 0))} GB`;
 }
 
+/** "20 L", or just "20" for a part counted in pieces (28 Dec 2026: "need 1 each of" read like a slip). */
+function withUnit(qty: unknown, unit: unknown): string {
+  return `${String(qty ?? "")} ${countedUnit(String(unit ?? ""))}`.trim();
+}
+
 function fill(key: string, locale: Lang, vars: Record<string, string>): string {
-  let s = t(key, locale);
-  for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, v);
-  return s;
+  return fillText(t(key, locale), vars);
+}
+
+/**
+ * The bill that is coming, and what the owner has to do about it (20261231090000). A notice from before that migration
+ * says neither, and it could not know: it told everybody the money would come off their card.
+ */
+function renewalDue(p: Record<string, unknown>, locale: Lang): string {
+  const amount = rands(Number(p.amount_cents ?? 0));
+  const ai = rands(Number(p.ai_cents ?? 0));
+  const said = fill("notifications.tplBillingRenewalDue", locale, {
+    date: p.due_on ? shortDate(String(p.due_on), locale) : "",
+    amount: p.ai_billed !== true ? amount
+      : Number(p.amount_cents ?? 0) > 0 ? fill("notifications.tplBillingRenewalWithAi", locale, { amount, ai })
+        : fill("notifications.tplBillingRenewalAiOnly", locale, { ai }),
+  });
+  if (!p.pay_on) return said;
+  const date = shortDate(String(p.pay_on), locale);
+  return `${said} ${p.by_card === true ? fill("notifications.tplBillingRenewalByCard", locale, { date }) : fill("notifications.tplBillingRenewalToPay", locale, { date })}`;
 }
 
 /**
@@ -70,9 +93,10 @@ export function formatNotification(
     // "Send me a test notification" (20261211090000).
     case "push_test":
       return t("notifications.tplPushTest", locale);
+    // Which vehicle, when it is known: "A work item has been assigned to you" had to be opened to learn anything.
     case "job_assigned":
     case "fault_assigned":
-      return t("notifications.tplJobAssigned", locale);
+      return m ? fill(template === "job_assigned" ? "notifications.tplJobGiven" : "notifications.tplProblemGiven", locale, { machine: m }) : t("notifications.tplJobAssigned", locale);
     // Tasks and reminders on the calendar (20261228120000): the reminder, and one given to you.
     case "calendar_task":
     case "calendar_task_assigned": {
@@ -86,7 +110,8 @@ export function formatNotification(
     case "service_overdue":
       return fill("notifications.tplServiceOverdue", locale, { machine: m, task: String(p.task ?? "") });
     case "stale_meter":
-      // One and many are separate sentences, never "machine(s)".
+      // One vehicle is named; one and many are separate sentences, never "machine(s)".
+      if (staleOnes(p).length === 1 && staleOnes(p)[0].name) return fill("notifications.tplStaleMeterNamed", locale, { machine: staleOnes(p)[0].name });
       return fill(Number(p.count ?? 0) === 1 ? "notifications.tplStaleMeterOne" : "notifications.tplStaleMeter", locale, {
         count: num(Number(p.count ?? 0), 0),
       });
@@ -147,17 +172,15 @@ export function formatNotification(
     case "low_stock":
       return fill("notifications.tplLowStock", locale, {
         part: String(p.part_no ?? p.description ?? ""),
-        on_hand: String(p.on_hand ?? ""),
-        unit: String(p.unit ?? ""),
-        reorder_point: String(p.reorder_point ?? ""),
+        on_hand: withUnit(p.on_hand, p.unit),
+        reorder_point: withUnit(p.reorder_point, p.unit),
       });
     case "stock_short":
       return fill("notifications.tplStockShort", locale, {
         part: String(p.part_no ?? p.description ?? ""),
-        committed: String(p.committed ?? ""),
-        on_hand: String(p.on_hand ?? ""),
-        short: String(p.short ?? ""),
-        unit: String(p.unit ?? ""),
+        committed: withUnit(p.committed, p.unit),
+        on_hand: withUnit(p.on_hand, p.unit),
+        short: withUnit(p.short, p.unit),
         days: String(p.days ?? ""),
       });
     case "warranty_expiring":
@@ -427,11 +450,7 @@ export function formatNotification(
     // the invoice carries it beside the plan, and an unexplained extra on the statement is
     // exactly what this message exists to prevent.
     case "billing_renewal_due":
-      return fill(p.ai_billed === true ? "notifications.tplBillingRenewalDueAi" : "notifications.tplBillingRenewalDue", locale, {
-        amount: rands(Number(p.amount_cents ?? 0)),
-        ai: rands(Number(p.ai_cents ?? 0)),
-        date: p.due_on ? shortDate(String(p.due_on), locale) : "",
-      });
+      return renewalDue(p, locale);
     // == Addressed to Rapid Rise, not to the farm ===========================
     // A dispute carries roughly 48 BUSINESS HOURS before Paystack accepts it on our
     // behalf and takes the amount out of a payout, so the deadline is in the sentence
@@ -632,6 +651,16 @@ export function notificationTitle(template: string, locale: Lang): string {
 }
 
 /** Deep link a notification click should open (best-effort; falls back to the alert centre). */
+/** The vehicles a readings reminder is about (0205: `machines` holds an id and a name each). */
+function staleOnes(p: NotePayload): { id: string; name: string }[] {
+  return (Array.isArray(p.machines) ? (p.machines as unknown[]) : []).flatMap((m) => {
+    const one = m as { machine_id?: unknown; machine_name?: unknown } | null;
+    return typeof one?.machine_id === "string" && /^[0-9a-f-]{36}$/i.test(one.machine_id)
+      ? [{ id: one.machine_id, name: typeof one.machine_name === "string" ? one.machine_name : "" }]
+      : [];
+  });
+}
+
 export function notificationUrl(template: string, payload: NotePayload): string {
   const p = payload ?? {};
   if (isNudgeTemplate(template)) return nudgeUrl(template, p);
@@ -672,6 +701,9 @@ export function notificationUrl(template: string, payload: NotePayload): string 
   if (p.document_id) return `/documents/${p.document_id}`;
   // A low-stock nudge opens the store it is about; a shortfall opens the panel that
   // explains which services are waiting on the part.
+  // The Monday summary and the readings reminder are about the whole fleet, not one vehicle.
+  if (template === "weekly_digest") return "/dashboard";
+  if (template === "stale_meter") return staleOnes(p).length === 1 ? `/machines/${staleOnes(p)[0].id}?tab=history#meter-reading` : "/machines?reading=old";
   if (template === "low_stock") return "/parts#store";
   if (template === "stock_short") return "/parts#next";
   // AARTO nomination reminders deep-link to the fines workflow.
@@ -707,8 +739,9 @@ export function notificationUrl(template: string, payload: NotePayload): string 
   if (template === "billing_retrieval_ending") return p.reason === "unpaid" ? "/suspended" : "/closed";
   if (template === "retention_deletion_scheduled") return "/closed";
   if (template.startsWith("billing_")) return "/billing";
+  if (template.startsWith("storage_")) return "/billing#storage";
   // The limit, the usage by person and the linked key all live on one owner page.
-  if (template.startsWith("ai_")) return "/settings/ai";
+  if (template.startsWith("ai_") || template === "assistance_budget_migrated") return "/settings/ai";
   // An instalment opens its machine's Costs tab, where it is paid; a contract the Finance page.
   if (template.startsWith("finance_") && p.machine_id) return `/machines/${p.machine_id}?tab=costs`;
   if (template.startsWith("finance_") || template.startsWith("contract_")) return "/finance";

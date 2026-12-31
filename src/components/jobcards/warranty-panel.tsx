@@ -36,6 +36,7 @@ import {
   startWarrantyClaim,
   updateWarrantyClaim,
 } from "@/app/(app)/jobcards/warranty-actions";
+import { amountBox } from "@/lib/typed-number";
 
 /**
  * "Was this under warranty?" on the repair it is about, and the claim if there is one.
@@ -170,9 +171,7 @@ export async function WarrantyPanel({
               id="wc-claimed"
               name="claimed_ex_vat_cents"
               inputMode="decimal"
-              defaultValue={
-                claim?.claimed_ex_vat_cents != null ? String(claim.claimed_ex_vat_cents / 100) : ""
-              }
+              defaultValue={amountBox(claim?.claimed_ex_vat_cents)}
             />
           </Field>
           <Field label={t("warranty.fieldNotes", locale)} htmlFor="wc-notes">
@@ -180,20 +179,13 @@ export async function WarrantyPanel({
           </Field>
           {/* What the dealer answered. Open when it already holds an answer, so an
               update never hides what the person came to change. */}
-          <DialogSection
-            title={t("warranty.sectionOutcome", locale)}
-            defaultOpen={claim?.recovered_ex_vat_cents != null || !!claim?.decided_on}
-          >
+          <DialogSection title={t("warranty.sectionOutcome", locale)}>
             <Field label={t("warranty.fieldRecovered", locale)} htmlFor="wc-recovered">
               <Input
                 id="wc-recovered"
                 name="recovered_ex_vat_cents"
                 inputMode="decimal"
-                defaultValue={
-                  claim?.recovered_ex_vat_cents != null
-                    ? String(claim.recovered_ex_vat_cents / 100)
-                    : ""
-                }
+                defaultValue={amountBox(claim?.recovered_ex_vat_cents)}
               />
             </Field>
             <Field label={t("warranty.fieldDecided", locale)} htmlFor="wc-decided">

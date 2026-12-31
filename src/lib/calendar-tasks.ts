@@ -20,6 +20,18 @@ export const REMIND_OPTIONS = [
 /** The reminder a new task starts with: the day before, the one a farm plans around. */
 export const DEFAULT_REMIND = "1440";
 
+/**
+ * The reminder a new task for this day starts on: the day before; at the time itself once that has gone by (a task
+ * for tomorrow, added this afternoon, would have been reminded at 07:00 this morning, so never); none when that has
+ * gone by too. South Africa keeps one offset all year.
+ */
+export function startRemind(day: string, time: string, now: number = Date.now()): string {
+  const at = Date.parse(`${day}T${isTimeOfDay(time) ? shortTime(time) : "07:00"}:00+02:00`);
+  if (Number.isNaN(at)) return DEFAULT_REMIND;
+  if (at - Number(DEFAULT_REMIND) * 60_000 > now) return DEFAULT_REMIND;
+  return at > now ? "0" : "";
+}
+
 export const REPEAT_OPTIONS = ["none", "daily", "weekly", "monthly", "yearly"] as const;
 export type TaskRepeat = (typeof REPEAT_OPTIONS)[number];
 

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { errorMessage } from "@/lib/errors";
 import { RequestIdInput } from "@/components/ui/request-id-input";
 import { redirect } from "next/navigation";
@@ -6,21 +5,23 @@ import { requireProfile, homePathFor } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { mustAll } from "@/lib/supabase/must";
 import { t } from "@/lib/i18n";
-import { shortDate, num } from "@/lib/format";
-import { telHref, waHref, mailtoHref } from "@/lib/contact";
+import { num } from "@/lib/format";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Flash } from "@/components/ui/flash";
-import { GetStarted } from "@/components/ui/empty-state";
-import { buttonVariants } from "@/components/ui/button";
+import { GetStarted, NoMatches } from "@/components/ui/empty-state";
 import { TextField, TextareaField } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { PlusIcon, PhoneIcon, ChatIcon, MailIcon } from "@/components/ui/icons";
+import { PlusIcon } from "@/components/ui/icons";
 import { SearchField } from "@/components/ui/search-field";
 import { clientMatches } from "@/lib/partner-match";
 import { createClientRecord } from "./actions";
+import { LinkRow, ListHeading, RowList } from "@/components/ui/link-row";
+import { callButton } from "@/components/contact-buttons";
+import { rands } from "@/lib/money";
+import { readAll } from "@/lib/supabase/read-all";
 
 /**
  * The partner's own client book (F15).
@@ -44,8 +45,6 @@ type ClientRow = {
   trading_name: string | null;
   farm_id: string | null;
   link_status: string;
-  requested_at: string | null;
-  linked_at: string | null;
 };
 
 export default async function PartnerClientsPage({
@@ -60,28 +59,34 @@ export default async function PartnerClientsPage({
 
   const supabase = await createClient();
   const results = await Promise.all([
-    supabase
+    // Every page of both: the API answers at most a thousand rows a request, and a client past that was not in the book.
+    readAll<ClientRow>(() => supabase
       .from("partner_clients")
-      .select("id, name, contact_name, phone, whatsapp, email, trading_name, farm_id, link_status, requested_at, linked_at")
+      .select("id, name, contact_name, phone, whatsapp, email, trading_name, farm_id, link_status")
       .is("deleted_at", null)
-      .order("name"),
-    supabase.from("partner_client_vehicles").select("client_id").is("deleted_at", null),
+      .order("name")),
+    readAll<{ client_id: string }>(() => supabase.from("partner_client_vehicles").select("client_id").is("deleted_at", null)),
     // Farms already connected, so the book can show which of them are not yet in it.
     supabase.from("workshop_links").select("farm_id, status, farms(id, name)").is("deleted_at", null),
+    // What each of them owes: by their record here, or by their business once they are connected.
+    supabase.rpc("partner_debtors", { p_workshop: profile.workshop_id }),
   ]);
   // A failed read showed an empty book, or every client with "No vehicles".
   mustAll(results, "contractor-clients:list");
-  const [{ data: cData }, { data: vData }, { data: linkData }] = results;
+  const [{ data: cData }, { data: vData }, { data: linkData }, { data: debtData }] = results;
+  const owedBy = new Map<string, number>();
+  for (const d of (debtData ?? []) as { farm_id: string | null; client_id: string | null; total_cents: number }[]) {
+    const who = d.client_id ?? d.farm_id;
+    if (who) owedBy.set(who, (owedBy.get(who) ?? 0) + Number(d.total_cents));
+  }
 
-  const allClients = (cData ?? []) as ClientRow[];
+  const allClients = cData ?? [];
   // Searched here, not in SQL: a book is hundreds of rows at most, and a phone number has
   // to match however it was typed (clientMatches).
   const q = (sp.q ?? "").trim();
   const clients = q ? allClients.filter((c) => clientMatches(c, q)) : allClients;
   const vehicleCount = new Map<string, number>();
-  for (const v of (vData ?? []) as { client_id: string }[]) {
-    vehicleCount.set(v.client_id, (vehicleCount.get(v.client_id) ?? 0) + 1);
-  }
+  for (const v of vData ?? []) vehicleCount.set(v.client_id, (vehicleCount.get(v.client_id) ?? 0) + 1);
 
   const links = ((linkData ?? []) as unknown as {
     farm_id: string;
@@ -101,61 +106,36 @@ export default async function PartnerClientsPage({
   const waiting = clients.filter((c) => !c.farm_id && c.link_status === "requested");
   const offline = clients.filter((c) => !c.farm_id && c.link_status !== "requested");
 
-  function Row({ c }: { c: ClientRow }) {
+  const row = (c: ClientRow) => {
     const n = vehicleCount.get(c.id) ?? 0;
+    const owed = (owedBy.get(c.id) ?? 0) + (c.farm_id ? (owedBy.get(c.farm_id) ?? 0) : 0);
+    // The registered name the invoices carry, when it is not the name the partner uses (F9, 9 Dec 2026: "Swartland
+    // Vervoer" is billed as "Swartland Vervoer (Edms) Bpk").
+    const registered = c.trading_name && c.trading_name.trim() !== c.name.trim() ? c.trading_name : null;
     return (
-      <li className="flex flex-col gap-2 rounded-xl border border-sand-200 bg-surface p-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <Link href={`/contractor/clients/${c.id}`} className="focus-ring inline-flex min-h-[48px] min-w-0 items-center rounded font-medium text-sand-900 hover:text-brand-ink hover:underline sm:min-h-[36px]">
-            {c.name}
-          </Link>
-          {c.farm_id ? (
-            <Badge tone="ok">{t("clients.connected", locale)}</Badge>
-          ) : c.link_status === "requested" ? (
-            <Badge tone="info">{t("clients.asked", locale)}</Badge>
-          ) : c.link_status === "declined" ? (
-            <Badge tone="warning">{t("clients.declined", locale)}</Badge>
-          ) : null}
-          <span className="ml-auto text-sm text-sand-500">
-            {n > 0 ? t("clients.nVehicles", locale).replace("{n}", String(n)) : t("clients.noVehicles", locale)}
-          </span>
-        </div>
-        {/* The registered name the invoices carry, when it is not the name the partner uses
-            (F9, 9 Dec 2026: "Swartland Vervoer" is billed as "Swartland Vervoer (Edms) Bpk"). */}
-        {c.trading_name && c.trading_name.trim() !== c.name.trim() ? (
-          <p className="-mt-1 text-xs text-sand-500">{c.trading_name}</p>
-        ) : null}
-        <p className="text-sm text-sand-600">
-          {[c.contact_name, c.phone ?? c.whatsapp, c.email].filter(Boolean).join(" · ") || t("clients.noContact", locale)}
-        </p>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {c.phone ? (
-            <a href={telHref(c.phone) ?? "#"} className={buttonVariants({ variant: "ghost", size: "sm" })}>
-              <PhoneIcon className="text-base" /> {t("contact.call", locale)}
-            </a>
-          ) : null}
-          {c.whatsapp ? (
-            <a href={waHref(c.whatsapp) ?? "#"} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "ghost", size: "sm" })}>
-              <ChatIcon className="text-base" /> {t("contact.whatsapp", locale)}
-            </a>
-          ) : null}
-          {c.email ? (
-            <a href={mailtoHref(c.email) ?? "#"} className={buttonVariants({ variant: "ghost", size: "sm" })}>
-              <MailIcon className="text-base" /> {t("contact.email", locale)}
-            </a>
-          ) : null}
-          {c.linked_at ? (
-            <span className="text-xs text-sand-500">
-              {t("clients.connectedOn", locale)} {shortDate(c.linked_at, locale)}
-            </span>
-          ) : null}
-        </div>
-      </li>
+      <LinkRow
+        key={c.id} href={`/contractor/clients/${c.id}`} title={c.name}
+        figure={owed > 0 ? rands(owed) : undefined} figureNote={t("clients.owes", locale)}
+        sub={[registered, c.contact_name].filter(Boolean).join(" · ") || undefined}
+        badges={c.link_status === "declined" && !c.farm_id ? <Badge tone="warning">{t("clients.declined", locale)}</Badge> : undefined}
+        meta={[
+          n === 1 ? t("clients.oneVehicle", locale) : n > 0 ? t("clients.nVehicles", locale).replace("{n}", String(n)) : t("clients.noVehicles", locale),
+          c.phone || c.whatsapp || c.email ? null : t("clients.noContact", locale),
+        ].filter(Boolean).join(" · ")}
+        aside={callButton({ name: c.name, phone: c.phone, whatsapp: c.whatsapp, locale })}
+      />
     );
-  }
+  };
+  const groups = [
+    { key: "linked", title: t("clients.onFleetWise", locale), hint: null, rows: linked },
+    { key: "waiting", title: t("clients.waitingTitle", locale), hint: t("clients.waitingHint", locale), rows: waiting },
+    { key: "offline", title: t("clients.everyoneElse", locale), hint: null, rows: offline },
+  ].filter((g) => g.rows.length > 0);
+  // Every client is in the book, so with only that one kind there is nothing to head.
+  const headed = groups.some((g) => g.key !== "offline");
 
   return (
-    <PageContainer size="wide">
+    <PageContainer>
       <PageHeader
         title={t("clients.title", locale)}
         lead={t("clients.lead", locale)}
@@ -214,12 +194,11 @@ export default async function PartnerClientsPage({
         <Card>
           <CardHeader><CardTitle>{t("clients.alreadyConnected", locale)}</CardTitle></CardHeader>
           <p className="mb-3 text-sm text-sand-600">{t("clients.alreadyConnectedHint", locale)}</p>
-          <ul className="flex flex-col gap-2">
+          <ul className="flex flex-col divide-y divide-edge-soft">
             {unbookedFarms.map((l) => (
-              <li key={l.farm_id} className="flex flex-wrap items-center gap-2 rounded-lg border border-sand-200 px-3 py-2">
-                <span className="font-medium text-sand-900">{l.farm?.name}</span>
-                <Badge tone="ok">{t("clients.connected", locale)}</Badge>
-                <form action={createClientRecord} data-offline-create="client" className="ml-auto">
+              <li key={l.farm_id} className="flex flex-wrap items-center gap-2 py-2.5 last:pb-0">
+                <span className="min-w-0 flex-1 break-words font-medium text-ink">{l.farm?.name}</span>
+                <form action={createClientRecord} data-offline-create="client">
                   <RequestIdInput action="clients:create" />
                   <input type="hidden" name="name" value={l.farm?.name ?? ""} />
                   {/* The farm id, so the new record is created CONNECTED rather than
@@ -247,31 +226,15 @@ export default async function PartnerClientsPage({
       {allClients.length === 0 ? (
         <GetStarted title={t("clients.emptyTitle", locale)} hint={t("clients.emptyBody", locale)} />
       ) : clients.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-sand-300 px-4 py-6 text-center text-sm text-sand-600">
-          {t("clients.noMatch", locale).replace("{q}", q)}
-        </p>
+        <NoMatches title={t("clients.noMatch", locale).replace("{q}", () => q)} clearHref="/contractor/clients" clearLabel={t("common.clearSearch", locale)} />
       ) : (
-        <div className="flex flex-col gap-4">
-          {linked.length > 0 ? (
-            <Card>
-              <CardHeader><CardTitle>{t("clients.onFleetWise", locale)} <span className="font-normal tabular-nums text-sand-500">{num(linked.length, 0)}</span></CardTitle></CardHeader>
-              <ul className="flex flex-col gap-2">{linked.map((c) => <Row key={c.id} c={c} />)}</ul>
-            </Card>
-          ) : null}
-          {waiting.length > 0 ? (
-            <Card>
-              <CardHeader><CardTitle>{t("clients.waitingTitle", locale)} <span className="font-normal tabular-nums text-sand-500">{num(waiting.length, 0)}</span></CardTitle></CardHeader>
-              <p className="mb-2 text-sm text-sand-500">{t("clients.waitingHint", locale)}</p>
-              <ul className="flex flex-col gap-2">{waiting.map((c) => <Row key={c.id} c={c} />)}</ul>
-            </Card>
-          ) : null}
-          {offline.length > 0 ? (
-            <Card>
-              <CardHeader><CardTitle>{t("clients.everyoneElse", locale)} <span className="font-normal tabular-nums text-sand-500">{num(offline.length, 0)}</span></CardTitle></CardHeader>
-              <ul className="flex flex-col gap-2">{offline.map((c) => <Row key={c.id} c={c} />)}</ul>
-            </Card>
-          ) : null}
-        </div>
+        groups.map((g) => (
+          <section key={g.key} aria-labelledby={headed ? `clients-${g.key}` : undefined} className="flex flex-col gap-3">
+            {headed ? <ListHeading id={`clients-${g.key}`} count={g.rows.length}>{g.title}</ListHeading> : null}
+            {g.hint ? <p className="text-sm text-ink-muted">{g.hint}</p> : null}
+            <RowList>{g.rows.map(row)}</RowList>
+          </section>
+        ))
       )}
     </PageContainer>
   );

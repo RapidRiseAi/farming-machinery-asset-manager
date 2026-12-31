@@ -21,6 +21,7 @@ import { captureError } from "@/lib/observability";
 import { maxBytesForMime } from "@/lib/limits";
 import { commitUpload, failUpload, verifiedIntentFor } from "@/lib/upload/server";
 import { runOnce } from "@/lib/request-claim";
+import { typedNumber } from "@/lib/typed-number";
 
 /**
  * Rapid Rise's own billing controls.
@@ -65,6 +66,14 @@ function bounce(code: string, farmId?: string | null): never {
 }
 
 /**
+ * The same for what was saved. A customer's bill is a page of its own since 31 Dec 2026 (`?farm=`), so an answer without
+ * the customer put the admin back on the list, away from the bill they had just changed.
+ */
+function done(code: string, farmId?: string | null): string {
+  return `/admin/billing?${isUuid(farmId) ? `farm=${farmId}&` : ""}saved=${code}`;
+}
+
+/**
  * The code for a failed database call, NOT URL-encoded (`bounce` encodes it). A refusal our
  * SQL raises keeps its words for `errorMessage()` to map; anything else is reported by
  * `errorCode()` and becomes "try again".
@@ -102,6 +111,18 @@ function randsToCents(raw: string): number | null {
   if (cents == null || !Number.isSafeInteger(cents)) return null;
   if (/\.\d{3,}$/.test(raw.replace(/[\s']/g, ""))) return null;
   return cents;
+}
+
+/**
+ * Why `app.change_billing_plan` refused, as one of our own sentences. It answers in words, and until 31 Dec 2026 every
+ * one of them read "That did not save. Please try again", which no second try could change.
+ */
+function planRefusal(message: string): string {
+  if (/paused subscription/i.test(message)) return "billing-change-paused";
+  if (/needs at least/i.test(message)) return "billing-plan-needs-slots";
+  if (/has ended/i.test(message)) return "billing-subscription-ended";
+  if (/no confirmed price/i.test(message)) return "billing-plan-unpriced";
+  return "billing-save-failed";
 }
 
 /** Today as YYYY-MM-DD on the farm calendar (Johannesburg). */
@@ -142,19 +163,19 @@ export async function adminReconcileAttempt(formData: FormData): Promise<void> {
 
   switch (outcome.result) {
     case "succeeded":
-      redirect("/admin/billing?saved=reconciled-paid");
+      redirect(done("reconciled-paid", attempt.farm_id));
     case "failed":
     case "abandoned":
-      redirect("/admin/billing?saved=reconciled-closed");
+      redirect(done("reconciled-closed", attempt.farm_id));
     case "refused":
       // The provider described a transaction that is not the charge we raised. Recorded
       // on the attempt, not settled, and surfaced as its own outcome rather than folded
       // into a generic failure, this is the case somebody has to look at.
-      bounce("billing-mismatch");
+      bounce("billing-mismatch", attempt.farm_id);
     case "still-open":
-      redirect("/admin/billing?saved=reconciled-open");
+      redirect(done("reconciled-open", attempt.farm_id));
     default:
-      bounce("billing-reconcile-failed");
+      bounce("billing-reconcile-failed", attempt.farm_id);
   }
 }
 
@@ -184,13 +205,13 @@ export async function adminRetryCharge(formData: FormData): Promise<void> {
 
   switch (outcome.result) {
     case "succeeded":
-      redirect("/admin/billing?saved=charged");
+      redirect(done("charged", invoice.farm_id));
     case "failed":
-      bounce("billing-declined");
+      bounce("billing-declined", invoice.farm_id);
     case "unknown":
-      redirect("/admin/billing?saved=checking");
+      redirect(done("checking", invoice.farm_id));
     case "abandoned":
-      bounce("billing-checkout-failed");
+      bounce("billing-checkout-failed", invoice.farm_id);
     case "skipped":
       bounce(
         outcome.reason === "charging-disabled" || outcome.reason === "provider-unavailable"
@@ -204,9 +225,10 @@ export async function adminRetryCharge(formData: FormData): Promise<void> {
                 : outcome.reason === "amount-changed"
                   ? "billing-amount-changed"
                   : "billing-nothing-due",
+        invoice.farm_id,
       );
     default:
-      bounce("billing-checkout-failed");
+      bounce("billing-checkout-failed", invoice.farm_id);
   }
 }
 
@@ -229,12 +251,13 @@ export async function adminRetryCharge(formData: FormData): Promise<void> {
  */
 export async function adminSetPlan(formData: FormData): Promise<void> {
   await requireRrAdmin();
+  const farmId = String(formData.get("farmId") ?? "").trim();
   const subscriptionId = String(formData.get("subscription_id") ?? "").trim();
   const plan = String(formData.get("plan") ?? "").trim();
   const billingPeriod = String(formData.get("billing_period") ?? "").trim();
-  if (!subscriptionId) bounce("missing-id");
-  if (!(PLANS as readonly string[]).includes(plan)) bounce("billing-bad-plan");
-  if (!(BILLING_PERIODS as readonly string[]).includes(billingPeriod)) bounce("billing-bad-period");
+  if (!subscriptionId) bounce("missing-id", farmId);
+  if (!(PLANS as readonly string[]).includes(plan)) bounce("billing-bad-plan", farmId);
+  if (!(BILLING_PERIODS as readonly string[]).includes(billingPeriod)) bounce("billing-bad-period", farmId);
 
   const supabase = createServiceClient();
   const { result, error } = await changeSubscriptionPlan(supabase, {
@@ -242,20 +265,15 @@ export async function adminSetPlan(formData: FormData): Promise<void> {
     plan,
     billingPeriod,
   });
-  if (error) bounce("billing-save-failed");
+  if (error) bounce(planRefusal(error.message), farmId);
 
   revalidatePath("/admin/billing");
   // Say which of the three things happened. "Saved" is not enough when one branch has
   // just charged somebody money and another has queued a change for three weeks' time.
-  redirect(
-    `/admin/billing?saved=${
-      result?.applied === "scheduled"
-        ? "plan-scheduled"
-        : result?.applied === "no_change"
-          ? "plan-unchanged"
-          : "plan"
-    }`,
-  );
+  redirect(done(
+    result?.applied === "scheduled" ? "plan-scheduled" : result?.applied === "no_change" ? "plan-unchanged" : "plan",
+    farmId,
+  ));
 }
 
 /**
@@ -289,15 +307,15 @@ export async function adminStartSubscription(formData: FormData): Promise<void> 
   const trialRaw = String(formData.get("trial_days") ?? "").trim();
 
   if (!/^[0-9a-f-]{36}$/i.test(farmId)) bounce("missing-id");
-  if (!(PLANS as readonly string[]).includes(plan)) bounce("billing-bad-plan");
-  if (!(BILLING_PERIODS as readonly string[]).includes(billingPeriod)) bounce("billing-bad-period");
+  if (!(PLANS as readonly string[]).includes(plan)) bounce("billing-bad-plan", farmId);
+  if (!(BILLING_PERIODS as readonly string[]).includes(billingPeriod)) bounce("billing-bad-period", farmId);
 
   // Blank means "use the policy". A number means this farm, deliberately, gets that many
   // days, including zero, which is how a test gets an invoice it can actually pay.
   let trialDays: number | null = null;
   if (trialRaw !== "") {
     const n = Number(trialRaw);
-    if (!Number.isInteger(n) || n < 0 || n > 365) bounce("billing-bad-trial");
+    if (!Number.isInteger(n) || n < 0 || n > 365) bounce("billing-bad-trial", farmId);
     trialDays = n;
   }
 
@@ -311,11 +329,11 @@ export async function adminStartSubscription(formData: FormData): Promise<void> 
   if (error) {
     // The one refusal worth its own message: they already have one, and the admin should
     // be told that rather than "save failed".
-    bounce(error.code === "23505" ? "billing-already-subscribed" : "billing-save-failed");
+    bounce(error.code === "23505" ? "billing-already-subscribed" : "billing-save-failed", farmId);
   }
 
   revalidatePath("/admin/billing");
-  redirect("/admin/billing?saved=subscription");
+  redirect(done("subscription", farmId));
 }
 
 /**
@@ -346,32 +364,33 @@ export async function adminStartSubscription(formData: FormData): Promise<void> 
 export async function adminSetDiscount(formData: FormData): Promise<void> {
   await requireRrAdmin();
 
+  const farmId = String(formData.get("farm_id") ?? "").trim();
   const subscriptionId = String(formData.get("subscription_id") ?? "").trim();
-  if (!/^[0-9a-f-]{36}$/i.test(subscriptionId)) bounce("missing-id");
+  if (!/^[0-9a-f-]{36}$/i.test(subscriptionId)) bounce("missing-id", farmId);
 
   const percentRaw = String(formData.get("percent") ?? "").trim();
   const randsRaw = String(formData.get("rands") ?? "").trim();
   const label = String(formData.get("label") ?? "").trim();
   const untilRaw = String(formData.get("until") ?? "").trim();
 
-  if (percentRaw !== "" && randsRaw !== "") bounce("billing-discount-both");
+  if (percentRaw !== "" && randsRaw !== "") bounce("billing-discount-both", farmId);
 
   // Entered as a percentage and as RANDS, because that is what the conversation was in.
   // Stored as basis points and cents, because that is what money is in this codebase.
   let percentBps: number | null = null;
   if (percentRaw !== "") {
-    const n = Number(percentRaw);
-    if (!Number.isFinite(n) || n <= 0 || n > 100) bounce("billing-discount-bad");
+    const n = typedNumber(percentRaw);
+    if (n == null || n <= 0 || n > 100) bounce("billing-discount-bad", farmId);
     percentBps = Math.round(n * 100);
-    if (percentBps < 1) bounce("billing-discount-bad");
+    if (percentBps < 1) bounce("billing-discount-bad", farmId);
   }
 
   // Read as the payment and service amounts are (app-5): "1,500" off is R1 500 off, never R1,50.
   let fixedCents: number | null = null;
   if (randsRaw !== "") {
     const cents = randsToCents(randsRaw);
-    if (cents == null) bounce("billing-amount-unclear");
-    if (cents < 1) bounce("billing-discount-bad");
+    if (cents == null) bounce("billing-amount-unclear", farmId);
+    if (cents < 1) bounce("billing-discount-bad", farmId);
     fixedCents = cents;
   }
 
@@ -379,14 +398,14 @@ export async function adminSetDiscount(formData: FormData): Promise<void> {
   // is what "locked for life" means.
   let until: string | null = null;
   if (untilRaw !== "") {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(untilRaw)) bounce("billing-discount-bad");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(untilRaw)) bounce("billing-discount-bad", farmId);
     until = untilRaw;
   }
   // A deal always has an end or review date (founder record of 26 October 2026: Founding
   // Farmer terms are negotiated per farm with a mandatory end or review date). "For life"
   // is a review date somebody chose, never an empty box. Clearing a deal needs none.
   if ((percentBps != null || fixedCents != null) && (until == null || until <= todayIso())) {
-    bounce("billing-discount-needs-end");
+    bounce("billing-discount-needs-end", farmId);
   }
 
   const supabase = createServiceClient();
@@ -397,11 +416,11 @@ export async function adminSetDiscount(formData: FormData): Promise<void> {
     p_label: label || null,
     p_until: until,
   });
-  if (error) bounce("billing-save-failed");
+  if (error) bounce("billing-save-failed", farmId);
 
   revalidatePath("/admin/billing");
   revalidatePath("/billing");
-  redirect(`/admin/billing?saved=${percentBps == null && fixedCents == null ? "discount-cleared" : "discount"}`);
+  redirect(done(percentBps == null && fixedCents == null ? "discount-cleared" : "discount", farmId));
 }
 
 /** Proof files: a bank confirmation or a slip, the catalogue's limit for its type (src/lib/limits.ts). */
@@ -657,6 +676,32 @@ export async function adminExtendAccess(formData: FormData): Promise<void> {
   redirect(`/admin/billing?farm=${farmId}&saved=access-extended`);
 }
 
+const QUOTE_REQUEST_STATUSES = ["new", "contacted", "quoted", "closed"];
+
+/**
+ * Where a larger customer's quote request stands (20261115130000). Answered ones leave the list: until 31 Dec 2026 no
+ * screen could say so, and a request stood there for ever. Through the admin's own session: the table's policy is Rapid
+ * Rise's alone, and its audit trail names who changed it.
+ */
+export async function adminUpdateQuoteRequest(formData: FormData): Promise<void> {
+  const profile = await requireProfile();
+  if (profile.role !== "rr_admin") bounce("forbidden");
+  const id = String(formData.get("quote_request") ?? "").trim();
+  const status = String(formData.get("status") ?? "").trim();
+  if (!isUuid(id) || !QUOTE_REQUEST_STATUSES.includes(status)) bounce("missing-id");
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("capacity_quote_requests")
+    .update({ status, handled_by: status === "new" ? null : profile.id, updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .select("id")
+    .maybeSingle();
+  if (error) bounce(failure(error, "admin-billing:quote-request"));
+  if (!data) bounce("not-found");
+  revalidatePath("/admin/billing");
+  redirect(done("quote"));
+}
+
 /**
  * Rapid Rise's EFT banking details, as customers see them on /activate beside their invoice
  * number (20261105100000). Saved through the admin's own session, so the audit trail names
@@ -673,5 +718,5 @@ export async function adminSetEftDetails(formData: FormData): Promise<void> {
     .eq("singleton", true);
   if (error) bounce("billing-save-failed");
   revalidatePath("/admin/billing");
-  redirect("/admin/billing?saved=eft");
+  redirect(done("eft"));
 }

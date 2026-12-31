@@ -10,25 +10,26 @@ import {
   type StatementParse,
 } from "@/lib/banking";
 import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Select } from "@/components/ui/select";
+import { Fact, FactList } from "@/components/ui/facts";
 import { TextField } from "@/components/ui/field";
-import { SubmitButton } from "@/components/ui/submit-button";
-import { Badge } from "@/components/ui/badge";
 import { Flash } from "@/components/ui/flash";
-import { Table, Thead, Tbody, Tr, Th, Td } from "@/components/ui/table";
+import { LinkRow } from "@/components/ui/link-row";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { ChooseSheet, ImportSteps } from "@/components/imports/import-steps";
+import { ColumnMatch } from "@/components/imports/column-match";
+import { ImportPreview, RowReasons } from "@/components/imports/import-preview";
 import { importBankStatement } from "@/app/(app)/banking/actions";
-
-const PREVIEW_ROWS = 20;
+import { chosenSheet } from "@/lib/sheet-chosen";
+import { keepWords } from "@/components/ui/keep-words";
 
 /**
- * Loading a statement, in the order a person does it: choose the file, check that we read
- * the columns the way they meant them, look at what is about to be stored, load it.
+ * Loading a statement, in the order a person does it: choose the file, look at what is
+ * about to be stored, load it. The columns are matched from their headings, and one line
+ * says how that went and opens to change it.
  *
- * A client component because the mapping has to be corrected against something the person
- * can see. Showing "Datum → date" next to the actual value `13/08/2026` is the difference
- * between a mapping step that gets checked and one that gets clicked past, and a wrong
- * amount column here becomes a wrong payment against a real invoice.
+ * A client component because the columns have to be corrected against something the person
+ * can see: a wrong amount column here becomes a wrong payment against a real invoice, so
+ * the two totals and the dates stand above the lines, to be held up against the statement.
  *
  * The MAPPED sheet is what gets posted, never the bank's own. The server therefore parses
  * one canonical shape and stays ignorant of which bank produced the file, which is the same
@@ -40,6 +41,8 @@ export function BankImportClient({ locale }: { locale: Lang }) {
   const [sample, setSample] = useState<string[]>([]);
   const [mapping, setMapping] = useState<string[]>([]);
   const [fileName, setFileName] = useState<string | null>(null);
+  const [chosen, setChosen] = useState(0);
+  const [unread, setUnread] = useState(false);
 
   const canonical = useMemo(
     () => (raw && mapping.length ? applyBankMapping(raw, mapping) : ""),
@@ -50,20 +53,26 @@ export function BankImportClient({ locale }: { locale: Lang }) {
     [canonical],
   );
 
-  const hasDate = mapping.includes("date");
-  const hasAmount = mapping.includes("amount") || mapping.includes("money_in") || mapping.includes("money_out");
+  const missing = [
+    mapping.includes("date") ? null : t("bank.mapNoDate", locale),
+    mapping.includes("amount") || mapping.includes("money_in") || mapping.includes("money_out") ? null : t("bank.mapNoAmount", locale),
+  ].filter((words): words is string => words !== null);
   const tooMany = !!result && result.validCount > MAX_STATEMENT_ROWS;
 
   const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const text = await file.text();
+    e.target.value = "";
+    const text = await chosenSheet(file);
+    setUnread(text === null);
+    if (text === null) return;
     const found = readHeaders(text);
     setFileName(file.name);
     setRaw(text);
     setHeaders(found);
     setSample(readSampleRow(text));
     setMapping(guessBankMapping(found));
+    setChosen((n) => n + 1);
   };
 
   const setColumn = (i: number, col: string) =>
@@ -78,166 +87,85 @@ export function BankImportClient({ locale }: { locale: Lang }) {
       return next;
     });
 
-  const reset = () => {
-    setRaw("");
-    setHeaders([]);
-    setSample([]);
-    setMapping([]);
-    setFileName(null);
-  };
+  const ours = BANK_COLUMNS.map((c) => ({ value: c as string, label: t(`bank.col.${c}`, locale) }));
 
   return (
     <div className="flex flex-col gap-4">
-      <Card>
-        <p className="text-sm text-sand-600">{t("bank.importIntro", locale)}</p>
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <label className="focus-ring inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-lg border border-dashed border-sand-300 px-4 py-2.5 text-sm font-medium text-sand-700 hover:bg-sand-50">
-            {t("bank.chooseFile", locale)}
-            <input type="file" accept=".csv,text/csv" className="sr-only" onChange={onFile} />
-          </label>
-          {fileName ? <span className="text-sm text-sand-500">{fileName}</span> : null}
-        </div>
-      </Card>
+      <ImportSteps
+        steps={[
+          { title: t("bank.importStep1", locale), hint: t("bank.importStep1Hint", locale) },
+          {
+            title: t("bank.importStep2", locale),
+            hint: fileName ?? t("bank.importStep2Hint", locale),
+            action: <ChooseSheet chosen={headers.length > 0} label={t(headers.length > 0 ? "importSheet.another" : "machines.chooseFile", locale)} onFile={onFile} />,
+          },
+        ]}
+      />
+
+      {unread ? <Flash tone="error" inline message={t("errors.sheetUnreadable", locale)} /> : null}
 
       {headers.length > 0 ? (
-        <Card>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 className="font-semibold text-sand-900">{t("bank.mapTitle", locale)}</h2>
-              <p className="mt-0.5 text-sm text-sand-500">{t("bank.mapHint", locale)}</p>
-            </div>
-            <Button type="button" variant="ghost" onClick={reset}>
-              {t("bank.useDifferentFile", locale)}
-            </Button>
-          </div>
-
-          {!hasDate ? <Flash tone="warning" message={t("bank.mapNoDate", locale)} className="mt-3" /> : null}
-          {!hasAmount ? <Flash tone="warning" message={t("bank.mapNoAmount", locale)} className="mt-3" /> : null}
-
-          <ul className="mt-4 flex flex-col divide-y divide-sand-100">
-            {headers.map((h, i) => (
-              <li key={`${h}-${i}`} className="flex flex-wrap items-end gap-3 py-3">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium text-sand-900">{h}</p>
-                  <p className="truncate text-sm text-sand-500">
-                    {sample[i]?.trim() ? sample[i] : <span className="text-sand-400">&mdash;</span>}
-                  </p>
-                </div>
-                <label className="w-full sm:w-60">
-                  <span className="sr-only">
-                    {t("bank.mapOurColumn", locale)} &mdash; {h}
-                  </span>
-                  <Select value={mapping[i] ?? SKIP_COLUMN} onChange={(e) => setColumn(i, e.target.value)}>
-                    <option value={SKIP_COLUMN}>{t("bank.mapLeaveOut", locale)}</option>
-                    {BANK_COLUMNS.map((c) => (
-                      <option key={c} value={c}>
-                        {t(`bank.col.${c}`, locale)}
-                      </option>
-                    ))}
-                  </Select>
-                </label>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2 text-sm text-sand-500">{t("bank.mapBalanceNote", locale)}</p>
-        </Card>
+        <ColumnMatch
+          key={chosen}
+          locale={locale}
+          headers={headers}
+          sample={sample}
+          mapping={mapping}
+          skip={SKIP_COLUMN}
+          choices={() => ours}
+          missing={missing}
+          note={t("bank.mapBalanceNote", locale)}
+          onPick={setColumn}
+        />
       ) : null}
 
-      {result && result.headerError ? (
-        <Flash tone="error" message={t(`bank.err.${result.headerError}`, locale)} />
-      ) : null}
+      {/* A sheet without a date or an amount says so in the columns above; only an empty one needs words of its own. */}
+      {result?.headerError === "empty" ? <Flash tone="error" inline message={t("bank.err.empty", locale)} /> : null}
 
-      {result && !result.headerError ? (
-        <Card flush>
-          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-            <h2 className="font-semibold text-sand-900">{t("bank.previewTitle", locale)}</h2>
-            <span className="flex flex-wrap items-center gap-2 text-sm">
-              <Badge tone="ok">
-                {t("bank.rowsReady", locale).replace("{n}", String(result.validCount))}
-              </Badge>
-              {result.invalidCount > 0 ? (
-                <Badge tone="danger">
-                  {t("bank.rowsSkipped", locale).replace("{n}", String(result.invalidCount))}
-                </Badge>
+      {result && !result.headerError && result.rows.length > 0 ? (
+        <ImportPreview
+          key={`rows-${chosen}`}
+          locale={locale}
+          title={t("bank.previewTitle", locale)}
+          rows={result.rows}
+          // The two totals and the dates, to hold up against the statement's own last page before anything is stored:
+          // the only check there is that does not rest on our having read it right.
+          lead={
+            <FactList>
+              <Fact label={t("bank.totalIn", locale)} value={rands(result.inCents)} />
+              <Fact label={t("bank.totalOut", locale)} value={rands(result.outCents)} />
+              {result.firstDate && result.lastDate ? (
+                <Fact wide label={t("bank.dates", locale)} value={result.firstDate === result.lastDate
+                  ? shortDate(result.firstDate, locale)
+                  : t("bank.datesFromTo", locale).replace("{from}", shortDate(result.firstDate, locale)).replace("{to}", shortDate(result.lastDate, locale))} />
               ) : null}
-            </span>
-          </div>
-
-          {/* The two totals and the date range exist so the person can hold the preview up
-              against the statement's own footer before anything is stored. It is the only
-              check available that does not require trusting our parser. */}
-          <div className="grid gap-2 border-t border-sand-100 px-4 py-3 text-sm sm:grid-cols-3">
-            <p className="text-sand-600">
-              {t("bank.totalIn", locale)}{" "}
-              <span className="font-medium tabular-nums text-status-ok">{rands(result.inCents)}</span>
-            </p>
-            <p className="text-sand-600">
-              {t("bank.totalOut", locale)}{" "}
-              <span className="font-medium tabular-nums text-status-overdue">{rands(result.outCents)}</span>
-            </p>
-            <p className="text-sand-600">
-              {result.firstDate && result.lastDate
-                ? `${shortDate(result.firstDate, locale)} - ${shortDate(result.lastDate, locale)}`
-                : "-"}
-            </p>
-          </div>
-
-          <Table>
-            <Thead>
-              <Tr>
-                <Th>{t("bank.colRow", locale)}</Th>
-                <Th>{t("bank.col.date", locale)}</Th>
-                <Th>{t("bank.col.description", locale)}</Th>
-                <Th>{t("bank.col.reference", locale)}</Th>
-                <Th>{t("bank.col.amount", locale)}</Th>
-                <Th>{t("bank.colResult", locale)}</Th>
-              </Tr>
-            </Thead>
-            <Tbody>
-              {result.rows.slice(0, PREVIEW_ROWS).map((r) => (
-                <Tr key={r.line}>
-                  <Td className="tabular-nums text-sand-500">{r.line}</Td>
-                  <Td className="whitespace-nowrap">
-                    {r.row ? shortDate(r.row.txn_date, locale) : r.cells.date || "-"}
-                  </Td>
-                  <Td className="text-sand-600">{r.cells.description || "-"}</Td>
-                  <Td className="font-mono text-xs text-sand-500">{r.cells.reference || "-"}</Td>
-                  <Td className="tabular-nums">
-                    {r.row ? (
-                      <span className={r.row.amount_cents > 0 ? "text-status-ok" : "text-status-overdue"}>
-                        {rands(r.row.amount_cents)}
-                      </span>
-                    ) : (
-                      "-"
-                    )}
-                  </Td>
-                  <Td>
-                    {r.valid ? (
-                      <Badge tone="ok">{t("bank.willImport", locale)}</Badge>
-                    ) : (
-                      <span className="flex flex-wrap items-center gap-1">
-                        {r.errors.map((er) => (
-                          <Badge key={er} tone="danger">
-                            {t(`bank.err.${er}`, locale)}
-                          </Badge>
-                        ))}
-                      </span>
-                    )}
-                  </Td>
-                </Tr>
-              ))}
-            </Tbody>
-          </Table>
-          {result.rows.length > PREVIEW_ROWS ? (
-            <p className="px-4 py-3 text-sm text-sand-500">
-              {t("bank.previewMore", locale).replace("{n}", String(result.rows.length - PREVIEW_ROWS))}
-            </p>
-          ) : null}
-        </Card>
+            </FactList>
+          }
+          ready={(r) => (
+            <LinkRow
+              key={r.line}
+              title={r.cells.description || r.cells.reference || t("importSheet.row", locale).replace("{n}", String(r.line))}
+              figure={<span className={r.row!.amount_cents > 0 ? "text-status-ok" : undefined}>{rands(r.row!.amount_cents)}</span>}
+              sub={[shortDate(r.row!.txn_date, locale), r.cells.description ? r.cells.reference : ""].filter(Boolean).join(" · ")}
+            />
+          )}
+          wrong={(r) => (
+            <LinkRow
+              key={r.line}
+              title={r.cells.description || r.cells.reference || t("importSheet.row", locale).replace("{n}", String(r.line))}
+              sub={
+                <>
+                  {keepWords([t("importSheet.row", locale).replace("{n}", String(r.line)), r.cells.date].filter(Boolean).join(" · "))}
+                  <RowReasons reasons={r.errors.map((e) => t(`bank.err.${e}`, locale))} />
+                </>
+              }
+            />
+          )}
+        />
       ) : null}
 
-      {result && !result.headerError ? (
-        <form action={importBankStatement} className="flex flex-col gap-3">
+      {result && !result.headerError && result.rows.length > 0 ? (
+        <form action={importBankStatement} className="flex flex-col gap-4">
           <input type="hidden" name="csv" value={canonical} />
           <input type="hidden" name="file_name" value={fileName ?? ""} />
           <Card>
@@ -249,18 +177,15 @@ export function BankImportClient({ locale }: { locale: Lang }) {
               maxLength={80}
             />
           </Card>
-          {tooMany ? (
-            <Flash
-              tone="error"
-              message={t("bank.err.too_many", locale).replace("{n}", String(MAX_STATEMENT_ROWS))}
-            />
-          ) : null}
-          <SubmitButton variant="primary" disabled={result.validCount === 0 || tooMany}>
-            {result.validCount > 0
-              ? t("bank.importAction", locale).replace("{n}", String(result.validCount))
-              : t("bank.nothingToImport", locale)}
-          </SubmitButton>
-          <p className="text-sm text-sand-500">{t("bank.reimportSafe", locale)}</p>
+          {tooMany ? <Flash tone="error" inline message={t("bank.err.too_many", locale).replace("{n}", String(MAX_STATEMENT_ROWS))} /> : null}
+          <div className="flex flex-col gap-2">
+            <SubmitButton variant="primary" disabled={result.validCount === 0 || tooMany} className="sm:self-start">
+              {result.validCount > 0
+                ? t("bank.importAction", locale).replace("{n}", String(result.validCount))
+                : t("bank.nothingToImport", locale)}
+            </SubmitButton>
+            <p className="text-sm text-ink-muted">{t("bank.reimportSafe", locale)}</p>
+          </div>
         </form>
       ) : null}
     </div>

@@ -1,51 +1,63 @@
 import { requireProfile, currentFarmId, effectiveFarmRole } from "@/lib/auth";
+import { redirect } from "next/navigation";
 import Link from "next/link";
 import { errorMessage } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/server";
-import { must, soft } from "@/lib/supabase/must";
+import { must, mustAll, soft } from "@/lib/supabase/must";
+import { readAll, readByIds } from "@/lib/supabase/read-all";
 import { signedUrlsByPath } from "@/lib/signed-urls";
 import { t } from "@/lib/i18n";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
-import { relativeDate } from "@/lib/format";
-import { resolveFault, reopenFault, acknowledgeFault, startFault, assignFault } from "./actions";
+import { num, whenText } from "@/lib/format";
 import { NewJobCard } from "@/app/(app)/jobcards/new-job-card";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/components/ui/cn";
-import { Select } from "@/components/ui/select";
-import { SubmitButton } from "@/components/ui/submit-button";
-import { AllClear } from "@/components/ui/empty-state";
+import { AllClear, FilteredEmpty } from "@/components/ui/empty-state";
 import { Flash } from "@/components/ui/flash";
 import { FaultsIcon, MicIcon, PlusIcon } from "@/components/ui/icons";
-import { ActionMenu } from "@/components/ui/action-menu";
-import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
-import { Field } from "@/components/ui/field";
-import { UrgencyStatus, FaultStatus, JobStatus } from "@/components/ui/status";
+import { StatusBadge } from "@/components/ui/badge";
+import { UrgencyStatus } from "@/components/ui/status";
 import { buttonVariants } from "@/components/ui/button";
 import { Disclosure } from "@/components/ui/disclosure";
 import { FilterBar } from "@/components/ui/filter-bar";
 import { filterState } from "@/components/ui/filter-state";
+import { LinkRow, RowBody, RowList } from "@/components/ui/link-row";
+import { Pager } from "@/components/ui/pager";
+import { keepWords } from "@/components/ui/keep-words";
 import { windowStart } from "@/lib/dashboard/compute";
-import { FilteredEmpty } from "@/components/ui/empty-state";
 import { ReportFaultDialog } from "@/components/report-fault-dialog";
-import { num } from "@/lib/format";
 import { Photo } from "@/components/ui/photo";
+import { FaultMenu } from "@/components/faults/fault-actions";
+import { addPeopleOnRecord } from "@/lib/people";
+import { NeedsVehicle } from "@/components/needs-vehicle";
+import { drivingNow } from "@/lib/driving-now";
+import { teamOf } from "@/lib/team";
+import { fill } from "@/lib/fill";
+import { chipOf, faultActions, faultStanding } from "@/lib/fault-standing";
+import { PAGE_SIZE, pageNumber } from "@/lib/paging";
+import { wordsFound } from "@/lib/search-words";
 
 type Fault = {
   id: string; machine_id: string; farm_id: string; description: string | null;
-  category: string | null; urgency: string | null; status: string;
+  urgency: string | null; status: string;
   created_at: string; reporter_name: string | null; job_card_id: string | null;
-  assigned_to: string | null; lat: number | null; lng: number | null;
-  resolved_at: string | null;
+  assigned_to: string | null; resolved_at: string | null;
 };
+type Machine = { id: string; name: string; farm_id: string };
+type Request = { id: string; status: string; workshop_id: string | null; created_from_fault_id: string };
 type Attach = { id: string; parent_id: string; kind: string; storage_path: string | null };
+const COLUMNS = "id, machine_id, farm_id, description, urgency, status, created_at, reporter_name, job_card_id, assigned_to, resolved_at";
 const URGENCIES = ["stopped", "limping", "can_work"] as const;
+const URGENCY_RANK: Record<string, number> = { stopped: 0, limping: 1, can_work: 2 };
 /** The windows the dashboard links with: its day choices, and 3, 6 and 12 months of 31 days. */
 const SINCE_DAYS = ["1", "7", "30", "93", "186", "372"] as const;
+/** The history is to look something up in, not to work through: its newest, more of it for a chosen window. */
+const HISTORY_ROWS = 25, HISTORY_ROWS_SINCE = 100;
 
 export default async function FaultsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; saved?: string; page?: string; assigned?: string; machine?: string; report?: string; urgency?: string; since?: string }>;
+  searchParams: Promise<{ error?: string; saved?: string; page?: string; q?: string; assigned?: string; machine?: string; report?: string; urgency?: string; since?: string }>;
 }) {
   const profile = await requireProfile();
   const sp = await searchParams;
@@ -53,8 +65,9 @@ export default async function FaultsPage({
   const supabase = await createClient();
 
   const farmId = await currentFarmId(profile);
-  const page = Math.min(10000, Math.max(1, Math.floor(Number(sp.page) || 1)));
-  const columns = "id, machine_id, farm_id, description, category, urgency, status, created_at, reporter_name, job_card_id, assigned_to, lat, lng, resolved_at";
+  const page = pageNumber(sp.page);
+  const isContractor = profile.role === "workshop";
+  const q = sp.q?.trim().slice(0, 100) || undefined;
   // "Who has it": mine, or nobody's yet. One single-choice URL param, like /jobcards.
   const assigned = sp.assigned === "mine" || sp.assigned === "nobody" ? sp.assigned : undefined;
   // From the dashboard's widgets: how urgent, and reported within the last N farm days (the
@@ -63,110 +76,117 @@ export default async function FaultsPage({
   const urgency = (URGENCIES as readonly string[]).includes(sp.urgency ?? "") ? sp.urgency : undefined;
   const since = (SINCE_DAYS as readonly string[]).includes(sp.since ?? "") ? sp.since : undefined;
   const sinceIso = since ? windowStart(new Date(), Number(since)).iso : null;
-  const faultQuery = () => {
-    let query = supabase.from("faults").select(columns, { count: "exact" }).is("deleted_at", null);
+  const faultQuery = (count?: "exact") => {
+    let query = supabase.from("faults").select(COLUMNS, count ? { count } : undefined).is("deleted_at", null);
     if (assigned === "mine") query = query.eq("assigned_to", profile.id);
-    if (assigned === "nobody") query = query.is("assigned_to", null);
     if (urgency === "can_work") query = query.or("urgency.eq.can_work,urgency.is.null");
     else if (urgency) query = query.eq("urgency", urgency);
     if (sinceIso) query = query.gte("created_at", sinceIso);
     return farmId ? query.eq("farm_id", farmId) : query;
   };
-  // PostgreSQL enum order is not lifecycle priority. Never let resolved history
-  // displace active faults before urgency sorting/pagination.
-  const [activeResult, historyResult] = await Promise.all([
-    faultQuery().neq("status", "resolved").order("urgency", { ascending: false })
-      .order("created_at", { ascending: false }).order("id").range((page - 1) * 50, page * 50 - 1),
-    // A "since" view lists what was reported in it, sorted ones too, so it shows more history.
-    faultQuery().eq("status", "resolved").order("created_at", { ascending: false }).limit(since ? 100 : 25),
-  ]);
-  if (activeResult.error || historyResult.error) throw new Error("Could not load faults.");
-  const rawFaults = [...(activeResult.data ?? []), ...(historyResult.data ?? [])] as Fault[];
+  const sorted = (count?: "exact") => faultQuery(count).eq("status", "resolved").order("resolved_at", { ascending: false, nullsFirst: false });
+  const historyRows = since ? HISTORY_ROWS_SINCE : HISTORY_ROWS;
 
-  // Combine the separately paged active list and recent history, keeping resolved
-  // rows below active work. Database urgency ordering happens before pagination.
-  const URGENCY_RANK: Record<string, number> = { stopped: 0, limping: 1, can_work: 2 };
-  const faults = [...rawFaults].sort((a, b) => {
-    const ar = a.status === "resolved" ? 1 : 0;
-    const br = b.status === "resolved" ? 1 : 0;
-    if (ar !== br) return ar - br;
-    const au = URGENCY_RANK[a.urgency ?? ""] ?? 3;
-    const bu = URGENCY_RANK[b.urgency ?? ""] ?? 3;
-    if (au !== bu) return au - bu;
-    return b.created_at.localeCompare(a.created_at);
-  });
-
-  const machineQuery = supabase.from("machines").select("id, name, farm_id, assigned_operator_id").is("deleted_at", null).order("name");
-  // Who may report, and every machine's name, come from this: a failed read is the error screen.
-  const mData = must(await (farmId ? machineQuery.eq("farm_id", farmId) : machineQuery), "faults:machines");
-  const machines = (mData as { id: string; name: string; farm_id: string; assigned_operator_id: string | null }[] | null) ?? [];
-  const nameById = Object.fromEntries(machines.map((m) => [m.id, m.name]));
-
-  // Farm users for the assignee name map + the "assign to" select (FR-7.3).
-  const uData = must(await supabase.from("users").select("id, name").eq("active", true).is("deleted_at", null).order("name"), "faults:users");
-  const users = (uData as { id: string; name: string }[] | null) ?? [];
-  const userName = new Map(users.map((u) => [u.id, u.name]));
-
-  // Attachments for the listed faults, with signed URLs (farm-scoped by storage RLS).
-  const faultIds = faults.map((f) => f.id);
-  const [requestResult, linkResult, providerResult] = await Promise.all([
-    faultIds.length ? supabase.from("work_requests").select("id, created_from_fault_id")
-      .in("created_from_fault_id", faultIds).is("deleted_at", null) : Promise.resolve({ data: [], error: null }),
+  // What is still broken is read whole, however old: the worst come first and nothing falls off the end. The history
+  // is its newest rows, or all of it under a search, because the words may be on the oldest one.
+  const [activeRes, historyRes, machineRes, linkRes, workshopRes, teamRes] = await Promise.all([
+    readAll<Fault>(() => faultQuery().neq("status", "resolved").order("created_at", { ascending: false })),
+    assigned === "nobody" ? Promise.resolve({ data: [] as Fault[], error: null, count: 0 })
+      : q ? readAll<Fault>(() => sorted())
+        : sorted("exact").order("id").limit(historyRows),
+    readAll<Machine>(() => {
+      const query = supabase.from("machines").select("id, name, farm_id").is("deleted_at", null).order("name");
+      return farmId ? query.eq("farm_id", farmId) : query;
+    }),
     supabase.from("workshop_links").select("workshop_id, farm_id").eq("status", "active").is("deleted_at", null),
     supabase.from("workshops").select("id, name").is("deleted_at", null),
+    teamOf(supabase, farmId),
   ]);
-  if (requestResult.error || linkResult.error || providerResult.error) throw new Error("Could not load repair options.");
-  const requestByFault = new Map((requestResult.data ?? []).map((r) => [r.created_from_fault_id, r.id]));
-  const providerNames = new Map((providerResult.data ?? []).map((p) => [p.id, p.name]));
-  const contractors = (linkResult.data ?? []).filter((l) => providerNames.has(l.workshop_id))
-    .map((l) => ({ id: l.workshop_id, farm_id: l.farm_id, name: providerNames.get(l.workshop_id)! }));
-  const aData = faultIds.length
-    ? must(await supabase.from("attachments").select("id, parent_id, kind, storage_path").eq("parent_type", "fault").is("deleted_at", null).in("parent_id", faultIds), "faults:attachments")
-    : [];
-  const attachments = (aData as Attach[] | null) ?? [];
-  const signed = new Map<string, { kind: string; url: string }[]>();
-  // One request per bucket, not one per file.
-  const bucketOf = (a: Attach) => (a.kind === "voice" ? "fault-voice" : "fault-photos");
-  const [voiceUrls, photoUrls] = await Promise.all(
-    (["fault-voice", "fault-photos"] as const).map(async (bucket) => {
-      const batch = await signedUrlsByPath(supabase, bucket, attachments.filter((a) => bucketOf(a) === bucket).map((a) => a.storage_path), 3600);
-      // Soft, not must: one file missing from storage would otherwise take the whole list
-      // down on every visit. That one is reported and left out.
-      if (batch.error) soft({ data: null, error: batch.error }, "faults:media-url");
-      return batch.urls;
-    }),
-  );
-  for (const a of attachments) {
-    const url = a.storage_path ? (bucketOf(a) === "fault-voice" ? voiceUrls : photoUrls).get(a.storage_path) : undefined;
-    if (url) {
-      const list = signed.get(a.parent_id) ?? [];
-      list.push({ kind: a.kind, url });
-      signed.set(a.parent_id, list);
-    }
-  }
+  mustAll([activeRes, historyRes, machineRes, linkRes, workshopRes, teamRes], "faults:list");
+  const activeAll = (activeRes.data as Fault[] | null) ?? [];
+  const historyAll = (historyRes.data as Fault[] | null) ?? [];
+  const everyFault = [...activeAll, ...historyAll];
+  const machines = (machineRes.data as Machine[] | null) ?? [];
+  const nameById = new Map(machines.map((m) => [m.id, m.name]));
+  const users = teamRes.data ?? [];
 
-  const roles = new Map(await Promise.all([...new Set([...machines.map(m => m.farm_id), ...faults.map(f => f.farm_id)])].map(async id =>
-    [id, profile.role === "workshop" ? "workshop" : await effectiveFarmRole(id, profile)] as const)));
-  const reportMachines = machines.filter(m => {
-    const role = roles.get(m.farm_id);
-    return role && (["rr_admin", "owner", "manager", "mechanic"].includes(role) || (role === "operator" && m.assigned_operator_id === profile.id));
-  });
+  // What each is on: its job card (through the visibility view, so one this person may not open is never linked), or the
+  // request that went to a contractor.
+  const [jobRes, requestRes, people] = await Promise.all([
+    readByIds<{ id: string; status: string }>(
+      everyFault.map((f) => f.job_card_id).filter((v): v is string => !!v),
+      (chunk) => supabase.from("job_cards_visible").select("id, status").in("id", chunk).is("deleted_at", null),
+    ),
+    readByIds<Request>(
+      activeAll.filter((f) => !f.job_card_id).map((f) => f.id),
+      (chunk) => supabase.from("work_requests").select("id, status, workshop_id, created_from_fault_id").in("created_from_fault_id", chunk).is("deleted_at", null),
+    ),
+    isContractor ? new Map<string, string>() : addPeopleOnRecord(supabase, new Map(users.map((u) => [u.id, u.name])), everyFault.map((f) => f.assigned_to)),
+  ]);
+  const jobStatus = new Map((must(jobRes, "faults:job-cards") ?? []).map((j) => [j.id, j.status]));
+  const requestOf = new Map((must(requestRes, "faults:requests") ?? []).map((r) => [r.created_from_fault_id, r]));
+  const workshopNames = new Map(((workshopRes.data ?? []) as { id: string; name: string }[]).map((w) => [w.id, w.name]));
+  const contractors = ((linkRes.data ?? []) as { workshop_id: string; farm_id: string }[]).filter((l) => workshopNames.has(l.workshop_id))
+    .map((l) => ({ id: l.workshop_id, farm_id: l.farm_id, name: workshopNames.get(l.workshop_id)! }));
+
+  const vehicle = (f: Fault) => nameById.get(f.machine_id) ?? t("fines.unknownVehicle", locale);
+  const jobOf = (f: Fault) => (f.job_card_id ? jobStatus.get(f.job_card_id) ?? null : null);
+  const person = (f: Fault) => {
+    const name = f.assigned_to ? people.get(f.assigned_to) : undefined;
+    return name ? { name, you: f.assigned_to === profile.id } : null;
+  };
+  const contractorOf = (f: Fault) => {
+    const id = requestOf.get(f.id)?.workshop_id;
+    // A contractor reads their own requests: "With" themselves says nothing.
+    return id && !isContractor ? workshopNames.get(id) ?? null : null;
+  };
+  const standing = (f: Fault) => {
+    const request = requestOf.get(f.id);
+    return faultStanding({ status: f.status, job: jobOf(f), request: request ? { status: request.status, contractor: contractorOf(f) } : null, person: person(f) }, locale);
+  };
+  const found = (f: Fault) => wordsFound(q, [vehicle(f), f.description, f.reporter_name, person(f)?.name, contractorOf(f)]);
+  const active = activeAll.filter((f) => found(f) && (assigned !== "nobody" || standing(f).nobody))
+    // Worst first; the newest first among those as bad as each other, as they were read.
+    .sort((a, b) => (URGENCY_RANK[a.urgency ?? ""] ?? 2) - (URGENCY_RANK[b.urgency ?? ""] ?? 2) || b.created_at.localeCompare(a.created_at));
+  const historyFound = historyAll.filter(found);
+  const history = historyFound.slice(0, historyRows);
+  const openCount = active.length;
+  const sortedCount = q ? historyFound.length : ("count" in historyRes ? historyRes.count : null) ?? historyFound.length;
+  const shown = active.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  // Vehicles, not reports: two about one tractor are one tractor.
+  const stoppedCount = new Set(active.filter((f) => f.urgency === "stopped").map((f) => f.machine_id)).size;
+
+  const roles = new Map(await Promise.all([...new Set([...machines.map((m) => m.farm_id), ...everyFault.map((f) => f.farm_id)])].map(async (id) =>
+    [id, isContractor ? "workshop" : await effectiveFarmRole(id, profile)] as const)));
+  const roleAt = (id: string) => roles.get(id) ?? "";
+  // A driver reads the vehicles they may log on: their own, or every one when the owner has allowed that.
+  const reportMachines = machines.filter((m) => ["rr_admin", "owner", "manager", "mechanic", "operator"].includes(roleAt(m.farm_id)));
   const canReport = reportMachines.length > 0;
-  const defaultMachineId = reportMachines.some((m) => m.id === sp.machine) ? sp.machine : undefined;
-  // Only people who can be given a fault get the "Who has it" filter; a driver is never assigned one.
+  const canAddVehicle = Boolean(farmId) && ["owner", "manager"].includes((await effectiveFarmRole(farmId!, profile)) ?? "");
+  // Asked for by the address, else the vehicle this person is driving now.
+  const driving = canReport ? await drivingNow(supabase, farmId, profile.id) : null;
+  const defaultMachineId = [sp.machine, driving].find((id): id is string => !!id && reportMachines.some((m) => m.id === id));
+  // Only people who can be given a problem get the "Who has it" filter; a driver is never given one.
   const canTriage = [...roles.values()].some((r) => ["rr_admin", "owner", "manager", "mechanic", "workshop"].includes(r ?? ""));
 
-  // A fault already in a job links to its job card, with the card's own status. Read
-  // through the visibility view, so a card this person may not open is never linked.
-  const jobIds = [...new Set(faults.map((f) => f.job_card_id).filter((v): v is string => !!v))];
-  const jcData = jobIds.length
-    ? must(await supabase.from("job_cards_visible").select("id, status").in("id", jobIds).is("deleted_at", null), "faults:job-cards")
-    : [];
-  const jobStatus = new Map(((jcData as { id: string; status: string }[] | null) ?? []).map((j) => [j.id, j.status]));
+  // Photos and voice notes of the problems on this page, one request per bucket, not one per file.
+  const mediaRes = await readByIds<Attach>(
+    shown.map((f) => f.id),
+    (chunk) => supabase.from("attachments").select("id, parent_id, kind, storage_path").eq("parent_type", "fault").is("deleted_at", null).in("parent_id", chunk),
+  );
+  const media = must(mediaRes, "faults:attachments") ?? [];
+  const photoRows = media.filter((a) => a.kind !== "voice" && a.storage_path);
+  const photoUrls = await signedUrlsByPath(supabase, "fault-photos", photoRows.map((a) => a.storage_path), 3600);
+  // Soft, not must: one file missing from storage would otherwise take the whole list
+  // down on every visit. That one is reported and left out.
+  if (photoUrls.error) soft({ data: null, error: photoUrls.error }, "faults:media-url");
+  const photosOf = (id: string) => photoRows.filter((a) => a.parent_id === id).map((a) => photoUrls.urls.get(a.storage_path!)).filter((u): u is string => !!u);
+  const hasVoice = new Set(media.filter((a) => a.kind === "voice").map((a) => a.parent_id));
 
   const search = new URLSearchParams(
-    Object.entries({ assigned, urgency, since }).filter((e): e is [string, string] => !!e[1]),
+    Object.entries({ q, assigned, urgency, since }).filter((e): e is [string, string] => !!e[1]),
   ).toString();
+  if (page > 1 && shown.length === 0) redirect(`/faults${search ? `?${search}` : ""}`);
   const filterGroups = [
     {
       paramName: "assigned",
@@ -175,7 +195,7 @@ export default async function FaultsPage({
       options: [
         { value: "", label: t("filters.all", locale) },
         { value: "mine", label: t("faults.mine", locale) },
-        { value: "nobody", label: t("faults.unassigned", locale) },
+        { value: "nobody", label: t("faults.nobodyYet", locale) },
       ],
     },
     {
@@ -191,8 +211,7 @@ export default async function FaultsPage({
       options: [{ value: "", label: t("filters.all", locale) }, ...SINCE_DAYS.map((d) => ({ value: d, label: t(`faults.since.${d}`, locale) }))],
     },
   ];
-  const filtered = filterState("/faults", search, filterGroups, { pageParam: "page" });
-  const pageHref = (n: number) => `/faults?${search ? `${search}&` : ""}page=${n}`;
+  const filtered = filterState("/faults", search, filterGroups, { searchParam: "q", pageParam: "page" });
   const SAVED: Record<string, string> = {
     resolved: "faults.savedResolved",
     acknowledged: "faults.savedAcknowledged",
@@ -202,15 +221,10 @@ export default async function FaultsPage({
   };
   const savedMessage = sp.saved ? t(SAVED[sp.saved] ?? "ui.saved", locale) : undefined;
 
-  const openFaults = faults.filter((f) => f.status !== "resolved");
-  const resolvedFaults = faults.filter((f) => f.status === "resolved");
-  const openCount = activeResult.count ?? openFaults.length;
-  const resolvedCount = historyResult.count ?? resolvedFaults.length;
-  const stoppedCount = openFaults.filter((f) => f.urgency === "stopped").length;
   const sortedAt = (f: Fault) => f.resolved_at ?? f.created_at;
-  // "Sorted Today" reads wrong mid-sentence; a plain date starts with a digit and is unchanged.
-  const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
-  const lastResolved = [...resolvedFaults].sort((a, b) => sortedAt(b).localeCompare(sortedAt(a)))[0] ?? null;
+  const reported = (f: Fault) => (f.reporter_name
+    ? fill(t("faults.reportedByWhen", locale), { name: f.reporter_name, when: whenText(f.created_at, locale) })
+    : whenText(f.created_at, locale));
 
   return (
     <PageContainer size="wide">
@@ -237,7 +251,7 @@ export default async function FaultsPage({
                 {" · "}
               </>
             ) : null}
-            {t("faults.openCount", locale).replace("{n}", num(openCount))} · {t("faults.sortedCount", locale).replace("{n}", num(resolvedCount))}
+            {keepWords([t("faults.openCount", locale).replace("{n}", num(openCount)), sortedCount > 0 ? t("faults.sortedCount", locale).replace("{n}", num(sortedCount)) : null].filter(Boolean).join(" · "))}
           </>
         }
         actions={
@@ -260,23 +274,24 @@ export default async function FaultsPage({
           2026): it used to land on this list with no form and no word why. */}
       <Flash
         tone="info"
-        message={sp.report === "1" && !canReport
-          ? t(machines.length === 0 && ["owner", "manager", "rr_admin"].includes(profile.role) ? "faults.reportNeedsVehicle" : "faults.reportNeedsAssignment", locale)
-          : undefined}
+        message={sp.report === "1" && !canReport ? t(canAddVehicle ? "faults.reportNeedsVehicle" : "faults.reportNeedsAssignment", locale) : undefined}
       />
 
-      {canTriage ? (
+      {canTriage && machines.length > 0 && (everyFault.length > 0 || filtered.active) ? (
         <FilterBar
           path="/faults"
           search={search}
           groups={filterGroups}
+          searchField={{ label: t("faults.searchLabel", locale), clearLabel: t("common.clearSearch", locale), placeholder: t("faults.searchHint", locale) }}
           filtersLabel={t("filters.filters", locale)}
           clearLabel={t("filters.clearAll", locale)}
           rememberKey="faults"
         />
       ) : null}
 
-      {openCount === 0 ? (
+      {machines.length === 0 && everyFault.length === 0 ? (
+        <NeedsVehicle icon={<FaultsIcon />} hint={t("faults.needsVehicleHint", locale)} canAdd={canAddVehicle} locale={locale} />
+      ) : openCount === 0 ? (
         <FilteredEmpty
           filtered={filtered.active}
           clearHref={filtered.clearHref}
@@ -288,240 +303,113 @@ export default async function FaultsPage({
             icon={<FaultsIcon />}
             title={t("faults.nothingBrokenTitle", locale)}
             hint={
-              lastResolved
-                ? `${t("faults.nothingBrokenHint", locale)} ${t("faults.lastSorted", locale).replace("{when}", relativeDate(sortedAt(lastResolved), locale))}`
+              history[0]
+                ? `${t("faults.nothingBrokenHint", locale)} ${fill(t("faults.lastSorted", locale), { when: whenText(sortedAt(history[0]), locale) })}`
                 : t("faults.nothingBrokenHint", locale)
             }
           />
         </FilteredEmpty>
       ) : null}
 
-      {openFaults.length === 0 ? null : (
+      {shown.length === 0 ? null : (
         // Two columns of cards from 1280px; still worst first, reading left to right.
         <ul className="grid grid-cols-1 gap-3 xl:grid-cols-2 xl:items-start">
-          {openFaults.map((f) => {
-            const role = roles.get(f.farm_id) ?? "";
+          {shown.map((f) => {
+            const stands = standing(f);
+            const photos = photosOf(f.id);
+            const role = roleAt(f.farm_id);
             const canJob = ["rr_admin", "owner", "manager", "mechanic", "workshop"].includes(role);
             const canResolve = ["rr_admin", "owner", "manager", "mechanic"].includes(role);
-            const media = signed.get(f.id) ?? [];
-            const resolved = f.status === "resolved";
+            const job = jobOf(f), request = requestOf.get(f.id) ?? null;
+            const next = job ? (
+              <Link href={`/jobcards/${f.job_card_id}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>{t("work.openJobCard", locale)}</Link>
+            ) : request ? (
+              <Link href={`/work/${request.id}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>{t("jobcards.workflow.openRequest", locale)}</Link>
+            ) : canJob && !f.job_card_id ? (
+              <NewJobCard
+                triggerVariant="secondary" triggerSize="sm"
+                actorId={profile.id}
+                machines={[{ id: f.machine_id, farm_id: f.farm_id, name: vehicle(f), allowExternal: ["owner", "manager", "rr_admin"].includes(role) }]}
+                contractors={contractors} isContractor={isContractor} locale={locale} sourceFault={{ id: f.id, description: f.description }}
+              />
+            ) : null;
+            const actions = faultActions({ status: f.status, canJob, canResolve, job, onCard: !!f.job_card_id, asked: !!request });
+            const menu = actions.length > 0 ? (
+              <FaultMenu fault={{ id: f.id, assignedTo: f.assigned_to }} actions={actions} title={vehicle(f)} team={users} names={people} locale={locale} />
+            ) : null;
             return (
               <li key={f.id} id={`fault-${f.id}`} className="scroll-mt-24">
                 {/* A thick edge in the urgency's colour (7 Dec 2026): standing still is red, limping
                     the due gold, so the worst problems read from across the room before a word. */}
-                <Card
-                  className={cn(
-                    resolved && "opacity-70",
-                    !resolved && f.urgency === "stopped" && "border-l-4 border-l-status-overdue",
-                    !resolved && f.urgency === "limping" && "border-l-4 border-l-accent",
-                  )}
-                >
+                <Card className={cn(f.urgency === "stopped" && "border-l-4 border-l-status-overdue", f.urgency === "limping" && "border-l-4 border-l-accent")}>
                   {/* One tap opens the problem's own page (28 Dec 2026, open request 46: "the same feel" as the map's
-                      page, less on the screen): the name and the urgency, two lines of what is wrong, who has it, a small
-                      photo. The photos large, the voice note and where it happened are on that page. */}
-                  {(() => {
-                    const photos = media.filter((m) => m.kind === "photo");
-                    const voice = media.some((m) => m.kind === "voice");
-                    return (
-                      <Link href={`/faults/${f.id}`} className="focus-ring -m-1 flex min-w-0 items-start gap-3 rounded-xl p-1 hover:bg-surface-sunken" data-fault-row="">
-                        {photos.length > 0 ? (
-                          <span className="relative shrink-0">
-                            <Photo src={photos[0].url} alt="" size="thumb" className="size-16 rounded-xl ring-1 ring-sand-200" />
-                            {photos.length > 1 ? (
-                              <span className="absolute bottom-1 right-1 rounded-full bg-black/65 px-1.5 text-2xs font-bold leading-4 text-white">+{photos.length - 1}</span>
-                            ) : null}
-                          </span>
-                        ) : null}
-                        <span className="min-w-0 flex-1">
-                          <span className="flex items-start justify-between gap-2">
-                            <span className="min-w-0 break-words text-base font-bold text-ink">{nameById[f.machine_id] ?? "-"}</span>
-                            {f.urgency && !resolved ? <UrgencyStatus value={f.urgency} locale={locale} className="shrink-0" /> : null}
-                          </span>
-                          <span className="mt-0.5 line-clamp-2 block break-words text-sm text-sand-700">{f.description}</span>
-                          <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-sand-500">
-                            <FaultStatus value={f.status} locale={locale} />
-                            <span>
-                              {f.reporter_name
-                                ? t("faults.reportedByWhen", locale).replace("{name}", f.reporter_name).replace("{when}", relativeDate(f.created_at, locale))
-                                : relativeDate(f.created_at, locale)}
-                            </span>
-                            {/* Who has it. A fault in a job says where the work is instead of "nobody looking". */}
-                            {f.job_card_id && jobStatus.has(f.job_card_id) ? (
-                              <span className="inline-flex items-center gap-1.5">
-                                {t("work.jobCard", locale)}
-                                <JobStatus value={jobStatus.get(f.job_card_id)} locale={locale} />
-                              </span>
-                            ) : f.assigned_to ? (
-                              <span>{`${t("faults.assignedTo", locale)} ${userName.get(f.assigned_to) ?? "-"}`}</span>
-                            ) : !resolved && !f.job_card_id ? (
-                              <span className="font-medium text-status-due">{t("faults.nobodyLooking", locale)}</span>
-                            ) : null}
-                            {voice ? (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-surface-sunken px-2 py-0.5 font-medium text-ink-muted">
-                                <MicIcon aria-hidden /> {t("faults.hasVoiceNote", locale)}
-                              </span>
-                            ) : null}
-                          </span>
+                      page, less on the screen): what is wrong with what, how bad, where it stands, a small photo. The photos
+                      large, the voice note and where it happened are on that page. */}
+                  <Link
+                    href={`/faults/${f.id}`}
+                    className="focus-ring -m-1 flex min-w-0 items-start gap-3 rounded-xl p-1 [container-type:inline-size] hover:bg-surface-hover"
+                    data-fault-row=""
+                  >
+                    <RowBody
+                      lead={photos.length > 0 ? (
+                        <span className="relative shrink-0">
+                          <Photo src={photos[0]} alt="" size="thumb" className="size-16 rounded-xl ring-1 ring-edge-soft" />
+                          {photos.length > 1 ? (
+                            <span className="absolute bottom-1 right-1 rounded-full bg-black/65 px-1.5 text-2xs font-bold leading-4 text-white">+{photos.length - 1}</span>
+                          ) : null}
                         </span>
-                      </Link>
-                    );
-                  })()}
-
-                  {/* The plain link only where the button below is not shown (a sorted-out
-                      fault, or a job card whose status this person cannot read): both at
-                      once put "Open job card" on the row twice. */}
-                  {f.job_card_id && (resolved || !jobStatus.has(f.job_card_id)) ? <Link href={`/jobcards/${f.job_card_id}`} className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-3" })}>{t("jobcards.workflow.openJob", locale)}</Link> : null}
-                  {!resolved ? (
-                    <div className="mt-3 flex flex-wrap items-center gap-2">
-                      {f.job_card_id && jobStatus.has(f.job_card_id) ? (
-                        <Link href={`/jobcards/${f.job_card_id}`} className={buttonVariants({ variant: "secondary" })}>
-                          {t("work.openJobCard", locale)}
-                        </Link>
-                      ) : null}
-                      {/*
-                        One green action per row, kept on the row. Everything else moved
-                        behind it: acknowledge, start, assign and resolve were four more
-                        `<form>`s on every row, and the assign form carried a `<Select>`
-                        listing every active user on the farm, so eight open faults put
-                        forty controls and eight copies of the staff list on one screen.
-                        The job-card action stays visible; per-row actions use the same
-                        secondary styling as the rest of the list.
-                      */}
-                      {canJob && !f.job_card_id && !requestByFault.has(f.id) ? (
-                        <NewJobCard
-                          triggerVariant="secondary" triggerSize="sm"
-                          actorId={profile.id}
-                          machines={[{ id: f.machine_id, farm_id: f.farm_id, name: nameById[f.machine_id] ?? "-", allowExternal: ["owner", "manager", "rr_admin"].includes(roles.get(f.farm_id) ?? "") }]}
-                          contractors={contractors} isContractor={profile.role === "workshop"} locale={locale} sourceFault={f}
-                        />
-                      ) : null}
-                      {!f.job_card_id && requestByFault.has(f.id) ? <Link href={`/work/${requestByFault.get(f.id)}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>{t("jobcards.workflow.openRequest", locale)}</Link> : null}
-
-                      {canJob || canResolve ? (
-                        <ActionMenu
-                          title={nameById[f.machine_id] ?? "-"}
-                          label={t("common.actions", locale)}
-                          closeLabel={t("ui.close", locale)}
-                        >
-                          {canJob && f.status === "open" ? (
-                            <form action={acknowledgeFault}>
-                              <input type="hidden" name="id" value={f.id} />
-                              <SubmitButton look="menuItem">{t("faults.acknowledge", locale)}</SubmitButton>
-                            </form>
+                      ) : undefined}
+                      title={vehicle(f)}
+                      sub={f.description?.trim() || t("faultView.noDescription", locale)}
+                      badges={
+                        <>
+                          {f.urgency ? <UrgencyStatus value={f.urgency} locale={locale} /> : null}
+                          <StatusBadge {...chipOf(stands)} />
+                        </>
+                      }
+                      meta={
+                        <>
+                          {keepWords([stands.who, reported(f)].filter(Boolean).join(" · "))}
+                          {hasVoice.has(f.id) ? (
+                            <span className="ml-2 inline-flex items-center gap-1 whitespace-nowrap align-middle"><MicIcon aria-hidden /> {t("faults.hasVoiceNote", locale)}</span>
                           ) : null}
-                          {canJob && (f.status === "open" || f.status === "acknowledged") ? (
-                            <form action={startFault}>
-                              <input type="hidden" name="id" value={f.id} />
-                              <SubmitButton look="menuItem">{t("faults.startWork", locale)}</SubmitButton>
-                            </form>
-                          ) : null}
-                          {/* Sorted takes it off the list, so it asks first (6 Dec 2026: it was one
-                              tap with no way back); a sorted one can be put back from Sorted out. */}
-                          {canResolve && f.status !== "resolved" ? (
-                            <DialogForm
-                              triggerLook="menuItem"
-                              trigger={t("faults.itsSorted", locale)}
-                              title={t("faults.itsSorted", locale)}
-                              description={nameById[f.machine_id] ?? undefined}
-                              closeLabel={t("ui.close", locale)}
-                              size="md"
-                            >
-                              <form action={resolveFault}>
-                                <input type="hidden" name="id" value={f.id} />
-                                <p className="text-sm text-sand-700">{t("faults.sortedConfirm", locale)}</p>
-                                <DialogActions cancelLabel={t("common.cancel", locale)}>
-                                  <SubmitButton variant="primary">{t("faults.itsSorted", locale)}</SubmitButton>
-                                </DialogActions>
-                              </form>
-                            </DialogForm>
-                          ) : null}
-
-
-                          {/* The one action with a field of its own, so it gets a dialog
-                              rather than a row: a `<Select>` of the whole farm inside a
-                              menu row is the clutter this was meant to remove. */}
-                          {canResolve && users.length > 0 ? (
-                            <DialogForm
-                              triggerLook="menuItem"
-                              trigger={t("faults.assign", locale)}
-                              title={t("faults.assignTo", locale)}
-                              description={nameById[f.machine_id] ?? undefined}
-                              closeLabel={t("ui.close", locale)}
-                              size="md"
-                            >
-                              <form action={assignFault}>
-                                <input type="hidden" name="id" value={f.id} />
-                                <DialogFields columns={1}>
-                                  <Field label={t("faults.assignTo", locale)} htmlFor={`as-${f.id}`}>
-                                    <Select id={`as-${f.id}`} name="assigned_to" defaultValue={f.assigned_to ?? ""}>
-                                      <option value="">{t("faults.unassigned", locale)}</option>
-                                      {users.map((u) => (
-                                        <option key={u.id} value={u.id}>{u.name}</option>
-                                      ))}
-                                    </Select>
-                                  </Field>
-                                </DialogFields>
-                                <DialogActions cancelLabel={t("common.cancel", locale)}>
-                                  <SubmitButton variant="primary">{t("faults.assign", locale)}</SubmitButton>
-                                </DialogActions>
-                              </form>
-                            </DialogForm>
-                          ) : null}
-                        </ActionMenu>
-                      ) : null}
-                    </div>
-                  ) : null}
+                        </>
+                      }
+                    />
+                  </Link>
+                  {next || menu ? <div className="mt-3 flex items-center justify-between gap-2">{next ?? <span />}{menu}</div> : null}
                 </Card>
               </li>
             );
           })}
         </ul>
       )}
-      {page > 1 || openCount > page * 50 ? (
-        <nav aria-label={t("faults.pages", locale)} className="flex items-center justify-between gap-3">
-          {page > 1 ? <Link className={buttonVariants({ variant: "secondary", size: "sm" })} href={pageHref(page - 1)}>{t("faults.previousPage", locale)}</Link> : <span />}
-          {openCount > page * 50 ? <Link className={buttonVariants({ variant: "secondary", size: "sm" })} href={pageHref(page + 1)}>{t("faults.nextPage", locale)}</Link> : null}
-        </nav>
-      ) : null}
+      <Pager
+        page={page} hasOlder={openCount > page * PAGE_SIZE}
+        href={(n) => {
+          const next = new URLSearchParams(search);
+          next.set("page", String(n));
+          return `/faults?${next.toString()}`;
+        }}
+        label={t("faults.pages", locale)} newerLabel={t("faults.previousPage", locale)} olderLabel={t("faults.nextPage", locale)}
+      />
 
-      {/* History to read, not work to do: collapsed under the active list. */}
-      {resolvedFaults.length > 0 ? (
-        <Disclosure summary={t("faults.sortedOut", locale)} meta={num(resolvedCount)}>
-          <ul className="flex flex-col divide-y divide-sand-100">
-            {resolvedFaults.map((f) => (
-              <li key={f.id} id={`fault-${f.id}`} className="scroll-mt-24 py-3 first:pt-0">
-                <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-1">
-                  <div className="min-w-0">
-                    <Link href={`/faults/${f.id}`} className="focus-ring rounded font-semibold text-sand-900 hover:underline">{nameById[f.machine_id] ?? "-"}</Link>
-                    {f.description ? <p className="mt-0.5 break-words text-sm text-sand-700">{f.description}</p> : null}
-                    <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-sand-500">
-                      <FaultStatus value={f.status} locale={locale} />
-                      <span>{t("faults.sortedWhen", locale).replace("{when}", lowerFirst(relativeDate(sortedAt(f), locale)))}</span>
-                      {f.assigned_to ? <span>{`${t("faults.assignedTo", locale)} ${userName.get(f.assigned_to) ?? "-"}`}</span> : null}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {f.job_card_id && jobStatus.has(f.job_card_id) ? (
-                      <Link
-                        href={`/jobcards/${f.job_card_id}`}
-                        className={buttonVariants({ variant: "secondary", size: "sm" })}
-                      >
-                        {t("work.openJobCard", locale)}
-                      </Link>
-                    ) : null}
-                    {["rr_admin", "owner", "manager", "mechanic"].includes(roles.get(f.farm_id) ?? "") ? (
-                      <form action={reopenFault}>
-                        <input type="hidden" name="id" value={f.id} />
-                        <SubmitButton variant="ghost" size="sm">{t("faults.reopen", locale)}</SubmitButton>
-                      </form>
-                    ) : null}
-                  </div>
-                </div>
-              </li>
+      {/* History to read, not work to do: collapsed under the active list. Each opens its own page, where it can be put back. */}
+      {history.length > 0 ? (
+        <Disclosure summary={t("faults.sortedOut", locale)} meta={num(sortedCount)} defaultOpen={openCount === 0 && !!q}>
+          <RowList bleed>
+            {history.map((f) => (
+              <LinkRow
+                key={f.id} id={`fault-${f.id}`} className="scroll-mt-24"
+                href={`/faults/${f.id}`}
+                title={vehicle(f)}
+                sub={f.description?.trim() || undefined}
+                meta={[fill(t("faults.sortedWhen", locale), { when: whenText(sortedAt(f), locale) }), f.reporter_name].filter(Boolean).join(" · ")}
+              />
             ))}
-          </ul>
-          {resolvedCount > resolvedFaults.length ? (
-            <p className="mt-2 text-xs text-sand-500">{t("faults.historyLatest", locale).replace("{n}", num(resolvedFaults.length))}</p>
+          </RowList>
+          {sortedCount > history.length ? (
+            <p className="pt-3 text-sm text-ink-muted">{t("faults.historyLatest", locale).replace("{n}", num(history.length))}</p>
           ) : null}
         </Disclosure>
       ) : null}

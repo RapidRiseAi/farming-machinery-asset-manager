@@ -74,7 +74,7 @@ Supabase auth shim, applies every migration in order, then runs the RLS isolatio
 
 ## Current state
 
-**Release update, 2026-12-28 (evening):** production is `1de48af5` (CI green), `20261228090000` to `20261228120000` applied: saves
+**Release update, 2026-12-28 (evening):** production was `1de48af5` (CI green), `20261228090000` to `20261228120000` applied: saves
 that did nothing within 8 s of a ping fixed (`resubmit`), the phone menu a list again, a km due-soon window, Mark done as a
 job card (`record_service_done`), job card parts off the shelf (`job_card_lines.stock_item_id`), a part's page, tasks and
 reminders on the calendar (`calendar_tasks`). Details: `docs/BUILD_LOG.md`, "28 December 2026 (evening)".
@@ -653,6 +653,18 @@ will bite again.
   second factor this session, or a test account); such a session is sent to two-step or to
   /test-account instead. Never decide it from `users.role` read some other way before using
   the service key: that is exactly how a password alone got past B9 until 2026-10-14.
+
+**What people type, and what a page is told**
+- **Read a number a person typed with `typedNumber`, `typedQty`, `parseRandsToCents` or `centsOrNothing`, never `Number` or
+  `parseFloat`.** People here type "45,5" and "1 250,50": one gives NaN, the other 45. What cannot be read is refused with a
+  sentence, never saved as 0 (`line-price`, `discount-unclear`).
+- **Never cut a timestamp to its day** (`.slice(0, 10)` is the day in UTC): `localDay`, `todayLocal`. A guard test looks.
+- **Read a table that grows with `readAll` or `readByIds`.** `read-all.test.ts` fails on an uncapped read.
+- **A form whose first state comes from its props needs a `key` when the same page can hand it another record** (`?draft=`, a
+  customer picker). Next keeps the component when only the address changes: "Carry on filling it in" showed an empty checklist.
+- **A page is also fetched with nobody looking.** Mark something seen with `<SeenMark>`; "the customer opened it" only through
+  `openedByCustomer`, which leaves out link previews and the contractor's own look.
+- **Diesel and petrol carry no VAT** (zero-rated): what was paid is what is stored (`20261230100000`).
 
 **Judgement**
 - **For anything that lives in someone else's dashboard, check the dashboard.** A note

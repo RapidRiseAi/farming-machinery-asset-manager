@@ -6,7 +6,6 @@ import { loadDocument } from "@/lib/document-load";
 import { buildDocumentPdf, documentFilename, documentLabel } from "@/lib/pdf/partner-document";
 import { BARE_ADDRESS, sendEmail, emailConfigured, fromAddress } from "@/lib/email/resend";
 import { documentEmailHtml, documentEmailText, documentSubject } from "@/lib/email/document-email";
-import { balanceDueCents } from "@/lib/partner-docs";
 import { publicDocumentUrl } from "@/lib/public-url";
 import { sameOrigin } from "@/lib/security/same-origin";
 import { claimRequest, emailKey } from "@/lib/request-claim";
@@ -83,7 +82,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     customerName: doc.bill_to_name ?? "there",
     totalCents: doc.total_cents,
     dueDate: doc.due_date,
-    outstandingCents: doc.kind === "invoice" ? balanceDueCents(doc) : null,
+    outstandingCents: doc.kind === "invoice" ? loaded.owedCents : null,
     publicUrl,
     message: body.message?.trim() || null,
     vehicle: loaded.machine ? [loaded.machine.name, loaded.machine.reg_no].filter(Boolean).join(" · ") : null,

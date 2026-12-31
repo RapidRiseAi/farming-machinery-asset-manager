@@ -1,4 +1,5 @@
 import { parseRandsToCents } from "./money";
+import { typedNumber } from "./typed-number";
 
 export type JobWork = {
   work_mode: string;
@@ -49,8 +50,8 @@ export function jobCardPatch(form: FormData): Record<string, string | number | n
   }
   if (form.has("meter_reading")) {
     const raw = String(form.get("meter_reading") ?? "").trim();
-    const value = raw === "" ? null : Number(raw);
-    if (value != null && (!Number.isFinite(value) || value < 0 || value >= 1e11)) throw new Error("job-invalid-meter");
+    const value = typedNumber(raw);
+    if (raw !== "" && (value == null || value < 0 || value >= 1e11)) throw new Error("job-invalid-meter");
     patch.meter_reading = value;
   }
   for (const field of ["date_in", "date_out"]) {
@@ -72,9 +73,8 @@ export function parseJobLine(form: FormData) {
   if (!description && !part_no) throw new Error("job-line-description");
   if ((description?.length ?? 0) > 2000 || (part_no?.length ?? 0) > 200) throw new Error("job-invalid-line");
   const positive = (key: string) => {
-    const raw = text(key);
-    const value = raw === "" ? NaN : Number(raw);
-    if (!Number.isFinite(value) || value <= 0 || value >= 1e10 || Math.abs(value * 100 - Math.round(value * 100)) > 0.00001) throw new Error("job-line-quantity");
+    const value = typedNumber(text(key));
+    if (value == null || value <= 0 || value >= 1e10 || Math.abs(value * 100 - Math.round(value * 100)) > 0.00001) throw new Error("job-line-quantity");
     return value;
   };
   const money = (key: string) => {

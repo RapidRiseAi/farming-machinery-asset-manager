@@ -13,8 +13,10 @@
  * SHOW: `status`, `q`, `from`, `to`, `type`, `kind`, `sort`, `page`, `open`, `edit`,
  * `retired` (the /machines filter, which looks like an outcome and is not), `checkout`
  * and `change` (the /billing return and step), `reset`, `resume` and `email` (the sign-in
- * flow), and `access` (too generic to own). Add a key here only after checking that no
- * page uses the same word as a filter or a step.
+ * flow), `access`, `link`, `layout` and `template` (too generic to own; a Flash on one of
+ * those names it in `clearParams`). Add a key here only after checking that no page uses the
+ * same word as a filter or a step. `result-params.test.ts` fails on a confirmation whose key
+ * is in neither place: it would never be said (`ResultNotice`).
  *
  * No `"use client"`: this is a plain module so a Server Component can import the list
  * and the helper is testable in node.
@@ -42,6 +44,8 @@ export const RESULT_PARAMS: readonly string[] = [
   "converted",
   "accepted",
   "declined",
+  "answered",
+  "copied",
   "told",
   "staged",
   "revised",
@@ -51,6 +55,7 @@ export const RESULT_PARAMS: readonly string[] = [
   "raised",
   "nothing",
   "captured",
+  "measured",
   "paused",
   "resumed",
   "synced",
@@ -65,7 +70,23 @@ export const RESULT_PARAMS: readonly string[] = [
   "exited",
   "linkerror",
   "denied",
+  "stolen",
+  "approved",
+  "checked",
+  "decided",
+  "moved",
+  "written",
+  "bulk",
+  "reused",
+  "cancelled",
+  "handover",
+  "skipped",
+  "fields_skipped",
+  "manual",
 ];
+
+/** Sent on `window` once a page has shown what a save did: the loading bar stops there (route-progress.tsx). */
+export const RESULT_SHOWN_EVENT = "fw:result-shown";
 
 /**
  * The marker attribute `KeepResultParams` renders: a space-separated list of result keys
@@ -103,4 +124,21 @@ export function withoutResultParams(href: string, keys: readonly string[] = RESU
   if (!changed) return null;
   const search = url.searchParams.toString();
   return `${url.pathname}${search ? `?${search}` : ""}${url.hash}`;
+}
+
+/**
+ * `path` with a save's result, and with the search, filters and page the save was made from (`from`, that page's address)
+ * when it was the same list. From another page, or from none that says so: only the result. `without` names what does not
+ * come back with it: a word that opens a pop-up or fills a form in ("report", "edit"), which would open again on the save.
+ */
+export function listWithResult(from: string | null | undefined, path: string, result: string, without: readonly string[] = []): string {
+  const params = new URLSearchParams();
+  try {
+    const url = new URL(from ?? "");
+    if (url.pathname === path) url.searchParams.forEach((value, key) => !RESULT_PARAMS.includes(key) && !without.includes(key) && params.append(key, value));
+  } catch {
+    /* no address: only the result */
+  }
+  new URLSearchParams(result).forEach((value, key) => params.set(key, value));
+  return `${path}?${params}`;
 }

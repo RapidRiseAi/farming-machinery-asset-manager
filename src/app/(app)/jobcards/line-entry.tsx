@@ -11,9 +11,10 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { fieldsFromForm, queueMutation, submitOrKeep } from "@/lib/offline/capture";
 import { addLine, editJobLine } from "./actions";
 import { CheckIcon } from "@/components/ui/icons";
-import { DialogActions } from "@/components/ui/dialog-form";
+import { DialogActions, DialogPair } from "@/components/ui/dialog-form";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { amountBox, figureBox, typedNumber } from "@/lib/typed-number";
 
 /**
  * Drops the draft a save just acknowledged (`?line_token=`), from OUTSIDE the line dialog.
@@ -69,12 +70,12 @@ export function LineEntry({
 }) {
   const [kind, setKind] = useState<"part" | "labour" | "other">(line?.kind as "part" | "labour" | "other" ?? "part");
   const [inclVat, setInclVat] = useState(false);
-  const [qty, setQty] = useState(String(line?.qty ?? 1));
-  const [unit, setUnit] = useState(line?.unit_cost_cents != null ? (line.unit_cost_cents / 100).toFixed(2) : "");
+  const [qty, setQty] = useState(figureBox(line?.qty ?? 1));
+  const [unit, setUnit] = useState(amountBox(line?.unit_cost_cents));
   const [partNo, setPartNo] = useState(line?.part_no ?? "");
   const [desc, setDesc] = useState(line?.description ?? "");
-  const [hours, setHours] = useState(line?.hours != null ? String(line.hours) : "");
-  const [rate, setRate] = useState(line?.rate_cents != null ? (line.rate_cents / 100).toFixed(2) : "");
+  const [hours, setHours] = useState(figureBox(line?.hours));
+  const [rate, setRate] = useState(amountBox(line?.rate_cents));
   const [queued, setQueued] = useState(false);
   const [queueError, setQueueError] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -118,11 +119,11 @@ export function LineEntry({
   }, [loaded, draftConflict, line?.updated_at, draftKey, draftToken, kind, inclVat, qty, unit, partNo, desc, hours, rate]);
 
   const discardDraft = () => {
-    setKind(line?.kind as typeof kind ?? "part"); setInclVat(false); setQty(String(line?.qty ?? 1));
-    setUnit(line?.unit_cost_cents != null ? (line.unit_cost_cents / 100).toFixed(2) : "");
+    setKind(line?.kind as typeof kind ?? "part"); setInclVat(false); setQty(figureBox(line?.qty ?? 1));
+    setUnit(amountBox(line?.unit_cost_cents));
     setPartNo(line?.part_no ?? ""); setDesc(line?.description ?? "");
-    setHours(line?.hours != null ? String(line.hours) : "");
-    setRate(line?.rate_cents != null ? (line.rate_cents / 100).toFixed(2) : "");
+    setHours(figureBox(line?.hours));
+    setRate(amountBox(line?.rate_cents));
     setDraftToken(crypto.randomUUID()); setDraftConflict(false); setHasDraft(false);
     try { localStorage.removeItem(draftKey); } catch { /* Optional device storage. */ }
   };
@@ -134,7 +135,7 @@ export function LineEntry({
     if (!p) return;
     setPartNo(p.part_no);
     setDesc(p.description ?? "");
-    if (costsVisible) setUnit(p.typical_cost_cents != null ? (p.typical_cost_cents / 100).toFixed(2) : "");
+    if (costsVisible) setUnit(amountBox(p.typical_cost_cents));
     setInclVat(false);
     if (!qty) setQty("1");
   };
@@ -155,7 +156,7 @@ export function LineEntry({
 
   // Live preview of what will be stored (the DB trigger computes the canonical total).
   const baseCents = parseRandsToCents(kind === "labour" ? rate : unit) ?? 0;
-  const mult = kind === "part" ? Number(qty) || 0 : kind === "labour" ? Number(hours) || 0 : 1;
+  const mult = kind === "part" ? typedNumber(qty) ?? 0 : kind === "labour" ? typedNumber(hours) ?? 0 : 1;
   const enteredTotal = Math.round(baseCents * (mult || (kind === "other" ? 1 : 0)));
   const exUnit = inclVat ? exVatCents(baseCents, vatRateBps) : baseCents;
   const exTotal = Math.round(exUnit * (mult || (kind === "other" ? 1 : 0)));
@@ -187,45 +188,45 @@ export function LineEntry({
           </div>
         </fieldset>
       )}
-      <Field label={t("jobcards.description", locale)} htmlFor="line-desc">
+      {kind === "part" && !line && catalogue.length > 0 ? (
+        <Field label={t("jobcards.fromCatalogue", locale)} htmlFor="line-catalogue">
+          <Select id="line-catalogue" defaultValue="" onChange={(e) => onPickCatalogue(e.target.value)}>
+            <option value="">{t("jobcards.cataloguePick", locale)}</option>
+            {catalogue.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.part_no}{c.description ? `, ${c.description}` : ""}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      ) : null}
+      <Field label={t(kind === "labour" ? "jobcards.qWork" : "jobcards.description", locale)} htmlFor="line-desc">
         <Input id="line-desc" name="description" required={kind !== "part" || !partNo.trim()} value={desc} onChange={(e) => setDesc(e.target.value)} />
       </Field>
 
       {kind === "part" ? (
         <>
-          {catalogue.length > 0 ? (
-            <Field label={t("jobcards.fromCatalogue", locale)} htmlFor="line-catalogue">
-              <Select id="line-catalogue" defaultValue="" onChange={(e) => onPickCatalogue(e.target.value)}>
-                <option value="">{t("jobcards.cataloguePick", locale)}</option>
-                {catalogue.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.part_no}{c.description ? `, ${c.description}` : ""}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          ) : null}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <Field label={t("jobcards.partNo", locale)} htmlFor="line-partno">
-              <Input id="line-partno" name="part_no" value={partNo} onChange={(e) => setPartNo(e.target.value)} />
-            </Field>
+          <Field label={t("jobcards.partNo", locale)} htmlFor="line-partno">
+            <Input id="line-partno" name="part_no" value={partNo} onChange={(e) => setPartNo(e.target.value)} />
+          </Field>
+          <DialogPair>
             <Field label={t("jobcards.qty", locale)} htmlFor="line-qty">
               <Input id="line-qty" name="qty" type="number" inputMode="decimal" step="0.01" min="0.01" required value={qty} onChange={(e) => setQty(e.target.value)} />
             </Field>
             {costsVisible ? <Field label={t("jobcards.unitCost", locale)} htmlFor="line-unit">
               <Input id="line-unit" name="unit_cost" type="number" inputMode="decimal" step="0.01" min="0" value={unit} onChange={(e) => setUnit(e.target.value)} />
             </Field> : null}
-          </div>
+          </DialogPair>
         </>
       ) : kind === "labour" ? (
-        <div className="grid grid-cols-2 gap-3">
+        <DialogPair>
           <Field label={t("jobcards.hours", locale)} htmlFor="line-hours">
             <Input id="line-hours" name="hours" type="number" inputMode="decimal" step="0.01" min="0.01" required value={hours} onChange={(e) => setHours(e.target.value)} />
           </Field>
           {costsVisible ? <Field label={t("jobcards.rate", locale)} htmlFor="line-rate">
             <Input id="line-rate" name="rate" type="number" inputMode="decimal" step="0.01" min="0" value={rate} onChange={(e) => setRate(e.target.value)} />
           </Field> : null}
-        </div>
+        </DialogPair>
       ) : costsVisible ? (
         <Field label={t("jobcards.amount", locale)} htmlFor="line-amount">
           <Input id="line-amount" name="unit_cost" type="number" inputMode="decimal" step="0.01" min="0" value={unit} onChange={(e) => setUnit(e.target.value)} />
@@ -248,7 +249,11 @@ export function LineEntry({
         </p>
       ) : null}
 
-      <DialogActions cancelLabel={t("common.cancel", locale)}>{hasDraft ? <Button type="button" variant="ghost" onClick={discardDraft}>{t("jobcards.workflow.discardDraft", locale)}</Button> : null}<SubmitButton variant="primary" disabled={!loaded || draftConflict}>{t(line ? "jobcards.saveNow" : "jobcards.add", locale)}</SubmitButton></DialogActions>
+      <DialogActions cancelLabel={t("common.cancel", locale)}>{hasDraft ? <Button type="button" variant="ghost" onClick={discardDraft}>{t("jobcards.workflow.discardDraft", locale)}</Button> : null}
+        {/* Enter presses the first button of a form: Save stands first and is drawn last. */}
+        <SubmitButton variant="primary" className="order-1" disabled={!loaded || draftConflict}>{t("common.save", locale)}</SubmitButton>
+        {line ? null : <SubmitButton variant="secondary" name="again" value="1" disabled={!loaded}>{t("jobview.saveAndAnother", locale)}</SubmitButton>}
+      </DialogActions>
       {queueError ? <p role="alert" className="text-sm text-status-overdue">{t("jobcards.workflow.queueFailed", locale)}</p> : null}
       {queued ? (
         <p role="status" className="text-sm font-medium text-status-due"><CheckIcon /> {t("offline.savedOffline", locale)}</p>

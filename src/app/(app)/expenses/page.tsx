@@ -1,5 +1,6 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Table, Thead, Tbody, Tr, Th, Td } from "@/components/ui/table";
+import { Table, Thead, Tbody, Tr, Th, Td, PhoneLine } from "@/components/ui/table";
 import { requireProfile, currentWorkshop, checkWorkshopEntitlement } from "@/lib/auth";
 import { UpgradeNotice } from "@/components/entitlement/upgrade-notice";
 import { createClient } from "@/lib/supabase/server";
@@ -20,14 +21,17 @@ import { FilterBar } from "@/components/ui/filter-bar";
 import { filterState } from "@/components/ui/filter-state";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { TrashIcon } from "@/components/ui/icons";
+import { TrashIcon, CheckIcon, DocumentsIcon, ReceiptIcon } from "@/components/ui/icons";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { ExpenseForm } from "@/components/expenses/expense-form";
+import { ExpenseForm, type EditedExpense } from "@/components/expenses/expense-form";
 import { ReceiptUpload } from "@/components/expenses/receipt-upload";
 import { signedReceiptUrls, claimNeedsProof } from "@/lib/receipt-media";
 import { markExpensePaid, deleteExpense, removeReceipt } from "./actions";
 import { errorMessage } from "@/lib/errors";
 import { buttonVariants } from "@/components/ui/button";
+import { menuItemClass } from "@/components/ui/menu-item";
+import { sanitiseFilterTerm } from "@/lib/search-filter";
+import { keepWords } from "@/components/ui/keep-words";
 
 export const dynamic = "force-dynamic";
 
@@ -107,6 +111,8 @@ export default async function ExpensesPage({
   // validated here, so an unknown value shows everything rather than nothing. They are
   // applied by the database: filtered in the page they only ever looked through the newest
   // rows, and an older unpaid bill was simply not there.
+  // The search too: it looks through every purchase, by supplier, invoice number or what it was.
+  const term = sanitiseFilterTerm(sp.q ?? "");
   const SHOW = ["unpaid", "noproof"] as const;
   const show = (SHOW as readonly string[]).includes(sp.show ?? "") ? sp.show : undefined;
   const category = (EXPENSE_CATEGORIES as readonly string[]).includes(sp.category ?? "") ? sp.category : undefined;
@@ -118,6 +124,7 @@ export default async function ExpensesPage({
     // claimNeedsProof, asked of the database.
     if (show === "noproof") q = q.eq("vat_claimable", true).gt("vat_cents", 0).is("receipt_path", null);
     if (category) q = q.eq("category", category);
+    if (term) q = q.or(`supplier_name.ilike.%${term}%,reference.ilike.%${term}%,description.ilike.%${term}%`);
     return q.order("expense_date", { ascending: false }).order("id").limit(LIST_ROWS);
   };
   const results = await Promise.all([
@@ -142,7 +149,7 @@ export default async function ExpensesPage({
   // `supplier_id` (0481) and `purchase_order_id` (0475) are on the row but not on the
   // shared `Expense` type, which several other screens read, widened here rather than
   // there so this page can render the two links without changing what they see.
-  type ExpenseRow = Expense & { supplier_id: string | null; purchase_order_id: string | null };
+  type ExpenseRow = Expense & { supplier_id: string | null; purchase_order_id: string | null; bank_line_id: string | null };
   const expenses = (data ?? []) as ExpenseRow[];
   const capped = expenses.length >= LIST_ROWS;
   const suppliers = (supplierData ?? []) as SupplierOption[];
@@ -165,7 +172,7 @@ export default async function ExpensesPage({
   const receiptUrls = await signedReceiptUrls(supabase, expenses.map((e) => e.receipt_path));
 
   const search = new URLSearchParams(
-    Object.entries({ show, category }).filter((e): e is [string, string] => !!e[1]),
+    Object.entries({ show, category, q: sp.q?.trim() }).filter((e): e is [string, string] => !!e[1]),
   ).toString();
   const filterGroups = [
     {
@@ -188,9 +195,16 @@ export default async function ExpensesPage({
       ],
     },
   ];
-  const filtered = filterState("/expenses", search, filterGroups);
-  const shown = expenses;
+  const filtered = filterState("/expenses", search, filterGroups, { searchParam: "q" });
 
+  const vatRegistered = workshop.vat_registered !== false;
+  /** What the edit form needs of a row, and nothing else goes to the phone. */
+  const editable = (e: ExpenseRow): EditedExpense => ({
+    id: e.id, supplier_id: e.supplier_id, supplier_name: e.supplier_name, supplier_vat_number: e.supplier_vat_number,
+    reference: e.reference, category: e.category, description: e.description, expense_date: e.expense_date, paid_on: e.paid_on,
+    amount_cents: e.amount_cents, vat_rate_bps: e.vat_rate_bps, vat_cents: e.vat_cents, vat_claimable: e.vat_claimable,
+    from_bank: !!e.bank_line_id,
+  });
   const closeLabel = t("ui.close", locale);
   const cancelLabel = t("common.cancel", locale);
 
@@ -201,36 +215,19 @@ export default async function ExpensesPage({
         lead={t("expenses.lead", locale)}
         infoKey="expenses"
         locale={locale}
-        actions={<ExpenseForm locale={locale} vatRegistered={workshop.vat_registered !== false} suppliers={suppliers} />}
+        actions={<ExpenseForm locale={locale} vatRegistered={vatRegistered} suppliers={suppliers} />}
       />
 
-      {/* Receipt failures get sentences. A raw "receipt-too_big" on screen is the same
-          defect as the CSV import's "name_required, Preview", and it is not the user's
-          job to know our error codes. Other codes go through the shared table. */}
-      <Flash
-        tone="error"
-        message={
-          sp.error && sp.error.startsWith("receipt-")
-            ? t(`expenses.receiptErr.${sp.error.slice("receipt-".length)}`, locale)
-            : errorMessage(sp.error, locale)
-        }
-      />
+      <Flash tone="error" message={errorMessage(sp.error, locale)} />
       <Flash tone="success" message={sp.saved ? t("ui.saved", locale) : undefined} />
       <Flash tone="success" message={sp.attached ? t("expenses.receiptAttachedFlash", locale) : undefined} />
       <Flash tone="success" message={sp.deleted ? t("expenses.deletedFlash", locale) : undefined} />
 
-      {/* Stated once at the top as an amount, because "three rows have a warning triangle"
-          and "R2 400 of your claim has no invoice behind it" are read very differently. */}
-      {position.unsupported_vat_cents > 0 ? (
-        <Flash
-          tone="warning"
-          clearParams={false}
-          message={`${t("expenses.unsupportedWarning", locale)} ${rands(position.unsupported_vat_cents)} (${position.unsupported}).`}
-        />
-      ) : null}
-
       {/* What is still owed to suppliers first: it is the figure that turns into a payment
-          this week. What was spent and what can be claimed follow. */}
+          this week. What was spent and what can be claimed follow, with how much of that
+          claim has no paper behind it: an amount, because "three rows have a warning
+          triangle" and "R2 400 has no invoice" are read very differently. The two that can
+          be worked on open their own rows. */}
       {position.expenses > 0 ? (
         <StatGrid columns={3}>
           <Stat
@@ -239,9 +236,18 @@ export default async function ExpensesPage({
             value={rands(position.unpaid_cents)}
             delta={`${position.unpaid} ${t("expenses.statUnpaidHint", locale)}`}
             tone={position.unpaid_cents > 0 ? "due" : "default"}
+            href={position.unpaid > 0 ? "/expenses?show=unpaid" : undefined}
           />
           <Stat size="md" label={t("expenses.statSpent", locale)} value={rands(position.spent_cents)} />
-          <Stat size="md" label={t("expenses.statVat", locale)} value={rands(position.claimable_vat_cents)} delta={t("expenses.statVatHint", locale)} />
+          <Stat
+            size="md" label={t("expenses.statVat", locale)} value={rands(position.claimable_vat_cents)}
+            delta={
+              position.unsupported_vat_cents > 0
+                ? <span className="font-medium text-status-due">{t("expenses.statVatNoProof", locale).replace("{x}", rands(position.unsupported_vat_cents))}</span>
+                : t("expenses.statVatHint", locale)
+            }
+            href={position.unsupported > 0 ? "/expenses?show=noproof" : undefined}
+          />
         </StatGrid>
       ) : null}
 
@@ -263,8 +269,9 @@ export default async function ExpensesPage({
               filtersLabel={t("filters.filters", locale)}
               clearLabel={t("filters.clear", locale)}
               rememberKey="expenses"
+              searchField={{ label: t("expenses.search", locale), clearLabel: t("common.clearSearch", locale), placeholder: t("expenses.searchHint", locale) }}
             />
-            {shown.length === 0 ? (
+            {expenses.length === 0 ? (
               <FilteredEmpty
                 filtered={filtered.active}
                 clearHref={filtered.clearHref}
@@ -284,44 +291,38 @@ export default async function ExpensesPage({
                     <Th className="text-right font-medium">{t("expenses.colTotal", locale)}</Th>
                     <Th className="font-medium">{t("expenses.colPaid", locale)}</Th>
                     <Th className="font-medium">{t("expenses.colProof", locale)}</Th>
-                    <Th />
+                    <Th><span className="sr-only">{t("common.actions", locale)}</span></Th>
                   </Tr>
                 </Thead>
                 <Tbody>
-                  {shown.map((e) => {
+                  {expenses.map((e) => {
                     const total = rands(expenseTotalCents(e));
+                    const order = e.purchase_order_id ? orders.get(e.purchase_order_id) : undefined;
+                    const states = [
+                      e.paid_on ? null : <Badge key="unpaid" tone="warning">{t("expenses.filterUnpaid", locale)}</Badge>,
+                      claimNeedsProof(e) ? <Badge key="proof" tone="neutral">{t("expenses.receiptMissing", locale)}</Badge> : null,
+                    ].filter(Boolean);
                     return (
                       <Tr key={e.id}>
-                        <Td label={t("expenses.colDate", locale)} className="whitespace-nowrap text-sand-600">{shortDate(e.expense_date, locale)}</Td>
-                        <Td label={t("expenses.colSupplier", locale)}>
-                          <span className="text-sand-900">{e.supplier_name}</span>
-                          {e.reference ? <span className="block break-all font-mono text-xs text-sand-500">{e.reference}</span> : null}
-                          {e.description ? <span className="block text-xs text-sand-500">{e.description}</span> : null}
-                          {/* Where this invoice came from. 0475 records the link and nothing
-                              showed it, so the one thing an order is raised for, checking that
-                              what was billed is what was agreed, meant hunting for the order
-                              by supplier and date. The reference is the number said down the
-                              phone; a nameless order still gets a link, because the row without
-                              one is the one most in need of opening. */}
-                          {e.purchase_order_id ? (
-                            <a
-                              href={`/orders/${e.purchase_order_id}`}
-                              className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-0.5" })}
-                            >
-                              {t("supplier.fromOrder", locale)}{" "}
-                              {orders.get(e.purchase_order_id)?.reference ?? t("supplier.fromOrderNoRef", locale)}
-                            </a>
+                        <Td laptop label={t("expenses.colDate", locale)} className="whitespace-nowrap text-ink-muted">{shortDate(e.expense_date, locale)}</Td>
+                        <Td lead label={t("expenses.colSupplier", locale)}>
+                          <span className="text-ink">{e.supplier_name}</span>
+                          {/* Which order it settles is said here; the order itself is one tap away in the row's menu. */}
+                          {e.reference || e.description || order ? (
+                            <span className="block break-words text-xs font-normal text-ink-muted">
+                              {keepWords([e.reference, e.description, order ? `${t("supplier.fromOrder", locale)} ${order.reference ?? shortDate(order.order_date, locale)}` : null].filter(Boolean).join(" · "))}
+                            </span>
                           ) : null}
+                          <PhoneLine>{shortDate(e.expense_date, locale)} · {t(`expenseCategory.${e.category}`, locale)}</PhoneLine>
+                          {states.length > 0 ? <span className="mt-1.5 flex flex-wrap gap-1.5 lg:hidden">{states}</span> : null}
                         </Td>
-                        <Td label={t("expenses.colCategory", locale)}>
-                          <Badge tone="neutral">{t(`expenseCategory.${e.category}`, locale)}</Badge>
-                        </Td>
+                        <Td laptop label={t("expenses.colCategory", locale)}>{t(`expenseCategory.${e.category}`, locale)}</Td>
                         {/* The total is what left the bank; the VAT inside it is the detail
                             under it, not a column of its own. */}
-                        <Td label={t("expenses.colTotal", locale)} className="text-right tabular-nums">
+                        <Td figure label={t("expenses.colTotal", locale)} className="text-right tabular-nums">
                           <span className="font-semibold text-sand-900">{total}</span>
                           {e.vat_cents > 0 ? (
-                            <span className="block whitespace-nowrap text-xs text-sand-500">
+                            <span className="block text-xs font-normal leading-4 text-sand-500 lg:whitespace-nowrap">
                               {rands(e.vat_cents)} {t("expenses.splitVat", locale)}
                               {/* A partner who cannot claim it needs to see WHY it is not in
                                   the return, or the total will look wrong every quarter. */}
@@ -329,14 +330,14 @@ export default async function ExpensesPage({
                             </span>
                           ) : null}
                         </Td>
-                        <Td label={t("expenses.colPaid", locale)} className="whitespace-nowrap">
+                        <Td laptop label={t("expenses.colPaid", locale)} className="whitespace-nowrap">
                           {e.paid_on ? (
-                            <span className="text-sand-600">{shortDate(e.paid_on, locale)}</span>
+                            <span className="text-ink-muted">{shortDate(e.paid_on, locale)}</span>
                           ) : (
                             <Badge tone="warning">{t("expenses.filterUnpaid", locale)}</Badge>
                           )}
                         </Td>
-                        <Td label={t("expenses.colProof", locale)} className="whitespace-nowrap">
+                        <Td laptop label={t("expenses.colProof", locale)} className="whitespace-nowrap">
                           {e.receipt_path ? (
                             <a
                               href={receiptUrls.get(e.receipt_path) ?? "#"}
@@ -352,7 +353,7 @@ export default async function ExpensesPage({
                             <span className="text-sand-400">-</span>
                           )}
                         </Td>
-                        <Td className="text-right">
+                        <Td corner className="text-right">
                           <ActionMenu
                             title={`${e.supplier_name} · ${total}`}
                             label={t("common.actions", locale)}
@@ -361,8 +362,17 @@ export default async function ExpensesPage({
                             {!e.paid_on ? (
                               <form action={markExpensePaid}>
                                 <input type="hidden" name="expense_id" value={e.id} />
-                                <SubmitButton look="menuItem">{t("expenses.markPaid", locale)}</SubmitButton>
+                                <SubmitButton look="menuItem" leftIcon={<CheckIcon />}>{t("expenses.markPaid", locale)}</SubmitButton>
                               </form>
+                            ) : null}
+                            <ExpenseForm locale={locale} vatRegistered={vatRegistered} suppliers={suppliers} expense={editable(e)} />
+                            {order ? (
+                              <Link href={`/orders/${order.id}`} className={menuItemClass()}><DocumentsIcon className="shrink-0" /> {t("expenses.openOrder", locale)}</Link>
+                            ) : null}
+                            {e.receipt_path && receiptUrls.get(e.receipt_path) ? (
+                              <a href={receiptUrls.get(e.receipt_path)} target="_blank" rel="noopener noreferrer" className={menuItemClass()}>
+                                <ReceiptIcon className="shrink-0" /> {t("expenses.receiptOpen", locale)}
+                              </a>
                             ) : null}
                             {e.receipt_path ? (
                               <ConfirmDialog

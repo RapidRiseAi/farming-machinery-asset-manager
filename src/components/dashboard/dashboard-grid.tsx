@@ -20,6 +20,7 @@ import {
   ChevronDownIcon, ChevronRightIcon, ChevronUpIcon, CloseIcon, GripIcon, LockIcon, PlusIcon, ResizeIcon, SearchIcon, SettingsIcon,
 } from "@/components/ui/icons";
 import { CATEGORY_LOOK, WidgetBody } from "./widget-body";
+import { chipClass } from "@/components/ui/chip";
 
 /** One grid row on a laptop, and the gap between widgets (gap-4). */
 const ROW_PX = 72;
@@ -590,7 +591,7 @@ export function DashboardGrid({
                       </span>
                     ) : null}
                   />
-                  <div data-widget-body className={cn("min-h-0 flex-1", (def?.shape === "series" || def?.shape === "breakdown") && "max-lg:h-44", editing && "pointer-events-none")}>
+                  <div data-widget-body className={cn("min-h-0 flex-1", (def?.shape === "series" || def?.shape === "breakdown") && "max-lg:h-44 max-lg:flex-none", editing && "pointer-events-none")}>
                     {frame?.locked ? (
                       <p className="flex h-full items-center gap-2 text-sm text-sand-600">
                         <LockIcon className="shrink-0 text-base" />
@@ -699,10 +700,10 @@ function FrameHeader({
       <span aria-hidden="true" data-frame-icon className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg text-base", tile && "max-lg:hidden", accent ? "viz-c viz-icon" : "bg-brand-tint text-brand-ink")}>
         {look.icon}
       </span>
-      {/* A number tile on a phone (7 Dec 2026): the title keeps two lines' room so the figures of
-          a row line up, the arrow sits in the corner instead of eating the title's width
+      {/* A number tile (7 Dec 2026): the title keeps two lines' room so the figures of a row line up (on a laptop
+          too, 31 Dec: one title of two lines pushed its figure below its neighbours'), the arrow sits in the corner instead of eating the title's width
           ("Machines with problems" ran to three lines), and the whole tile is the link. */}
-      <h2 className={cn("min-w-0 flex-1 text-sm font-bold text-ink", tile ? "line-clamp-3 max-lg:min-h-11" : "line-clamp-2")}>
+      <h2 className={cn("min-w-0 flex-1 text-sm font-bold text-ink", tile ? "min-h-11 lg:flex lg:flex-col lg:justify-center" : "line-clamp-2")}>
         {href ? (
           <Link
             href={href}
@@ -711,7 +712,7 @@ function FrameHeader({
               "focus-ring group -mx-1 max-w-full gap-0.5 rounded-md px-1 hover:text-brand-ink",
               tile
                 ? "flex w-[calc(100%+0.5rem)] items-start justify-between max-lg:after:absolute max-lg:after:inset-0 max-lg:after:rounded-2xl max-lg:after:content-['']"
-                : "inline-flex items-center",
+                : "inline-flex items-center max-lg:-my-2.5 max-lg:min-h-11",
             )}
           >
             <span className={tile ? "line-clamp-3" : "line-clamp-2"}>{name}</span>
@@ -810,10 +811,7 @@ function Tray({
             tabIndex={tab}
             aria-pressed={cat === c}
             onClick={() => setCat(c)}
-            className={cn(
-              "focus-ring inline-flex min-h-9 shrink-0 items-center rounded-full border px-3 text-sm font-medium transition",
-              cat === c ? "border-ink bg-ink text-surface" : "border-sand-200 bg-surface text-sand-700 hover:bg-surface-hover",
-            )}
+            className={chipClass(cat === c, "shrink-0")}
           >
             {c === "all" ? t("dash.cat.all", locale) : t(`dash.cat.${c}`, locale)}
           </button>
@@ -892,7 +890,7 @@ function WidgetSettingsForm({
   };
   const chip = (on: boolean) => cn(
     "flex min-h-10 cursor-pointer items-center gap-2 rounded-full border px-3.5 text-sm font-medium transition has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-600",
-    on ? "border-ink bg-ink text-surface" : "border-sand-300 bg-surface text-sand-800 hover:bg-surface-hover",
+    on ? "border-brand-600 bg-brand-tint text-brand-ink" : "border-sand-300 bg-surface text-ink hover:bg-surface-hover",
   );
   const CARD_KEYS = ["accent", "style"];
   const look = CATEGORY_LOOK[def.category];
@@ -1067,10 +1065,7 @@ function ColourPicker({
                 type="button"
                 onClick={() => onChange(auto.key)}
                 aria-pressed={isAuto}
-                className={cn(
-                  "focus-ring inline-flex h-9 items-center gap-2 rounded-full border px-3 text-sm font-semibold",
-                  isAuto ? "border-ink bg-ink text-surface" : "border-sand-300 text-sand-800 hover:bg-surface-hover",
-                )}
+                className={chipClass(isAuto)}
               >
                 {auto.swatch ? dot(auto.swatch, "size-4") : null}
                 {auto.label}

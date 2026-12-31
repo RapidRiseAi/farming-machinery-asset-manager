@@ -7,8 +7,8 @@ import { createClient } from "@/lib/supabase/server";
 import { soft } from "@/lib/supabase/must";
 import { signedUrlsByPath } from "@/lib/signed-urls";
 import { canEditJobWork, canReviewJob, canReturnJob, needsJobMeter } from "@/lib/jobcard-workflow";
-import { rands } from "@/lib/money";
-import { meterReading, num, shortDate } from "@/lib/format";
+import { jobStanding } from "@/lib/job-standing";
+import { lastReadingLine, meterReading, num, shortDate, todayLocal } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { errorMessage } from "@/lib/errors";
 import { Photo } from "@/components/ui/photo";
@@ -17,30 +17,33 @@ import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Flash } from "@/components/ui/flash";
 import { buttonVariants } from "@/components/ui/button";
 import { GoToLinks } from "@/components/ui/action-bar";
-import { SquareIcon, CheckIcon, PlusIcon, DownloadIcon } from "@/components/ui/icons";
+import { CheckIcon, PlusIcon, DownloadIcon, SwapIcon, TrashIcon } from "@/components/ui/icons";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { JobStatus } from "@/components/ui/status";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { DialogActions, DialogForm } from "@/components/ui/dialog-form";
 import { Select } from "@/components/ui/select";
 import { Field } from "@/components/ui/field";
-import { Disclosure } from "@/components/ui/disclosure";
 import { ActionMenu } from "@/components/ui/action-menu";
-import { menuItemClass } from "@/components/ui/menu-item";
 import { captureError } from "@/lib/observability";
 import { Fact, FactList } from "@/components/ui/facts";
-import { Stepper } from "@/components/ui/stepper";
 import { WarrantyPanel } from "@/components/jobcards/warranty-panel";
 import { JobCardMedia } from "@/components/jobcard-media";
-import { removeLine, toggleServiceLine, assignJobWorker, lineFromStore } from "../actions";
+import { JobStandingCard } from "@/components/jobcards/job-standing-card";
+import { JobLines, type JobLine } from "@/components/jobcards/job-lines";
+import { JobFiles } from "@/components/jobcards/job-files";
+import { toggleServiceLine, assignJobWorker, removeJobCard, takeJob } from "../actions";
 import { LineDraftAcknowledger, LineEntry, type CataloguePart } from "../line-entry";
 import { JobCardEditor, type JobDraft } from "../job-card-editor";
-import { LifecycleActions } from "../lifecycle-actions";
 import { ServiceKitForm } from "../service-kit-form";
 import { IntakeAcknowledgement } from "@/components/jobcards/intake-acknowledgement";
 import { DownloadLink } from "@/components/ui/download-link";
 import { downloadLabels } from "@/lib/interaction-labels";
 import { isUuid } from "@/lib/ids";
+import { TickCircle } from "@/components/ui/tick-circle";
+import { addPeopleOnRecord, withCurrent } from "@/lib/people";
+import { figureBox } from "@/lib/typed-number";
+import { teamOf } from "@/lib/team";
 
 type JobCard = {
   id: string; farm_id: string; machine_id: string; type: string; status: string;
@@ -50,28 +53,25 @@ type JobCard = {
   date_in: string | null; date_out: string | null; meter_reading: number | null;
   reported_problem: string | null; diagnosis: string | null; work_performed: string | null; recommendations: string | null;
   parts_total_cents: number; labour_total_cents: number; other_total_cents: number; total_cents: number;
-  vat_rate_bps: number; locked: boolean; approved_at: string | null;
+  vat_rate_bps: number; locked: boolean; approved_at: string | null; approved_by: string | null;
   created_from_fault_id: string | null;
-};
-type Line = {
-  id: string; updated_at: string; kind: string; description: string | null; part_no: string | null;
-  qty: number | null; unit_cost_cents: number | null; hours: number | null; rate_cents: number | null; total_cents: number;
-  /** The store item it came off the shelf from (20261228110000), or null. */
-  stock_item_id: string | null;
 };
 
 /** A part number as the store matches it: case and spaces make no different part (app.part_key). */
 const partKey = (p: string | null | undefined) => (p ?? "").replace(/\s+/g, "").toLowerCase();
 
-/** The four stages a person thinks in. Waiting for parts is still "working". */
-const STEP_OF: Record<string, number> = { reported: 0, open: 0, in_progress: 1, waiting_parts: 1, completed: 2, approved: 3 };
+/** What a save says when it comes back here; anything else says "Saved". */
+const SAVED: Record<string, string> = {
+  taken: "jobview.takenFlash", left: "jobview.leftFlash", completed: "jobview.doneFlash",
+  approved: "jobview.approvedFlash", returned: "jobview.returnedFlash",
+};
 
-/** A labelled block of free text: stacked, because a paragraph does not fit beside its label. */
-function TextBlock({ label, children }: { label: string; children: ReactNode }) {
+/** What somebody wrote, under what it is about. */
+function Written({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="py-2.5">
-      <p className="text-xs font-medium text-sand-500">{label}</p>
-      <p className="mt-0.5 whitespace-pre-wrap text-sm text-sand-900">{children}</p>
+    <div className="py-2.5 first:pt-0">
+      <p className="text-xs font-medium text-ink-muted">{label}</p>
+      <p className="mt-0.5 whitespace-pre-wrap break-words text-base text-ink">{children}</p>
     </div>
   );
 }
@@ -79,20 +79,14 @@ function TextBlock({ label, children }: { label: string; children: ReactNode }) 
 /**
  * One job card.
  *
- * == Calm by stage =============================================================
- * The workflow behind this page is detailed (who owns the work, who bills, version
- * checks, drafts, receipts), and the first version of the page showed all of it at once:
- * three badges, two full-width buttons, a "Next step" card of explanatory paragraphs and
- * eight numbered cards, most of them a column of "-" for fields nobody had filled yet.
- *
- * Now the page answers two questions first, in one panel: where is this job, and what do
- * I do next. Then it shows only the sections that mean something at this stage: the work,
- * parts and handover appear once work has started. Every rule is unchanged; the same
- * actions, permissions and dialogs are reached, just from fewer places.
+ * One card on top says where the job is, whose it is and what can be done next. Under it stands what the job is about,
+ * what was done, what it took and its papers, each only once it means something: nobody has written up the work of a job
+ * that has not begun. The workflow behind it (who owns the work, who bills, versions, drafts, receipts) is in
+ * `lib/jobcard-workflow.ts`, the actions and the database.
  */
 export default async function JobCardDetail({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; saved?: string; line_token?: string }>;
+  searchParams: Promise<{ error?: string; saved?: string; added?: string }>;
 }) {
   const profile = await requireProfile();
   const { id } = await params;
@@ -105,7 +99,8 @@ export default async function JobCardDetail({ params, searchParams }: {
   const jc = data as JobCard | null;
   if (!jc) notFound();
   const [costsVisible, farmRole] = await Promise.all([canViewFarmCosts(supabase, jc.farm_id), effectiveFarmRole(jc.farm_id, profile)]);
-  const resourceRole = profile.role === "workshop" ? "workshop" : farmRole;
+  const contractor = profile.role === "workshop";
+  const resourceRole = contractor ? "workshop" : farmRole;
   const canWork = canEditJobWork(jc, resourceRole, profile.workshop_id);
   const canApprove = canReviewJob(resourceRole);
   const external = jc.work_mode === "external" || !!jc.workshop_id;
@@ -113,9 +108,10 @@ export default async function JobCardDetail({ params, searchParams }: {
   const finished = jc.status === "completed" || jc.status === "approved";
   const closeLabel = t("ui.close", locale);
   const cancelLabel = t("common.cancel", locale);
+  const today = todayLocal();
 
-  const [machineRes, lineRes, planRes, coverRes, attachRes, invoiceRes, catalogueRes, kitRes, workRes, providerRes, teamRes, membershipRes] = await Promise.all([
-    supabase.from("machines").select("name, type, meter_type").eq("id", jc.machine_id).maybeSingle(),
+  const [machineRes, lineRes, planRes, coverRes, attachRes, invoiceRes, catalogueRes, kitRes, workRes, providerRes, teamRes] = await Promise.all([
+    supabase.from("machines").select("name, type, meter_type, current_reading, current_reading_date").eq("id", jc.machine_id).maybeSingle(),
     supabase.from("job_card_lines_visible").select("id, updated_at, kind, description, part_no, qty, unit_cost_cents, hours, rate_cents, total_cents, stock_item_id").eq("job_card_id", id).is("deleted_at", null).order("created_at"),
     supabase.from("service_plan_lines").select("id, task, status").eq("machine_id", jc.machine_id).is("deleted_at", null),
     supabase.from("job_card_service_lines").select("service_plan_line_id").eq("job_card_id", id),
@@ -125,11 +121,12 @@ export default async function JobCardDetail({ params, searchParams }: {
     supabase.from("service_kits").select("id, name, machine_id, machine_type, service_kit_items(id)").eq("farm_id", jc.farm_id).or(`machine_id.eq.${jc.machine_id},machine_id.is.null`).is("deleted_at", null).is("service_kit_items.deleted_at", null).order("created_at"),
     supabase.from("work_requests_visible").select("id, status, invoice_amount_cents").eq("job_card_id", id).is("deleted_at", null).limit(1).maybeSingle(),
     jc.workshop_id ? supabase.from("workshops").select("name").eq("id", jc.workshop_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
-    !external ? supabase.from("users").select("id,name,role,farm_id").eq("active", true).is("deleted_at", null).order("name") : Promise.resolve({ data: [], error: null }),
-    !external ? supabase.from("user_farm_memberships").select("user_id,role").eq("farm_id", jc.farm_id).eq("active", true).is("deleted_at", null) : Promise.resolve({ data: [], error: null }),
+    teamOf(supabase, external ? null : jc.farm_id),
   ]);
-  const machine = machineRes.data as { name: string; type: string; meter_type: string } | null;
-  const lines = (lineRes.data as Line[] | null) ?? [];
+  const machine = machineRes.data as { name: string; type: string; meter_type: string; current_reading: number | null; current_reading_date: string | null } | null;
+  const machineName = machine?.name ?? t("jobcards.title", locale);
+  const meterType = machine?.meter_type ?? "none";
+  const lines = (lineRes.data as JobLine[] | null) ?? [];
   // The store, for "from the store, 3 left" and "take it from the store" (open request 47). Only a
   // farm's own job takes from its shelf; a contractor's parts are their own. A store the person may
   // not read is simply not mentioned.
@@ -152,7 +149,11 @@ export default async function JobCardDetail({ params, searchParams }: {
     const key = partKey(storePartNo.get(r.part_catalogue_id));
     if (key && !storeByPart.has(key)) storeByPart.set(key, r);
   }
-  const shelfText = (r: StoreRow) => t("jobview.storeLeft", locale).replace("{n}", num(Number(r.on_hand ?? 0), 2));
+  /** "3 left", for a part of the store's own or one the store keeps too. */
+  const shelf = (line: JobLine) => {
+    const row = line.stock_item_id ? storeById.get(line.stock_item_id) : storeByPart.get(partKey(line.part_no));
+    return row ? t("jobview.storeLeft", locale).replace("{n}", num(Number(row.on_hand ?? 0), 2)) : null;
+  };
   const planLines = (planRes.data as { id: string; task: string; status: string }[] | null) ?? [];
   const covered = new Set(((coverRes.data as { service_plan_line_id: string }[] | null) ?? []).map((c) => c.service_plan_line_id));
   const catalogue = (catalogueRes.data as CataloguePart[] | null) ?? [];
@@ -163,11 +164,11 @@ export default async function JobCardDetail({ params, searchParams }: {
   const supplierTotal = workRequest?.invoice_amount_cents ?? (invoices.length ? invoices.reduce((sum, invoice) => sum + invoice.amount_cents, 0) : null);
   const canReturn = canReturnJob(jc, workRequest?.status ?? null, invoices.length > 0 || (attachRes.data ?? []).some((a) => a.kind === "invoice"));
   const provider = (providerRes.data as { name: string } | null)?.name ?? jc.external_provider_name;
-  // Signed in one request; a file that will not sign shows without a link, as before.
+  // Signed in one request; a file that will not sign is left out.
   const attachmentRows = ((attachRes.data as { id: string; kind: string; storage_path: string | null }[] | null) ?? [])
     .filter((a) => costsVisible || a.kind === "photo");
   const attachmentUrls = (await signedUrlsByPath(supabase, "jobcard-photos", attachmentRows.map((a) => a.storage_path), 3600)).urls;
-  const attachments = attachmentRows.map((a) => ({ ...a, url: (a.storage_path && attachmentUrls.get(a.storage_path)) || null }));
+  const attachments = attachmentRows.map((a) => ({ id: a.id, kind: a.kind, url: (a.storage_path && attachmentUrls.get(a.storage_path)) || null }));
   // The fault this card was opened from: its photo and voice note, so the mechanic hears
   // the driver where the work is done rather than only on the faults list. Soft: a missing
   // file or an unread list leaves this out, never the job card itself.
@@ -189,47 +190,103 @@ export default async function JobCardDetail({ params, searchParams }: {
     const url = a.storage_path ? (faultBucket(a) === "fault-voice" ? faultVoiceUrls : faultPhotoUrls).get(a.storage_path) : undefined;
     return url ? [{ id: a.id, kind: a.kind, url }] : [];
   });
-  const loadError = [lineRes, planRes, coverRes, attachRes, invoiceRes, catalogueRes, kitRes, workRes, providerRes, teamRes, membershipRes].find((result) => result.error)?.error;
-  const membershipRoles = new Map((membershipRes.data ?? []).map((m) => [m.user_id, m.role]));
-  const team = (teamRes.data ?? []).filter((person) => person.role !== "workshop" && ["owner", "manager", "mechanic"].includes(membershipRoles.get(person.id) ?? (person.farm_id === jc.farm_id ? person.role : "")));
-  const assignee = (teamRes.data ?? []).find((person) => person.id === jc.mechanic_user_id)?.name;
+  const loadError = [machineRes, lineRes, planRes, coverRes, attachRes, invoiceRes, catalogueRes, kitRes, workRes, providerRes, teamRes].find((result) => result.error)?.error;
+  const team = teamRes.data.filter((person) => person.role !== "operator");
+  const people = await addPeopleOnRecord(supabase, new Map((teamRes.data ?? []).map((person) => [person.id, person.name])), [external ? null : jc.mechanic_user_id, jc.approved_by]);
+
+  // Whose job it is: a person of the farm's own, or the company that does it.
+  const assignedContractor = contractor && !!jc.workshop_id && profile.workshop_id === jc.workshop_id;
+  const mine = external ? assignedContractor : jc.mechanic_user_id === profile.id;
+  const name = external
+    ? provider ?? t("jobview.new.outside", locale)
+    : jc.mechanic_user_id ? people.get(jc.mechanic_user_id) ?? t("jobview.ours", locale) : null;
+  const sentence = jobStanding({
+    status: jc.status, mine, name, canApprove, approvedOn: jc.approved_at, approvedBy: jc.approved_by ? people.get(jc.approved_by) ?? null : null,
+  }, locale);
+
+  const canInvoice = external && costsVisible && finished && (canApprove || assignedContractor);
+  const canRecordAmount = canInvoice && !workRequest && (assignedContractor || !jc.workshop_id);
+  const canEditWork = canWork && working;
+  const service = jc.type === "scheduled_service";
+  /** While the job is worked on, every task that can be ticked; else the ones it is for, or did. */
+  const taskLines = service ? planLines.filter((line) => canEditWork || covered.has(line.id)) : [];
+  const noTaskTicked = service && planLines.length > 0 && !planLines.some((line) => covered.has(line.id));
+  const mayRemove = canWork && !workRequest && invoices.length === 0 && (farmRole !== "mechanic" || (!working && lines.length === 0));
+
   const initial: JobDraft = {
-    date_in: jc.date_in ?? "", date_out: jc.date_out ?? "", meter_reading: jc.meter_reading != null ? String(jc.meter_reading) : "",
+    date_in: jc.date_in ?? "", date_out: jc.date_out ?? "", meter_reading: figureBox(jc.meter_reading),
     reported_problem: jc.reported_problem ?? "", diagnosis: jc.diagnosis ?? "", work_performed: jc.work_performed ?? "", recommendations: jc.recommendations ?? "",
   };
-  const sectionDialog = (section: "intake" | "work" | "handover", trigger: string, look: "button" | "menuItem" = "button") => (
-    <DialogForm trigger={trigger} title={t(`jobcards.workflow.edit_${section}`, locale)} description={machine?.name} triggerLook={look} triggerVariant="secondary" triggerSize="sm" closeLabel={closeLabel} size="md">
-      <JobCardEditor id={id} actorId={profile.id} updatedAt={jc.updated_at} section={section} meterType={machine?.meter_type ?? "none"} locale={locale} initial={initial} />
+  const editor = (section: "intake" | "work" | "done") => (
+    <JobCardEditor
+      id={id} actorId={profile.id} updatedAt={jc.updated_at} section={section} started={working} today={today} initial={initial} locale={locale}
+      meterType={meterType} meterRequired={needsJobMeter(jc.type, meterType)}
+      lastReading={machine ? lastReadingLine(machine.current_reading, meterType, machine.current_reading_date, locale) : null}
+      note={section === "done" && noTaskTicked ? t("jobview.noTaskTicked", locale) : undefined}
+    />
+  );
+  /** Opens one part of the card to write in; the button, the pop-up and what is saved carry one name. */
+  const write = (section: "intake" | "work", title: string, trigger = title) => (
+    <DialogForm trigger={trigger} title={title} description={machineName} triggerVariant="secondary" triggerSize="sm" closeLabel={closeLabel} size="md">
+      {editor(section)}
     </DialogForm>
   );
-  const lineDetail = (line: Line) => line.kind === "part"
-    ? `${line.qty ?? 0}${costsVisible ? ` × ${rands(line.unit_cost_cents)}` : ""}`
-    : line.kind === "labour" ? `${line.hours ?? 0} h${costsVisible ? ` × ${rands(line.rate_cents)}` : ""}` : t("jobcards.otherKind", locale);
-  const assignedContractor = !!jc.workshop_id && profile.workshop_id === jc.workshop_id && profile.role === "workshop";
-  const canInvoice = external && costsVisible && ["completed", "approved"].includes(jc.status) && (canApprove || assignedContractor);
-  const canRecordAmount = canInvoice && !workRequest && (assignedContractor || !jc.workshop_id);
-  const canMedia = canWork || canInvoice;
-  const canEditWork = canWork && working;
-  const meterNeeded = needsJobMeter(jc.type, machine?.meter_type ?? "none");
-  const needsServiceSelection = jc.type === "scheduled_service" && planLines.length > 0 && !planLines.some((line) => covered.has(line.id));
+  const give = (look: "button" | "menuItem") => (
+    <DialogForm
+      trigger={t(jc.mechanic_user_id ? "jobview.giveOther" : "jobview.give", locale)} triggerLook={look} triggerVariant="secondary"
+      triggerIcon={look === "menuItem" ? <SwapIcon /> : undefined} title={t("jobview.giveTitle", locale)} description={machineName} closeLabel={closeLabel} size="md"
+    >
+      <form action={assignJobWorker}>
+        <input type="hidden" name="id" value={id} />
+        <input type="hidden" name="updated_at" value={jc.updated_at} />
+        <Field label={t("jobview.giveTitle", locale)} htmlFor="job-assignee">
+          <Select id="job-assignee" name="mechanic_user_id" defaultValue={jc.mechanic_user_id ?? ""}>
+            <option value="">{t("jobview.nobodyYet", locale)}</option>
+            {withCurrent(team, jc.mechanic_user_id, people).map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+          </Select>
+        </Field>
+        <DialogActions cancelLabel={cancelLabel}><SubmitButton variant="primary">{t("common.save", locale)}</SubmitButton></DialogActions>
+      </form>
+    </DialogForm>
+  );
+  const ownWork = canWork && !external;
+  const menuRows = [
+    ownWork && canApprove && jc.mechanic_user_id ? <div key="give">{give("menuItem")}</div> : null,
+    ownWork && mine ? (
+      <form key="leave" action={takeJob}>
+        <input type="hidden" name="id" value={id} />
+        <input type="hidden" name="on" value="0" />
+        <SubmitButton look="menuItem">{t("jobview.leave", locale)}</SubmitButton>
+      </form>
+    ) : null,
+    mayRemove ? (
+      <ConfirmDialog
+        key="remove" action={removeJobCard} triggerLook="menuItem" triggerIcon={<TrashIcon />} triggerLabel={t("jobview.remove", locale)}
+        title={t("jobview.removeTitle", locale)} intro={t("jobview.removeIntro", locale)}
+        consequences={[
+          ...(lines.length > 0 ? [t("jobview.removeCost", locale)] : []),
+          ...(lines.some((line) => line.stock_item_id) ? [t("jobview.removeShelf", locale)] : []),
+          ...(jc.created_from_fault_id ? [t("jobview.removeProblem", locale)] : []),
+        ]}
+        confirmLabel={t("jobview.removeYes", locale)} cancelLabel={t("confirm.keepIt", locale)} closeLabel={closeLabel}
+      >
+        <input type="hidden" name="id" value={id} />
+      </ConfirmDialog>
+    ) : null,
+  ].filter(Boolean);
 
-  // One sentence, for this person, about what happens next.
-  const next = jc.locked || jc.status === "approved"
-    ? t("jobview.next.approved", locale).replace("{date}", jc.approved_at ? shortDate(jc.approved_at, locale) : "")
-    : jc.status === "completed"
-      ? canApprove ? t(canReturn ? "jobview.next.review" : "jobview.next.reviewNoReturn", locale) : t("jobview.next.reviewWait", locale)
-      : jc.status === "waiting_parts" ? t("jobview.next.waiting", locale)
-        : jc.status === "in_progress" ? t(canWork ? "jobview.next.working" : "jobview.next.workingWait", locale)
-          : t(canWork ? "jobview.next.open" : "jobview.next.openWait", locale);
-
-  const steps = [t("jobview.steps.open", locale), t("jobview.steps.working", locale), t("jobview.steps.done", locale), t("jobview.steps.approved", locale)];
-  const step = jc.locked ? 3 : (STEP_OF[jc.status] ?? 0);
-  const who = external ? (provider ?? t("jobcards.workflow.external", locale)) : t("jobview.ours", locale);
+  const about = jc.reported_problem?.trim();
+  const repair = jc.type === "repair" || !!jc.created_from_fault_id;
+  const aboutTitle = t(repair ? "jobview.section.wrong" : "jobview.section.job", locale);
   const hasWorkText = !!(jc.diagnosis?.trim() || jc.work_performed?.trim() || jc.recommendations?.trim());
-  const showWork = working || finished || hasWorkText;
-  const showParts = working || finished || lines.length > 0;
-  const showHandover = working || finished || !!jc.date_out || jc.meter_reading != null;
-  const docCount = attachments.length + invoices.length;
+  const booked = jc.date_in != null && jc.date_in > today;
+  const workFacts = [
+    { label: "jobcards.cameIn", value: finished && jc.date_in ? shortDate(jc.date_in, locale) : null },
+    { label: "jobcards.wentOut", value: jc.date_out ? shortDate(jc.date_out, locale) : null },
+    { label: "jobcards.meterReading", value: jc.meter_reading != null && meterType !== "none" ? meterReading(jc.meter_reading, meterType, locale) : null },
+  ].filter((fact) => fact.value);
+  const canAddFile = (canWork && working) || canInvoice;
+  const addFile = t(canInvoice ? "jobview.addInvoice" : external ? "jobview.addPhotoQuote" : "jobview.addPhoto", locale);
 
   return (
     <PageContainer>
@@ -237,218 +294,50 @@ export default async function JobCardDetail({ params, searchParams }: {
       <IntakeAcknowledgement actorId={profile.id} />
       <PageHeader
         back={{ href: "/jobcards", label: t("jobcards.back", locale) }}
-        title={machine?.name ?? t("jobcards.title", locale)}
-        meta={<>{t(`jobType.${jc.type}`, locale)} · {who}{jc.date_in ? <> · {t("jobview.cameInOn", locale).replace("{date}", shortDate(jc.date_in, locale))}</> : null}</>}
-        badge={<JobStatus value={jc.status} locale={locale} />}
+        title={machineName}
+        meta={[
+          t(`jobType.${jc.type}`, locale),
+          finished ? name : null,
+          jc.date_in ? t(booked ? "jobview.bookedFor" : "jobview.cameInOn", locale).replace("{date}", shortDate(jc.date_in, locale)) : null,
+        ].filter(Boolean).join(" · ")}
+        badge={jc.status === "waiting_parts" ? <JobStatus value={jc.status} locale={locale} /> : undefined}
         menu={
           // The PDF in sight beside More (7 Dec 2026): as "Print" inside the menu, nobody found it.
           <div className="flex items-center gap-2">
-          <DownloadLink href={`/jobcards/${id}/pdf`} className={buttonVariants({ variant: "secondary", size: "md", className: "gap-1.5" })} labels={downloadLabels(locale)}>
-            <DownloadIcon className="text-base" />
-            {t("jobcards.pdf", locale)}
-          </DownloadLink>
-          <ActionMenu title={machine?.name ?? t("jobcards.title", locale)} label={t("nav.more", locale)} closeLabel={closeLabel} trigger={t("nav.more", locale)}>
-            {canWork ? sectionDialog("intake", t("jobcards.workflow.edit_intake", locale), "menuItem") : null}
-            {!external && canWork && canApprove ? (
-              <DialogForm trigger={t("jobcards.workflow.assignWorker", locale)} triggerLook="menuItem" title={t("jobcards.workflow.assignWorker", locale)} description={machine?.name} closeLabel={closeLabel} size="md">
-                <form action={assignJobWorker} className="flex flex-col gap-4">
-                  <input type="hidden" name="id" value={id} />
-                  <input type="hidden" name="updated_at" value={jc.updated_at} />
-                  <Field label={t("jobcards.workflow.assignedWorker", locale)} htmlFor="job-assignee">
-                    <Select id="job-assignee" name="mechanic_user_id" defaultValue={jc.mechanic_user_id ?? ""}>
-                      <option value="">{t("jobcards.workflow.unassigned", locale)}</option>
-                      {team.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
-                    </Select>
-                  </Field>
-                  <DialogActions cancelLabel={cancelLabel}><SubmitButton variant="primary">{t("jobcards.saveNow", locale)}</SubmitButton></DialogActions>
-                </form>
-              </DialogForm>
-            ) : null}
-            {workRequest ? <Link href={`/work/${workRequest.id}`} className={menuItemClass()}>{t("jobview.linkedRequest", locale)}</Link> : null}
-            <Link href={`/machines/${jc.machine_id}`} className={menuItemClass()}>{t("jobcards.openMachine", locale)}</Link>
-            <DownloadLink href={`/jobcards/${id}/pdf`} className={menuItemClass()} labels={downloadLabels(locale)}>{t("jobcards.downloadPdf", locale)}</DownloadLink>
-          </ActionMenu>
+            <DownloadLink href={`/jobcards/${id}/pdf`} className={buttonVariants({ variant: "secondary", size: "md", className: "gap-1.5" })} labels={downloadLabels(locale)}>
+              <DownloadIcon className="text-base" />
+              {t("jobcards.pdf", locale)}
+            </DownloadLink>
+            {menuRows.length > 0 ? <ActionMenu title={machineName} label={t("nav.more", locale)} closeLabel={closeLabel}>{menuRows}</ActionMenu> : null}
           </div>
         }
       />
-      {/* The next place this work usually needs (12 Dec 2026, "smart buttons"). */}
-      {jc.machine_id && profile.role !== "workshop" ? (
-        <GoToLinks className="mb-4" label={t("goTo.label", locale)} links={[
-          { href: `/machines/${jc.machine_id}?tab=servicing`, label: t("goTo.thisVehicle", locale) },
-          { href: "/parts?view=shelf", label: t("goTo.partsShelf", locale) },
-          { href: "/faults", label: t("nav.faults", locale) },
-        ]} />
-      ) : null}
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
       <Flash tone="error" message={loadError ? t("jobcards.workflow.loadError", locale) : undefined} />
-      <Flash tone="success" message={sp.saved ? t("ui.saved", locale) : undefined} />
+      <Flash tone="success" message={sp.saved ? t(SAVED[sp.saved] ?? "ui.saved", locale) : undefined} />
 
-      {/* Where it is, and what to do next. */}
-      <Card className="flex flex-col gap-4">
-        <Stepper steps={steps} current={step} label={t("jobview.progress", locale)}
-          progressLabel={t("jobview.stepOf", locale).replace("{n}", String(step + 1)).replace("{total}", String(steps.length))} />
-        <p className="text-base text-sand-900">{next}</p>
-        {jc.review_note && !finished ? (
-          <div className="rounded-lg bg-callout-warn-bg px-3 py-2.5">
-            <p className="text-sm font-semibold text-sand-900">{t("jobcards.workflow.correctionsRequested", locale)}</p>
-            <p className="mt-1 whitespace-pre-wrap text-sm text-sand-700">{jc.review_note}</p>
-          </div>
-        ) : null}
-        {jc.locked ? null : (
-          <LifecycleActions
-            id={id} status={jc.status} updatedAt={jc.updated_at} meterReading={jc.meter_reading}
-            meterRequired={meterNeeded} hasWorkPerformed={!!jc.work_performed?.trim()} needsServiceSelection={needsServiceSelection}
-            canWork={canWork} canApprove={canApprove} canReturn={canReturn} correctionHistoryAvailable={jc.completion_effects_recorded} locale={locale}
-            fixWork={canEditWork ? sectionDialog("work", t("jobview.writeUp", locale)) : undefined}
-            fixMeter={canEditWork ? sectionDialog("handover", t("jobcards.workflow.edit_handover", locale)) : undefined}
-          />
+      <JobStandingCard
+        job={jc} sentence={sentence} name={machineName} locale={locale}
+        canWork={canWork} canApprove={canApprove} canReturn={canReturn}
+        canTake={ownWork && !canApprove && !jc.mechanic_user_id}
+        give={ownWork && canApprove && !jc.mechanic_user_id ? give("button") : undefined}
+        finish={(variant) => (
+          <DialogForm trigger={t("jobcards.jobDone", locale)} triggerVariant={variant} title={t("jobview.finishTitle", locale)} description={machineName} closeLabel={closeLabel} size="md">
+            {editor("done")}
+          </DialogForm>
         )}
-      </Card>
+        requestHref={workRequest ? `/work/${workRequest.id}` : undefined}
+      />
 
-      {/* The job: what was wrong, and who is on it. */}
-      <Card>
-        <CardHeader action={canWork ? sectionDialog("intake", t("common.edit", locale)) : undefined}>
-          <CardTitle>{t("jobview.section.job", locale)}</CardTitle>
-        </CardHeader>
-        <TextBlock label={t("jobcards.qWrong", locale)}>
-          {jc.reported_problem?.trim() ? jc.reported_problem : <span className="text-sand-500">{t("jobview.noProblem", locale)}</span>}
-        </TextBlock>
-        {/* The reporter's photo and voice note where the work is read, not folded away under
-            documents (16 Dec 2026: the founder opened the card and saw no photo). */}
-        {faultMedia.length > 0 ? (
-          <div className="py-2.5">
-            <p className="mb-2 text-xs font-medium text-sand-500">{t("jobcards.fromFault", locale)}</p>
-            <div className="flex flex-wrap items-start gap-2">
-              {faultMedia.map((m) => m.kind === "voice" ? (
-                <audio key={m.id} controls preload="none" src={m.url} className="h-10 min-w-0 max-w-[260px]" aria-label={t("faults.playVoiceNote", locale)} />
-              ) : (
-                <a key={m.id} href={m.url} target="_blank" rel="noreferrer" className="focus-ring block overflow-hidden rounded-xl ring-1 ring-sand-200">
-                  <Photo src={m.url} alt={t("jobcards.attachment", locale)} size="card" className="h-40 w-52 sm:h-44 sm:w-60" />
-                </a>
-              ))}
-            </div>
-          </div>
-        ) : null}
-        {jc.created_from_fault_id ? (
-          <Link href={`/faults/${jc.created_from_fault_id}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
-            {t("faultView.seeFault", locale)}
-          </Link>
-        ) : null}
-        <FactList>
-          {external ? <Fact label={t("jobview.doneBy", locale)} value={who} /> : (
-            <Fact label={t("jobcards.workflow.assignedWorker", locale)} value={assignee ?? t("jobcards.workflow.unassigned", locale)} muted={!assignee} />
-          )}
-          {jc.date_in ? <Fact label={t("jobcards.cameIn", locale)} value={shortDate(jc.date_in, locale)} /> : null}
-        </FactList>
-      </Card>
-
-      {/* The work: only once there is work to write about. */}
-      {showWork ? (
-        <Card>
-          <CardHeader action={canEditWork && hasWorkText ? sectionDialog("work", t("common.edit", locale)) : undefined}>
-            <CardTitle>{t("jobview.section.work", locale)}</CardTitle>
-          </CardHeader>
-          {hasWorkText ? (
-            <div className="divide-y divide-sand-100">
-              {jc.diagnosis?.trim() ? <TextBlock label={t("jobcards.diagnosis", locale)}>{jc.diagnosis}</TextBlock> : null}
-              {jc.work_performed?.trim() ? <TextBlock label={t("jobcards.workPerformed", locale)}>{jc.work_performed}</TextBlock> : null}
-              {jc.recommendations?.trim() ? <TextBlock label={t("jobcards.recommendations", locale)}>{jc.recommendations}</TextBlock> : null}
-            </div>
-          ) : (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-sand-500">{t("jobview.notYet", locale)}</p>
-              {canEditWork ? sectionDialog("work", t("jobview.writeUp", locale)) : null}
-            </div>
-          )}
-        </Card>
-      ) : null}
-
-      {/* Parts and labour, with the running total underneath. */}
-      {showParts ? (
-        <Card>
-          <CardHeader action={canEditWork ? (
-            <DialogForm trigger={t("jobview.add", locale)} triggerIcon={<PlusIcon />} title={t("jobcards.workflow.addLine", locale)} description={machine?.name} triggerVariant="secondary" triggerSize="sm" closeLabel={closeLabel} size="md">
-              <LineEntry actorId={profile.id} jobCardId={id} farmId={jc.farm_id} vatRateBps={jc.vat_rate_bps} locale={locale} catalogue={catalogue} costsVisible={costsVisible} />
-            </DialogForm>
-          ) : undefined}>
-            <CardTitle>{t("jobview.section.parts", locale)}</CardTitle>
-          </CardHeader>
-          {lines.length === 0 ? <p className="text-sm text-sand-500">{t("jobcards.noLines", locale)}</p> : (
-            <ul className="divide-y divide-sand-100">
-              {lines.map((line) => {
-                const name = line.description || line.part_no || t(`jobcards.${line.kind}Kind`, locale);
-                return (
-                  <li key={line.id} className="flex items-center justify-between gap-3 py-2.5">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-sand-900">{name}</p>
-                      <p className="text-xs text-sand-500">{lineDetail(line)}</p>
-                      {line.kind === "part" && line.stock_item_id ? (
-                        <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-brand-tint px-2 py-0.5 text-xs font-medium text-brand-ink">
-                          {t("jobview.fromStore", locale)}
-                          {storeById.get(line.stock_item_id) ? <span className="font-normal">· {shelfText(storeById.get(line.stock_item_id)!)}</span> : null}
-                        </p>
-                      ) : null}
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1">
-                      {costsVisible ? <span className="text-sm font-medium tabular-nums text-sand-900">{rands(line.total_cents)}</span> : null}
-                      {canEditWork ? (
-                        <ActionMenu title={name} label={`${t("jobview.lineActions", locale)}: ${name}`} closeLabel={closeLabel}>
-                          <DialogForm trigger={t("common.edit", locale)} triggerLook="menuItem" title={t("jobcards.workflow.editLine", locale)} description={name} closeLabel={closeLabel} size="md">
-                            <LineEntry actorId={profile.id} jobCardId={id} farmId={jc.farm_id} vatRateBps={jc.vat_rate_bps} locale={locale} catalogue={catalogue} costsVisible={costsVisible} line={line} />
-                          </DialogForm>
-                          {line.kind === "part" && !external && (line.stock_item_id || storeByPart.has(partKey(line.part_no))) ? (
-                            <form action={lineFromStore}>
-                              <input type="hidden" name="job_card_id" value={id} />
-                              <input type="hidden" name="line_id" value={line.id} />
-                              <input type="hidden" name="on" value={line.stock_item_id ? "0" : "1"} />
-                              <SubmitButton look="plain" className={menuItemClass()}>
-                                {line.stock_item_id
-                                  ? t("jobview.boughtForJob", locale)
-                                  : `${t("jobview.takeFromStore", locale)} (${shelfText(storeByPart.get(partKey(line.part_no))!)})`}
-                              </SubmitButton>
-                            </form>
-                          ) : null}
-                          <ConfirmDialog action={removeLine} triggerLook="menuItem" triggerLabel={t("jobcards.remove", locale)} title={t("confirm.removeLineTitle", locale).replace("{line}", name)} confirmLabel={t("confirm.removeLineYes", locale)} cancelLabel={t("confirm.keepIt", locale)} closeLabel={closeLabel}>
-                            <input type="hidden" name="line_id" value={line.id} />
-                            <input type="hidden" name="line_updated_at" value={line.updated_at} />
-                            <input type="hidden" name="job_card_id" value={id} />
-                          </ConfirmDialog>
-                        </ActionMenu>
-                      ) : null}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {canEditWork && costsVisible && kits.length > 0 ? (
-            <div className="mt-2">
-              <DialogForm trigger={t("jobview.useKit", locale)} title={t("jobcards.applyKit", locale)} description={machine?.name} triggerVariant="ghost" triggerSize="sm" closeLabel={closeLabel} size="md">
-                <ServiceKitForm jobId={id} farmId={jc.farm_id} actorId={profile.id} kits={kits} locale={locale} />
-              </DialogForm>
-            </div>
-          ) : null}
-          {costsVisible ? (
-            <FactList className="mt-3 border-t border-sand-100 pt-1">
-              <Fact
-                label={t(external ? "jobcards.thisJobSoFar" : "jobcards.workflow.internalCost", locale)}
-                value={<span className="text-lg font-bold tabular-nums">{rands(jc.total_cents)}</span>}
-                hint={`${t(external ? "jobview.externalCostHint" : "jobview.internalCostHint", locale)} ${t("jobcards.exVatNote", locale)}`}
-              />
-              {external && supplierTotal != null ? (
-                <Fact label={t("jobcards.workflow.supplierTotal", locale)} value={<span className="text-lg font-bold tabular-nums">{rands(supplierTotal)}</span>} />
-              ) : null}
-            </FactList>
-          ) : null}
-        </Card>
-      ) : null}
-
-      {/* Which service tasks this job covered. */}
-      {jc.type === "scheduled_service" && planLines.length > 0 && (working || finished) ? (
+      {/* A service is its tasks, so they come first. */}
+      {taskLines.length > 0 ? (
         <Card id="tasks" className="scroll-mt-24">
-          <CardHeader><CardTitle>{t("jobview.section.tasks", locale)}</CardTitle></CardHeader>
+          <CardHeader>
+            <CardTitle>{t("jobview.section.tasks", locale)}</CardTitle>
+            {canEditWork ? <p className="mt-1 text-sm text-ink-muted">{t("jobview.tasksHint", locale)}</p> : null}
+          </CardHeader>
           <ul className="flex flex-col">
-            {planLines.filter((line) => canEditWork || covered.has(line.id)).map((line) => (
+            {taskLines.map((line) => (
               <li key={line.id}>
                 {canEditWork ? (
                   <form action={toggleServiceLine}>
@@ -456,13 +345,16 @@ export default async function JobCardDetail({ params, searchParams }: {
                     <input type="hidden" name="farm_id" value={jc.farm_id} />
                     <input type="hidden" name="service_plan_line_id" value={line.id} />
                     <input type="hidden" name="on" value={covered.has(line.id) ? "0" : "1"} />
-                    <SubmitButton look="plain" aria-pressed={covered.has(line.id)} className="focus-ring -mx-2 flex min-h-[48px] w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 text-left text-sm text-sand-900 hover:bg-sand-50 sm:min-h-[44px]">
-                      {covered.has(line.id) ? <CheckIcon className="text-lg text-status-ok" /> : <SquareIcon className="text-lg text-sand-400" />}
+                    <SubmitButton look="plain" spinner={false} pendingText={<><TickCircle on={!covered.has(line.id)} /><span>{line.task}</span></>} aria-pressed={covered.has(line.id)}
+                      className="group/tick focus-ring -mx-2 flex min-h-[48px] w-[calc(100%+1rem)] items-center gap-3 rounded-lg px-2 text-left text-sm text-sand-900 hover:bg-sand-50 sm:min-h-[44px]">
+                      <TickCircle on={covered.has(line.id)} />
                       <span>{line.task}</span>
                     </SubmitButton>
                   </form>
                 ) : (
-                  <p className="flex min-h-[44px] items-center gap-3 text-sm text-sand-900"><CheckIcon className="text-lg text-status-ok" /> {line.task}</p>
+                  <p className="flex min-h-[44px] items-center gap-3 text-sm text-sand-900">
+                    {finished ? <CheckIcon className="text-lg text-status-ok" /> : <TickCircle on={false} />} {line.task}
+                  </p>
                 )}
               </li>
             ))}
@@ -470,51 +362,97 @@ export default async function JobCardDetail({ params, searchParams }: {
         </Card>
       ) : null}
 
-      {/* Handover: when it went back, and the meter. */}
-      {showHandover ? (
+      {/* What it is about, in the words of whoever reported it, with their photo and voice note in sight (16 Dec 2026:
+          the founder opened a card and saw no photo). */}
+      {about || repair || faultMedia.length > 0 || (canWork && !service) ? (
         <Card>
-          <CardHeader action={canEditWork ? sectionDialog("handover", t("common.edit", locale)) : undefined}>
-            <CardTitle>{t("jobview.section.handover", locale)}</CardTitle>
-          </CardHeader>
-          <FactList>
-            <Fact label={t("jobcards.wentOut", locale)} value={jc.date_out ? shortDate(jc.date_out, locale) : t("jobview.notYet", locale)} muted={!jc.date_out} />
-            {machine?.meter_type !== "none" ? (
-              <Fact label={t("jobcards.meterReading", locale)}
-                value={jc.meter_reading != null && machine ? meterReading(jc.meter_reading, machine.meter_type, locale) : t("jobview.notYet", locale)}
-                muted={jc.meter_reading == null} />
+          <CardHeader action={canWork && about ? write("intake", aboutTitle, t("common.edit", locale)) : undefined}><CardTitle>{aboutTitle}</CardTitle></CardHeader>
+          <div className="flex flex-col gap-3">
+            {about ? <p className="whitespace-pre-wrap break-words text-base text-ink">{about}</p> : <p className="text-sm text-ink-muted">{t("jobview.notYet", locale)}</p>}
+            {faultMedia.length > 0 ? (
+              <div className="flex flex-wrap items-start gap-2">
+                {faultMedia.map((m) => m.kind === "voice" ? (
+                  <audio key={m.id} controls preload="none" src={m.url} className="h-10 min-w-0 max-w-[260px]" aria-label={t("faults.playVoiceNote", locale)} />
+                ) : (
+                  <a key={m.id} href={m.url} target="_blank" rel="noreferrer" className="focus-ring block overflow-hidden rounded-xl ring-1 ring-sand-200">
+                    <Photo src={m.url} alt={t("jobcards.attachment", locale)} size="card" className="h-40 w-52 sm:h-44 sm:w-60" />
+                  </a>
+                ))}
+              </div>
             ) : null}
-          </FactList>
+            {(canWork && !about) || jc.created_from_fault_id ? (
+              <div className="flex flex-wrap gap-2">
+                {canWork && !about ? write("intake", aboutTitle, t(repair ? "jobview.writeWrong" : "common.edit", locale)) : null}
+                {jc.created_from_fault_id ? <Link href={`/faults/${jc.created_from_fault_id}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>{t("faultView.seeFault", locale)}</Link> : null}
+              </div>
+            ) : null}
+          </div>
         </Card>
       ) : null}
 
-      <Disclosure summary={t("jobcards.workflow.documents", locale)} meta={docCount ? String(docCount) : undefined} defaultOpen={canInvoice && jc.status === "completed"}>
-        {invoices.length > 0 ? (
-          <ul className="mb-3 divide-y divide-sand-100 text-sm">
-            {invoices.map((invoice) => (
-              <li key={invoice.id} className="flex justify-between gap-3 py-2">
-                <span>{invoice.note || t("jobcards.invoiceRecorded", locale)}<span className="block text-sand-500">{shortDate(invoice.occurred_on, locale)}</span></span>
-                <span className="font-medium tabular-nums">{rands(invoice.amount_cents)}</span>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        {attachments.length > 0 ? (
-          <div className="mb-3 grid grid-cols-3 gap-2">
-            {attachments.map((attachment) => attachment.url ? (
-              <a key={attachment.id} href={attachment.url} target="_blank" rel="noreferrer" className="focus-ring flex items-center justify-center rounded-lg border border-sand-200 p-2 text-sm font-medium text-brand-ink">
-                {attachment.kind === "photo" ? <Photo src={attachment.url} alt={t("jobcards.attachment", locale)} size="card" className="aspect-square w-full rounded-lg" /> : t(`jobcards.kind_${attachment.kind === "invoice" ? "invoice" : "quote"}`, locale)}
-              </a>
-            ) : null)}
-          </div>
-        ) : null}
-        {docCount === 0 ? <p className="mb-3 text-sm text-sand-500">{t("jobcards.noMedia", locale)}</p> : null}
-        {canMedia ? (
-          <DialogForm trigger={t("jobcards.workflow.addDocument", locale)} title={t("jobcards.workflow.addDocument", locale)} description={machine?.name} triggerVariant="secondary" triggerSize="sm" closeLabel={closeLabel} size="md">
-            <JobCardMedia actorId={profile.id} jobCardId={id} farmId={jc.farm_id} locale={locale} allowedKinds={canInvoice ? ["invoice"] : external && canWork ? ["photo", "quote"] : ["photo"]} canRecordAmount={canRecordAmount} />
+      {working || finished || hasWorkText ? (
+        <Card>
+          <CardHeader action={canEditWork && hasWorkText ? write("work", t("jobview.writeUp", locale), t("common.edit", locale)) : undefined}><CardTitle>{t("jobview.section.work", locale)}</CardTitle></CardHeader>
+          {hasWorkText ? (
+            <div className="divide-y divide-edge-soft">
+              {jc.diagnosis?.trim() ? <Written label={t("jobview.found", locale)}>{jc.diagnosis}</Written> : null}
+              {jc.work_performed?.trim() ? <Written label={t("jobview.did", locale)}>{jc.work_performed}</Written> : null}
+              {jc.recommendations?.trim() ? <Written label={t("jobview.watch", locale)}>{jc.recommendations}</Written> : null}
+            </div>
+          ) : (
+            <div className="flex flex-col items-start gap-3">
+              <p className="text-sm text-ink-muted">{t("jobview.notYet", locale)}</p>
+              {canEditWork ? write("work", t("jobview.writeUp", locale)) : null}
+            </div>
+          )}
+          {workFacts.length > 0 ? (
+            <FactList className="mt-2 border-t border-edge-soft pt-1">
+              {workFacts.map((fact) => <Fact key={fact.label} label={t(fact.label, locale)} value={fact.value} />)}
+            </FactList>
+          ) : null}
+        </Card>
+      ) : null}
+
+      {working || finished || lines.length > 0 ? (
+        <JobLines
+          data-span="half" jobId={id} lines={lines} shelf={shelf} costsVisible={costsVisible} locale={locale}
+          totals={{ parts: jc.parts_total_cents, labour: jc.labour_total_cents, other: jc.other_total_cents, all: jc.total_cents }}
+          sumLabel={t(assignedContractor ? "jobcards.thisJobSoFar" : external ? "jobview.estimate" : "jobview.cost", locale)}
+          invoiced={external ? supplierTotal : null}
+          edit={canEditWork ? (line) => (
+            <LineEntry actorId={profile.id} jobCardId={id} farmId={jc.farm_id} vatRateBps={jc.vat_rate_bps} locale={locale} catalogue={catalogue} costsVisible={costsVisible} line={line} />
+          ) : undefined}
+          add={canEditWork ? (
+            <DialogForm
+              defaultOpen={sp.added === "1"} trigger={t("jobview.add", locale)} triggerIcon={<PlusIcon />} title={t("jobcards.workflow.addLine", locale)}
+              description={machineName} triggerVariant="secondary" triggerSize="sm" closeLabel={closeLabel} size="md"
+            >
+              <LineEntry actorId={profile.id} jobCardId={id} farmId={jc.farm_id} vatRateBps={jc.vat_rate_bps} locale={locale} catalogue={catalogue} costsVisible={costsVisible} />
+            </DialogForm>
+          ) : undefined}
+          kit={canEditWork && costsVisible && kits.length > 0 ? (
+            <DialogForm trigger={t("jobview.useKit", locale)} title={t("jobview.useKit", locale)} description={machineName} triggerVariant="secondary" triggerSize="sm" closeLabel={closeLabel} size="md">
+              <ServiceKitForm jobId={id} farmId={jc.farm_id} actorId={profile.id} kits={kits} locale={locale} />
+            </DialogForm>
+          ) : undefined}
+        />
+      ) : null}
+
+      <JobFiles
+        data-span="half" files={attachments} invoices={invoices} locale={locale}
+        add={canAddFile ? (
+          <DialogForm trigger={t("jobview.add", locale)} triggerLabel={addFile} triggerIcon={<PlusIcon />} title={addFile} description={machineName} triggerVariant="secondary" triggerSize="sm" closeLabel={closeLabel} size="md">
+            <JobCardMedia actorId={profile.id} jobCardId={id} farmId={jc.farm_id} locale={locale} allowedKinds={canInvoice ? ["invoice"] : external ? ["photo", "quote"] : ["photo"]} canRecordAmount={canRecordAmount} />
           </DialogForm>
-        ) : null}
-      </Disclosure>
-      <WarrantyPanel jobCardId={id} machineId={jc.machine_id} locale={locale} canManage={canApprove} />
+        ) : undefined}
+      />
+      <WarrantyPanel data-span="half" jobCardId={id} machineId={jc.machine_id} locale={locale} canManage={canApprove} />
+      {/* The next place this work usually needs (12 Dec 2026, "smart buttons"). */}
+      <GoToLinks label={t("goTo.label", locale)} links={[
+        { href: `/machines/${jc.machine_id}${contractor ? "" : "?tab=servicing"}`, label: t(contractor ? "jobcards.openMachine" : "goTo.thisVehicle", locale) },
+        ...(!contractor && farmRole !== "operator" ? [{ href: "/parts?view=shelf", label: t("goTo.partsShelf", locale) }] : []),
+        ...(contractor ? [] : [{ href: "/faults", label: t("nav.faults", locale) }]),
+      ]} />
     </PageContainer>
   );
 }

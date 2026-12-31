@@ -8,12 +8,11 @@ import { canQueueOffline, isOnline, prepareMutation } from "@/lib/offline/captur
 import { enqueue } from "@/lib/offline/queue";
 import { buildFormData } from "@/lib/offline/sync";
 import type { QueuedMutation } from "@/lib/offline/types";
-import { DocumentsIcon, CameraIcon, MicIcon, StopIcon, PinIcon, CheckIcon } from "@/components/ui/icons";
+import { CameraIcon, MicIcon, StopIcon, PinIcon, CheckIcon, PictureIcon } from "@/components/ui/icons";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Input } from "@/components/ui/input";
 import { Fact, FactList } from "@/components/ui/facts";
 import { Photo } from "@/components/ui/photo";
 import { cn } from "@/components/ui/cn";
@@ -25,6 +24,10 @@ import type { UploadCode } from "@/lib/upload/protocol";
 import { sendCaptureMedia } from "@/lib/offline/media";
 import { errorMessage } from "@/lib/errors";
 import { preferredMimeType } from "@/components/assistant/offline-voice";
+import { chipClass } from "@/components/ui/chip";
+import { captureTileClass } from "@/components/ui/capture-tile";
+import { Checkbox } from "@/components/ui/checkbox";
+import { InfoTip } from "@/components/ui/info-tip";
 
 /**
  * Longest voice note (decisions 10 and 11): ten minutes, then the recorder stops itself and
@@ -71,15 +74,16 @@ function useObjectUrl(blob: Blob | null): string | undefined {
 }
 
 /**
- * Shared fault-report form with common-fault buttons, photo and voice-note capture.
- * Posts multipart through the idempotent sync API; used by the public QR page and the
- * in-app faults page. The public path never touches the DB directly, the endpoint is
- * a service-role route that validates the token server-side. Captures work offline
+ * Shared fault-report form with common-fault buttons, photo and voice-note capture, always in a
+ * pop-up. Posts multipart through the idempotent sync API; used by a vehicle's sticker
+ * (`public`) and the app's own screens. The sticker's path never touches the DB directly, the
+ * endpoint is a route that checks the token and who is signed in, and writes their own name. Captures work offline
  * (queued via IndexedDB) and record an optional geolocation when the browser grants it.
  *
  * The machine is never chosen silently: with one machine it is stated as a fact, with
  * several the person picks one (preselected only when the page knows it, from
- * `defaultMachineId`). Send stays disabled until there is a machine and a description.
+ * `defaultMachineId`). Send is never dead: what is missing is pointed at, a photo or a voice note
+ * says enough without a word typed, and a note still being recorded is finished and sent with it.
  *
  * `onDone` (passed by `ReportFaultDialog`) switches the online success from a page
  * navigation to an in-dialog confirmation naming the machine, with the list refreshed
@@ -93,22 +97,17 @@ export function FaultCapture({
   redirectTo,
   locale,
   variant = "app",
-  defaultName,
   onDone,
 }: {
   endpoint: string;
   token?: string;
+  /** What the person may choose from; on a sticker, the one vehicle it is on, only to name it. */
   machines?: { id: string; name: string }[];
   /** Preselect this machine (a machine page, a driver's card, a `?machine=` link). */
   defaultMachineId?: string;
   redirectTo: string;
   locale: Lang;
   variant?: "app" | "public";
-  /**
-   * The public kiosk's remembered worker name (a cookie on this phone), prefilled into
-   * the name field the way the kiosk's reading and fuel forms already are.
-   */
-  defaultName?: string;
   /** Closes the surrounding dialog. When given, an online report confirms in place. */
   onDone?: () => void;
 }) {
@@ -221,6 +220,18 @@ export function FaultCapture({
     setRecording(false);
   }
 
+  /** Finishes a recording that is still running and hands over what was said. */
+  const finishRec = () => new Promise<Blob | null>((resolve) => {
+    const rec = recorderRef.current;
+    if (!rec || rec.state === "inactive") { setRecording(false); resolve(voice); return; }
+    const keep = rec.onstop;
+    rec.onstop = (event) => {
+      keep?.call(rec, event);
+      resolve(new Blob(chunksRef.current, { type: rec.mimeType || "audio/webm" }));
+    };
+    stopRec();
+  });
+
   // Leaving the screen mid-recording must not keep the microphone open.
   useEffect(() => () => {
     clearInterval(recTimersRef.current.tick);
@@ -265,15 +276,19 @@ export function FaultCapture({
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (!description.trim()) return;
+    if (busy) return;
+    // The browser points at a machine not chosen or a box left empty (`required`) before this runs.
     if (isApp && machines && !machineId) return;
-    if (busy || recording) return;
+    if (!description.trim() && !photo && !voice && !recording) return;
     setBusy(true);
+    const note = recording ? await finishRec() : voice;
+    // Somebody who does not like to type sends the photo or the note alone; the office reads what to open.
+    const words = description.trim() || t(photo && note ? "faults.onlyPhotoVoice" : note ? "faults.onlyVoice" : "faults.onlyPhoto", locale);
 
     // Reduce up-front (unless the original is kept) so the same bytes are used online or
     // queued offline. The server judges the real bytes again when they arrive.
     const compressedPhoto = photo ? (await preparePhoto(photo, keepOriginal)).file : undefined;
-    if ((compressedPhoto && compressedPhoto.size > PHOTO_MAX_BYTES) || (voice && voice.size > VOICE_NOTE_MAX_BYTES)) {
+    if ((compressedPhoto && compressedPhoto.size > PHOTO_MAX_BYTES) || (note && note.size > VOICE_NOTE_MAX_BYTES)) {
       setError(errorMessage("upload-too-large", locale) ?? t("offline.mediaTooLarge", locale)); setBusy(false); return;
     }
     // The photo is judged here as the server will judge it, BEFORE the problem is saved: a
@@ -292,17 +307,12 @@ export function FaultCapture({
         return;
       }
     }
-    const name =
-      variant === "public"
-        ? (document.getElementById("fault-name") as HTMLInputElement | null)?.value ?? ""
-        : "";
 
     // Build the field map once (mirrors the /api/sync + endpoint field names).
-    const fields: Record<string, string> = { description: description.trim(), urgency };
+    const fields: Record<string, string> = { description: words, urgency };
     if (category) fields.category = category;
     if (token) fields.token = token;
     if (isApp) fields.machine_id = machineId;
-    if (name) fields.name = name;
     if (coords) {
       fields.lat = String(coords.lat);
       fields.lng = String(coords.lng);
@@ -321,14 +331,14 @@ export function FaultCapture({
         const response = await fetchWithTimeout("/api/public/fault",{method:"POST",body:form});
         const result=await response.json() as { fault_id?: string; farm_id?: string };
         if (!response.ok || !result.fault_id) throw new Error("capture_failed");
-        if ((compressedPhoto || voice) && result.farm_id) {
-          const media = await sendCaptureMedia({ client_id: qrAttempt.current.id, photo: compressedPhoto, voice: voice ?? undefined },
+        if ((compressedPhoto || note) && result.farm_id) {
+          const media = await sendCaptureMedia({ client_id: qrAttempt.current.id, photo: compressedPhoto, voice: note ?? undefined },
             { id: result.fault_id, farmId: result.farm_id });
           if (media.state !== "done") {
             // The problem IS saved: say so, and why its photo or note is not with it.
             const why = errorMessage(media.state === "refused" ? media.code : "upload-interrupted", locale) ?? t("upload.err.failed", locale);
             clearForm();
-            setDone({ kind: "sent", machine: "", photoProblem: why, faultId: result.fault_id });
+            setDone({ kind: "sent", machine: machines?.[0]?.name ?? "", photoProblem: why, faultId: result.fault_id });
             setBusy(false);
             return;
           }
@@ -341,13 +351,13 @@ export function FaultCapture({
     let mutation: QueuedMutation;
     try {
       mutation = pendingRef.current && JSON.stringify(pendingRef.current.fields) === JSON.stringify(fields)
-        ? { ...pendingRef.current, photo: compressedPhoto, voice: voice ?? undefined }
+        ? { ...pendingRef.current, photo: compressedPhoto, voice: note ?? undefined }
         : await prepareMutation({
         type: "report_fault",
         scope: "app",
         fields,
         photo: compressedPhoto,
-        voice: voice ?? undefined,
+        voice: note ?? undefined,
       });
       pendingRef.current = mutation;
     } catch {
@@ -475,10 +485,8 @@ export function FaultCapture({
     );
   }
 
-  const extraButton = "focus-ring flex min-h-[64px] min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border px-1.5 py-2 text-center text-sm font-medium leading-tight";
-  const idle = "border-sand-300 text-sand-700 hover:bg-sand-50";
-  const added = "border-brand-600 bg-brand-tint text-brand-ink";
-  const canSend = !busy && !!description.trim() && (!isApp || !machines || !!machineId);
+  /** A photo or a voice note says it: then nothing has to be typed. */
+  const wordsNeeded = !photo && !voice && !recording;
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
@@ -541,7 +549,7 @@ export function FaultCapture({
               type="button"
               aria-pressed={category === c}
               onClick={() => pickChip(c)}
-              className={`focus-ring min-h-[48px] rounded-full border px-3 text-sm ${category === c ? "border-brand-600 bg-brand-tint text-brand-ink" : "border-sand-300 text-sand-700"}`}
+              className={chipClass(category === c, "min-h-[48px]")}
             >
               {t(`faults.common.${c}`, locale)}
             </button>
@@ -549,26 +557,18 @@ export function FaultCapture({
         </div>
       </div>
 
-      <Field label={t("faults.whatWrong", locale)} htmlFor="fault-description" required>
+      <Field label={t("faults.whatWrong", locale)} htmlFor="fault-description" required={wordsNeeded}>
         <Textarea
           id="fault-description"
           name="description"
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          required
+          required={wordsNeeded}
+          data-missing={t("faults.sayOrShow", locale)}
           maxLength={2000}
           rows={2}
         />
       </Field>
-
-      {variant === "public" ? (
-        <Field
-          label={t("driving.signedInAs", locale)}
-          htmlFor="fault-name"
-        >
-          <Input id="fault-name" name="name" autoComplete="name" maxLength={200} defaultValue={defaultName} readOnly />
-        </Field>
-      ) : null}
 
       {/* The optional extras as tiles, two by two on a phone: three full-width rows used to push
           Send off the screen. The camera and the phone's photos are separate tiles (7 Dec 2026):
@@ -577,7 +577,7 @@ export function FaultCapture({
       <div>
         <p className="mb-1.5 text-sm font-medium text-sand-800">{t("faults.extras", locale)}</p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <label className={cn(extraButton, "focus-within:ring-2 focus-within:ring-brand-600", photo ? added : idle)}>
+          <label className={captureTileClass(photo ? "added" : "idle")}>
             <span className="text-xl" aria-hidden>{photo ? <CheckIcon /> : <CameraIcon />}</span>
             <span className="min-w-0 break-words">{photo ? t("faults.photoAdded", locale) : t("upload.takePhoto", locale)}</span>
             <input
@@ -589,8 +589,8 @@ export function FaultCapture({
               onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
             />
           </label>
-          <label className={cn(extraButton, "focus-within:ring-2 focus-within:ring-brand-600", idle)}>
-            <span className="text-xl" aria-hidden><DocumentsIcon /></span>
+          <label className={captureTileClass()}>
+            <span className="text-xl" aria-hidden><PictureIcon /></span>
             <span className="min-w-0 break-words">{t("upload.choosePhoto", locale)}</span>
             <input
               ref={galleryInputRef}
@@ -601,12 +601,12 @@ export function FaultCapture({
             />
           </label>
           {!recording ? (
-            <button type="button" onClick={startRec} className={cn(extraButton, voice ? added : idle)}>
+            <button type="button" onClick={startRec} className={captureTileClass(voice ? "added" : "idle")}>
               <span className="text-xl" aria-hidden><MicIcon /></span>
               <span className="min-w-0 break-words">{voice ? t("faults.reRecord", locale) : t("faults.record", locale)}</span>
             </button>
           ) : (
-            <button type="button" onClick={stopRec} className={cn(extraButton, "border-status-overdue bg-callout-danger-bg text-status-overdue")}>
+            <button type="button" onClick={stopRec} className={captureTileClass("recording")}>
               <span className="text-xl" aria-hidden><StopIcon /></span>
               <span className="min-w-0 break-words">
                 {t("faults.recordingElapsed", locale)
@@ -618,12 +618,8 @@ export function FaultCapture({
           <button
             type="button"
             onClick={captureLocation}
-            className={cn(
-              extraButton,
-              coords ? added : idle,
-              // A stopped machine is the one the mechanic has to drive out to.
-              !coords && urgency === "stopped" && "border-2 border-status-overdue",
-            )}
+            // A stopped machine is the one the mechanic has to drive out to.
+            className={captureTileClass(coords ? "added" : "idle", !coords && urgency === "stopped" ? "border-2 border-status-overdue" : undefined)}
           >
             <span className="text-xl" aria-hidden>{coords ? <CheckIcon /> : <PinIcon />}</span>
             <span className="min-w-0 break-words">{coords ? t("faults.locationAdded", locale) : t("faults.addLocation", locale)}</span>
@@ -637,10 +633,10 @@ export function FaultCapture({
           <p role="status" className="mt-2 text-sm text-sand-600">{t("faults.voiceStoppedAtLimit", locale)}</p>
         ) : null}
         {photo ? (
-          <label className="mt-2 flex items-start gap-2 text-sm text-sand-700">
-            <input type="checkbox" checked={keepOriginal} onChange={(e) => setKeepOriginal(e.target.checked)} className="mt-1 h-4 w-4 rounded border-sand-300" />
-            <span>{t("upload.keepOriginal", locale)}<span className="block text-xs text-sand-500">{t("upload.keepOriginalHint", locale)}</span></span>
-          </label>
+          <div className="mt-1 flex items-center gap-1">
+            <Checkbox checked={keepOriginal} onChange={(e) => setKeepOriginal(e.target.checked)} label={t("upload.keepOriginal", locale)} />
+            <InfoTip>{t("upload.keepOriginalHint", locale)}</InfoTip>
+          </div>
         ) : null}
 
         {/* Said before anyone records: the recording is kept, and the farm hears it. */}
@@ -677,20 +673,11 @@ export function FaultCapture({
 
       {/* In a dialog Send is pinned to the bottom edge, like `DialogActions`, so it is
           on screen on a short phone without scrolling past the extras first. */}
-      <div
-        className={cn(
-          "flex flex-col gap-2",
-          isApp && "sticky bottom-0 z-10 -mx-5 -mb-4 border-t border-sand-100 bg-surface px-5 py-3",
-        )}
-      >
+      <div className="sticky bottom-0 z-10 -mx-5 -mb-4 flex flex-col gap-2 border-t border-sand-100 bg-surface px-5 py-3">
         {error ? <p className="text-sm text-status-overdue" role="alert">{error}</p> : null}
-        <button
-          type="submit"
-          disabled={!canSend}
-          className={buttonVariants({ variant: "primary", size: "lg", fullWidth: true })}
-        >
+        <Button type="submit" variant="primary" size="lg" fullWidth loading={busy}>
           {busy ? t("faults.sending", locale) : t("faults.send", locale)}
-        </button>
+        </Button>
       </div>
     </form>
   );

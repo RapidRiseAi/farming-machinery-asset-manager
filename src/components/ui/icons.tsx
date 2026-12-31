@@ -40,10 +40,11 @@ const DashboardIcon = (p: IconProps) => (
 
 export const MachinesIcon = (p: IconProps) => (
   <Svg {...p}>
-    <circle cx="7" cy="17" r="3" />
-    <circle cx="17.5" cy="17.5" r="2.5" />
-    <path d="M10 17h4.5M4 17V7h5l2 4h3V7" />
-    <path d="M14 11V7h3l2 4" />
+    <circle cx="7" cy="15.5" r="4.5" />
+    <circle cx="7" cy="15.5" r="1" />
+    <circle cx="18.5" cy="17.5" r="2.5" />
+    <path d="M4.5 11V4.5h7l1.5 6h5.5a1.5 1.5 0 0 1 1.5 1.5v3" />
+    <path d="M11.5 17H16M16.5 10.5V7" />
   </Svg>
 );
 
@@ -251,8 +252,9 @@ export const InboxIcon = (p: IconProps) => (
 /** Partners / contractors, a handshake. */
 export const PartnersIcon = (p: IconProps) => (
   <Svg {...p}>
-    <path d="M8 13.5 5 10.5a2 2 0 0 1 0-2.8l2-2a2 2 0 0 1 2.6-.2L12 7l2.4-1.7a2 2 0 0 1 2.6.2l2 2a2 2 0 0 1 0 2.8L18 13" />
-    <path d="m8 13.5 2 2a1.5 1.5 0 0 0 2.1 0M10 15.5l1.5 1.5a1.5 1.5 0 0 0 2.1 0M13.6 17l1 1a1.5 1.5 0 0 0 2.1-2.1L18 14.5" />
+    <path d="M3 5.5v9M21 5.5v9M3 6.8h4.2l3.2-1a4 4 0 0 1 3 .3l1.6.7H21" />
+    <path d="M12.6 7.6 8.9 10a1.35 1.35 0 0 0 1.5 2.25l2.4-1.45 5 4.2a1.3 1.3 0 0 1-1.7 2" />
+    <path d="M3 13.4h2.2l4.4 4a2.2 2.2 0 0 0 2.9.05M13 14.9l1.9 1.6a1.3 1.3 0 0 1-1.7 1.95l-.9-.75" />
   </Svg>
 );
 
@@ -365,6 +367,15 @@ export const CameraIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M3 8.5A1.5 1.5 0 0 1 4.5 7h2.2l1.1-2h8.4l1.1 2h2.2A1.5 1.5 0 0 1 21 8.5v9A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z" />
     <circle cx="12" cy="13" r="3.4" />
+  </Svg>
+);
+
+/** A photo that is already there, beside the camera that takes a new one. */
+export const PictureIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="3" y="4.5" width="18" height="15" rx="2" />
+    <circle cx="8.6" cy="9.8" r="1.6" />
+    <path d="m3.6 17.4 5-4.6a1.2 1.2 0 0 1 1.6 0l2.6 2.4 2.6-2.6a1.2 1.2 0 0 1 1.7 0l3.6 3.6" />
   </Svg>
 );
 
@@ -556,7 +567,7 @@ const CorrectionIcon = (p: IconProps) => (
   </Svg>
 );
 
-const CardIcon = (p: IconProps) => (
+export const CardIcon = (p: IconProps) => (
   <Svg {...p}>
     <rect x="2.5" y="5" width="19" height="14" rx="2.5" />
     <path d="M2.5 10h19" />
@@ -584,6 +595,13 @@ export const SendIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M4 11.5 20.5 4l-7.5 16.5-2.2-6.8L4 11.5Z" />
     <path d="m10.8 13.7 4.4-4.4" />
+  </Svg>
+);
+
+/** Less than before, beside a figure. */
+export const ArrowDownIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12 5v14M5.5 12.5 12 19l6.5-6.5" />
   </Svg>
 );
 
@@ -681,6 +699,16 @@ export const SwapIcon = (p: IconProps) => (
 );
 
 /** Measured: a dipstick ruler. */
+/** A meter's dial: hours or kilometres written down. */
+export const GaugeIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M4.2 17.5a9 9 0 1 1 15.6 0" />
+    <path d="m12 14 4-5" />
+    <circle cx="12" cy="14.5" r="1.25" />
+    <path d="M7.5 17.5h9" />
+  </Svg>
+);
+
 export const RulerIcon = (p: IconProps) => (
   <Svg {...p}>
     <rect x="8" y="2.5" width="8" height="19" rx="2" />

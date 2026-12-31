@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
-import { currentFarmId, homePathFor, requireProfile, requireUsableFarm } from "@/lib/auth";
+import { requireRole } from "@/lib/auth";
 import { errorCode, reportUnlessRefused } from "@/lib/action-errors";
 import {
   INCIDENT_KINDS,
@@ -12,6 +12,9 @@ import {
   requiredFor,
   type IncidentStatus,
 } from "@/lib/incidents";
+import { parseRandsToCents } from "@/lib/money";
+import { backToList } from "@/lib/back-to-list";
+import { typedTimeIso } from "@/lib/days";
 
 /**
  * Accidents and insurance claims.
@@ -38,17 +41,12 @@ import {
  */
 
 async function requireFarmUser() {
-  const profile = await requireProfile();
-  if (profile.role === "rr_admin") redirect("/admin/farms");
-  const farmId = await currentFarmId(profile);
   // Owner and manager capture and update; everyone else reads. RLS allows any farm member
   // to write, so this is the narrower rule and it is deliberate: an accident record is
   // evidence, and evidence a driver can edit after the fact is worth less.
-  if (!farmId || !["owner", "manager"].includes(profile.role)) {
-    redirect(`${homePathFor(profile.role)}?denied=1`);
-  }
-  await requireUsableFarm(farmId, profile);
-  return { profile, farmId };
+  const profile = await requireRole(["owner", "manager", "rr_admin"]);
+  if (profile.role === "rr_admin" || !profile.farm_id) redirect("/admin/farms");
+  return { profile, farmId: profile.farm_id };
 }
 
 function bounce(code: string): never {
@@ -64,11 +62,10 @@ function dateOrNull(raw: string): string | null {
 
 /** Rands as typed, "4 500,50" or "4500.50", to VAT-inclusive cents. Blank is null. */
 function centsOrNull(raw: string): number | null {
-  const v = raw.trim().replace(/\s/g, "").replace(",", ".");
-  if (v === "") return null;
-  const n = Number(v);
-  if (!Number.isFinite(n) || n < 0) bounce("incident-bad-amount");
-  return Math.round(n * 100);
+  if (raw.trim() === "") return null;
+  const cents = parseRandsToCents(raw);
+  if (cents == null || cents < 0) bounce("incident-bad-amount");
+  return cents;
 }
 
 function uuidOrNull(raw: string): string | null {
@@ -76,6 +73,18 @@ function uuidOrNull(raw: string): string | null {
   if (v === "") return null;
   if (!/^[0-9a-f-]{36}$/i.test(v)) bounce("incident-bad-id");
   return v;
+}
+
+/**
+ * Who was driving: a person on the list, a typed name ("other"), or nobody ("none"). A name left in the box after
+ * another answer was picked is not the driver. A blank answer with a name is how the page asked before 29 Dec 2026.
+ */
+function readDriver(formData: FormData) {
+  const answer = String(formData.get("driver_user_id") ?? "").trim();
+  const name = String(formData.get("driver_name") ?? "").trim() || null;
+  if (answer === "none") return { driver_user_id: null, driver_name: null };
+  if (answer === "other" || answer === "") return { driver_user_id: null, driver_name: name };
+  return { driver_user_id: uuidOrNull(answer), driver_name: null };
 }
 
 /** The fields shared by capture and update, read once so the two cannot diverge. */
@@ -101,8 +110,7 @@ function readFields(formData: FormData) {
     status,
     location: String(formData.get("location") ?? "").trim() || null,
     description: String(formData.get("description") ?? "").trim() || null,
-    driver_user_id: uuidOrNull(String(formData.get("driver_user_id") ?? "")),
-    driver_name: String(formData.get("driver_name") ?? "").trim() || null,
+    ...readDriver(formData),
     saps_case_number: String(formData.get("saps_case_number") ?? "").trim() || null,
     saps_station: String(formData.get("saps_station") ?? "").trim() || null,
     third_party_name: String(formData.get("third_party_name") ?? "").trim() || null,
@@ -138,11 +146,9 @@ export async function recordIncident(formData: FormData): Promise<void> {
   const whenRaw = String(formData.get("occurred_at") ?? "").trim();
   let occurredAt = new Date().toISOString();
   if (whenRaw !== "") {
-    const local = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(whenRaw) ? `${whenRaw}:00` : whenRaw;
-    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?$/.test(local)) bounce("incident-bad-date");
-    const when = new Date(`${local}+02:00`);
-    if (Number.isNaN(when.getTime())) bounce("incident-bad-date");
-    occurredAt = when.toISOString();
+    const when = typedTimeIso(whenRaw);
+    if (!when) bounce("incident-bad-date");
+    occurredAt = when;
   }
 
   const supabase = await createClient();
@@ -188,7 +194,7 @@ export async function updateIncident(formData: FormData): Promise<void> {
   if (!data || data.length === 0) bounce("incident-missing");
 
   revalidatePath("/incidents");
-  redirect("/incidents?saved=incident-updated");
+  redirect((await backToList("/incidents"))("?saved=incident-updated"));
 }
 
 /** Soft delete, per the global convention: off the screen, not out of the history. */
@@ -221,5 +227,5 @@ export async function removeIncident(formData: FormData): Promise<void> {
   }
 
   revalidatePath("/incidents");
-  redirect("/incidents?saved=incident-removed");
+  redirect((await backToList("/incidents"))("?saved=incident-removed"));
 }

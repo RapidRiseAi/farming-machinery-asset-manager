@@ -5,7 +5,7 @@ import { ForgetOfflineCopies } from "@/components/offline/forget-offline-copies"
 import { t } from "@/lib/i18n";
 import { deviceLocale } from "@/lib/locale";
 import { turnstileWidget } from "@/lib/security/turnstile";
-import { HeroAside, PublicShell, SplitLayout } from "@/components/public-shell";
+import { HeroAside, PublicShell, SplitLayout, PublicHeading } from "@/components/public-shell";
 import { CashIcon, DeviceIcon, JobCardsIcon } from "@/components/ui/icons";
 
 /**
@@ -107,16 +107,13 @@ export default async function LoginPage({
           />
         }
       >
-        <h2 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-          {t("auth.signInTitle", locale)}
-        </h2>
-        <p className="mt-2 text-lg text-ink-muted">{t("auth.welcomeSub", locale)}</p>
+        <PublicHeading title={t("auth.signInTitle", locale)}>{t("auth.welcomeSub", locale)}</PublicHeading>
 
         {/* Everything they care about DID work, the farm, the owner, the subscription and
             the invoice are all committed; only the session is missing. So this is a success
             message, and it is the one thing that was missing when somebody hit this path. */}
         {sp.signedup ? (
-          <p className="mt-6 rounded-md border border-status-ok/30 bg-status-ok/10 p-4 text-sm leading-relaxed text-sand-800">
+          <p className="mt-6 rounded-2xl border border-status-ok/30 bg-status-ok/10 p-4 text-sm leading-relaxed text-sand-800">
             {t("auth.signedUp", locale)}
           </p>
         ) : null}
@@ -124,19 +121,19 @@ export default async function LoginPage({
         {/* Worded so it is true whether or not that address has an account: saying "no
             account with that address" on a reset form tells a stranger which addresses exist. */}
         {sp.reset ? (
-          <p className="mt-6 rounded-md border border-sand-200 bg-surface p-4 text-sm leading-relaxed text-sand-700">
+          <p className="mt-6 rounded-2xl border border-sand-200 bg-surface p-4 text-sm leading-relaxed text-sand-700">
             {t("auth.resetSent", locale)}
           </p>
         ) : null}
 
         {sp.resume ? (
-          <p className="mt-6 rounded-md border border-sand-200 bg-surface p-4 text-sm leading-relaxed text-sand-700">
+          <p className="mt-6 rounded-2xl border border-sand-200 bg-surface p-4 text-sm leading-relaxed text-sand-700">
             {t("auth.resume", locale)}
           </p>
         ) : null}
 
         {/* Straight on the cream, as the website's form: no card around it. */}
-        <div className="mt-8">
+        <div className="mt-6 sm:mt-8">
           <LoginForm
             next={sp.next}
             error={errorMessage}
@@ -149,9 +146,9 @@ export default async function LoginPage({
 
         {/* Much of the workforce this is built for has no work email, they use the QR
             stickers, which need no login at all. The login screen never said so, so drivers
-            got stuck at the door. A gold rule, as the website marks the thing to know. */}
-        <div className="mt-8 border-l-4 border-gold-500 bg-surface p-5 shadow-xs">
-          <p className="font-bold text-ink">{t("auth.noEmailTitle", locale)}</p>
+            got stuck at the door. */}
+        <div className="mt-8 rounded-2xl border border-sand-200 bg-surface p-4 shadow-xs sm:p-5">
+          <p className="section-mark font-bold text-ink">{t("auth.noEmailTitle", locale)}</p>
           <p className="mt-1 text-sm leading-relaxed text-ink-muted">
             {t("auth.noEmailBody", locale)}
           </p>

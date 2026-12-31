@@ -368,7 +368,8 @@ await step("a settled claim with no amount is refused", async () => {
 await step(
   "a tyre bought, fitted and rotated",
   async () => {
-    const made = await rest("tyres", {
+    // The id only: what a tyre cost is not readable from the table (20261230120000).
+    const made = await rest("tyres?select=id", {
       method: "POST",
       body: JSON.stringify({
         farm_id: FARM, brand: "Michelin", pattern: "XM108", size: "520/85R42",

@@ -1,8 +1,11 @@
 "use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { createSingleFlight } from "@/lib/single-flight";
 import { t, type Lang } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/components/ui/cn";
+import { Field } from "@/components/ui/field";
+import { ChevronRightIcon, Spinner } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { ReportPending } from "@/components/ui/pending-guard";
 import { CHAT_PAGE, type ChatPerson } from "@/lib/chat/protocol";
@@ -24,35 +27,43 @@ export function TaskState({busy,error,locale}:{busy:boolean;error:boolean;locale
   return <><ReportPending pending={busy}/>{error?<p role="alert" className="text-sm text-status-overdue">{t("chat.failed",locale)}</p>:null}</>;
 }
 /**
- * Who to talk to, as WhatsApp's contact picker: the staff list is there when it opens, it narrows
- * as you type (no separate Find button), and each person is a row with their initials. A direct
- * chat takes one person, so picking another replaces the first.
+ * Who to talk to, as WhatsApp's contact picker: the staff list is there when it opens and narrows as you type. With
+ * `onPick` a tap on a person is the answer (a direct message); without it people are ticked (a group). `exclude` leaves
+ * out who is already there.
  */
-export function PeoplePicker({farm,locale,selected,onChange,single=false}:{farm:string;locale:Lang;selected:string[];onChange:(ids:string[])=>void;single?:boolean}) {
+export function PeoplePicker({farm,locale,selected=[],onChange,onPick,picking,exclude=[]}:{
+  farm:string;locale:Lang;selected?:string[];onChange?:(ids:string[])=>void;
+  onPick?:(id:string)=>void;picking?:string|null;exclude?:string[];
+}) {
   const [search,setSearch]=useState(""),[people,setPeople]=useState<ChatPerson[]>([]),[more,setMore]=useState(false);
-  const task=useChatTask();
+  const task=useChatTask(),field=useId();
   const {run}=task;
   const load=useCallback((append:boolean,offset:number,query:string)=>run(async()=>{
     const result=await chatRequest(`?farm=${farm}&people=1&search=${encodeURIComponent(query)}&offset=${append?offset:0}`);
     setPeople(old=>append?[...old,...result.data]:result.data);setMore(result.data.length===CHAT_PAGE);
   }),[farm,run]);
   useEffect(()=>{const timer=setTimeout(()=>void load(false,0,search),search?250:0);return()=>clearTimeout(timer);},[search,load]);
-  const toggle=(id:string,on:boolean)=>onChange(single?(on?[id]:[]):on?[...selected,id]:selected.filter(x=>x!==id));
+  const toggle=(id:string,on:boolean)=>onChange?.(on?[...selected,id]:selected.filter(x=>x!==id));
+  const shown=people.filter(person=>!exclude.includes(person.id));
+  const who=(person:ChatPerson)=><><ChatAvatar id={person.id} name={person.name}/><span className="min-w-0 flex-1 truncate font-medium text-ink">{person.name}</span></>;
+  const row="flex min-h-[52px] w-full items-center gap-3 px-3 text-left text-sm";
   return <div className="flex flex-col gap-3">
-    <label className="text-sm font-medium">{t("chat.findPeople",locale)}<Input value={search} onChange={e=>setSearch(e.target.value)} maxLength={120}/></label>
+    <Field label={t("chat.findPeople",locale)} htmlFor={field}><Input id={field} type="search" value={search} onChange={e=>setSearch(e.target.value)} maxLength={120}/></Field>
     <TaskState {...task} locale={locale}/>
     <ul className="flex max-h-72 flex-col overflow-y-auto rounded-xl border border-edge-soft">
-      {people.map(person=>{const on=selected.includes(person.id);return <li key={person.id}>
-        <label className={`flex min-h-[52px] cursor-pointer items-center gap-3 px-3 text-sm ${on?"bg-brand-tint/50":"hover:bg-surface-hover"}`}>
-          <input type={single?"radio":"checkbox"} name="chat-people" className="size-4 accent-brand-600" checked={on} onChange={e=>toggle(person.id,e.target.checked)}/>
-          <ChatAvatar id={person.id} name={person.name}/>
-          <span className="min-w-0 truncate font-medium text-ink">{person.name}</span>
-        </label>
+      {shown.map(person=>{const on=selected.includes(person.id);return <li key={person.id}>
+        {onPick
+          ?<button type="button" disabled={!!picking} onClick={()=>onPick(person.id)} className={cn(row,"focus-ring rounded-lg hover:bg-surface-hover disabled:opacity-60")}>
+            {who(person)}{picking===person.id?<Spinner className="shrink-0 text-lg"/>:<ChevronRightIcon aria-hidden className="shrink-0 text-lg text-ink-subtle"/>}
+          </button>
+          :<label className={cn(row,"cursor-pointer",on?"bg-brand-tint/50":"hover:bg-surface-hover")}>
+            <input type="checkbox" name="chat-people" className="size-5 shrink-0" checked={on} onChange={e=>toggle(person.id,e.target.checked)}/>{who(person)}
+          </label>}
       </li>;})}
-      {!task.busy&&!people.length?<li className="px-3 py-3 text-sm text-ink-muted">{t("chat.noPeople",locale)}</li>:null}
+      {!task.busy&&!shown.length?<li className="px-3 py-3 text-sm text-ink-muted">{t("chat.noPeople",locale)}</li>:null}
     </ul>
     {more?<Button variant="secondary" loading={task.busy} onClick={()=>void load(true,people.length,search)}>{t("chat.more",locale)}</Button>:null}
-    {!single?<p className="text-sm text-ink-muted">{t("chat.selected",locale).replace("{count}",String(selected.length))}</p>:null}
+    {!onPick&&selected.length?<p className="text-sm text-ink-muted">{t("chat.selected",locale).replace("{count}",String(selected.length))}</p>:null}
   </div>;
 }
 

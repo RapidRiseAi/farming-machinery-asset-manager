@@ -140,28 +140,71 @@ export default async function ConflictPage({
       </DialogForm>
     ) : null;
 
+  const standing = c.status === "open"
+    ? <Badge tone="warning">{t("conflicts.needsDecision", locale)}</Badge>
+    : <Badge tone="ok">{t("conflicts.decided", locale)}</Badge>;
+  const choose = c.status === "open" ? (
+    <div className="mt-4 border-t border-edge-soft pt-4">
+      <p className="text-sm text-ink-muted">{t(decider ? "conflicts.youDecide" : "conflicts.managerDecides", locale)}</p>
+      {decideDialog ? <div className="mt-3">{decideDialog}</div> : null}
+    </div>
+  ) : null;
+
   return (
     <PageContainer size="narrow">
       <PageHeader
         title={conflictTitle(c, locale)}
         lead={c.kind === "delete" ? t("conflicts.leadDelete", locale) : t("conflicts.leadEdit", locale)}
         back={{ href: "/conflicts", label: t("conflicts.title", locale) }}
-        actions={decideDialog}
       />
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
       <Flash tone="success" message={sp.decided ? t("conflicts.savedDecision", locale) : undefined} />
 
+      {/* What there is to choose between first, with the choice under it; when it happened after. */}
+      {c.kind === "delete" ? (
+        <Card>
+          <CardHeader action={standing}>
+            <CardTitle>{t("conflicts.changedMeanwhile", locale).replace("{name}", theirs)}</CardTitle>
+          </CardHeader>
+          <FactList>
+            {fields.map(([column, f]) => (
+              <Fact
+                key={column}
+                label={conflictFieldLabel(column, locale)}
+                value={value(column, f.theirs)}
+                hint={t("conflicts.wasValue", locale).replace("{value}", value(column, f.base))}
+              />
+            ))}
+          </FactList>
+          {choose}
+        </Card>
+      ) : (
+        <Card>
+          <CardHeader action={standing}>
+            <CardTitle>{t("conflicts.whoSaidWhat", locale)}</CardTitle>
+          </CardHeader>
+          <div className="flex flex-col divide-y divide-edge-soft">
+          {fields.map(([column, f]) => (
+          <div key={column} className="py-3 first:pt-0">
+            <h3 className="text-sm font-semibold text-ink">{conflictFieldLabel(column, locale)}</h3>
+            <FactList>
+              <Fact label={t("conflicts.before", locale)} value={value(column, f.base)} muted />
+              <Fact label={t("conflicts.changedBy", locale).replace("{name}", theirs)} value={value(column, f.theirs)} hint={t("conflicts.showingNow", locale)} />
+              <Fact label={t("conflicts.changedBy", locale).replace("{name}", mine)} value={value(column, f.mine)} />
+              {c.status === "resolved" && c.resolution && column in c.resolution ? (
+                <Fact label={t("conflicts.decidedValue", locale).replace("{name}", who(c.resolved_by))} value={value(column, c.resolution[column])} />
+              ) : null}
+            </FactList>
+          </div>
+          ))}
+          </div>
+          {choose}
+        </Card>
+      )}
       <Card>
         <CardHeader>
           <CardTitle>
-            <span className="flex flex-wrap items-center gap-2">
-              {t("conflicts.whatHappened", locale)}
-              {c.status === "open" ? (
-                <Badge tone="warning">{t("conflicts.needsDecision", locale)}</Badge>
-              ) : (
-                <Badge tone="ok">{t("conflicts.decided", locale)}</Badge>
-              )}
-            </span>
+            {t("conflicts.whatHappened", locale)}
           </CardTitle>
         </CardHeader>
         <FactList>
@@ -180,11 +223,6 @@ export default async function ConflictPage({
           />
           <Fact label={t("conflicts.screenFrom", locale).replace("{name}", mine)} value={dateTime(c.seen_at, locale)} />
         </FactList>
-        {c.status === "open" ? (
-          <p className="mt-3 text-sm text-sand-700">
-            {decider ? t("conflicts.youDecide", locale) : t("conflicts.managerDecides", locale)}
-          </p>
-        ) : null}
         {href ? (
           <Link href={href} className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-3" })}>
             {t("conflicts.openRecord", locale)}
@@ -192,39 +230,6 @@ export default async function ConflictPage({
         ) : null}
       </Card>
 
-      {c.kind === "delete" ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("conflicts.changedMeanwhile", locale).replace("{name}", theirs)}</CardTitle>
-          </CardHeader>
-          <FactList>
-            {fields.map(([column, f]) => (
-              <Fact
-                key={column}
-                label={conflictFieldLabel(column, locale)}
-                value={value(column, f.theirs)}
-                hint={t("conflicts.wasValue", locale).replace("{value}", value(column, f.base))}
-              />
-            ))}
-          </FactList>
-        </Card>
-      ) : (
-        fields.map(([column, f]) => (
-          <Card key={column}>
-            <CardHeader>
-              <CardTitle>{conflictFieldLabel(column, locale)}</CardTitle>
-            </CardHeader>
-            <FactList>
-              <Fact label={t("conflicts.before", locale)} value={value(column, f.base)} muted />
-              <Fact label={t("conflicts.changedBy", locale).replace("{name}", theirs)} value={value(column, f.theirs)} hint={t("conflicts.showingNow", locale)} />
-              <Fact label={t("conflicts.changedBy", locale).replace("{name}", mine)} value={value(column, f.mine)} />
-              {c.status === "resolved" && c.resolution && column in c.resolution ? (
-                <Fact label={t("conflicts.decidedValue", locale).replace("{name}", who(c.resolved_by))} value={value(column, c.resolution[column])} />
-              ) : null}
-            </FactList>
-          </Card>
-        ))
-      )}
       {c.status === "resolved" && c.kind === "delete" ? (
         <p className="text-sm text-sand-700">
           {(c.resolution as { $delete?: boolean } | null)?.$delete

@@ -2,7 +2,10 @@
 
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { useDialogForm } from "@/components/ui/dialog-form";
+import { Checkbox } from "@/components/ui/checkbox";
+import { DialogActions, useDialogForm } from "@/components/ui/dialog-form";
+import { Field } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { useRouter } from "next/navigation";
 import { t, type Lang } from "@/lib/i18n";
 import { errorMessage } from "@/lib/errors";
@@ -10,6 +13,7 @@ import { ReportPending } from "@/components/ui/pending-guard";
 import { fetchWithTimeout } from "@/lib/fetch-timeout";
 import { UploadField } from "@/components/upload/upload-field";
 import { newRequestId, REQUEST_FIELD } from "@/lib/request-id";
+import { chipClass } from "@/components/ui/chip";
 
 /**
  * Uploader for work-request quote / invoice / proof attachments. Recording an invoice
@@ -68,39 +72,39 @@ export function WorkRequestMedia({ workRequestId, farmId, locale = "en", allowed
     }
   }
 
-  const inputCls = "focus-ring w-full rounded-lg border border-sand-300 px-3 py-2 text-sm";
   const showAmount = (kind === "invoice" || kind === "quote") && amountKinds.includes(kind);
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-2">
+    <form onSubmit={onSubmit} className="flex flex-col gap-4">
       <ReportPending pending={busy} />
-      <div className="flex flex-wrap gap-1">
-        {allowedKinds.map((k) => (
-          <button
-            key={k}
-            type="button"
-            onClick={() => setKind(k)}
-            aria-pressed={kind === k}
-            disabled={busy}
-            className={`focus-ring min-h-[44px] rounded-full px-3 py-1.5 text-sm font-medium ${kind === k ? "bg-brand-600 text-white" : "bg-sand-100 text-sand-700 hover:bg-sand-200"}`}
-          >
-            {t(`work.kind_${k}`, locale)}
-          </button>
-        ))}
-      </div>
+      {/* One kind is no choice. */}
+      {allowedKinds.length > 1 ? (
+        <div className="flex flex-wrap gap-2">
+          {allowedKinds.map((k) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setKind(k)}
+              aria-pressed={kind === k}
+              disabled={busy}
+              className={chipClass(kind === k, "disabled:opacity-50")}
+            >
+              {t(`work.kind_${k}`, locale)}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       {showAmount ? (
-        <div className="flex flex-col gap-2">
-          <label className="text-xs font-medium text-sand-600" htmlFor="wr-amount">
-            {kind === "invoice" ? t("work.invoiceAmount", locale) : t("work.quoteAmount", locale)}
-          </label>
-          <input id="wr-amount" name="amount" type="number" inputMode="decimal" step="0.01" placeholder="0.00" className={inputCls} />
-          <label className="flex items-center gap-2 text-sm text-sand-600">
-            <input type="checkbox" name="incl_vat" value="1" className="h-4 w-4 rounded border-sand-300" />
-            {t("work.inclVat", locale)}
-          </label>
-          <input name="note" placeholder={t("work.notePlaceholder", locale)} className={inputCls} />
-        </div>
+        <>
+          <Field label={kind === "invoice" ? t("work.invoiceAmount", locale) : t("work.quoteAmount", locale)} htmlFor="wr-amount">
+            <Input id="wr-amount" name="amount" type="number" inputMode="decimal" step="0.01" min={0} placeholder="0,00" />
+          </Field>
+          <Checkbox name="incl_vat" value="1" label={t("work.inclVat", locale)} />
+          <Field label={t("work.note", locale)} htmlFor="wr-note">
+            <Input id="wr-note" name="note" placeholder={t("work.notePlaceholder", locale)} />
+          </Field>
+        </>
       ) : null}
 
       <UploadField
@@ -118,12 +122,11 @@ export function WorkRequestMedia({ workRequestId, farmId, locale = "en", allowed
 
       {err ? <p role="alert" className="text-sm text-status-overdue">{err}</p> : null}
 
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="ghost" disabled={busy} onClick={close}>{t("common.cancel", locale)}</Button>
+      <DialogActions cancelLabel={t("common.cancel", locale)}>
         <Button type="submit" variant="primary" loading={busy}>
           {busy ? t("work.uploading", locale) : t("work.uploadFile", locale)}
         </Button>
-      </div>
+      </DialogActions>
     </form>
   );
 }

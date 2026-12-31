@@ -13,20 +13,20 @@ import {
   type QuoteCalculation,
 } from "@/lib/dfy-quotes/model";
 import { promotionRows } from "@/lib/dfy-quotes/presentation";
+import { amountBox, figureBox, typedNumber } from "@/lib/typed-number";
 
 type Props = { q: QuoteDraft; locale: Lang; apply: (q: QuoteDraft) => void };
 type Value = { fixed: boolean; value: string };
 function initial(percent = 0, cents = 0): Value {
   return {
     fixed: !!cents,
-    value: cents ? (cents / 100).toFixed(2) : percent ? String(percent) : "",
+    value: cents ? amountBox(cents) : percent ? figureBox(percent) : "",
   };
 }
 function read({ fixed, value }: Value) {
   if (!value.trim()) return 0;
-  if (!/^\d+(?:[.,]\d{1,2})?$/.test(value.trim())) return null;
-  const n = Number(value.replace(",", "."));
-  if (n > (fixed ? 10000000 : 100)) return null;
+  const n = typedNumber(value);
+  if (n === null || n < 0 || n > (fixed ? 10000000 : 100)) return null;
   return fixed ? Math.round(n * 100) : n;
 }
 function clear(q: QuoteDraft): QuoteDraft {

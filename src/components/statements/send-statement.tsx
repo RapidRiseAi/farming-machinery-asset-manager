@@ -161,7 +161,7 @@ function SendFields({
           {state === "sent" ? t("ui.close", locale) : t("common.cancel", locale)}
         </Button>
         {state === "sent" ? null : (
-          <Button type="submit" disabled={state === "sending" || !email}>
+          <Button type="submit" loading={state === "sending"}>
             {state === "sending" ? t("email.sending", locale) : t("statement.sendNow", locale)}
           </Button>
         )}

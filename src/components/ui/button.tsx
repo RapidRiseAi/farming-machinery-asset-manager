@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
 import { cn } from "./cn";
 import { Spinner } from "./icons";
 
-export type ButtonVariant = "primary" | "accent" | "secondary" | "ghost" | "danger";
+export type ButtonVariant = "primary" | "accent" | "secondary" | "ghost" | "danger" | "icon" | "iconOnFill";
 export type ButtonSize = "sm" | "md" | "lg";
 
 const VARIANTS: Record<ButtonVariant, string> = {
@@ -39,7 +39,16 @@ const VARIANTS: Record<ButtonVariant, string> = {
    */
   danger:
     "bg-dangerSolid text-dangerSolid-ink shadow-xs hover:bg-dangerSolid-hover active:bg-dangerSolid-hover disabled:bg-dangerSolid/50",
+  /**
+   * A mark on its own: the "…" of a row, search or settings on a bar (28 Dec 2026, open request 48). Round, with no ground
+   * until it is pointed at or pressed. The soft grey key above is for WORDS; behind three dots on every row of a list it was
+   * the heaviest thing on the page, and on a green chat bubble a grey blob. `iconOnFill` is the same mark on a green fill.
+   */
+  icon: "text-ink-muted hover:bg-sand-200/70 hover:text-ink active:bg-sand-200 disabled:opacity-50",
+  iconOnFill: "text-white/80 hover:bg-white/15 hover:text-white active:bg-white/25 disabled:opacity-50",
 };
+
+const isIcon = (variant: ButtonVariant) => variant === "icon" || variant === "iconOnFill";
 
 /**
  * 48px minimum on a phone, 40-44px on desktop where there is a mouse. These users are
@@ -73,6 +82,14 @@ export function buttonVariants({
   fullWidth?: boolean;
   className?: string;
 } = {}): string {
+  // An icon is round and 44px at every width, so none of the word sizes apply to it.
+  if (isIcon(variant)) {
+    return cn(
+      "focus-ring inline-flex size-11 shrink-0 select-none items-center justify-center rounded-full text-xl transition-colors disabled:cursor-not-allowed",
+      VARIANTS[variant],
+      className,
+    );
+  }
   return cn(
     "inline-flex select-none items-center justify-center whitespace-nowrap rounded-xl font-semibold",
     "transition-colors focus-ring disabled:cursor-not-allowed",

@@ -160,7 +160,7 @@ export default async function AdminIdeasPage({
                         alt={t("ideas.screenshotView", locale)}
                         size="detail"
                         className="aspect-[16/10] w-full"
-                        imgClassName="h-full w-full object-contain"
+                        fit="contain"
                       />
                     </a>
                   ) : null}

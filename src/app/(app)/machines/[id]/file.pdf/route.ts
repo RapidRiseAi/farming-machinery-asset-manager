@@ -6,6 +6,8 @@ import { canViewFarmCosts } from "@/lib/cost-visibility";
 import { rands } from "@/lib/money";
 import { Pdf, pdfResponse } from "@/lib/pdf/doc";
 import { isUuid } from "@/lib/ids";
+import { localDay, enumLabel, meterReading, shortDate } from "@/lib/format";
+import { statusLabel, typeLabel } from "@/lib/machine-options";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +20,8 @@ type JC = { id: string; type: string; status: string; total_cents: number; date_
 type Plan = { task: string; interval_hours: number | null; interval_months: number | null; last_done_reading: number | null; last_done_date: string | null; next_due_reading: number | null; next_due_date: string | null; status: string };
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "machine";
+/** This file is printed in English, for a buyer or an auditor. */
+const PLAN_STATUS: Record<string, string> = { ok: "OK", due_soon: "Due soon", overdue: "Overdue" };
 const dash = (v: unknown) => (v == null || v === "" ? "-" : String(v));
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -61,12 +65,17 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const pdf = await Pdf.create(`Machine file, ${m.name}`);
   pdf.header("Service book & history");
 
-  pdf.kv("Type", m.type.replace(/_/g, " "));
+  // An interval, a reading done and one due are all in the vehicle's own unit: "250h" on a bakkie was 250 kilometres.
+  const at = (value: number | null) => (value == null ? null : meterReading(value, m.meter_type, "en"));
+  const on = (day: string | null) => (day ? shortDate(day, "en") : null);
+  const both = (...parts: (string | null)[]) => parts.filter(Boolean).join(", ") || "-";
+
+  pdf.kv("Type", typeLabel(m.type, "en"));
   pdf.kv("Make / model / year", `${dash(m.make)} ${m.model ?? ""} ${m.year ? `(${m.year})` : ""}`.trim());
   pdf.kv("Serial / VIN", dash(m.serial_no));
   pdf.kv("Registration", dash(m.reg_no));
-  pdf.kv("Status", m.status.replace(/_/g, " "));
-  pdf.kv("Current meter", m.current_reading != null ? `${m.current_reading} ${m.meter_type} (${dash(m.current_reading_date)})` : "-");
+  pdf.kv("Status", statusLabel(m.status, "en"));
+  pdf.kv("Current meter", both(at(m.current_reading), on(m.current_reading_date)));
 
   pdf.heading("Lifetime stats");
   if (costsVisible) pdf.kv("Total spend (ex-VAT)", rands(totalSpend));
@@ -79,10 +88,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     ["Task", "Interval", "Last done", "Next due", "Status"],
     plan.map((l) => [
       l.task,
-      [l.interval_hours ? `${l.interval_hours}h` : "", l.interval_months ? `${l.interval_months}mo` : ""].filter(Boolean).join(" / "),
-      `${dash(l.last_done_reading)} ${l.last_done_date ?? ""}`.trim(),
-      `${dash(l.next_due_reading)} ${l.next_due_date ?? ""}`.trim(),
-      l.status.replace(/_/g, " "),
+      both(at(l.interval_hours), l.interval_months ? `${l.interval_months} ${l.interval_months === 1 ? "month" : "months"}` : null),
+      both(at(l.last_done_reading), on(l.last_done_date)),
+      both(at(l.next_due_reading), on(l.next_due_date)),
+      PLAN_STATUS[l.status] ?? l.status.replace(/_/g, " "),
     ]),
     [150, 90, 105, 105, 49],
   );
@@ -91,21 +100,21 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (jobCards.length === 0) pdf.text("No job cards.");
   else if (costsVisible) pdf.table(
     ["Date", "Type", "Status", "Total"],
-    jobCards.map((j) => [j.date_out ?? j.created_at.slice(0, 10), j.type.replace(/_/g, " "), j.status.replace(/_/g, " "), rands(j.total_cents)]),
+    jobCards.map((j) => [shortDate(j.date_out ?? localDay(j.created_at), "en"), enumLabel("jobType", j.type, "en"), enumLabel("jobStatus", j.status, "en"), rands(j.total_cents)]),
     [110, 160, 130, 99],
     [false, false, false, true],
   );
   else pdf.table(
     ["Date", "Type", "Status"],
-    jobCards.map((j) => [j.date_out ?? j.created_at.slice(0, 10), j.type.replace(/_/g, " "), j.status.replace(/_/g, " ")]),
+    jobCards.map((j) => [shortDate(j.date_out ?? localDay(j.created_at), "en"), enumLabel("jobType", j.type, "en"), enumLabel("jobStatus", j.status, "en")]),
     [130, 210, 159],
   );
 
-  pdf.heading("Fault history");
-  if (faults.length === 0) pdf.text("No faults.");
+  pdf.heading("Problems reported");
+  if (faults.length === 0) pdf.text("None.");
   else pdf.table(
     ["Date", "Problem", "Urgency", "Status"],
-    faults.map((f) => [f.created_at.slice(0, 10), f.description ?? "-", f.urgency ?? "-", f.status]),
+    faults.map((f) => [shortDate(localDay(f.created_at), "en"), dash(f.description), enumLabel("urgency", f.urgency, "en"), enumLabel("faultStatus", f.status, "en")]),
     [80, 250, 90, 79],
   );
 
@@ -113,7 +122,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (readings.length === 0) pdf.text("No readings.");
   else pdf.table(
     ["Date", "Reading", "Source"],
-    readings.map((r) => [r.reading_date, `${r.reading} ${m.meter_type}`, r.source]),
+    readings.map((r) => [shortDate(r.reading_date, "en"), at(r.reading) ?? "-", enumLabel("meterSource", r.source, "en")]),
     [140, 200, 159],
   );
 

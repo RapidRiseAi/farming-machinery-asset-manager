@@ -330,7 +330,7 @@ if (!triggers) {
     const saved = (await rows()) ?? [];
     check(saved.length === 1, "the retry after a reload is not saved a second time", `${saved.length} row(s)`);
     // The success flash clears ?saved= from the address bar once shown, so read the flash.
-    const landed = (await evaluate(`[...document.querySelectorAll('main [role="status"]')].map((n) => n.textContent).join(" | ")`)) ?? "";
+    const landed = (await evaluate(`[...document.querySelectorAll('main [role="status"], [data-notices] [role="status"]')].map((n) => n.textContent).join(" | ")`)) ?? "";
     check(/saved/i.test(landed), "the retry lands where the first save would have (Saved)", landed.slice(0, 60) || "no message");
     for (const id of saved) {
       await fetch(`${SUPABASE_URL}/rest/v1/fuel_deliveries?id=eq.${id}`, {

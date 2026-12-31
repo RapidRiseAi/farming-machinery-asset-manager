@@ -11,6 +11,8 @@
  */
 import type { Lang } from "@/lib/i18n";
 import { t } from "@/lib/i18n";
+import { todayLocal } from "@/lib/format";
+import { shiftDay } from "@/lib/days";
 
 export type ExpiryStatus = "ok" | "expiring" | "expired";
 
@@ -18,14 +20,8 @@ export const DEFAULT_WARRANTY_LEAD_DAYS = 30;
 export const DEFAULT_WARRANTY_HOURS_LEAD = 50;
 export const DEFAULT_LICENCE_LEAD_DAYS = 30;
 
-const todayYmd = (now: Date = new Date()): string => now.toISOString().slice(0, 10);
-
-/** Add `days` to today, returned as a YYYY-MM-DD string (UTC, dates are date-only). */
-function addDaysYmd(days: number, now: Date = new Date()): string {
-  const d = new Date(now.getTime());
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-}
+/** A day so many days from today, the South African today. */
+const dayFromNow = (days: number, now: Date): string => shiftDay(todayLocal(now), days);
 
 /** Status of a date-based expiry (warranty date, licence date). */
 export function dateExpiryStatus(
@@ -36,9 +32,8 @@ export function dateExpiryStatus(
 ): ExpiryStatus | null {
   if (!expiry) return null;
   const day = expiry.slice(0, 10);
-  const today = todayYmd(now);
-  if (day < today) return "expired";
-  if (day <= addDaysYmd(Math.max(0, leadDays), now)) return "expiring";
+  if (day < todayLocal(now)) return "expired";
+  if (day <= dayFromNow(Math.max(0, leadDays), now)) return "expiring";
   return "ok";
 }
 
@@ -100,7 +95,7 @@ export function warrantyNeedsAttention(m: {
   const byDate = dateExpiryStatus(m.warranty_expiry_date, leadDays, now);
   if (byDate === "expired") {
     // Ended by date: listed for a while after, never again.
-    return (m.warranty_expiry_date ?? "").slice(0, 10) >= addDaysYmd(-WARRANTY_ENDED_SHOWN_DAYS, now) ? "expired" : null;
+    return (m.warranty_expiry_date ?? "").slice(0, 10) >= dayFromNow(-WARRANTY_ENDED_SHOWN_DAYS, now) ? "expired" : null;
   }
   // Ended by hours (the date has not passed, or there is none): listed while the meter is
   // still within `leadHours` past the limit.

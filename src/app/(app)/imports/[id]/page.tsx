@@ -7,7 +7,8 @@ import { must } from "@/lib/supabase/must";
 import { errorMessage } from "@/lib/errors";
 import { isUuid } from "@/lib/ids";
 import { t, type Lang } from "@/lib/i18n";
-import { issueField, sortIssues } from "@/lib/import-staging";
+import { shortDate } from "@/lib/format";
+import { issueField, sortIssues, arrivedDay, reviewOrder, sheetDay } from "@/lib/import-staging";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge, StatusBadge } from "@/components/ui/badge";
 import { Flash } from "@/components/ui/flash";
@@ -17,12 +18,16 @@ import { SelectField, TextField } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { RequestIdInput } from "@/components/ui/request-id-input";
-import { Disclosure } from "@/components/ui/disclosure";
 import { Pager } from "@/components/ui/pager";
+import { RowHead } from "@/components/ui/row-head";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { BatchStatus, type BatchStatusValue } from "../batch-status";
 import { bulkDecideImport, cancelImport, confirmImport, decideImportRow } from "../actions";
 import { buttonVariants } from "@/components/ui/button";
+import { ActionMenu } from "@/components/ui/action-menu";
+import { TrashIcon } from "@/components/ui/icons";
+import { typedNumber } from "@/lib/typed-number";
+import { num } from "@/lib/num";
 
 export const dynamic = "force-dynamic";
 
@@ -50,7 +55,8 @@ function RowDecision({ row, locale }: { row: Row; locale: Lang }) {
     return <StatusBadge tone="ok" shape="check" label={t(row.confirmed_values ? "imports.decision.checked" : "imports.decision.accepted", locale)} />;
   }
   if (row.decision === "skip") return <StatusBadge tone="neutral" shape="dash" label={t("imports.decision.skipped", locale)} />;
-  return <StatusBadge tone={row.issues.length ? "warning" : "neutral"} shape={row.issues.length ? "triangle" : "ring"} label={t("imports.decision.waiting", locale)} />;
+  // Still to decide: its buttons, and the problems named under it, already say so.
+  return null;
 }
 
 /** The hidden fields every decision form carries. */
@@ -61,6 +67,15 @@ function RowIds({ batch, row }: { batch: string; row: string }) {
       <input type="hidden" name="row_id" value={row} />
     </>
   );
+}
+
+/** Whether what will be written is what was read, however the file wrote its date and thousands ("14/11/26", "44 100"). */
+function readBackSame(raw: Row["raw"], machine: string, date: string, reading: number): boolean {
+  const [y, m, d] = date.split("-").map(Number);
+  const parts = (raw.date ?? "").split(/[^\d]+/).filter(Boolean).map(Number);
+  const sameDate = parts.length === 3 && parts.includes(d) && parts.includes(m) && (parts.includes(y) || parts.includes(y % 100));
+  const sameReading = typedNumber(raw.reading ?? "") === reading;
+  return sameDate && sameReading && (raw.asset ?? "").trim().toLowerCase() === machine.trim().toLowerCase();
 }
 
 /**
@@ -91,9 +106,9 @@ export default async function ImportReviewPage({ params, searchParams }: {
   const batch = batchData as Batch;
   const open = batch.status === "review";
 
-  // Every row's decision and issues (small) for the counts; the full rows one page at a time.
-  const all = await readAll<{ decision: Row["decision"]; issues: string[] }>(() =>
-    supabase.from("import_rows").select("id,decision,issues").eq("batch_id", id));
+  // Every row's decision and issues (small) for the counts and the order; the full rows one page at a time.
+  const all = await readAll<Pick<Row, "id" | "row_no" | "decision" | "issues">>(() =>
+    supabase.from("import_rows").select("id,row_no,decision,issues").eq("batch_id", id));
   const light = all.data ?? [];
   const waiting = light.filter((r) => r.decision === "pending").length;
   const waitingClean = light.filter((r) => r.decision === "pending" && r.issues.length === 0).length;
@@ -102,14 +117,13 @@ export default async function ImportReviewPage({ params, searchParams }: {
 
   const showWaiting = sp.show === "waiting";
   const page = Math.max(0, Number.parseInt(sp.page ?? "0", 10) || 0);
-  let q = supabase.from("import_rows")
+  const listed = reviewOrder(showWaiting ? light.filter((r) => r.decision === "pending") : light);
+  const onPage = listed.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((r) => r.id);
+  const hasMore = listed.length > (page + 1) * PAGE_SIZE;
+  const { data: rowData, error: rowError } = await supabase.from("import_rows")
     .select("id,row_no,page,raw,machine_id,reading_date,reading,issues,decision,confirmed_values,written_reading")
-    .eq("batch_id", id);
-  if (showWaiting) q = q.eq("decision", "pending");
-  const { data: rowData, error: rowError } = await q.order("row_no").range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
-  const fetched = (rowData ?? []) as Row[];
-  const hasMore = fetched.length > PAGE_SIZE;
-  const rows = fetched.slice(0, PAGE_SIZE);
+    .eq("batch_id", id).in("id", onPage);
+  const rows = reviewOrder((rowData ?? []) as Row[]);
 
   const { data: machineData, error: machineError } = await supabase.from("machines")
     .select("id,name,meter_type").eq("farm_id", farmId).is("deleted_at", null).order("name");
@@ -117,9 +131,18 @@ export default async function ImportReviewPage({ params, searchParams }: {
   const machineName = new Map(machines.map((m) => [m.id, m.name]));
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Johannesburg" }).format(new Date());
 
+  const troubled = listed.filter((r) => r.issues.length > 0).length;
+  const counted = (key: "imports.toCheckTitle" | "imports.cleanTitle", n: number) =>
+    (key === "imports.toCheckTitle" ? t("imports.toCheckTitle", locale) : t("imports.cleanTitle", locale)).replace("{n}", num(n));
+  const groups = [
+    { title: counted("imports.toCheckTitle", troubled), rows: rows.filter((r) => r.issues.length > 0) },
+    { title: counted("imports.cleanTitle", listed.length - troubled), rows: rows.filter((r) => r.issues.length === 0) },
+  ].filter((g) => g.rows.length > 0);
+  if (groups.length === 0) groups.push({ title: t("imports.rowsTitle", locale), rows: [] });
+
   const loadFailed = !!(all.error || rowError || machineError);
   const href = (p: number) => `/imports/${id}?${showWaiting ? "show=waiting&" : ""}page=${p}`;
-  const fmt = (n: number) => new Intl.NumberFormat(locale === "af" ? "af-ZA" : "en-ZA", { maximumFractionDigits: 1 }).format(n);
+  const fmt = (n: number) => num(n);
   const success = sp.written !== undefined
     ? t("imports.done", locale).replace("{written}", sp.written).replace("{skipped}", sp.skipped ?? "0")
     : sp.bulk === "accept_clean" ? t("imports.bulkAccepted", locale).replace("{n}", sp.n ?? "0")
@@ -134,9 +157,18 @@ export default async function ImportReviewPage({ params, searchParams }: {
         lead={open ? t("imports.reviewLead", locale) : undefined}
         locale={locale}
         back={{ href: "/imports", label: t("imports.title", locale) }}
+        menu={open ? (
+          <ActionMenu title={batch.file_name ?? t(`imports.source.${batch.source}`, locale)} label={t("common.actions", locale)} closeLabel={t("ui.close", locale)}>
+            <ConfirmDialog action={cancelImport} triggerLook="menuItem" triggerLabel={t("imports.cancel", locale)} triggerIcon={<TrashIcon />}
+              title={t("imports.cancelTitle", locale)} intro={t("imports.cancelIntro", locale)}
+              confirmLabel={t("imports.cancel", locale)} cancelLabel={t("common.back", locale)} closeLabel={t("ui.close", locale)}>
+              <input type="hidden" name="batch_id" value={id} />
+            </ConfirmDialog>
+          </ActionMenu>
+        ) : undefined}
       />
       <Flash tone="error" message={loadFailed ? errorMessage("load_failed", locale) : errorMessage(sp.error, locale)} />
-      <Flash tone="success" message={success} />
+      <Flash inline tone="success" message={success} />
 
       <Card>
         <div className="mb-2 flex items-center justify-between gap-3">
@@ -147,11 +179,11 @@ export default async function ImportReviewPage({ params, searchParams }: {
           <Fact label={t("imports.rows", locale)} value={fmt(light.length)} />
           {batch.pages ? <Fact label={t("imports.pages", locale)} value={fmt(batch.pages)} /> : null}
           {open ? <Fact label={t("imports.waiting", locale)} value={fmt(waiting)} /> : null}
-          <Fact label={t(open ? "imports.accepted" : "imports.written", locale)} value={fmt(open ? accepted : batch.written ?? 0)} />
-          <Fact label={t("imports.skipped", locale)} value={fmt(open ? skipped : batch.skipped ?? 0)} />
+          {!open || accepted > 0 ? <Fact label={t(open ? "imports.accepted" : "imports.written", locale)} value={fmt(open ? accepted : batch.written ?? 0)} /> : null}
+          {!open || skipped > 0 ? <Fact label={t("imports.skipped", locale)} value={fmt(open ? skipped : batch.skipped ?? 0)} /> : null}
         </FactList>
         {open ? (
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center max-sm:[&_button]:w-full">
             {waitingClean > 0 ? (
               <form action={bulkDecideImport}>
                 <input type="hidden" name="batch_id" value={id} />
@@ -175,76 +207,73 @@ export default async function ImportReviewPage({ params, searchParams }: {
                 <RequestIdInput action="imports:confirm" />
               </ConfirmDialog>
             ) : (
-              <p className="basis-full text-sm text-sand-600">{t("imports.decideFirst", locale).replace("{n}", fmt(waiting))}</p>
+              <p className="basis-full text-sm text-ink-muted">{t("imports.decideFirst", locale).replace("{n}", fmt(waiting))}</p>
             )}
-            <ConfirmDialog action={cancelImport} triggerLabel={t("imports.cancel", locale)} triggerVariant="ghost" triggerSize="sm"
-              title={t("imports.cancelTitle", locale)} intro={t("imports.cancelIntro", locale)}
-              confirmLabel={t("imports.cancel", locale)} cancelLabel={t("common.back", locale)} closeLabel={t("ui.close", locale)}>
-              <input type="hidden" name="batch_id" value={id} />
-            </ConfirmDialog>
           </div>
         ) : null}
       </Card>
 
-      <Card>
-        <CardHeader action={open ? (
+      {groups.map((group, at) => (
+      <Card key={group.title}>
+        <CardHeader action={at === 0 && open && (showWaiting || (waiting > 0 && waiting < light.length)) ? (
           <Link href={showWaiting ? `/imports/${id}` : `/imports/${id}?show=waiting`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
             {t(showWaiting ? "imports.showAll" : "imports.showWaiting", locale)}
           </Link>
         ) : undefined}>
-          <CardTitle>{t("imports.rowsTitle", locale)}</CardTitle>
+          <CardTitle>{group.title}</CardTitle>
         </CardHeader>
-        {rows.length === 0 ? <p className="text-sm text-sand-600">{t("imports.noRows", locale)}</p> : null}
-        <ul className="divide-y divide-sand-200">
-          {rows.map((r) => {
+        {group.rows.length === 0 ? <p className="text-sm text-sand-600">{t("imports.noRows", locale)}</p> : null}
+        <ul className="divide-y divide-edge-soft">
+          {group.rows.map((r) => {
             const issues = sortIssues(r.issues);
             const doubt = new Set(issues.map(issueField).filter(Boolean));
-            const asRead = [r.raw.asset || t("imports.blank", locale), r.raw.date || t("imports.blank", locale),
+            const arrived = arrivedDay(issues, r.raw.date, today);
+            const dayRead = sheetDay(r.raw.date);
+            const dateRead = dayRead ? shortDate(dayRead, locale) : r.raw.date || t("imports.blank", locale);
+            const asRead = [r.raw.asset || t("imports.blank", locale), dateRead,
               `${r.raw.reading || t("imports.blank", locale)}${r.raw.unit ? ` ${r.raw.unit}` : ""}`].join(" · ");
-            const toWrite = r.machine_id && r.reading_date && r.reading !== null
-              ? `${machineName.get(r.machine_id) ?? t("imports.unknownAsset", locale)} · ${r.reading_date} · ${fmt(r.reading)}`
-              : t("imports.notYet", locale);
+            const machine = r.machine_id ? machineName.get(r.machine_id) ?? t("imports.unknownAsset", locale) : null;
+            const toWrite = [
+              r.reading_date ? shortDate(r.reading_date, locale) : null,
+              r.reading !== null ? `${fmt(r.reading)}${r.raw.unit ? ` ${r.raw.unit}` : ""}` : null,
+            ].filter(Boolean).join(" · ");
+            // The same three things read back need saying once.
+            const same = r.reading_date !== null && r.reading !== null && readBackSame(r.raw, machine ?? r.raw.asset ?? "", r.reading_date, r.reading);
             return (
-              <li key={r.id} id={`row-${r.id}`} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-semibold text-sand-900">
+              <li key={r.id} id={`row-${r.id}`} className="flex flex-col gap-2 py-4 first:pt-0 last:pb-0">
+                <RowHead
+                  badges={r.written_reading || r.decision !== "pending" ? <RowDecision row={r} locale={locale} /> : undefined}
+                  // A row with nothing wrong is accepted with all the others, by the button above: only leaving it out is its own.
+                  menu={open && (issues.length === 0 || r.decision !== "pending") ? (
+                    <form action={decideImportRow} className="mr-2.5 mt-2.5">
+                      <RowIds batch={id} row={r.id} />
+                      <input type="hidden" name="decision" value={r.decision === "pending" ? "skip" : "pending"} />
+                      <SubmitButton variant="ghost" size="sm">{t(r.decision === "pending" ? "imports.skip" : "imports.undo", locale)}</SubmitButton>
+                    </form>
+                  ) : undefined}
+                >
+                  <p className="text-xs text-ink-muted">
                     {t("imports.row", locale).replace("{n}", String(r.row_no))}
-                    {r.page ? ` · ${t("imports.page", locale).replace("{n}", String(r.page))}` : ""}
-                  </span>
-                  <RowDecision row={r} locale={locale} />
-                </div>
-                <FactList>
-                  <Fact label={t("imports.asRead", locale)} value={<span className="break-words">{asRead}</span>} />
-                  <Fact label={t("imports.toWrite", locale)} value={toWrite} muted={toWrite === t("imports.notYet", locale)} />
-                </FactList>
-                {batch.source === "document" && r.raw.source_text ? (
-                  <Disclosure variant="inline" summary={t("imports.sourceText", locale)}>
-                    <p className="whitespace-pre-wrap break-words text-sm text-sand-700">{r.raw.source_text}</p>
-                  </Disclosure>
+                    {r.page && (batch.pages ?? 1) > 1 ? ` · ${t("imports.page", locale).replace("{n}", String(r.page))}` : ""}
+                  </p>
+                  <p className="mt-0.5 break-words font-semibold text-ink">{machine ?? (r.raw.asset || t("imports.notYet", locale))}</p>
+                  {toWrite ? <p className="mt-0.5 text-sm tabular-nums text-ink">{toWrite}</p> : null}
+                </RowHead>
+                {same || (batch.source === "document" && r.raw.source_text) ? null : (
+                  <p className="break-words text-sm text-ink-muted">{t("imports.asRead", locale)}: {asRead}</p>
+                )}
+                {/* The line it came from, to hold against the paper: said quietly, not behind a fold on every row. */}
+                {batch.source === "document" && r.raw.source_text && (issues.length > 0 || !same) ? (
+                  <p className="line-clamp-3 whitespace-pre-wrap break-words border-l-2 border-edge-soft pl-3 text-xs text-ink-muted">{r.raw.source_text}</p>
                 ) : null}
                 {issues.length ? (
                   <ul className="flex flex-wrap gap-1.5" aria-label={t("imports.problems", locale)}>
-                    {issues.map((i) => <li key={i}><Badge tone="warning" wrap>{t(`imports.issue.${i}`, locale)}</Badge></li>)}
+                    {issues.map((i) => <li key={i}><Badge tone="warning" wrap>{t(`imports.issue.${i === "date_future" && arrived ? "date_arrived" : i}`, locale)}</Badge></li>)}
                   </ul>
                 ) : null}
-                {open ? (
-                  <div className="flex flex-wrap gap-2">
-                    {r.decision !== "pending" ? (
-                      <form action={decideImportRow}>
-                        <RowIds batch={id} row={r.id} />
-                        <input type="hidden" name="decision" value="pending" />
-                        <SubmitButton variant="ghost" size="sm">{t("imports.undo", locale)}</SubmitButton>
-                      </form>
-                    ) : (
-                      <>
-                        {issues.length === 0 ? (
-                          <form action={decideImportRow}>
-                            <RowIds batch={id} row={r.id} />
-                            <input type="hidden" name="decision" value="accept" />
-                            <SubmitButton size="sm">{t("imports.accept", locale)}</SubmitButton>
-                          </form>
-                        ) : (
-                          <DialogForm trigger={t("imports.check", locale)} triggerSize="sm" title={t("imports.row", locale).replace("{n}", String(r.row_no))}
+                {open && issues.length > 0 && r.decision === "pending" ? (
+                  <div className="flex flex-wrap gap-2 max-sm:[&>*]:flex-1 max-sm:[&>form>button]:w-full">
+                          <DialogForm trigger={t("imports.check", locale)} triggerVariant="secondary" triggerFullWidth triggerSize="sm" title={t("imports.row", locale).replace("{n}", String(r.row_no))}
                             description={t("imports.checkLead", locale)} closeLabel={t("ui.close", locale)} size="md">
                             <form action={decideImportRow}>
                               <RowIds batch={id} row={r.id} />
@@ -257,9 +286,9 @@ export default async function ImportReviewPage({ params, searchParams }: {
                                   {machines.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
                                 </SelectField>
                                 <TextField name="reading_date" type="date" label={t("imports.date", locale)} required max={today}
-                                  defaultValue={doubt.has("date") ? "" : r.reading_date ?? ""}
-                                  hint={t("imports.asReadValue", locale).replace("{value}", r.raw.date || t("imports.blank", locale))} />
-                                <TextField name="reading" inputMode="decimal" label={t("imports.reading", locale)} required
+                                  defaultValue={arrived ?? (doubt.has("date") ? "" : r.reading_date ?? "")}
+                                  hint={t("imports.asReadValue", locale).replace("{value}", dateRead)} />
+                                <TextField name="reading" inputMode="decimal" step="0.1" label={t("imports.reading", locale)} required
                                   defaultValue={doubt.has("reading") || r.reading === null ? "" : String(r.reading)}
                                   hint={t("imports.asReadValue", locale).replace("{value}", `${r.raw.reading || t("imports.blank", locale)}${r.raw.unit ? ` ${r.raw.unit}` : ""}`)} />
                               </DialogFields>
@@ -268,23 +297,21 @@ export default async function ImportReviewPage({ params, searchParams }: {
                               </DialogActions>
                             </form>
                           </DialogForm>
-                        )}
                         <form action={decideImportRow}>
                           <RowIds batch={id} row={r.id} />
                           <input type="hidden" name="decision" value="skip" />
-                          <SubmitButton variant="secondary" size="sm">{t("imports.skip", locale)}</SubmitButton>
+                          <SubmitButton variant="ghost" size="sm">{t("imports.skip", locale)}</SubmitButton>
                         </form>
-                      </>
-                    )}
                   </div>
                 ) : null}
               </li>
             );
           })}
         </ul>
+      </Card>
+      ))}
         <Pager page={page} hasOlder={hasMore} href={href} label={t("ui.pages", locale)}
           newerLabel={t("ui.pageNewer", locale)} olderLabel={t("ui.pageOlder", locale)} />
-      </Card>
     </PageContainer>
   );
 }

@@ -17,6 +17,7 @@ import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui/table";
 import { saveUsageRates } from "./actions";
+import { amountBox } from "@/lib/typed-number";
 
 /**
  * WhatsApp messages and storage per business, at what they cost Rapid Rise. Internal,
@@ -80,13 +81,13 @@ export default async function AdminUsagePage({
         </p>
         <form action={saveUsageRates} className="grid gap-3 sm:grid-cols-3">
           <Field label="One WhatsApp message (R)" htmlFor="u_wa">
-            <Input id="u_wa" name="whatsapp_message" inputMode="decimal" defaultValue={rates?.whatsapp_message_cents != null ? String(rates.whatsapp_message_cents / 100) : ""} />
+            <Input id="u_wa" name="whatsapp_message" inputMode="decimal" defaultValue={amountBox(rates?.whatsapp_message_cents)} />
           </Field>
           <Field label="One GB stored for a month (R)" htmlFor="u_gb">
-            <Input id="u_gb" name="storage_gb_month" inputMode="decimal" defaultValue={rates?.storage_gb_month_cents != null ? String(rates.storage_gb_month_cents / 100) : ""} />
+            <Input id="u_gb" name="storage_gb_month" inputMode="decimal" defaultValue={amountBox(rates?.storage_gb_month_cents)} />
           </Field>
           <Field label="Markup (%)" htmlFor="u_markup">
-            <Input id="u_markup" name="markup_percent" inputMode="numeric" defaultValue={String((rates?.markup_bps ?? 3000) / 100)} />
+            <Input id="u_markup" name="markup_percent" inputMode="decimal" max={200} defaultValue={(rates?.markup_bps ?? 3000) / 100} />
           </Field>
           <div className="sm:col-span-3"><SubmitButton>Save</SubmitButton></div>
         </form>
@@ -103,31 +104,29 @@ export default async function AdminUsagePage({
         <EmptyState title="No usage this month" />
       ) : (
         <Card flush>
-          <div className="overflow-x-auto">
-            <Table>
-              <Thead>
-                <Tr>
-                  <Th>Business</Th>
-                  <Th>Messages sent</Th>
-                  <Th>Stored (measured)</Th>
-                  <Th>Cost to Rapid Rise</Th>
-                </Tr>
-              </Thead>
-              <Tbody>
-                {usage.map((u) => {
-                  const cost = rates ? usageCost(u, rates) : null;
-                  return (
-                    <Tr key={u.farm_id}>
-                      <Td>{nameOf.get(u.farm_id) ?? u.farm_id}</Td>
-                      <Td className="tnum">{num(Number(u.whatsapp_sent))}</Td>
-                      <Td className="tnum">{cost ? `${num(cost.gigabytes)} GB` : "-"}</Td>
-                      <Td className="tnum">{cost ? rands(cost.totalCents) : "-"}</Td>
-                    </Tr>
-                  );
-                })}
-              </Tbody>
-            </Table>
-          </div>
+          <Table stacked>
+            <Thead>
+              <Tr>
+                <Th>Business</Th>
+                <Th>Messages sent</Th>
+                <Th>Stored (measured)</Th>
+                <Th>Cost to Rapid Rise</Th>
+              </Tr>
+            </Thead>
+            <Tbody>
+              {usage.map((u) => {
+                const cost = rates ? usageCost(u, rates) : null;
+                return (
+                  <Tr key={u.farm_id}>
+                    <Td label="Business">{nameOf.get(u.farm_id) ?? u.farm_id}</Td>
+                    <Td label="Messages sent" className="tnum">{num(Number(u.whatsapp_sent))}</Td>
+                    <Td label="Stored (measured)" className="tnum">{cost ? `${num(cost.gigabytes)} GB` : "-"}</Td>
+                    <Td label="Cost to Rapid Rise" className="tnum">{cost ? rands(cost.totalCents) : "-"}</Td>
+                  </Tr>
+                );
+              })}
+            </Tbody>
+          </Table>
         </Card>
       )}
 
@@ -142,28 +141,26 @@ export default async function AdminUsagePage({
           {`This month: ${num(plannedTrips ?? 0)} trips planned, ${num(routeTotal)} route requests, ${num(searchTotal)} place searches. Move to the own route server once trips pass about 1,000 a month (docs/ROUTING.md).`}
         </p>
         {routeUse.length > 0 ? (
-          <div className="mt-3 overflow-x-auto">
-            <Table>
-              <Thead>
-                <Tr>
-                  <Th>Business</Th>
-                  <Th>Route requests</Th>
-                  <Th>Place searches</Th>
-                </Tr>
-              </Thead>
-              <Tbody>
-                {routeUse
-                  .sort((a, b) => b.routes - a.routes)
-                  .map((r) => (
-                    <Tr key={r.farm_id}>
-                      <Td>{nameOf.get(r.farm_id) ?? r.farm_id}</Td>
-                      <Td className="tnum">{num(r.routes)}</Td>
-                      <Td className="tnum">{num(r.searches)}</Td>
-                    </Tr>
-                  ))}
-              </Tbody>
-            </Table>
-          </div>
+          <Table stacked>
+            <Thead>
+              <Tr>
+                <Th>Business</Th>
+                <Th>Route requests</Th>
+                <Th>Place searches</Th>
+              </Tr>
+            </Thead>
+            <Tbody>
+              {routeUse
+                .sort((a, b) => b.routes - a.routes)
+                .map((r) => (
+                  <Tr key={r.farm_id}>
+                    <Td label="Business">{nameOf.get(r.farm_id) ?? r.farm_id}</Td>
+                    <Td label="Route requests" className="tnum">{num(r.routes)}</Td>
+                    <Td label="Place searches" className="tnum">{num(r.searches)}</Td>
+                  </Tr>
+                ))}
+            </Tbody>
+          </Table>
         ) : null}
       </Card>
     </PageContainer>

@@ -115,13 +115,14 @@ export function destinationsFor(role: Role, plan: Plan | null): Destination[] {
 
 /**
  * The role's standard first screen on this plan: the phone bar's first tab, and where the
- * logo goes when no start page has been chosen. Unlike `homePathFor` (where /home sends a
- * person with no choice), it never names a screen the plan does not unlock: a farm without
+ * logo and /home go when no start page has been chosen. Unlike `homePathFor` (where a
+ * refused visit is sent), it never names a screen the plan does not unlock: a farm without
  * the dashboard starts on its machines.
  */
 export function standardHomeFor(role: Role, plan: Plan | null): string {
   if (role === "workshop") return "/contractor";
   if (role === "operator") return "/driver";
+  if (role === "rr_admin") return "/admin";
   return plan == null || planAllows(plan, "dashboard") ? "/dashboard" : "/machines";
 }
 

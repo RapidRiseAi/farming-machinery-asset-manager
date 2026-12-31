@@ -128,7 +128,7 @@ export function NativeUpdateGate() {
       // completely; optional dims it. Either way nothing behind can be tapped.
       className={
         "fixed inset-0 z-[200] flex touch-none items-end justify-center overscroll-contain pt-safe sm:items-center sm:p-4 " +
-        (required ? "bg-surface-raised" : "bg-sand-950/50")
+        (required ? "bg-surface-raised" : "bg-scrim")
       }
     >
       <div className="w-full max-w-md touch-auto rounded-t-2xl bg-surface p-5 pb-[calc(var(--safe-bottom)+1.25rem)] shadow-pop sm:rounded-2xl sm:pb-5">

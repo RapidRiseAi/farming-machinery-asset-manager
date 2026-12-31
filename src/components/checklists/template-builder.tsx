@@ -11,8 +11,11 @@ import {
 } from "@/lib/checklists";
 import { machineTypesFor, typeLabel } from "@/lib/machine-options";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { cn } from "@/components/ui/cn";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
 import { Flash } from "@/components/ui/flash";
 import {
@@ -20,8 +23,11 @@ import {
 } from "@/components/ui/icons";
 import { saveChecklistTemplate, type TemplatePayload } from "@/app/(app)/checklists/actions";
 import { isNavigationSignal } from "@/lib/single-flight";
+import { typedNumber } from "@/lib/typed-number";
 
 type BuilderField = {
+  /** The question's own row, so that a change keeps it: what was answered before still knows its question. */
+  id?: string;
   field_type: ChecklistFieldType;
   label: string;
   required: boolean;
@@ -47,7 +53,9 @@ const EMPTY_FIELD: BuilderField = {
   required: false,
   help_text: "",
   rating_max: DEFAULT_RATING_MAX,
-  fail_when: "",
+  // "Oil level right? No" is a problem. Left at "never", as it was until 29 Dec 2026, a checklist wrote "No" down and
+  // nobody heard of it: not one of the test farm's yes or no questions had a rule.
+  fail_when: "unchecked",
   fail_threshold: "",
   fail_urgency: "limping",
   fail_opens_job: false,
@@ -65,18 +73,16 @@ function canFail(type: ChecklistFieldType): boolean {
  * moment somebody cleared the help text they were typing in.
  */
 function hasOptions(f: BuilderField): boolean {
-  return (
-    f.help_text.trim() !== "" ||
-    f.fail_when !== "" ||
-    (f.field_type === "rating" && f.rating_max !== DEFAULT_RATING_MAX)
-  );
+  if (f.help_text.trim() !== "") return true;
+  // Which answer is a problem is on a yes or no question's card; behind the button is only how bad it is.
+  if (f.field_type === "checkbox") return f.fail_when !== "" && (f.fail_urgency !== "limping" || f.fail_opens_job);
+  return f.fail_when !== "" || (f.field_type === "rating" && f.rating_max !== DEFAULT_RATING_MAX);
 }
 
 /**
- * Checklist template builder (mirrors TJ-autovault's inspection-template-builder):
- * name/description/type + an ordered list of fields whose type, label, required flag,
- * help text and (for ratings) scale can be edited, reordered and removed. Saving posts
- * a structured payload to the RLS-bound `saveChecklistTemplate` server action.
+ * Writing a checklist: its name, what it is for and the kind of vehicle, then the questions in order. Each question is
+ * its words and the kind of answer; what it does with a bad answer is behind "More options". Saving posts a structured
+ * payload to the RLS-bound `saveChecklistTemplate` server action.
  */
 export function ChecklistTemplateBuilder({
   mode,
@@ -141,6 +147,11 @@ export function ChecklistTemplateBuilder({
       setError(t("checklists.everyFieldLabel", locale));
       return;
     }
+    // A limit without its figure could never report anything, and was dropped without a word.
+    if (fields.some((f) => canFail(f.field_type) && (f.fail_when === "below" || f.fail_when === "above") && typedNumber(f.fail_threshold) == null)) {
+      setError(t("checklists.needThreshold", locale));
+      return;
+    }
     if (partnerFarms && mode === "create" && !farmId) {
       setError(t("checklists.partnerPickBusiness", locale));
       return;
@@ -153,18 +164,18 @@ export function ChecklistTemplateBuilder({
       machine_type: machineType || null,
       farm_id: partnerFarms && mode === "create" ? farmId : undefined,
       fields: fields.map((f) => ({
+        id: f.id ?? null,
         field_type: f.field_type,
         label: f.label.trim(),
-        required: f.field_type === "section_break" ? false : f.required,
+        // Every yes or no question wants an answer (checklist-form.tsx), so it is saved saying so.
+        required: f.field_type === "section_break" ? false : f.field_type === "checkbox" ? true : f.required,
         help_text: f.field_type === "section_break" ? null : f.help_text.trim() || null,
         config: f.field_type === "rating" ? { max: f.rating_max } : null,
         // The server sanitises this again; a rule that could never fire is dropped there.
         fail_when: canFail(f.field_type) && f.fail_when ? f.fail_when : null,
         fail_threshold:
           f.fail_when === "below" || f.fail_when === "above"
-            ? (Number.isFinite(Number(f.fail_threshold)) && f.fail_threshold.trim() !== ""
-                ? Number(f.fail_threshold)
-                : null)
+            ? typedNumber(f.fail_threshold)
             : null,
         fail_urgency: canFail(f.field_type) && f.fail_when ? f.fail_urgency : null,
         fail_opens_job: canFail(f.field_type) && f.fail_when ? f.fail_opens_job : false,
@@ -236,8 +247,9 @@ export function ChecklistTemplateBuilder({
           hint={t("checklists.descriptionHint", locale)}
           className="sm:col-span-2"
         >
-          <Input
+          <Textarea
             id="tpl-desc"
+            rows={2}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             spellCheck
@@ -252,38 +264,42 @@ export function ChecklistTemplateBuilder({
         </p>
       ) : null}
 
-      <div className="flex flex-col gap-3">
+      <ol className="flex flex-col gap-3">
         {fields.map((field, index) => {
-          // Only the type, the label and Required show at rest. A 15-question pre-use
-          // check was about 500px a question with every option out; the options are
-          // set once, at setup, and then only read.
-          const hasMore = field.field_type !== "section_break";
+          // Only the question and its kind of answer show at rest. A 15-question pre-use check was about 500px a
+          // question with every option out; the options are set once, at setup, and then only read.
+          const isHeading = field.field_type === "section_break";
+          const hasMore = !isHeading;
           const open = hasMore && !!field.more;
           const moreId = `f${index}-more`;
+          const name = `${t(isHeading ? "checklists.sectionHeading" : "checklists.fieldLabel", locale)} ${index + 1}`;
           return (
-            <div key={index} className="flex flex-col gap-2 rounded-xl border border-sand-200 bg-sand-50/60 p-3">
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-[10rem_1fr_auto]">
-                <Field label={t("checklists.fieldType", locale)} htmlFor={`f${index}-type`}>
-                  <Select
-                    id={`f${index}-type`}
-                    value={field.field_type}
-                    onChange={(e) => patch(index, { field_type: e.target.value as ChecklistFieldType })}
-                  >
-                    {CHECKLIST_FIELD_TYPES.map((ft) => (
-                      <option key={ft} value={ft}>
-                        {fieldTypeLabel(ft, locale)}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-                {/* Every input on this screen was labelled only by its placeholder. */}
+            <li key={index} className={cn("flex flex-col gap-3 rounded-2xl border border-sand-200 p-3 sm:p-4", isHeading && "bg-surface-sunken")}>
+              {/* Which question, and where it goes. Moving is hidden while there is only one: there is nowhere to go. */}
+              <div className="-my-1 flex items-center justify-between gap-2">
+                <p className="text-sm font-semibold tabular-nums text-ink-muted">{name}</p>
+                <div className="-mr-2 flex items-center">
+                  {fields.length > 1 ? (
+                    <>
+                      <Button variant="icon" disabled={index === 0} aria-label={`${t("checklists.moveUp", locale)}: ${name}`} title={t("checklists.moveUp", locale)} onClick={() => move(index, -1)}>
+                        <ChevronUpIcon />
+                      </Button>
+                      <Button variant="icon" disabled={index === fields.length - 1} aria-label={`${t("checklists.moveDown", locale)}: ${name}`} title={t("checklists.moveDown", locale)} onClick={() => move(index, 1)}>
+                        <ChevronDownIcon />
+                      </Button>
+                    </>
+                  ) : null}
+                  <Button variant="icon" aria-label={`${t("checklists.removeField", locale)}: ${name}`} title={t("checklists.removeField", locale)} onClick={() => setFields((cur) => cur.filter((_, i) => i !== index))}>
+                    <TrashIcon />
+                  </Button>
+                </div>
+              </div>
+
+              <div className={cn("grid gap-3", field.field_type === "checkbox" ? "grid-cols-2 sm:grid-cols-[1fr_11rem_9rem]" : "grid-cols-1 sm:grid-cols-[1fr_12rem]")}>
                 <Field
-                  label={
-                    field.field_type === "section_break"
-                      ? t("checklists.sectionHeading", locale)
-                      : t("checklists.fieldLabel", locale)
-                  }
+                  label={t(isHeading ? "checklists.sectionHeading" : "checklists.fieldLabel", locale)}
                   htmlFor={`f${index}-label`}
+                  className={field.field_type === "checkbox" ? "col-span-2 sm:col-span-1" : undefined}
                 >
                   <Input
                     id={`f${index}-label`}
@@ -293,24 +309,50 @@ export function ChecklistTemplateBuilder({
                     autoCapitalize="sentences"
                   />
                 </Field>
-                {field.field_type !== "section_break" ? (
-                  <label className="flex min-h-[48px] items-center gap-2 self-end rounded-lg border border-sand-300 px-3 text-sm text-sand-700">
-                    <input
-                      type="checkbox"
-                      className="h-5 w-5 rounded border-sand-300"
-                      checked={field.required}
-                      onChange={(e) => patch(index, { required: e.target.checked })}
-                    />
-                    {t("common.required", locale)}
-                  </label>
-                ) : (
-                  <span className="hidden sm:block" />
-                )}
+                <Field label={t("checklists.fieldType", locale)} htmlFor={`f${index}-type`}>
+                  <Select
+                    id={`f${index}-type`}
+                    value={field.field_type}
+                    onChange={(e) => {
+                      const type = e.target.value as ChecklistFieldType;
+                      // A rule belongs to its kind of answer: "No" means nothing for a figure.
+                      patch(index, { field_type: type, fail_when: type === "checkbox" ? "unchecked" : "", fail_threshold: "" });
+                    }}
+                  >
+                    {CHECKLIST_FIELD_TYPES.map((ft) => (
+                      <option key={ft} value={ft}>
+                        {fieldTypeLabel(ft, locale)}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                {field.field_type === "checkbox" ? (
+                  <Field label={t("checklists.failWhen", locale)} htmlFor={`f${index}-fail`}>
+                    <Select
+                      id={`f${index}-fail`}
+                      value={field.fail_when}
+                      onChange={(e) => patch(index, { fail_when: e.target.value as BuilderField["fail_when"] })}
+                    >
+                      <option value="unchecked">{t("checklists.failUnchecked", locale)}</option>
+                      <option value="checked">{t("checklists.failChecked", locale)}</option>
+                      <option value="">{t("checklists.failNever", locale)}</option>
+                    </Select>
+                  </Field>
+                ) : null}
               </div>
 
+              {/* A yes or no question always wants an answer, so there is nothing to choose there. */}
+              {hasMore && field.field_type !== "checkbox" ? (
+                <Checkbox
+                  checked={field.required}
+                  onChange={(e) => patch(index, { required: e.target.checked })}
+                  label={t("checklists.mustAnswer", locale)}
+                />
+              ) : null}
+
               {open ? (
-                <div id={moreId} className="flex flex-col gap-2">
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto]">
+                <div id={moreId} className="flex flex-col gap-3 border-t border-sand-200 pt-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto]">
                     <Field label={t("checklists.helpTextHint", locale)} htmlFor={`f${index}-help`}>
                       <Input
                         id={`f${index}-help`}
@@ -326,7 +368,6 @@ export function ChecklistTemplateBuilder({
                           type="number"
                           min={2}
                           max={10}
-                          className="w-24"
                           value={field.rating_max}
                           onChange={(e) => patch(index, { rating_max: Number(e.target.value) || DEFAULT_RATING_MAX })}
                         />
@@ -334,41 +375,32 @@ export function ChecklistTemplateBuilder({
                     ) : null}
                   </div>
 
-                  {/* == What makes this answer a defect ============================
-                      A checklist used to record "Brakes: no" and stop there. A field with a
-                      rule opens a fault the moment the answer matches, so the inspection
-                      reaches somebody instead of sitting in a saved form. No rule is the
-                      default, and every field built before this has none. */}
-                  {canFail(field.field_type) ? (
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                      <Field label={t("checklists.failWhen", locale)} htmlFor={`f${index}-fail`}>
-                        <Select
-                          id={`f${index}-fail`}
-                          value={field.fail_when}
-                          onChange={(e) =>
-                            patch(index, { fail_when: e.target.value as BuilderField["fail_when"] })
-                          }
-                        >
-                          <option value="">{t("checklists.failNever", locale)}</option>
-                          {field.field_type === "checkbox" ? (
-                            <>
-                              <option value="unchecked">{t("checklists.failUnchecked", locale)}</option>
-                              <option value="checked">{t("checklists.failChecked", locale)}</option>
-                            </>
-                          ) : (
-                            <>
-                              <option value="below">{t("checklists.failBelow", locale)}</option>
-                              <option value="above">{t("checklists.failAbove", locale)}</option>
-                            </>
-                          )}
-                        </Select>
-                      </Field>
+                  {/* What makes this answer a problem. A checklist used to record "Brakes: no" and stop there. A question
+                      with a rule reports a problem the moment the answer matches, so the inspection reaches somebody
+                      instead of sitting in a saved form. For a yes or no question it stands on the card itself. */}
+                  {canFail(field.field_type) && (field.field_type !== "checkbox" || field.fail_when) ? (
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      {field.field_type !== "checkbox" ? (
+                        <Field label={t("checklists.failWhen", locale)} htmlFor={`f${index}-fail`}>
+                          <Select
+                            id={`f${index}-fail`}
+                            value={field.fail_when}
+                            onChange={(e) =>
+                              patch(index, { fail_when: e.target.value as BuilderField["fail_when"] })
+                            }
+                          >
+                            <option value="">{t("checklists.failNever", locale)}</option>
+                            <option value="below">{t("checklists.failBelow", locale)}</option>
+                            <option value="above">{t("checklists.failAbove", locale)}</option>
+                          </Select>
+                        </Field>
+                      ) : null}
                       {field.fail_when === "below" || field.fail_when === "above" ? (
                         <Field label={t("checklists.failThreshold", locale)} htmlFor={`f${index}-thr`}>
                           <Input
                             id={`f${index}-thr`}
-                            type="number"
-                            step="0.01"
+                            inputMode="decimal"
+                            signed
                             value={field.fail_threshold}
                             onChange={(e) => patch(index, { fail_threshold: e.target.value })}
                           />
@@ -392,99 +424,53 @@ export function ChecklistTemplateBuilder({
                         </Field>
                       ) : null}
                       {field.fail_when ? (
-                        <label className="flex min-h-[48px] items-center gap-2 rounded-lg border border-sand-300 px-3 text-sm text-sand-700 sm:col-span-2">
-                          <input
-                            type="checkbox"
-                            className="h-5 w-5 rounded border-sand-300"
-                            checked={field.fail_opens_job}
-                            onChange={(e) => patch(index, { fail_opens_job: e.target.checked })}
-                          />
-                          {t("checklists.failOpensJob", locale)}
-                        </label>
+                        <Checkbox
+                          checked={field.fail_opens_job}
+                          onChange={(e) => patch(index, { fail_opens_job: e.target.checked })}
+                          label={t("checklists.failOpensJob", locale)}
+                          hint={t("checklists.failOpensJobHint", locale)}
+                          className="sm:col-span-3"
+                        />
                       ) : null}
                     </div>
                   ) : null}
                 </div>
               ) : null}
 
-              {/* Was three ~26px text-only buttons. Same three actions, at the size the
-                  thumb this product is built for actually needs, each with its glyph.
-                  Moving is hidden while there is only one field: there is nowhere to go. */}
-              <div className="flex flex-wrap items-center gap-2">
-                {hasMore ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    aria-expanded={open}
-                    aria-controls={open ? moreId : undefined}
-                    onClick={() => patch(index, { more: !open })}
-                  >
-                    {open ? <ChevronUpIcon /> : <ChevronDownIcon />}
-                    {open ? t("checklists.fewerOptions", locale) : t("checklists.moreOptions", locale)}
-                  </Button>
-                ) : null}
-                {fields.length > 1 ? (
-                  <>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      disabled={index === 0}
-                      onClick={() => move(index, -1)}
-                    >
-                      <ChevronUpIcon />
-                      {t("checklists.moveUp", locale)}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      disabled={index === fields.length - 1}
-                      onClick={() => move(index, 1)}
-                    >
-                      <ChevronDownIcon />
-                      {t("checklists.moveDown", locale)}
-                    </Button>
-                  </>
-                ) : null}
+              {hasMore ? (
                 <Button
-                  type="button"
                   variant="ghost"
                   size="sm"
-                  className="ml-auto text-status-overdue"
-                  onClick={() => setFields((cur) => cur.filter((_, i) => i !== index))}
+                  className="self-start"
+                  aria-expanded={open}
+                  aria-controls={open ? moreId : undefined}
+                  leftIcon={open ? <ChevronUpIcon /> : <ChevronDownIcon />}
+                  onClick={() => patch(index, { more: !open })}
                 >
-                  <TrashIcon />
-                  {t("checklists.removeField", locale)}
+                  {open ? t("checklists.fewerOptions", locale) : t("checklists.moreOptions", locale)}
                 </Button>
-              </div>
-            </div>
+              ) : null}
+            </li>
           );
         })}
-      </div>
+      </ol>
 
-      <div>
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={() => setFields((cur) => [...cur, { ...EMPTY_FIELD, more: false }])}
-        >
-          <PlusIcon />
-          {t("checklists.addField", locale)}
-        </Button>
-      </div>
+      <Button
+        variant="secondary"
+        className="self-stretch sm:self-start"
+        leftIcon={<PlusIcon />}
+        onClick={() => setFields((cur) => [...cur, { ...EMPTY_FIELD, more: false }])}
+      >
+        {t("checklists.addField", locale)}
+      </Button>
 
       {error ? <Flash tone="error" message={error} /> : null}
 
-      {/* Sticky on a phone: the questions list is long, and the way out of a long
-          form should not require scrolling back to find it. */}
-      <div className="sticky bottom-0 -mx-1 flex items-center gap-3 border-t border-sand-200 bg-surface/95 px-1 py-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:backdrop-blur-none">
-        <Button type="button" variant="primary" disabled={saving} onClick={() => void onSave()}>
-          <CheckIcon />
+      <div className="flex flex-col gap-2 border-t border-sand-200 pt-4 sm:flex-row">
+        <Button loading={saving} leftIcon={<CheckIcon />} onClick={() => void onSave()}>
           {saving ? t("checklists.saving", locale) : t("checklists.saveTemplate", locale)}
         </Button>
-        <Button type="button" variant="ghost" onClick={() => router.push("/checklists")}>
+        <Button variant="ghost" onClick={() => router.push("/checklists")}>
           {t("common.cancel", locale)}
         </Button>
       </div>

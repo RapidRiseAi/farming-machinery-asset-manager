@@ -1,5 +1,88 @@
+diff --git a/dist/client/components/redirect-boundary.js b/dist/client/components/redirect-boundary.js
+index bf25fa1491f5d19c1c1612e91a26775a8aafdf51..b2f51ac1f6f0d1f2e19e4111fc8997a6d940e1c3 100644
+--- a/dist/client/components/redirect-boundary.js
++++ b/dist/client/components/redirect-boundary.js
+@@ -52,6 +52,14 @@ class RedirectErrorBoundary extends _react.default.Component {
+         if ((0, _redirecterror.isRedirectError)(error)) {
+             const url = (0, _redirect.getURLFromRedirectError)(error);
+             const redirectType = (0, _redirect.getRedirectTypeFromError)(error);
++            if ('handled' in error) {
++                // FLEETWISE: backported from Next.js 16. The state that came with the action already IS this
++                // page, so only the subtree is remounted: nothing is asked for again and nothing goes blank.
++                return {
++                    redirect: null,
++                    redirectType: null
++                };
++            }
+             return {
+                 redirect: url,
+                 redirectType
+diff --git a/dist/client/components/router-reducer/reducers/server-action-reducer.js b/dist/client/components/router-reducer/reducers/server-action-reducer.js
+index 1772852695d935a15cebf41d22a8110396b5ecc3..8bd2c3013f23dd4ea17173ff764602a94743f053 100644
+--- a/dist/client/components/router-reducer/reducers/server-action-reducer.js
++++ b/dist/client/components/router-reducer/reducers/server-action-reducer.js
+@@ -30,6 +30,7 @@ const _redirect = require("../../redirect");
+ const _redirecterror = require("../../redirect-error");
+ const _prefetchcacheutils = require("../prefetch-cache-utils");
+ const _removebasepath = require("../../../remove-base-path");
++const _computechangedpath = require("../compute-changed-path");
+ const _hasbasepath = require("../../../has-base-path");
+ const _serverreferenceinfo = require("../../../../shared/lib/server-reference-info");
+ const _segmentcache = require("../../segment-cache");
+@@ -140,6 +141,27 @@ const NO_REVALIDATED_PARTS = {
+     tag: false,
+     cookie: false
+ };
++/**
++ * FLEETWISE: is the page that came back with the action the one its redirect names? The server follows
++ * a redirect of the target itself (a page that sends the person elsewhere), and then it is not: that
++ * case keeps the old way, a navigation that finds out the final address.
++ */ function isPageOfRedirect(tree, location) {
++    try {
++        if (decodeURIComponent((0, _computechangedpath.extractPathFromFlightRouterState)(tree) || '') !== decodeURIComponent(location.pathname)) return false;
++        let node = tree;
++        while(node[1] && node[1].children)node = node[1].children;
++        const at = typeof node[0] === 'string' ? node[0].indexOf('?') : -1;
++        const got = at === -1 ? {} : JSON.parse(node[0].slice(at + 1));
++        const want = {};
++        location.searchParams.forEach((value, key)=>{
++            want[key] = key in want ? [].concat(want[key], value) : value;
++        });
++        const flat = (o)=>JSON.stringify(Object.keys(o).filter((k)=>k !== '_rsc').sort().map((k)=>[k, o[k]]));
++        return flat(got) === flat(want);
++    } catch (e) {
++        return false;
++    }
++}
+ function serverActionReducer(state, action) {
+     const { resolve, reject } = action;
+     const mutable = {};
+@@ -267,7 +289,22 @@ function serverActionReducer(state, action) {
+             // the component that called the action as the error boundary will remount the tree.
+             // The status code doesn't matter here as the action handler will have already sent
+             // a response with the correct status code.
+-            reject((0, _redirect.getRedirectError)((0, _hasbasepath.hasBasePath)(redirectHref) ? (0, _removebasepath.removeBasePath)(redirectHref) : redirectHref, redirectType || _redirecterror.RedirectType.push));
++            const redirectError = (0, _redirect.getRedirectError)((0, _hasbasepath.hasBasePath)(redirectHref) ? (0, _removebasepath.removeBasePath)(redirectHref) : redirectHref, redirectType || _redirecterror.RedirectType.push);
++            if (isPageOfRedirect(currentTree, redirectLocation)) {
++                // FLEETWISE: backported from Next.js 16. This state is the navigation: the boundary catches
++                // the error only to remount the subtree (redirect-boundary.js), so the page on screen stays
++                // until the new one is ready. It used to show nothing while the page was asked for again.
++                redirectError.handled = true;
++                // A new page starts at its top, #a-place at its place; a save that comes back to the page it
++                // was made on leaves the person where they were.
++                const samePage = redirectLocation.pathname === window.location.pathname;
++                mutable.shouldScroll = !samePage || redirectLocation.hash !== '';
++                if (mutable.shouldScroll) {
++                    mutable.scrollableSegments = (0, _navigatereducer.generateSegmentsFromPatch)(currentTree).filter((path)=>path[path.length - 1] !== '__DEFAULT__');
++                    mutable.hashFragment = redirectLocation.hash;
++                }
++            }
++            reject(redirectError);
+         } else {
+             resolve(actionResult);
+         }
 diff --git a/dist/compiled/react-dom/cjs/react-dom-client.development.js b/dist/compiled/react-dom/cjs/react-dom-client.development.js
-index 4376913076151ad78dcc4059ad4152fad25478da..2f60bf37a8569751ee594c9618f50a12c0da816f 100644
+index 4376913076151ad78dcc4059ad4152fad25478da..e97b43190e04e236299a881d867dca429f31cc7a 100644
 --- a/dist/compiled/react-dom/cjs/react-dom-client.development.js
 +++ b/dist/compiled/react-dom/cjs/react-dom-client.development.js
 @@ -4679,6 +4679,16 @@
@@ -27,8 +110,22 @@ index 4376913076151ad78dcc4059ad4152fad25478da..2f60bf37a8569751ee594c9618f50a12
          default:
            unwindInterruptedWork(current, unitOfWork),
              (unitOfWork = workInProgress =
+@@ -16469,8 +16480,11 @@
+           (workInProgressRootRenderLanes & 62914560) ===
+             workInProgressRootRenderLanes &&
+           now$1() - globalMostRecentFallbackTime < FALLBACK_THROTTLE_MS)
+-          ? (executionContext & RenderContext) === NoContext &&
+-            prepareFreshStack(root, 0)
++          ? (executionContext & RenderContext) === NoContext
++            ? prepareFreshStack(root, 0)
++            : // FLEETWISE: React's own fix (facebook/react #36134). A part that arrives while React is drawing was
++        // neither started again nor noted, so the page waited for ever for something it already had.
++              (workInProgressRootPingedLanes |= pingedLanes)
+           : (workInProgressRootPingedLanes |= pingedLanes),
+         workInProgressSuspendedRetryLanes === workInProgressRootRenderLanes &&
+           (workInProgressSuspendedRetryLanes = 0));
 diff --git a/dist/compiled/react-dom/cjs/react-dom-client.production.js b/dist/compiled/react-dom/cjs/react-dom-client.production.js
-index 755076a5cf15273f024c18fdc6a8805f1e36860b..4d4cb15c76d8ec38f5ca0d9ac3988acd4be43cb7 100644
+index 755076a5cf15273f024c18fdc6a8805f1e36860b..23d2e0b254c3cf26682800bc738687cdaf2c106d 100644
 --- a/dist/compiled/react-dom/cjs/react-dom-client.production.js
 +++ b/dist/compiled/react-dom/cjs/react-dom-client.production.js
 @@ -2880,6 +2880,16 @@ function resetHydrationState() {
@@ -56,3 +153,103 @@ index 755076a5cf15273f024c18fdc6a8805f1e36860b..4d4cb15c76d8ec38f5ca0d9ac3988acd
      default:
        unwindInterruptedWork(current, next),
          (next = workInProgress =
+@@ -11733,7 +11744,11 @@ function pingSuspendedRoot(root, wakeable, pingedLanes) {
+       (workInProgressRootRenderLanes & 62914560) ===
+         workInProgressRootRenderLanes &&
+       300 > now() - globalMostRecentFallbackTime)
+-      ? 0 === (executionContext & 2) && prepareFreshStack(root, 0)
++      ? 0 === (executionContext & 2)
++        ? prepareFreshStack(root, 0)
++        : // FLEETWISE: React's own fix (facebook/react #36134). A part that arrives while React is drawing was
++        // neither started again nor noted, so the page waited for ever for something it already had.
++          (workInProgressRootPingedLanes |= pingedLanes)
+       : (workInProgressRootPingedLanes |= pingedLanes),
+     workInProgressSuspendedRetryLanes === workInProgressRootRenderLanes &&
+       (workInProgressSuspendedRetryLanes = 0));
+diff --git a/dist/esm/client/components/redirect-boundary.js b/dist/esm/client/components/redirect-boundary.js
+index 28c8c6b9c63c9ddc773e837aa1a935a1d00cb35c..d927d9985c8e8de825d937d71c976de977625223 100644
+--- a/dist/esm/client/components/redirect-boundary.js
++++ b/dist/esm/client/components/redirect-boundary.js
+@@ -29,6 +29,14 @@ export class RedirectErrorBoundary extends React.Component {
+         if (isRedirectError(error)) {
+             const url = getURLFromRedirectError(error);
+             const redirectType = getRedirectTypeFromError(error);
++            if ('handled' in error) {
++                // FLEETWISE: backported from Next.js 16. The state that came with the action already IS this
++                // page, so only the subtree is remounted: nothing is asked for again and nothing goes blank.
++                return {
++                    redirect: null,
++                    redirectType: null
++                };
++            }
+             return {
+                 redirect: url,
+                 redirectType
+diff --git a/dist/esm/client/components/router-reducer/reducers/server-action-reducer.js b/dist/esm/client/components/router-reducer/reducers/server-action-reducer.js
+index c0266a59f973a8087f77c116b7328be74910fa80..abed64db14384aa02caa651eac66b010aa1c9ab8 100644
+--- a/dist/esm/client/components/router-reducer/reducers/server-action-reducer.js
++++ b/dist/esm/client/components/router-reducer/reducers/server-action-reducer.js
+@@ -8,7 +8,8 @@ import { createFromFetch as createFromFetchBrowser, createTemporaryReferenceSet,
+ import { PrefetchKind } from '../router-reducer-types';
+ import { assignLocation } from '../../../assign-location';
+ import { createHrefFromUrl } from '../create-href-from-url';
+-import { handleExternalUrl } from './navigate-reducer';
++import { generateSegmentsFromPatch, handleExternalUrl } from './navigate-reducer';
++import { extractPathFromFlightRouterState } from '../compute-changed-path';
+ import { applyRouterStatePatchToTree } from '../apply-router-state-patch-to-tree';
+ import { isNavigatingToNewRootLayout } from '../is-navigating-to-new-root-layout';
+ import { handleMutable } from '../handle-mutable';
+@@ -135,7 +136,28 @@ const NO_REVALIDATED_PARTS = {
+ /*
+  * This reducer is responsible for calling the server action and processing any side-effects from the server action.
+  * It does not mutate the state by itself but rather delegates to other reducers to do the actual mutation.
+- */ export function serverActionReducer(state, action) {
++ */ /**
++ * FLEETWISE: is the page that came back with the action the one its redirect names? The server follows
++ * a redirect of the target itself (a page that sends the person elsewhere), and then it is not: that
++ * case keeps the old way, a navigation that finds out the final address.
++ */ function isPageOfRedirect(tree, location) {
++    try {
++        if (decodeURIComponent(extractPathFromFlightRouterState(tree) || '') !== decodeURIComponent(location.pathname)) return false;
++        let node = tree;
++        while(node[1] && node[1].children)node = node[1].children;
++        const at = typeof node[0] === 'string' ? node[0].indexOf('?') : -1;
++        const got = at === -1 ? {} : JSON.parse(node[0].slice(at + 1));
++        const want = {};
++        location.searchParams.forEach((value, key)=>{
++            want[key] = key in want ? [].concat(want[key], value) : value;
++        });
++        const flat = (o)=>JSON.stringify(Object.keys(o).filter((k)=>k !== '_rsc').sort().map((k)=>[k, o[k]]));
++        return flat(got) === flat(want);
++    } catch (e) {
++        return false;
++    }
++}
++export function serverActionReducer(state, action) {
+     const { resolve, reject } = action;
+     const mutable = {};
+     let currentTree = state.tree;
+@@ -262,7 +284,22 @@ const NO_REVALIDATED_PARTS = {
+             // the component that called the action as the error boundary will remount the tree.
+             // The status code doesn't matter here as the action handler will have already sent
+             // a response with the correct status code.
+-            reject(getRedirectError(hasBasePath(redirectHref) ? removeBasePath(redirectHref) : redirectHref, redirectType || RedirectType.push));
++            const redirectError = getRedirectError(hasBasePath(redirectHref) ? removeBasePath(redirectHref) : redirectHref, redirectType || RedirectType.push);
++            if (isPageOfRedirect(currentTree, redirectLocation)) {
++                // FLEETWISE: backported from Next.js 16. This state is the navigation: the boundary catches
++                // the error only to remount the subtree (redirect-boundary.js), so the page on screen stays
++                // until the new one is ready. It used to show nothing while the page was asked for again.
++                redirectError.handled = true;
++                // A new page starts at its top, #a-place at its place; a save that comes back to the page it
++                // was made on leaves the person where they were.
++                const samePage = redirectLocation.pathname === window.location.pathname;
++                mutable.shouldScroll = !samePage || redirectLocation.hash !== '';
++                if (mutable.shouldScroll) {
++                    mutable.scrollableSegments = generateSegmentsFromPatch(currentTree).filter((path)=>path[path.length - 1] !== '__DEFAULT__');
++                    mutable.hashFragment = redirectLocation.hash;
++                }
++            }
++            reject(redirectError);
+         } else {
+             resolve(actionResult);
+         }

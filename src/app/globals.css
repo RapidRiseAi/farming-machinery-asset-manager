@@ -86,6 +86,13 @@
      invisible (measured 1.11:1 for every existing candidate). */
   --row-hover: 244 242 238;
 
+  /* The ground of a quiet pill or a count: visible on a card and on the page, and quieter than any state's colour. */
+  --pill: 233 230 223;
+  /* What is laid over the page behind a pop-up. It dims in both themes: the neutral ramp flips, so it was white in the dark. */
+  --scrim: 0 0 0 / 0.38;
+  /* 1 where a black picture that is not ours to redraw (the map's own buttons) must turn white. */
+  --invert: 0;
+
   --accent: 234 165 12; /* FleetWise Gold, fills only          */
   --accent-ink: 147 101 5; /* gold-600     , gold that carries text */
 
@@ -171,6 +178,9 @@
  * and GOLD promoted to the lead accent because it sings on black (7.68:1) where
  * the deep green cannot (#00572C on near-black is unreadable).
  *
+ * Light comes from above (28 Dec 2026): the page is the darkest ground, a card is a step lighter and a key or a
+ * well on it a step lighter again. The page was lighter than the cards on it, so every card read as a hole.
+ *
  * Two states, both handled: `prefers-color-scheme` for the default "system"
  * setting, and `[data-theme]` so an explicit choice wins in either direction.
  * Only the tokens are redefined, never a component rule.
@@ -183,8 +193,8 @@
        its light twin, measured against the dark CARD surface, the demanding
        case, so a card on the page ground is safe too. */
     --sand-50: 20 23 20; /* deepest ground */
-    --sand-100: 26 30 26;
-    --sand-200: 39 44 39; /* decorative edge / card */
+    --sand-100: 41 46 41; /* 1.18:1 on a card, as in the light (was 1.03: wells, tracks and dividers vanished) */
+    --sand-200: 48 53 47; /* decorative edge  1.30:1 */
     --sand-300: 109 107 98; /* control border   3.05:1 */
     --sand-400: 143 139 127; /* placeholder      4.79:1 */
     --sand-500: 178 176 168; /* secondary text   7.51:1 */
@@ -199,16 +209,19 @@
     --brand-tint: 13 42 27;
 
     --surface: 29 33 29;
-    --surface-raised: 39 44 39;
-    --surface-sunken: 20 23 20;
+    --surface-raised: 18 21 18;
+    --surface-sunken: 41 46 41;
 
     --ink: 247 243 232; /* Warm Cream   , 14.71:1 */
     --ink-muted: 184 182 175; /*              ,  8.04:1 */
     --ink-subtle: 150 147 136; /*              ,  5.30:1 */
 
     --edge: 143 139 127; /*              ,  4.79:1 */
-    --edge-soft: 83 82 74;
+    --edge-soft: 58 63 57;
     --row-hover: 45 51 45; /* lifts off --surface (29 33 29) rather than sinking */
+    --pill: 56 61 55;
+    --scrim: 0 0 0 / 0.62;
+    --invert: 1;
 
     --accent: 234 165 12;
     --accent-ink: 234 165 12; /* gold reads directly on black, 7.68:1 */
@@ -246,7 +259,7 @@
     --ring: 95 170 132; /* brand-300, the deep green is invisible here */
 
     /* The sidebar a step deeper than the page, so it sits back from the content. */
-    --nav: 17 20 17;
+    --nav: 13 15 13;
     --nav-ink: 247 243 232;
     --nav-muted: 184 182 175;
     --nav-heading: 150 147 136;
@@ -262,8 +275,8 @@
      its light twin, measured against the dark CARD surface, the demanding
      case, so a card on the page ground is safe too. */
   --sand-50: 20 23 20; /* deepest ground */
-  --sand-100: 26 30 26;
-  --sand-200: 39 44 39; /* decorative edge / card */
+  --sand-100: 41 46 41; /* 1.18:1 on a card, as in the light (was 1.03: wells, tracks and dividers vanished) */
+  --sand-200: 48 53 47; /* decorative edge  1.30:1 */
   --sand-300: 109 107 98; /* control border   3.05:1 */
   --sand-400: 143 139 127; /* placeholder      4.79:1 */
   --sand-500: 178 176 168; /* secondary text   7.51:1 */
@@ -278,16 +291,19 @@
   --brand-tint: 13 42 27;
 
   --surface: 29 33 29;
-  --surface-raised: 39 44 39;
-  --surface-sunken: 20 23 20;
+  --surface-raised: 18 21 18;
+  --surface-sunken: 41 46 41;
 
   --ink: 247 243 232;
   --ink-muted: 184 182 175;
   --ink-subtle: 150 147 136;
 
   --edge: 143 139 127;
-  --edge-soft: 83 82 74;
+  --edge-soft: 58 63 57;
   --row-hover: 45 51 45; /* lifts off --surface (29 33 29) rather than sinking */
+  --pill: 56 61 55;
+  --scrim: 0 0 0 / 0.62;
+  --invert: 1;
 
   --accent: 234 165 12;
   --accent-ink: 234 165 12;
@@ -325,7 +341,7 @@
   --ring: 95 170 132;
 
   /* The sidebar a step deeper than the page, so it sits back from the content. */
-  --nav: 17 20 17;
+  --nav: 13 15 13;
   --nav-ink: 247 243 232;
   --nav-muted: 184 182 175;
   --nav-heading: 150 147 136;
@@ -454,6 +470,11 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
 }
 
 @layer base {
+  /* Ticks, dots and sliders in the brand green (29 Dec 2026, open request 48): the browser's own is blue, and the deep
+     green a few of them asked for was hard to see on the dark theme's cards. Inherited, so every one of them follows. */
+  :root {
+    accent-color: rgb(var(--heading));
+  }
   /*
    * The status bar (clock, signal, battery) and camera cutout above the page, and the
    * gesture strip below it (28 Nov 2026). The Android app draws edge to edge (Android 15
@@ -469,6 +490,12 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
   }
   body {
     padding-top: var(--safe-top);
+    text-wrap: pretty;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
   }
   /* A solid strip behind the status bar: what scrolls up passes under it, never under
      the clock. Above the sticky headers (z-20, z-30), below dialogs and notices (z-50),
@@ -539,19 +566,24 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
    * same charcoal as the text under it, so a section's title read as one more line of
    * content (founder: "the headings get lost with the rest of the UI"). A section or card
    * title now carries a short bar in the heading green in front of it: the eye finds the
-   * start of each section without reading. Inline, so a title that wraps keeps its own
-   * layout, and a flex title simply gets one more item.
+   * start of each section without reading. It hangs in the title's own left padding (28 Dec
+   * 2026): inline, the second line of a long title started under the bar instead of under the
+   * first word.
    */
+  .section-mark {
+    position: relative;
+    padding-left: 0.8125rem;
+  }
   .section-mark::before {
     content: "";
-    display: inline-block;
-    flex-shrink: 0;
+    position: absolute;
+    left: 0;
+    top: 0.3em;
+    top: calc((1lh - 0.95em) / 2);
     width: 0.3125rem;
     height: 0.95em;
-    margin-right: 0.5rem;
     border-radius: 9999px;
     background: rgb(var(--heading));
-    vertical-align: -0.12em;
   }
 
   /*
@@ -733,6 +765,33 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
       transform: none;
     }
   }
+  /* The calendar turns to the next month from the right and to the one before from the left, the way it is swiped. */
+  @keyframes fw-month-next {
+    from {
+      opacity: 0;
+      transform: translateX(1.5rem);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes fw-month-prev {
+    from {
+      opacity: 0;
+      transform: translateX(-1.5rem);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  .fw-month-next {
+    animation: fw-month-next 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .fw-month-prev {
+    animation: fw-month-prev 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
   .fw-panel-in {
     animation: fw-panel-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
@@ -741,7 +800,9 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
   }
   @media (prefers-reduced-motion: reduce) {
     .fw-panel-in,
-    .fw-page-up {
+    .fw-page-up,
+    .fw-month-next,
+    .fw-month-prev {
       animation: none;
     }
   }
@@ -759,23 +820,49 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
     border-radius: 0.5rem;
   }
 
+  /* A file box: the browser's grey "Choose file" as one of our quiet buttons (28 Dec 2026, open request 48). */
+  .fw-file {
+    cursor: pointer;
+    padding: 0.3125rem 0.75rem 0.3125rem 0.3125rem;
+    font-size: 0.875rem;
+    color: rgb(var(--ink-muted));
+  }
+  .fw-file::file-selector-button {
+    min-height: 2.25rem;
+    margin-inline-end: 0.75rem;
+    padding: 0 0.875rem;
+    border: 0;
+    border-radius: 0.625rem;
+    background: rgb(var(--surface-sunken));
+    color: rgb(var(--ink));
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
   /* Digits that line up in a column, money, meters, quantities. */
   .tnum {
     font-variant-numeric: tabular-nums;
   }
 
   /*
-   * A wide table, restacked as one card per row on a phone.
+   * A wide table on a phone: a list of entries, not a grid of columns.
    *
    * Opt in with `<Table stacked>`, which sets `data-stacked` on the <table> and needs a
-   * `label` on every <Td>. Below 1024px each row becomes a bordered card and each cell
-   * becomes a "Column name ....... value" line; from `lg` up nothing here applies and it
-   * is an ordinary table again.
+   * `label` on every <Td>. Below 1024px each row reads as an entry: its headline, then its
+   * figures two abreast, each under its column's name; from `lg` up it is an ordinary table.
+   * Rows are separated by a hairline inside the card that holds the table (28 Dec 2026, open
+   * request 48). Before that every row was a frame inside the card's frame with
+   * "Column ....... value" on a line each, so eight columns were eight lines, half saying "-".
    *
    * Written as plain CSS on purpose. The equivalent Tailwind is a stack of nested
    * arbitrary variants (`max-lg:[table[data-stacked]_&]:flex`), which is unreadable, and
    * whether the generator emits a bracket inside a bracket at all is not something to
    * find out from a phone. This compiles to exactly what it says.
+   *
+   * `td[class]` and `tr` in the selectors are there for their weight: `Td` carries
+   * `first:pl-4 last:pr-4` at (0,2,0), which beat a plain `table[data-stacked] td` and left
+   * the first and last cells indented.
    *
    * The <thead> is `sr-only`, NOT `display: none`: the real <th scope="col"> elements
    * stay in the accessibility tree, so the thing remains a table to a screen reader and
@@ -783,12 +870,11 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
    */
   @media (max-width: 1023.98px) {
     table[data-stacked],
-    table[data-stacked] tbody,
-    table[data-stacked] tr {
+    table[data-stacked] > tbody {
       display: block;
     }
 
-    table[data-stacked] thead {
+    table[data-stacked] > thead {
       position: absolute;
       width: 1px;
       height: 1px;
@@ -800,77 +886,182 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
       border-width: 0;
     }
 
-    /*
-     * `Tbody` carries `divide-y divide-edge-soft`, which is
-     * `.divide-y > :not([hidden]) ~ :not([hidden])` at (0,3,0) and therefore BEATS the
-     * rule below at (0,1,2). It does not matter: both resolve the top border to 1px of
-     * `--edge-soft`, so rows 2..n take their border from the divide utility and row 1
-     * from here, and they look identical. Measured at 360px in both themes:
-     * rgb(230 226 215) light, rgb(83 82 74) dark, 1px, 12px radius.
-     */
-    table[data-stacked] tbody > tr {
-      border-width: 1px;
-      border-color: rgb(var(--edge-soft));
-      border-radius: 0.75rem;
-      margin-bottom: 0.625rem;
-      padding: 0.25rem;
+    table[data-stacked] > tbody > tr {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.5rem 1rem;
+      padding: 0.875rem 0;
     }
-    table[data-stacked] tbody > tr:last-child {
-      margin-bottom: 0;
+    table[data-stacked] > tbody > tr:first-child {
+      padding-top: 0.25rem;
+    }
+    table[data-stacked] > tbody > tr:last-child {
+      padding-bottom: 0.25rem;
     }
 
-    table[data-stacked] td {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 0.75rem;
-      padding: 0.375rem 0.625rem;
-      /* first:pl-4 / last:pr-4 are for columns, and there are no columns here. */
-      padding-left: 0.625rem;
-      padding-right: 0.625rem;
+    table[data-stacked] > tbody > tr > td[class] {
+      display: block;
+      min-width: 0;
+      padding: 0;
+      text-align: left;
     }
-
     /* The column name, rendered from the cell's `label`. */
     table[data-stacked] td > [data-cell-label] {
-      display: inline;
+      display: block;
+      font-size: 0.8125rem;
+      font-weight: 500;
+      line-height: 1.125rem;
+      color: rgb(var(--ink-muted));
     }
     /*
      * The value wrapper is `display: contents` everywhere else, so it cannot disturb a
-     * cell holding a div or a button row. Here it becomes a real box, so it can sit to
-     * the right of its label. A cell with no label simply fills the line.
+     * cell holding a div or a button row. Here it becomes a real box under its label.
      */
     table[data-stacked] td > [data-cell-value] {
       display: block;
       min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    /* The headline: the cell marked `lead`, else the first one. Its label is not shown. */
+    table[data-stacked] > tbody > tr > td[data-cell-lead],
+    table[data-stacked] > tbody > tr:not(:has(> td[data-cell-lead])) > td:first-child {
+      order: -1;
+      grid-column: 1 / -1;
+      font-size: 1rem;
+      font-weight: 600;
+      line-height: 1.5rem;
+    }
+    table[data-stacked] > tbody > tr > td[data-cell-lead] > [data-cell-label],
+    table[data-stacked] > tbody > tr:not(:has(> td[data-cell-lead])) > td:first-child > [data-cell-label] {
+      display: none;
+    }
+    /* A row may start with its name as a heading (`<Th scope="row">`): that is the headline then. */
+    table[data-stacked] > tbody > tr > th[class] {
+      display: block;
+      order: -1;
+      grid-column: 1 / -1;
+      padding: 0;
+      font-size: 1rem;
+      font-weight: 600;
+      line-height: 1.5rem;
+    }
+
+    /* A sentence, a row of buttons, anything without a label: the whole width. */
+    table[data-stacked] > tbody > tr > td[data-cell-wide],
+    table[data-stacked] > tbody > tr > td:not(:has(> [data-cell-label])) {
+      grid-column: 1 / -1;
+    }
+    /* Nothing in it, nothing said. */
+    table[data-stacked] > tbody > tr > td[data-cell-blank] {
+      display: none;
+    }
+
+    /* The row's figure, beside its headline at the right: what most people opened the page to read. */
+    table[data-stacked] > tbody > tr > td[data-cell-figure] {
+      position: absolute;
+      top: 0.875rem;
+      right: 0;
+      max-width: 8.5rem;
+      font-size: 1rem;
+      font-weight: 600;
+      line-height: 1.5rem;
       text-align: right;
     }
-    /*
-     * A `lead` cell is the card's headline and a `corner` cell (the row's menu) pins to
-     * its top-right (7 Dec 2026): /team on a phone read "Name ....... Fred" right-aligned
-     * over a lone menu button on a line of its own at the bottom of every card.
-     */
-    table[data-stacked] tbody > tr {
-      position: relative;
-      background-color: rgb(var(--surface));
+    table[data-stacked] > tbody > tr:first-child > td[data-cell-figure] {
+      top: 0.25rem;
     }
-    /* A card holding nothing but a stacked table steps aside: its rows are the cards, and a
-       frame around them drew a second edge hard against each row's own. */
-    [data-card]:has(> div:only-child > table[data-stacked]) {
-      border-color: transparent;
-      background-color: transparent;
-      box-shadow: none;
+    table[data-stacked] > tbody > tr > td[data-cell-figure] > [data-cell-label] {
+      display: none;
     }
-    table[data-stacked] td[data-cell-lead] > [data-cell-value] {
-      text-align: left;
+    /* Room for it beside the headline only: what comes lower under the name may use the whole width. */
+    table[data-stacked] > tbody > tr:has(> td[data-cell-figure]) > :is(td[data-cell-lead], th:first-child)::before,
+    table[data-stacked] > tbody > tr:has(> td[data-cell-figure]):not(:has(> td[data-cell-lead])) > td:first-child::before {
+      content: "";
+      float: right;
+      width: var(--figure-room, 8.75rem);
+      height: var(--figure-lines, 1.5rem);
     }
-    table[data-stacked] td[data-cell-corner] {
+    /* What the figure leaves over is the name's (`figureRoom` in ui/table.tsx). */
+    table[data-stacked] > tbody > tr:has(> td[data-cell-figure="s"]) {
+      --figure-room: 6.25rem;
+    }
+    table[data-stacked] > tbody > tr:has(> td[data-cell-figure="m"]) {
+      --figure-room: 7.75rem;
+    }
+    table[data-stacked] > tbody > tr:has(> td[data-figure-tall]) {
+      --figure-lines: 2.5rem;
+    }
+    table[data-stacked] > tbody > tr:has(> td[data-cell-corner]) > td[data-cell-figure] {
+      right: 2rem;
+    }
+
+    /* The row's menu, pinned to its top right with the dots on the card's edge line. */
+    table[data-stacked] > tbody > tr > td[data-cell-corner] {
       position: absolute;
       top: 0.25rem;
-      right: 0.25rem;
-      padding: 0;
+      right: -0.75rem;
     }
-    table[data-stacked] tr:has(> td[data-cell-corner]) > td[data-cell-lead] {
-      padding-right: 3.5rem;
+    table[data-stacked] > tbody > tr:first-child > td[data-cell-corner] {
+      top: -0.375rem;
+    }
+    table[data-stacked] > tbody > tr:has(> td[data-cell-corner]) > :is(td[data-cell-lead], td:first-child) {
+      padding-right: 2.25rem;
+    }
+    /* The quiet lines under a name are not part of the name (their own weight, when they have one, still wins). */
+    :where(table[data-stacked] > tbody > tr > :is(td[data-cell-lead], td:first-child, th:first-child)) :where(span.block) {
+      font-weight: 400;
+    }
+
+    /* In a card without padding of its own, the table keeps the card's usual margins. */
+    [data-card][data-flush] > div:has(> table[data-stacked]) {
+      padding-inline: 1rem;
+      padding-block: 0.75rem;
+    }
+  }
+  /* From `lg` a table inside a padded card runs to the card's edges, so its first column lines up
+     with the card's title instead of standing a step to the right of it. */
+  @media (min-width: 1024px) {
+    [data-card]:not([data-flush], details) > div:has(> table),
+    details[data-card] > div > div:has(> table) {
+      margin-inline: -1.25rem;
+    }
+    :is([data-card]:not(details), details[data-card] > div) > div > table > * > tr > :is(th, td)[class]:first-child {
+      padding-left: 1.25rem;
+    }
+    :is([data-card]:not(details), details[data-card] > div) > div > table > * > tr > :is(th, td)[class]:last-child {
+      padding-right: 1.25rem;
+    }
+  }
+  /* A table right under a sentence about it. */
+  [data-card] > p + div:has(> table) {
+    margin-top: 0.75rem;
+  }
+
+  /*
+   * Facts (`FactList`) on a phone: short ones two abreast, each under its label, a long one across
+   * (28 Dec 2026, open request 48). One a line, a machine's nine facts were a screen of mostly
+   * empty rows. A short one with no neighbour takes the line, so there is no hole. Anything in the
+   * list that is not a `Fact` (a setting with its button) keeps a line of its own.
+   */
+  @media (max-width: 639.98px) {
+    dl[data-facts] {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem 1rem;
+    }
+    dl[data-facts] > * {
+      flex: 1 1 100%;
+      min-width: 0;
+    }
+    dl[data-facts] > [data-fact="short"] {
+      flex-basis: calc(50% - 0.5rem);
+    }
+    /* Rows with a button keep their hairlines: each is a thing to do, not a fact to scan. */
+    dl[data-facts] > :not([data-fact]) + :not([data-fact]) {
+      border-top: 1px solid rgb(var(--edge-soft));
+      padding-top: 0.75rem;
     }
   }
 }
@@ -902,8 +1093,8 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
 
 /*
  * Forms on the pages before sign-in follow the website's own form (fleetwise-website
- * Pages.module.css `.formPanel`): taller fields with a heavier border and squarer corners,
- * and bold labels. Scoped here rather than changed in the kit, because inside the app the
+ * Pages.module.css `.formPanel`): taller fields with a heavier border, and bold labels. The
+ * corners are the app's own (31 Dec 2026: squarer boxes over a rounded button read as two apps). Scoped here rather than changed in the kit, because inside the app the
  * 48px field is the standard and these pages are the website's continuation.
  */
 .site-form input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
@@ -911,7 +1102,6 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
 .site-form textarea {
   min-height: 54px;
   border-width: 1.5px;
-  border-radius: 6px;
 }
 .site-form label[for] {
   font-size: 0.9375rem;
@@ -923,4 +1113,80 @@ html[data-booting] label:has(> input[type="checkbox"]:not(:disabled)) {
    was drawn from what was entered, so the kept-copy note does not apply there (records made offline). */
 html[data-local-record] [data-offline-snapshot] {
   display: none;
+}
+
+/* MapLibre draws these itself, so their class names are nowhere in our source and Tailwind throws away a rule for them
+   inside `@layer components`: they live out here (28 Dec 2026, open request 48). */
+/* The map's own zoom buttons are 29px: a thumb needs 44. */
+@media (max-width: 1023.98px) {
+  .maplibregl-map .maplibregl-ctrl-group button {
+    width: 44px;
+    height: 44px;
+  }
+}
+/* The map's own buttons, the window over a marker and the credit line wear the theme, as the map under them does. */
+.maplibregl-map .maplibregl-popup-content {
+  background: rgb(var(--surface));
+  color: rgb(var(--ink));
+  border-radius: 0.75rem;
+  padding: 0.75rem 2.25rem 0.75rem 0.875rem;
+}
+.maplibregl-map .maplibregl-popup-close-button {
+  width: 2rem;
+  height: 2rem;
+  font-size: 1.25rem;
+  color: rgb(var(--ink));
+}
+.maplibregl-popup-anchor-top .maplibregl-popup-tip,
+.maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
+.maplibregl-popup-anchor-top-right .maplibregl-popup-tip {
+  border-bottom-color: rgb(var(--surface));
+}
+.maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
+.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
+.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip {
+  border-top-color: rgb(var(--surface));
+}
+.maplibregl-popup-anchor-left .maplibregl-popup-tip {
+  border-right-color: rgb(var(--surface));
+}
+.maplibregl-popup-anchor-right .maplibregl-popup-tip {
+  border-left-color: rgb(var(--surface));
+}
+.maplibregl-map .maplibregl-ctrl-group {
+  background: rgb(var(--surface));
+}
+.maplibregl-map .maplibregl-ctrl-group button + button {
+  border-top-color: rgb(var(--edge-soft));
+}
+.maplibregl-map .maplibregl-ctrl-group .maplibregl-ctrl-icon,
+.maplibregl-map .maplibregl-ctrl-attrib-button {
+  filter: invert(var(--invert));
+}
+.maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib {
+  background: rgb(var(--surface) / 0.85);
+  color: rgb(var(--ink-muted));
+}
+.maplibregl-map .maplibregl-ctrl-attrib a {
+  color: rgb(var(--ink-muted));
+}
+
+/* Two short fields side by side on a phone (DialogPair). The labels share a line, the boxes share the next and what is
+   said under a box the last, however long either is: a hint of two lines under one box pushed the other box down
+   (30 Dec 2026). */
+@media (max-width: 639.98px) {
+  @supports (grid-template-rows: subgrid) {
+    .field-pair {
+      row-gap: 0.375rem;
+    }
+    .field-pair > [data-field] {
+      display: grid;
+      grid-row: span 3;
+      grid-template-rows: subgrid;
+      align-items: start;
+    }
+    .field-pair > [data-field] > :first-child {
+      align-self: end;
+    }
+  }
 }

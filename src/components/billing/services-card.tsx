@@ -15,6 +15,9 @@ import { rands } from "@/lib/money";
 import { quantityLabel } from "@/lib/service-orders";
 import { must, soft } from "@/lib/supabase/must";
 import { createClient } from "@/lib/supabase/server";
+import { RowHead } from "@/components/ui/row-head";
+import { Badge } from "@/components/ui/badge";
+import { fill } from "@/lib/fill";
 
 type Action = (formData: FormData) => Promise<void>;
 
@@ -86,8 +89,6 @@ const CATALOGUE_COLUMNS =
   "code, name_en, name_af, unit_en, unit_af, unit_price_incl_cents, pricing, minimum_incl_cents, min_quantity, " +
   "included_en, included_af, ready, requires_supplier_quote, sort";
 
-const fill = (s: string, vars: Record<string, string>) =>
-  Object.entries(vars).reduce((out, [k, v]) => out.split(`{${k}}`).join(v), s);
 
 /** How a catalogue row is priced, in words, from the row itself. */
 function ruleLine(row: CatalogueRow, locale: Lang): string {
@@ -274,19 +275,19 @@ export async function ServicesCard({
       {orders.length > 0 ? (
         <section className="mt-4">
           <h3 className="text-sm font-semibold text-sand-900">{t("services.ordersTitle", locale)}</h3>
-          <ul className="mt-2 flex flex-col gap-3">
+          <ul className="mt-1 divide-y divide-edge-soft">
             {orders.map((o) => {
               const row = byCode.get(o.code);
               const name = row ? (locale === "af" ? row.name_af : row.name_en) : o.code;
               const unit = row ? (locale === "af" ? row.unit_af : row.unit_en) : "";
               return (
-                <li key={o.id} className="rounded-xl border border-sand-200 p-3">
-                  <p className="text-sm font-semibold text-sand-900">
-                    {name}: {fill(t("services.orderQuantity", locale), { quantity: quantityLabel(Number(o.quantity)), unit })}
-                  </p>
-                  <FactList>
+                <li key={o.id} className="py-3.5">
+                  <RowHead badges={<Badge tone={o.status === "completed" ? "ok" : o.status === "cancelled" || o.status === "expired" ? "neutral" : "info"}>{t(`services.status.${o.status}`, locale)}</Badge>}>
+                    <p className="font-semibold text-ink">{name}</p>
+                    <p className="mt-0.5 text-sm text-ink-muted">{fill(t("services.orderQuantity", locale), { quantity: quantityLabel(Number(o.quantity)), unit })}</p>
+                  </RowHead>
+                  <FactList className="mt-1">
                     <Fact label={t("services.orderAmount", locale)} value={rands(o.amount_incl_cents)} />
-                    <Fact label={t("services.orderStatus", locale)} value={t(`services.status.${o.status}`, locale)} />
                     <Fact label={t("services.orderScope", locale)} value={o.scope} />
                     <Fact label={t("services.orderDelivery", locale)} value={o.delivery} />
                     {o.assumptions ? <Fact label={t("services.assumptions", locale)} value={o.assumptions} /> : null}
@@ -342,8 +343,8 @@ export async function ServicesCard({
         </Link>
       </Disclosure>
 
-      <FactList>
-        <Fact label={t("services.supportTitle", locale)} value={hoursLine(contact, locale)} hint={promiseLine(contact, locale)} />
+      <FactList className="mt-4">
+        <Fact label={t("services.supportTitle", locale)} value={hoursLine(contact, locale)} hint={promiseLine(locale)} />
       </FactList>
     </Card>
   );

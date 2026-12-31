@@ -97,8 +97,9 @@ export async function updatePartnerProfile(formData: FormData) {
      * the document, order and recurring-expense forms, which post it as a hidden field.
      */
     default_vat_rate_bps: () => {
-      const bps = Number(String(formData.get("vat_rate_bps") ?? "").trim());
-      if (Number.isFinite(bps) && bps > 0) return Math.round(bps);
+      // The hidden field holds whole basis points. Nought is a rate: a partner who typed 0% was saved as 15%.
+      const bps = String(formData.get("vat_rate_bps") ?? "").trim();
+      if (/^\d+$/.test(bps)) return Number(bps);
       return percentToBps(String(formData.get("vat_percent") ?? "15")) ?? 1500;
     },
     doc_terms: () => s(formData, "doc_terms"),

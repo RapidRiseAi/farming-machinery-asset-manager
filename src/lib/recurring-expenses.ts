@@ -8,7 +8,7 @@
  * can be trusted not to disagree with the date the generator will actually use.
  */
 
-import { CADENCES, advanceByCadence, isDue as invoiceIsDue, isLive as invoiceIsLive, type Cadence } from "./recurring";
+import { CADENCES, advanceByCadence, isDue as invoiceIsDue, isLive as invoiceIsLive, timesAYear, type Cadence } from "./recurring";
 import type { ExpenseCategory } from "./expenses";
 
 export { CADENCES, advanceByCadence };
@@ -59,7 +59,7 @@ export function isLive(s: Timing): boolean {
 }
 
 /** Due now, tonight's run would capture it. */
-export function isDue(s: Timing, today = new Date()): boolean {
+export function isDue(s: Timing, today?: string): boolean {
   return invoiceIsDue(asInvoiceTiming(s), today);
 }
 
@@ -84,8 +84,7 @@ export function scheduleTotalCents(s: Pick<ExpenseSchedule, "amount_cents" | "va
  * and check the amount is still right.
  */
 export function annualisedExCents(s: Pick<ExpenseSchedule, "amount_cents" | "cadence">): number {
-  const perYear = s.cadence === "weekly" ? 52 : s.cadence === "monthly" ? 12 : s.cadence === "quarterly" ? 4 : 1;
-  return s.amount_cents * perYear;
+  return s.amount_cents * timesAYear(s.cadence);
 }
 
 /**

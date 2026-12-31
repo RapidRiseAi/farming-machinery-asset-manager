@@ -156,8 +156,24 @@ export function upkeepCentsPerKmFrom(
 /** A drive still open with nothing heard from it for this long is probably finished. */
 export const STALE_DRIVE_MS = 3 * 60 * 60 * 1000;
 
-/** Whether a running drive looks forgotten: nothing recorded for STALE_DRIVE_MS. */
-export function isStaleDrive(lastHeardAt: string | null, startedAt: string, now: Date = new Date()): boolean {
+/** Whether a running drive looks forgotten: nothing recorded for `after` (forgottenAfter). */
+export function isStaleDrive(lastHeardAt: string | null, startedAt: string, now: Date = new Date(), after: number = STALE_DRIVE_MS): boolean {
   const last = Date.parse(lastHeardAt ?? startedAt);
-  return Number.isFinite(last) && now.getTime() - last > STALE_DRIVE_MS;
+  return Number.isFinite(last) && now.getTime() - last > after;
+}
+
+/**
+ * How long a drive may be quiet before anybody asks. One that belongs to a trip is given the time the trip was planned to
+ * take on top, and half a day when nobody planned it: a truck on its way to Durban records nothing for hours.
+ */
+export function forgottenAfter(trip: { plannedSeconds?: number | null } | null): number {
+  if (!trip) return STALE_DRIVE_MS;
+  return trip.plannedSeconds ? STALE_DRIVE_MS + trip.plannedSeconds * 1000 : 4 * STALE_DRIVE_MS;
+}
+
+/** The last thing a drive was heard to do: a point of its route, a stop, a place. */
+export function lastHeard(times: (string | null | undefined)[]): string | null {
+  let last: string | null = null;
+  for (const at of times) if (at && (!last || Date.parse(at) > Date.parse(last))) last = at;
+  return last;
 }

@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { checkEntitlement, currentFarmId, effectiveFarmRole } from "@/lib/auth";
+import { checkEntitlement, currentFarmId, effectiveFarmRole, requireProfileHere } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { readAll } from "@/lib/supabase/read-all";
-import { must, mustAll } from "@/lib/supabase/must";
+import { mustAll } from "@/lib/supabase/must";
 import { rands } from "@/lib/money";
 import { t } from "@/lib/i18n";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
@@ -25,18 +25,24 @@ import { SavedRecords } from "@/components/entitlement/saved-records";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { RowFacts, RowHead } from "@/components/ui/row-head";
 import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Flash } from "@/components/ui/flash";
 import { StatusBadge } from "@/components/ui/badge";
-import { EmptyState, AllClear } from "@/components/ui/empty-state";
+import { AllClear, GetStarted } from "@/components/ui/empty-state";
 import { Pager, PAGE_SIZE, pageNumber, pageRange } from "@/components/ui/pager";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { DialogActions, DialogFields, DialogForm, DialogSection } from "@/components/ui/dialog-form";
 import { ExpiryStatus, FineStatus } from "@/components/ui/status";
-import { TrashIcon } from "@/components/ui/icons";
+import { PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { isIsoDate } from "@/lib/ids";
+import { SelectReveals } from "@/components/ui/select-reveals";
+import { whoDrove, type Drove, droveLines } from "@/lib/who-drove";
+import { addPeopleOnRecord, withCurrent } from "@/lib/people";
+import { teamOf } from "@/lib/team";
+import { keepWords } from "@/components/ui/keep-words";
 
 type MachineRow = { id: string; farm_id: string; name: string; reg_no: string | null; status: string; profile: string | null };
 type OperatorRow = { id: string; name: string };
@@ -46,8 +52,6 @@ type FineRow = {
   nomination_deadline: string | null; status: string; driver_user_id: string | null; driver_name: string | null;
   notes: string | null; created_at: string;
 };
-type UsageRow = { driver_user_id: string | null; driver_name: string | null; meter_reading: number | null; occurred_on: string };
-
 /**
  * The one-tap status changes offered in a fine's menu: the steps that usually come next.
  * "Driver identified" is not here, it goes through "Identify driver", which asks who.
@@ -72,8 +76,8 @@ export default async function FinesPage({
 }) {
   // AARTO fine workflow is a Complete+ feature (FR-19.2). Deny server-side for under-plan
   // farms, fine data is never fetched; an upgrade prompt shows instead.
-  const gate = await checkEntitlement("aarto");
-  const profile = gate.profile;
+  const profile = await requireProfileHere();
+  const gate = await checkEntitlement("aarto", profile);
   const locale = profile.lang;
   if (!gate.allowed) {
     // After a downgrade the saved fines stay readable (decision 37), as recorded: no
@@ -118,9 +122,9 @@ export default async function FinesPage({
               {rows.map((f) => (
                 <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                   <span className="min-w-0 break-words">
-                    <span className="block font-medium text-sand-900">{[f.notice_number, f.authority].filter(Boolean).join(" · ") || "-"}</span>
+                    <span className="block font-medium text-sand-900">{keepWords([f.notice_number, f.authority].filter(Boolean).join(" · ") || "-")}</span>
                     <span className="block text-sand-600">
-                      {[f.offence_date ? shortDate(f.offence_date, locale) : null, f.offence, f.amount_cents != null ? rands(Number(f.amount_cents)) : null].filter(Boolean).join(" · ")}
+                      {keepWords([f.offence_date ? shortDate(f.offence_date, locale) : null, f.offence, f.amount_cents != null ? rands(Number(f.amount_cents)) : null].filter(Boolean).join(" · "))}
                     </span>
                   </span>
                   <span className="shrink-0 text-sand-700">{fineStatusLabel(f.status as Parameters<typeof fineStatusLabel>[0], locale)}</span>
@@ -174,7 +178,7 @@ export default async function FinesPage({
 
   const results = await Promise.all([
     machinesQ,
-    supabase.from("users").select("id, name").eq("active", true).is("deleted_at", null).order("name"),
+    teamOf(supabase, farmId),
     readAll(() => finesQuery().in("status", [...PENDING_NOMINATION_STATUSES]).order("created_at", { ascending: false })),
     finesQuery()
       .not("status", "in", `(${PENDING_NOMINATION_STATUSES.join(",")})`)
@@ -192,7 +196,7 @@ export default async function FinesPage({
   const credentials = (credentialsRes.data as CredentialRow[] | null) ?? [];
 
   const machines = (machinesRes.data as MachineRow[] | null) ?? [];
-  const operators = (opsRes.data as OperatorRow[] | null) ?? [];
+  const operators = opsRes.data;
   const historyRows = (historyRes.data as FineRow[] | null) ?? [];
   const hasOlder = historyRows.length > PAGE_SIZE;
   // The pager keeps a driver lookup in progress (sm, sd) and drops one-off flashes.
@@ -212,7 +216,7 @@ export default async function FinesPage({
   const leadDays = Number(farmSettings.aarto_nomination_lead_days) || DEFAULT_AARTO_LEAD_DAYS;
 
   const machineById = new Map(machines.map((m) => [m.id, m]));
-  const operatorName = new Map(operators.map((o) => [o.id, o.name]));
+  const operatorName = await addPeopleOnRecord(supabase, new Map(operators.map((o) => [o.id, o.name])), fines.map((f) => f.driver_user_id));
   const machineLabel = (id: string) => {
     const m = machineById.get(id);
     if (!m) return t("fines.unknownVehicle", locale);
@@ -221,40 +225,16 @@ export default async function FinesPage({
   const driverText = (f: { driver_user_id: string | null; driver_name: string | null }) =>
     (f.driver_user_id ? operatorName.get(f.driver_user_id) : null) ?? f.driver_name ?? t("fines.driverUnknown", locale);
 
-  // == Driver auto-suggestion (FR-13.1 → FR-13.2): usage_logs for the chosen vehicle on the
-  // chosen offence date. This is the heart of "who was driving vehicle X on date D?".
+  // == Driver auto-suggestion (FR-13.1 → FR-13.2): "who was driving vehicle X on date D?", from the drives and trips of
+  // that day first (with their times, to hold against the notice), then the log of readings and fuel (lib/who-drove.ts).
   const sm = sp.sm && machineById.has(sp.sm) ? sp.sm : null;
   const sd = isIsoDate(sp.sd) ? sp.sd : null;
-  // The day before and after count too (6 Dec 2026 test-farm run): a vehicle logged out the
-  // evening before, or back the next morning, was the same person's, and the exact day alone
-  // often found nobody. The day itself is always preferred; a neighbour is named as such.
-  let suggestions: UsageRow[] = [];
-  const shiftDay = (iso: string, days: number) => {
-    const d = new Date(`${iso}T00:00:00Z`);
-    d.setUTCDate(d.getUTCDate() + days);
-    return d.toISOString().slice(0, 10);
-  };
-  if (sm && sd) {
-    // Not soft: "nobody logged on that day" is an answer someone nominates a driver from.
-    const usage = must(await supabase
-      .from("usage_logs")
-      .select("driver_user_id, driver_name, meter_reading, occurred_on")
-      .eq("machine_id", sm)
-      .gte("occurred_on", shiftDay(sd, -1))
-      .lte("occurred_on", shiftDay(sd, 1))
-      .is("deleted_at", null)
-      .order("created_at", { ascending: false }), "fines:driver-suggestion");
-    const rows = (usage as UsageRow[] | null) ?? [];
-    // Stable: the day itself first, then the day before, then the day after; newest first within each.
-    const rank = (r: UsageRow) => (r.occurred_on === sd ? 0 : r.occurred_on < sd ? 1 : 2);
-    suggestions = rows.map((r, i) => ({ r, i })).sort((a, b) => rank(a.r) - rank(b.r) || a.i - b.i).map((x) => x.r);
-  }
+  const suggestions = sm && sd ? await whoDrove(supabase, sm, sd) : [];
+  // Somebody who has since left is still who drove it: named, and offered in the list below.
+  await addPeopleOnRecord(supabase, operatorName, suggestions.map((d) => d.userId));
   const topSuggestion = suggestions[0] ?? null;
-  const suggestionText = (r: UsageRow) =>
-    r.occurred_on === sd
-      ? driverText(r)
-      : `${driverText(r)} (${t(r.occurred_on < (sd ?? "") ? "fines.dayBefore" : "fines.dayAfter", locale)})`;
-  const suggestionNames = suggestions.map(suggestionText).filter((v, i, a) => a.indexOf(v) === i);
+  const droveBy = (d: Drove) => (d.userId ? operatorName.get(d.userId) : null) ?? d.name ?? t("fines.driverUnknown", locale);
+  const suggestionNames = droveLines(suggestions, droveBy, locale);
   const captureMachine = sm ? machineById.get(sm) ?? null : null;
 
   // Pending nominations (§23) sort to the top, soonest deadline first; the rest by recency.
@@ -267,187 +247,229 @@ export default async function FinesPage({
   // Never the raw URL value: actions used to put Postgres messages there.
   const errMsg = sp.error === "upgrade_required" ? t("fines.upgradeRequired", locale) : errorMessage(sp.error, locale);
 
+  /** Somebody on the list, or a name typed for somebody who is not. */
+  const driverField = (key: string, driver: string, name: string) => (
+    <SelectReveals id={`d-${key}`} name="driver_user_id" label={t("fines.driver", locale)} defaultValue={driver} panels={{
+      "": (
+        <Field label={t("fines.driverName", locale)} htmlFor={`dn-${key}`}>
+          <Input id={`dn-${key}`} name="driver_name" maxLength={80} defaultValue={name} placeholder={t("fines.driverNamePlaceholder", locale)} />
+        </Field>
+      ),
+    }}>
+      <option value="">{t("fines.driverNameOption", locale)}</option>
+      {withCurrent(operators, driver, operatorName).map((op) => <option key={op.id} value={op.id}>{op.name}</option>)}
+    </SelectReveals>
+  );
+
+  const driverKnown = (f: FineRow) => !!(f.driver_user_id || f.driver_name?.trim());
+  const nameDriver = (f: FineRow, inMenu = false) => (
+          <DialogForm
+            {...(inMenu ? { triggerLook: "menuItem" as const } : { triggerVariant: "secondary" as const, triggerSize: "sm" as const })}
+            trigger={t("fines.identifyDriver", locale)}
+            title={t("fines.identifyDriver", locale)}
+            description={f.notice_number ?? undefined}
+            closeLabel={t("ui.close", locale)}
+            size="md"
+          >
+            <form action={identifyDriver}>
+              <input type="hidden" name="id" value={f.id} />
+              <DialogFields columns={1}>{driverField(f.id, f.driver_user_id ?? "", f.driver_name ?? "")}</DialogFields>
+              <DialogActions cancelLabel={t("common.cancel", locale)}>
+                <SubmitButton variant="primary">{t("common.save", locale)}</SubmitButton>
+              </DialogActions>
+            </form>
+          </DialogForm>
+  );
+  /** What this fine waits for, in sight: the name first, then telling the authority. Everything else is in its menu. */
+  const nextStep = (f: FineRow) =>
+    !canManage || !nominationPending(f.status) ? null : !driverKnown(f) ? nameDriver(f) : (
+      <form action={updateFineStatus}>
+        <input type="hidden" name="id" value={f.id} />
+        <input type="hidden" name="status" value="nominated" />
+        <SubmitButton variant="secondary" size="sm">{t("fines.nominationSent", locale)}</SubmitButton>
+      </form>
+    );
+
+  /**
+   * Name the driver (the one with a deadline), the likely next steps in one tap each, any other status, delete: one
+   * button per row.
+   */
+  const fineMenu = (f: FineRow) =>
+    canManage ? (
+      <ActionMenu
+        title={f.notice_number ? `${f.notice_number} · ${machineLabel(f.machine_id)}` : machineLabel(f.machine_id)}
+        label={t("common.actions", locale)}
+        closeLabel={t("ui.close", locale)}
+      >
+        {nominationPending(f.status) && driverKnown(f) ? nameDriver(f, true) : null}
+        {(NEXT_STATUSES[f.status] ?? []).filter((next) => !(next === "nominated" && driverKnown(f))).map((next) => (
+          <form key={next} action={updateFineStatus}>
+            <input type="hidden" name="id" value={f.id} />
+            <input type="hidden" name="status" value={next} />
+            <SubmitButton look="menuItem">
+              {t("fines.markAs", locale).replace("{status}", fineStatusLabel(next, locale))}
+            </SubmitButton>
+          </form>
+        ))}
+        <DialogForm
+          triggerLook="menuItem"
+          trigger={t("fines.otherStatus", locale)}
+          title={t("fines.setStatus", locale)}
+          description={f.notice_number ?? undefined}
+          closeLabel={t("ui.close", locale)}
+          size="md"
+        >
+          <form action={updateFineStatus}>
+            <input type="hidden" name="id" value={f.id} />
+            <DialogFields columns={1}>
+              <Field label={t("fines.status", locale)} htmlFor={`st-${f.id}`}>
+                <Select id={`st-${f.id}`} name="status" defaultValue={f.status}>
+                  {FINE_STATUSES.map((s) => (
+                    <option key={s} value={s}>{fineStatusLabel(s, locale)}</option>
+                  ))}
+                </Select>
+              </Field>
+            </DialogFields>
+            <DialogActions cancelLabel={t("common.cancel", locale)}>
+              <SubmitButton variant="primary">{t("fines.setStatus", locale)}</SubmitButton>
+            </DialogActions>
+          </form>
+        </DialogForm>
+
+        <ConfirmDialog
+          action={deleteFine}
+          triggerLook="menuItem"
+          triggerIcon={<TrashIcon />}
+          triggerLabel={t("common.delete", locale)}
+          title={t("confirm.deleteFineTitle", locale)}
+          intro={
+            f.notice_number
+              ? t("confirm.deleteFineIntro", locale)
+                  .replace("{notice}", f.notice_number)
+                  .replace("{machine}", machineLabel(f.machine_id))
+              : t("confirm.deleteFineIntroNoNotice", locale).replace("{machine}", machineLabel(f.machine_id))
+          }
+          consequencesTitle={t("confirm.whatHappens", locale)}
+          consequences={[
+            t("confirm.deleteFineEffect1", locale),
+            t("confirm.deleteFineEffect2", locale),
+          ]}
+          footnote={t("confirm.softDeleteNote", locale)}
+          confirmLabel={t("confirm.deleteFineYes", locale)}
+          cancelLabel={t("confirm.keepIt", locale)}
+          closeLabel={t("ui.close", locale)}
+        >
+          <input type="hidden" name="id" value={f.id} />
+        </ConfirmDialog>
+      </ActionMenu>
+    ) : undefined;
+
   const renderFineCard = (f: FineRow) => {
     const ds = nominationDeadlineStatus(f.nomination_deadline, f.status, leadDays);
     return (
       // The id is the dashboard's "Name the driver" target (/fines#fine-<id>);
       // scroll-mt clears the sticky header, the same offset /faults uses.
-      <li key={f.id} id={`fine-${f.id}`} className="scroll-mt-24 rounded-lg border border-sand-200 p-3">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0">
-            <Link href={`/machines/${f.machine_id}`} className="focus-ring rounded font-medium text-brand-ink hover:underline">
-              {machineLabel(f.machine_id)}
-            </Link>
-            <p className="mt-0.5 text-sm text-sand-700">
-              {f.offence || t("fines.noOffence", locale)}
-              {f.authority ? <span className="text-sand-500"> · {f.authority}</span> : null}
-              {f.notice_number ? <span className="text-sand-400"> · {f.notice_number}</span> : null}
-            </p>
-            <p className="mt-0.5 text-xs text-sand-500">
-              {f.offence_date ? <>{t("fines.offenceDate", locale)}: <span className="tabular-nums">{shortDate(f.offence_date, locale)}</span> · </> : null}
-              {t("fines.driver", locale)}: <span className="font-medium text-sand-700">{driverText(f)}</span>
-              {f.amount_cents != null ? <> · <span className="tabular-nums">{rands(f.amount_cents)}</span></> : null}
-            </p>
-            {f.nomination_deadline ? (
-              <p className="mt-0.5 text-xs text-sand-500">
-                {t("fines.deadline", locale)}: <span className="tabular-nums">{shortDate(f.nomination_deadline, locale)}</span>
-                {ds ? <> · <ExpiryStatus value={ds} locale={locale} /></> : null}
+      <li key={f.id} id={`fine-${f.id}`} className="scroll-mt-24 py-4 first:pt-0 last:pb-0">
+        <RowHead badges={<FineStatus value={f.status} locale={locale} />} menu={fineMenu(f)}>
+          <Link href={`/machines/${f.machine_id}`} className="focus-ring rounded font-semibold text-brand-ink hover:underline">
+            {machineLabel(f.machine_id)}
+          </Link>
+          <p className="mt-0.5 text-sm text-ink-muted">
+            {keepWords([f.offence || t("fines.noOffence", locale), f.authority, f.notice_number].filter(Boolean).join(" · "))}
+          </p>
+        </RowHead>
+        <RowFacts
+          items={[
+            { label: t("fines.driver", locale), value: driverText(f) },
+            { label: t("fines.offenceDate", locale), value: f.offence_date ? shortDate(f.offence_date, locale) : null },
+            { label: t("fines.factAmount", locale), value: f.amount_cents != null ? rands(f.amount_cents) : null },
+            {
+              label: t("fines.deadline", locale),
+              value: f.nomination_deadline ? (
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  {shortDate(f.nomination_deadline, locale)}
+                  {ds ? <ExpiryStatus value={ds} locale={locale} /> : null}
+                </span>
+              ) : nominationPending(f.status) ? t("fines.noDeadline", locale) : null,
+            },
+          ]}
+        />
+        {nextStep(f) ? <div className="mt-3">{nextStep(f)}</div> : null}
+        {f.notes ? <p className="mt-2 text-sm text-ink-muted">{f.notes}</p> : null}
+
+        {/* The thing this whole feature exists to say. A nomination names somebody to
+            the authority as the person who was driving; if their own licence or PrDP
+            had already lapsed on the day of the offence, the farm is about to put that
+            in writing. Asked about the OFFENCE DATE, not about today, because "their
+            licence is fine now" is not an answer to it.
+
+            Shown for pending nominations only. A fine already nominated or paid is a
+            closed matter, and a red box on it is noise on a screen whose two loud
+            things need to stay loud. */}
+        {(() => {
+          if (!f.offence_date || !nominationPending(f.status)) return null;
+          const lapses = lapsedOn(
+            credentials,
+            { userId: f.driver_user_id, name: f.driver_name },
+            f.offence_date,
+          );
+          if (lapses.length === 0) return null;
+          return (
+            <div className="mt-2 rounded-lg border border-callout-danger-edge bg-callout-danger-bg px-3 py-2">
+              <p className="text-sm font-semibold text-callout-danger-ink">
+                {t("credentials.lapsedLead", locale)}
               </p>
-            ) : null}
-            {f.notes ? <p className="mt-0.5 text-xs text-sand-500">{f.notes}</p> : null}
-
-            {/* The thing this whole feature exists to say. A nomination names somebody to
-                the authority as the person who was driving; if their own licence or PrDP
-                had already lapsed on the day of the offence, the farm is about to put that
-                in writing. Asked about the OFFENCE DATE, not about today, because "their
-                licence is fine now" is not an answer to it.
-
-                Shown for pending nominations only. A fine already nominated or paid is a
-                closed matter, and a red box on it is noise on a screen whose two loud
-                things need to stay loud. */}
-            {(() => {
-              if (!f.offence_date || !nominationPending(f.status)) return null;
-              const lapses = lapsedOn(
-                credentials,
-                { userId: f.driver_user_id, name: f.driver_name },
-                f.offence_date,
-              );
-              if (lapses.length === 0) return null;
-              return (
-                <div className="mt-2 rounded-lg border border-callout-danger-edge bg-callout-danger-bg px-3 py-2">
-                  <p className="text-sm font-semibold text-callout-danger-ink">
-                    {t("credentials.lapsedLead", locale)}
-                  </p>
-                  <ul className="mt-1 space-y-0.5">
-                    {lapses.map((c) => (
-                      <li key={c.id} className="text-sm leading-relaxed text-callout-danger-ink">
-                        {t("credentials.lapsedWarning", locale)
-                          .replace("{person}", driverText(f))
-                          .replace("{credential}", enumLabel("credentialType", c.type, locale))
-                          .replace("{date}", shortDate(f.offence_date, locale))}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              );
-            })()}
-          </div>
-          <div className="flex shrink-0 items-center gap-1.5">
-            <FineStatus value={f.status} locale={locale} />
-
-            {/*
-              Set the status, name the driver, delete: one button per row, in the row's
-              own title line (as on /incidents) rather than on a divided strip of its own.
-
-              The row used to carry a `<Select>` of all seven fine statuses next to a Save
-              button, plus a `<details>` holding a two-field driver form, plus a delete.
-              The likely next steps are now one tap each; "Update" stays for the rare jump.
-            */}
-            {canManage ? (
-            <ActionMenu
-              title={f.notice_number ? `${f.notice_number} · ${machineLabel(f.machine_id)}` : machineLabel(f.machine_id)}
-              label={t("common.actions", locale)}
-              closeLabel={t("ui.close", locale)}
-            >
-              {(NEXT_STATUSES[f.status] ?? []).map((next) => (
-                <form key={next} action={updateFineStatus}>
-                  <input type="hidden" name="id" value={f.id} />
-                  <input type="hidden" name="status" value={next} />
-                  <SubmitButton look="menuItem">
-                    {t("fines.markAs", locale).replace("{status}", fineStatusLabel(next, locale))}
-                  </SubmitButton>
-                </form>
-              ))}
-              <DialogForm
-                triggerLook="menuItem"
-                trigger={t("fines.setStatus", locale)}
-                title={t("fines.setStatus", locale)}
-                description={f.notice_number ?? undefined}
-                closeLabel={t("ui.close", locale)}
-                size="md"
-              >
-                <form action={updateFineStatus}>
-                  <input type="hidden" name="id" value={f.id} />
-                  <DialogFields columns={1}>
-                    <Field label={t("fines.status", locale)} htmlFor={`st-${f.id}`}>
-                      <Select id={`st-${f.id}`} name="status" defaultValue={f.status}>
-                        {FINE_STATUSES.map((s) => (
-                          <option key={s} value={s}>{fineStatusLabel(s, locale)}</option>
-                        ))}
-                      </Select>
-                    </Field>
-                  </DialogFields>
-                  <DialogActions cancelLabel={t("common.cancel", locale)}>
-                    <SubmitButton variant="primary">{t("fines.setStatus", locale)}</SubmitButton>
-                  </DialogActions>
-                </form>
-              </DialogForm>
-
-              {nominationPending(f.status) ? (
-                <DialogForm
-                  triggerLook="menuItem"
-                  trigger={t("fines.identifyDriver", locale)}
-                  title={t("fines.identifyDriver", locale)}
-                  description={f.notice_number ?? undefined}
-                  closeLabel={t("ui.close", locale)}
-                  size="md"
-                >
-                  <form action={identifyDriver}>
-                    <input type="hidden" name="id" value={f.id} />
-                    <DialogFields>
-                      <Field label={t("fines.driver", locale)} htmlFor={`d-${f.id}`}>
-                        <Select id={`d-${f.id}`} name="driver_user_id" defaultValue={f.driver_user_id ?? ""}>
-                          <option value="">{t("fines.driverNameOption", locale)}</option>
-                          {operators.map((op) => (
-                            <option key={op.id} value={op.id}>{op.name}</option>
-                          ))}
-                        </Select>
-                      </Field>
-                      <Field label={t("fines.driverName", locale)} htmlFor={`dn-${f.id}`}>
-                        <Input id={`dn-${f.id}`} name="driver_name" defaultValue={f.driver_name ?? ""} placeholder={t("fines.driverNamePlaceholder", locale)} />
-                      </Field>
-                    </DialogFields>
-                    <DialogActions cancelLabel={t("common.cancel", locale)}>
-                      <SubmitButton variant="primary">{t("common.save", locale)}</SubmitButton>
-                    </DialogActions>
-                  </form>
-                </DialogForm>
-              ) : null}
-
-              <ConfirmDialog
-                action={deleteFine}
-                triggerLook="menuItem"
-                triggerIcon={<TrashIcon />}
-                triggerLabel={t("common.delete", locale)}
-                title={t("confirm.deleteFineTitle", locale)}
-                intro={
-                  f.notice_number
-                    ? t("confirm.deleteFineIntro", locale)
-                        .replace("{notice}", f.notice_number)
-                        .replace("{machine}", machineLabel(f.machine_id))
-                    : t("confirm.deleteFineIntroNoNotice", locale).replace("{machine}", machineLabel(f.machine_id))
-                }
-                consequencesTitle={t("confirm.whatHappens", locale)}
-                consequences={[
-                  t("confirm.deleteFineEffect1", locale),
-                  t("confirm.deleteFineEffect2", locale),
-                ]}
-                footnote={t("confirm.softDeleteNote", locale)}
-                confirmLabel={t("confirm.deleteFineYes", locale)}
-                cancelLabel={t("confirm.keepIt", locale)}
-                closeLabel={t("ui.close", locale)}
-              >
-                <input type="hidden" name="id" value={f.id} />
-              </ConfirmDialog>
-            </ActionMenu>
-            ) : null}
-          </div>
-        </div>
+              <ul className="mt-1 space-y-0.5">
+                {lapses.map((c) => (
+                  <li key={c.id} className="text-sm leading-relaxed text-callout-danger-ink">
+                    {t("credentials.lapsedWarning", locale)
+                      .replace("{person}", driverText(f))
+                      .replace("{credential}", enumLabel("credentialType", c.type, locale))
+                      .replace("{date}", shortDate(f.offence_date, locale))}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })()}
       </li>
     );
   };
 
   const stepTwo = Boolean(sm && sd && captureMachine);
+
+  // Step 1 of recording a fine: which vehicle, and when. It was a form sitting open at the top of the page, above the
+  // fines people came to read. A GET form, because it is a lookup: the page comes back with the driver suggested.
+  const recordDialog = canManage ? (
+    <DialogForm
+      trigger={t("fines.captureTitle", locale)}
+      triggerIcon={<PlusIcon />}
+      title={t("fines.captureTitle", locale)}
+      description={t("fines.captureHint", locale)}
+      closeLabel={t("ui.close", locale)}
+      size="md"
+    >
+      <form method="get">
+        <DialogFields columns={1}>
+          <Field label={t("fines.vehicle", locale)} htmlFor="sm" required>
+            <Select id="sm" name="sm" defaultValue={sm ?? ""} required>
+              <option value="" disabled>{t("fines.selectVehicle", locale)}</option>
+              {/* Vehicles only: support equipment (a trailer, a sprayer) gets no traffic fine. */}
+              {machines.filter((m) => m.profile !== "equipment").map((m) => (
+                <option key={m.id} value={m.id}>{m.reg_no ? `${m.name} · ${m.reg_no}` : m.name}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field label={t("fines.offenceDate", locale)} htmlFor="sd" required>
+            <Input id="sd" name="sd" type="date" defaultValue={sd ?? ""} max={todayLocal()} required />
+          </Field>
+        </DialogFields>
+        <DialogActions cancelLabel={t("common.cancel", locale)}>
+          <SubmitButton variant="primary">{t("fines.findDriver", locale)}</SubmitButton>
+        </DialogActions>
+      </form>
+    </DialogForm>
+  ) : undefined;
 
   return (
     <PageContainer size="wide">
@@ -465,37 +487,17 @@ export default async function FinesPage({
             />
           ) : undefined
         }
+        actions={fines.length > 0 ? recordDialog : undefined}
       />
 
       <Flash tone="error" message={errMsg} />
       <Flash tone="success" message={savedMsg} />
 
-      {/* == Capture: pick a vehicle + offence date, then the driver is suggested == */}
-      {canManage ? (
+      {/* Step 2 of recording a fine: the vehicle and the date are chosen, and the drives and the log have named who had it. */}
+      {canManage && stepTwo && sm && sd && captureMachine ? (
         <Card>
           <CardHeader><CardTitle>{t("fines.captureTitle", locale)}</CardTitle></CardHeader>
-          <p className="mb-3 text-sm text-sand-500">{t("fines.captureHint", locale)}</p>
-
-          {/* Step 1, which vehicle & when (drives the usage-log lookup). A GET form on the
-              page by agreement: it is a lookup, not a capture. */}
-          <form method="get" className={`flex flex-wrap items-end gap-2${stepTwo ? " border-b border-sand-100 pb-3" : ""}`}>
-            <Field label={t("fines.vehicle", locale)} htmlFor="sm" className="min-w-[12rem] flex-1">
-              <Select id="sm" name="sm" defaultValue={sm ?? ""} required>
-                <option value="" disabled>{t("fines.selectVehicle", locale)}</option>
-                {/* Vehicles only: support equipment (a trailer, a sprayer) gets no traffic fine. */}
-                {machines.filter((m) => m.profile !== "equipment").map((m) => (
-                  <option key={m.id} value={m.id}>{m.reg_no ? `${m.name} · ${m.reg_no}` : m.name}</option>
-                ))}
-              </Select>
-            </Field>
-            <Field label={t("fines.offenceDate", locale)} htmlFor="sd">
-              <Input id="sd" name="sd" type="date" defaultValue={sd ?? ""} required />
-            </Field>
-            <SubmitButton variant="secondary">{t("fines.findDriver", locale)}</SubmitButton>
-          </form>
-
-          {stepTwo && sm && sd && captureMachine ? (
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <p className="min-w-0 text-sm text-sand-700">
                 {topSuggestion ? (
                   <>
@@ -508,7 +510,7 @@ export default async function FinesPage({
               </p>
 
               {/* Step 2, the capture itself, opens as a dialog on arrival from step 1, with
-                  the driver pre-filled from the usage log. It used to grow ten fields onto
+                  the driver pre-filled from who drove it that day. It used to grow ten fields onto
                   the page. Dismissed, its trigger here reopens it. */}
               <DialogForm
                 defaultOpen
@@ -530,17 +532,9 @@ export default async function FinesPage({
                     ) : (
                       <p className="rounded-lg bg-sand-50 p-3 text-sm text-sand-600 sm:col-span-2">{t("fines.noSuggestion", locale)}</p>
                     )}
-                    <Field label={t("fines.driver", locale)} htmlFor="driver_user_id">
-                      <Select id="driver_user_id" name="driver_user_id" defaultValue={topSuggestion?.driver_user_id ?? ""}>
-                        <option value="">{t("fines.driverNameOption", locale)}</option>
-                        {operators.map((op) => (
-                          <option key={op.id} value={op.id}>{op.name}</option>
-                        ))}
-                      </Select>
-                    </Field>
-                    <Field label={t("fines.driverName", locale)} htmlFor="driver_name">
-                      <Input id="driver_name" name="driver_name" defaultValue={topSuggestion && !topSuggestion.driver_user_id ? topSuggestion.driver_name ?? "" : ""} placeholder={t("fines.driverNamePlaceholder", locale)} />
-                    </Field>
+                    <div className="sm:col-span-2">
+                      {driverField("new", topSuggestion?.userId ?? "", topSuggestion && !topSuggestion.userId ? topSuggestion.name ?? "" : "")}
+                    </div>
                     <Field label={t("fines.noticeNumber", locale)} htmlFor="notice_number">
                       <Input id="notice_number" name="notice_number" placeholder={t("fines.noticeNumberPlaceholder", locale)} />
                     </Field>
@@ -578,25 +572,26 @@ export default async function FinesPage({
                 </form>
               </DialogForm>
             </div>
-          ) : null}
         </Card>
       ) : null}
 
       {/* == Pending nominations & deadlines (§23) == */}
-      <Card>
-        <CardHeader><CardTitle>{t("fines.pendingTitle", locale)}</CardTitle></CardHeader>
-        {pending.length === 0 ? (
-          <AllClear title={t("fines.noPending", locale)} />
-        ) : (
-          <ul className="flex flex-col gap-2">{pending.map(renderFineCard)}</ul>
-        )}
-      </Card>
+      {fines.length > 0 ? (
+        <Card>
+          <CardHeader><CardTitle>{t("fines.pendingTitle", locale)}</CardTitle></CardHeader>
+          {pending.length === 0 ? (
+            <AllClear title={t("fines.noPending", locale)} />
+          ) : (
+            <ul className="flex flex-col divide-y divide-sand-200">{pending.map(renderFineCard)}</ul>
+          )}
+        </Card>
+      ) : null}
 
       {/* == Resolved / historical fines == */}
       {resolved.length > 0 || page > 1 ? (
         <Card>
           <CardHeader><CardTitle>{t("fines.otherTitle", locale)}</CardTitle></CardHeader>
-          <ul className="flex flex-col gap-2">{resolved.map(renderFineCard)}</ul>
+          <ul className="flex flex-col divide-y divide-sand-200">{resolved.map(renderFineCard)}</ul>
           <Pager
             page={page}
             hasOlder={hasOlder}
@@ -608,8 +603,12 @@ export default async function FinesPage({
         </Card>
       ) : null}
 
-      {fines.length === 0 && !canManage ? (
-        <EmptyState title={t("fines.empty", locale)} hint={t("fines.emptyHint", locale)} />
+      {fines.length === 0 && page === 1 ? (
+        <GetStarted
+          title={t("fines.empty", locale)}
+          hint={t(canManage ? "fines.captureHint" : "fines.emptyHint", locale)}
+          action={recordDialog}
+        />
       ) : null}
     </PageContainer>
   );

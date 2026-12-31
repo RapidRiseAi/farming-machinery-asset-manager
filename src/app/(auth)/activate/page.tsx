@@ -1,27 +1,20 @@
-import { TestBanner } from "@/components/billing/test-banner";
 import { redirect } from "next/navigation";
 
-import { APP_NAME } from "@/lib/env";
-import { t } from "@/lib/i18n";
-import { rands } from "@/lib/money";
+import { EftDetails } from "@/components/billing/eft-details";
+import { GatePage, GatePayCard } from "@/components/billing/gate-page";
 import { effectiveFarmRole, requireProfile } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/server";
-import { createServiceClient } from "@/lib/supabase/service";
-import { must } from "@/lib/supabase/must";
+import { rapidRiseEft } from "@/lib/billing/eft";
 import { farmBillingGate, openInvoiceForFarm } from "@/lib/billing/service";
 import { settlingOnInvoice } from "@/lib/billing/stopped-farm";
-import { SettlingNotice } from "@/components/billing/settling-notice";
-import { signOut } from "@/app/(app)/actions";
-import { Flash } from "@/components/ui/flash";
-import { EftDetails } from "@/components/billing/eft-details";
-import { rapidRiseEft } from "@/lib/billing/eft";
-import { errorMessage } from "@/lib/errors";
-import { beginCheckoutAction } from "./actions";
-import { SubmitButton } from "@/components/ui/submit-button";
+import { fill } from "@/lib/fill";
+import { countLabel } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import { isUuid } from "@/lib/ids";
-import { BrandMark, Wordmark } from "@/components/ui/brand-mark";
-import { SwitchFarm } from "@/components/billing/switch-farm";
-import { buttonVariants } from "@/components/ui/button";
+import { rands } from "@/lib/money";
+import { must } from "@/lib/supabase/must";
+import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/service";
+import { beginCheckoutAction } from "./actions";
 
 /**
  * The screen a farm sees between signing up and paying.
@@ -46,52 +39,43 @@ export default async function ActivatePage({
   const profile = await requireProfile();
   const locale = profile.lang;
 
-  // A contractor or a Rapid Rise admin has no farm subscription to activate, and an
-  // operator cannot pay for one. Send everybody who does not belong here home rather than
-  // showing them a payment screen about somebody else's account.
-  // The farm being activated: the one the layout said (?farm=) or the home farm.
+  // The farm being activated: the one the layout said (?farm=) or the home farm. A
+  // contractor or Rapid Rise has none and goes home, rather than to a payment screen about
+  // somebody else's account.
   const farmId = isUuid(sp.farm) ? sp.farm : profile.farm_id;
   if (!farmId) redirect("/home");
 
-  const supabase = await createClient();
-  const gate = await farmBillingGate(supabase, farmId);
-
   // Already paid, or grandfathered, or a farm that never had a subscription. Whatever the
   // reason, there is nothing to activate and the app is theirs.
-  if (gate !== "pending") redirect("/home");
+  if ((await farmBillingGate(await createClient(), farmId)) !== "pending") redirect("/home");
 
   // Who may pay, decided as `beginCheckoutAction` decides it: owner or manager on THIS farm.
   // Everybody else is told to ask one of them, rather than offered a button whose only
   // answer is "you do not have permission".
   const role = await effectiveFarmRole(farmId, profile);
-  const canPay = role === "owner" || role === "manager";
+  const frame = { profile, farmId, title: t("activate.title", locale), error: sp.error, locale };
+  if (role !== "owner" && role !== "manager") return <GatePage {...frame} lead={t("activate.askOwner", locale)} />;
 
   // Somebody who may pay reads the plan and the invoice through the SERVICE client. RLS on
   // the billing tables is app.is_farm_billing_admin, owner and Rapid Rise only, so a
   // manager, whom the action lets pay, read no plan, no vehicles and no amount, and was
-  // shown a bare "Pay" (review finding app-9). Anybody else reads through their own session
-  // and sees what RLS lets them see, which for an operator is nothing.
-  const svc = canPay ? createServiceClient() : null;
-  const reader = svc ?? supabase;
-
-  const data = must(
-    await reader
+  // shown a bare "Pay" (review finding app-9).
+  const svc = createServiceClient();
+  const sub = must(
+    await svc
       .from("billing_subscriptions")
       .select("plan, billing_period, asset_quota")
       .eq("farm_id", farmId)
       .is("deleted_at", null)
       .maybeSingle(),
     "activate:subscription",
-  );
-  const sub = data as
-    | { plan: string; billing_period: string; asset_quota: number | null }
-    | null;
+  ) as { plan: string; billing_period: string; asset_quota: number | null } | null;
 
   // The invoice the Pay button will charge, chosen exactly as the checkout chooses it
   // (openInvoiceForFarm: not a once-off service invoice, not a refunded one). Reading "the
   // latest open invoice" showed an onboarding fee's amount over a checkout that charged the
   // plan.
-  const invoice = await openInvoiceForFarm(reader, farmId);
+  const invoice = await openInvoiceForFarm(svc, farmId);
   // What the checkout will charge: what is still owed on it, not its total. A sign-up that
   // paid in two transfers, one of which bounced, owes half (beginCheckout charges total
   // less paid).
@@ -102,108 +86,37 @@ export default async function ActivatePage({
   // ledger (settlingOnInvoice says why). Only a pending attempt on THIS invoice counts: a
   // succeeded one was read as "payment received" and hid the Pay button for good, over a
   // new bill (review finding app-1) and over this one when it was owed again (round 5,
-  // app-1). Read only for somebody who may pay, as nobody else is shown the button it
-  // replaces.
-  const settling = svc
-    ? await settlingOnInvoice(svc, farmId, invoice?.id ?? null, "activate:payment-attempt")
-    : null;
+  // app-1).
+  const settling = await settlingOnInvoice(svc, farmId, invoice?.id ?? null, "activate:payment-attempt");
 
   // Rapid Rise's EFT details (20261105100000), for a quoted customer who pays by transfer:
   // shown beside the invoice number as the reference, and only to somebody who may pay. A
   // failed read shows card payment only rather than an error.
-  const eft = !profile.is_test && svc && invoice ? await rapidRiseEft(svc) : null;
+  const eft = !profile.is_test && invoice && !settling ? await rapidRiseEft(svc) : null;
 
+  const yearly = sub?.billing_period === "annual";
+  const terms = [
+    t(yearly ? "signup.annual" : "signup.monthly", locale),
+    sub?.asset_quota != null ? countLabel(sub.asset_quota, "billing.oneSpace", "billing.nSpaces", locale) : null,
+  ];
+  const plan = sub ? t(`plan.${sub.plan}`, locale) : null;
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-6 p-6">
-      <div className="flex items-center gap-3">
-        <BrandMark />
-        <Wordmark name={APP_NAME} className="text-xl" />
-      </div>
-
-      <div className="rounded-2xl border border-sand-300 bg-surface p-6">
-        {profile.is_test ? <TestBanner locale={locale} /> : null}
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">{t("activate.title", locale)}</h1>
-        <p className="mt-2 text-sand-700">{t("activate.lead", locale)}</p>
-
-        {sub ? (
-          <dl className="mt-5 space-y-2 border-t border-sand-300 pt-5 text-sm">
-            <div className="flex justify-between gap-4">
-              <dt className="text-sand-700">{t("activate.plan", locale)}</dt>
-              <dd className="font-medium">{t(`plan.${sub.plan}`, locale)}</dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt className="text-sand-700">{t("activate.vehicles", locale)}</dt>
-              <dd className="font-medium">{sub.asset_quota ?? "-"}</dd>
-            </div>
-            {invoice ? (
-              <div className="flex justify-between gap-4">
-                <dt className="text-sand-700">{t("activate.amount", locale)}</dt>
-                <dd className="font-semibold">{rands(owedCents)}</dd>
-              </div>
-            ) : null}
-          </dl>
-        ) : null}
-
-        {/* `t("errors." + code)` printed the literal `errors.billing-unavailable` at a
-            customer: `t()` returns the key on a miss and the catalogue spells it
-            `errors.billingUnavailable`. `errorMessage()` is the shared resolver that
-            exists so a code never reaches a screen. */}
-        {sp.error ? (
-          <div className="mt-4">
-            <Flash tone="error" message={errorMessage(sp.error, locale)} />
-          </div>
-        ) : null}
-
-        {!canPay ? (
-          <p className="mt-6 text-sm text-sand-700">{t("activate.askOwner", locale)}</p>
-        ) : settling ? (
-          // No Pay button while money is already moving on this invoice (SettlingNotice).
-          <SettlingNotice
-            refreshHref={farmId !== profile.farm_id ? `/activate?farm=${farmId}` : "/activate"}
-            locale={locale}
-          />
-        ) : (
-          <>
-            <form action={beginCheckoutAction} className="mt-6">
-              {farmId !== profile.farm_id ? <input type="hidden" name="farm" value={farmId} /> : null}
-              <SubmitButton className="w-full">
-                {invoice
-                  ? t("activate.payAmount", locale).replace(
-                      "{amount}",
-                      rands(owedCents),
-                    )
-                  : t("activate.pay", locale)}
-              </SubmitButton>
-            </form>
-
-            <p className="mt-4 text-xs text-sand-700">{t("activate.note", locale)}</p>
-
-            {eft && invoice ? (
-              <EftDetails
-                className="mt-5"
-                details={eft}
-                title={t("activate.eftTitle", locale)}
-                reference={t("activate.eftReference", locale).replace("{ref}", invoice.invoice_ref)}
-              />
-            ) : null}
-          </>
-        )}
-      </div>
-
-      {/* Every app route bounces here, and until now there was no way off the screen -
-          somebody signed in to the wrong account, or on a shared farm-office machine, had
-          one button and no exit. Saying WHO they are signed in as is half of it: "this is
-          not me" cannot be acted on if the page never says who "me" is. */}
-      <SwitchFarm profile={profile} current={farmId} locale={locale} />
-
-      <form action={signOut} className="text-center">
-        <p className="text-xs text-sand-600">
-          {t("gate.signedInAs", locale).replace("{email}", profile.email ?? "-")}
-        </p>
-        <SubmitButton variant="secondary" size="sm" className="mt-1">
-          {t("gate.signOut", locale)}
-        </SubmitButton>
-      </form>
-    </main>
+    <GatePage {...frame} lead={t("activate.lead", locale)}>
+      <GatePayCard
+        label={t(invoice || !plan ? "activate.amount" : "activate.plan", locale)}
+        headline={invoice ? rands(owedCents) : plan ?? t("activate.unknown", locale)}
+        figure={!!invoice}
+        lines={[
+          sub ? { text: [invoice ? plan : null, ...terms].filter(Boolean).join(" · ") } : null,
+          { text: `${t("billing.payFirstCard", locale)} ${t(yearly ? "activate.renewsYearly" : "activate.renewsMonthly", locale)}` },
+        ]}
+        button={invoice ? fill(t("billing.payNow", locale), { amount: rands(owedCents) }) : t("activate.pay", locale)}
+        settling={settling} action={beginCheckoutAction}
+        farm={farmId !== profile.farm_id ? farmId : null} here={farmId !== profile.farm_id ? `/activate?farm=${farmId}` : "/activate"}
+        locale={locale}
+      >
+        {eft && invoice ? <EftDetails details={eft} reference={fill(t("activate.eftReference", locale), { ref: invoice.invoice_ref })} locale={locale} /> : null}
+      </GatePayCard>
+    </GatePage>
   );
 }

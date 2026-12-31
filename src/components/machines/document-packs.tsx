@@ -54,15 +54,15 @@ export function DocumentPacks({
       <CardHeader>
         <CardTitle>{t("machine.packsTitle", locale)}</CardTitle>
       </CardHeader>
-      <p className="text-sm text-sand-600">{t("machine.packsHint", locale)}</p>
-      <ul className="mt-3 flex flex-col gap-2">
+      <p className="text-sm text-ink-muted">{t("machine.packsHint", locale)}</p>
+      <ul className="mt-2 flex flex-col divide-y divide-edge-soft">
         {packs.map((p) => (
-          <li key={p.href} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sand-200 p-2">
+          <li key={p.href} className="flex items-center justify-between gap-3 py-3 last:pb-0">
             <div className="min-w-0">
-              <p className="text-sm font-medium text-sand-900">{p.label}</p>
-              <p className="text-xs leading-snug text-sand-500">{p.hint}</p>
+              <p className="text-sm font-semibold text-ink">{p.label}</p>
+              <p className="mt-0.5 text-xs text-ink-muted">{p.hint}</p>
             </div>
-            <DownloadLink href={p.href} className={buttonVariants({ variant: "secondary", size: "sm" })} labels={downloadLabels(locale)}>
+            <DownloadLink href={p.href} className={buttonVariants({ variant: "secondary", size: "sm", className: "shrink-0" })} labels={downloadLabels(locale)}>
               {t("machine.packDownload", locale)}
             </DownloadLink>
           </li>

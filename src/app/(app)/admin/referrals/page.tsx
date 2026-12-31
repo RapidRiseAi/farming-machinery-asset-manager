@@ -107,55 +107,53 @@ export default async function AdminReferralsPage({ searchParams }: { searchParam
         {rows.length === 0 ? (
           <p className="p-4 text-sm text-sand-600 sm:p-5">{t("adminReferrals.none", locale)}</p>
         ) : (
-          <div className="overflow-x-auto p-4 sm:p-5">
-            <Table>
-              <Thead>
-                <Tr>
-                  <Th>{t("adminReferrals.colReferrer", locale)}</Th>
-                  <Th>{t("adminReferrals.colNew", locale)}</Th>
-                  <Th>{t("adminReferrals.colStatus", locale)}</Th>
-                  <Th>{t("adminReferrals.colReward", locale)}</Th>
-                  <Th className="text-right">{t("adminReferrals.colWhen", locale)}</Th>
-                </Tr>
-              </Thead>
-              <Tbody>
-                {rows.map((r) => {
-                  const credit = creditOf.get(r.id);
-                  const referrer = r.referrer_farm_id
-                    ? farmName.get(r.referrer_farm_id)
-                    : r.referrer_workshop_id
-                      ? shopName.get(r.referrer_workshop_id)
-                      : null;
-                  return (
-                    <Tr key={r.id}>
-                      <Td className="font-medium">
-                        {referrer ?? "-"}
-                        <span className="block text-xs font-normal text-sand-500">{r.code}</span>
-                      </Td>
-                      <Td>
-                        {farmName.get(r.referred_farm_id) ?? "-"}
-                        {r.is_test ? <Badge className="ml-2">{t("adminReferrals.test", locale)}</Badge> : null}
-                      </Td>
-                      <Td>
-                        <Badge tone={STATUS_TONE[r.status]}>{t(STATUS_KEY[r.status], locale)}</Badge>
-                        {r.void_reason ? <span className="block text-xs text-sand-500">{r.void_reason}</span> : null}
-                      </Td>
-                      <Td className="text-sand-700">
-                        {credit
-                          ? credit.invoice_id
-                            ? t("adminReferrals.rewardUsed", locale)
-                                .replace("{amount}", rands(credit.applied_cents ?? 0))
-                                .replace("{invoice}", invoiceRef.get(credit.invoice_id) ?? "-")
-                            : t("adminReferrals.rewardWaiting", locale)
-                          : "-"}
-                      </Td>
-                      <Td className="text-right text-sand-600">{dateTime(r.signed_up_at, locale)}</Td>
-                    </Tr>
-                  );
-                })}
-              </Tbody>
-            </Table>
-          </div>
+          <Table stacked>
+            <Thead>
+              <Tr>
+                <Th>{t("adminReferrals.colReferrer", locale)}</Th>
+                <Th>{t("adminReferrals.colNew", locale)}</Th>
+                <Th>{t("adminReferrals.colStatus", locale)}</Th>
+                <Th>{t("adminReferrals.colReward", locale)}</Th>
+                <Th className="text-right">{t("adminReferrals.colWhen", locale)}</Th>
+              </Tr>
+            </Thead>
+            <Tbody>
+              {rows.map((r) => {
+                const credit = creditOf.get(r.id);
+                const referrer = r.referrer_farm_id
+                  ? farmName.get(r.referrer_farm_id)
+                  : r.referrer_workshop_id
+                    ? shopName.get(r.referrer_workshop_id)
+                    : null;
+                return (
+                  <Tr key={r.id}>
+                    <Td label={t("adminReferrals.colReferrer", locale)} className="font-medium">
+                      {referrer ?? "-"}
+                      <span className="block text-xs font-normal text-sand-500">{r.code}</span>
+                    </Td>
+                    <Td label={t("adminReferrals.colNew", locale)}>
+                      {farmName.get(r.referred_farm_id) ?? "-"}
+                      {r.is_test ? <Badge className="ml-2">{t("adminReferrals.test", locale)}</Badge> : null}
+                    </Td>
+                    <Td label={t("adminReferrals.colStatus", locale)}>
+                      <Badge tone={STATUS_TONE[r.status]}>{t(STATUS_KEY[r.status], locale)}</Badge>
+                      {r.void_reason ? <span className="block text-xs text-sand-500">{r.void_reason}</span> : null}
+                    </Td>
+                    <Td label={t("adminReferrals.colReward", locale)} className="text-sand-700">
+                      {credit
+                        ? credit.invoice_id
+                          ? t("adminReferrals.rewardUsed", locale)
+                              .replace("{amount}", rands(credit.applied_cents ?? 0))
+                              .replace("{invoice}", invoiceRef.get(credit.invoice_id) ?? "-")
+                          : t("adminReferrals.rewardWaiting", locale)
+                        : "-"}
+                    </Td>
+                    <Td label={t("adminReferrals.colWhen", locale)} className="text-right text-sand-600">{dateTime(r.signed_up_at, locale)}</Td>
+                  </Tr>
+                );
+              })}
+            </Tbody>
+          </Table>
         )}
       </Card>
     </PageContainer>

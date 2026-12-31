@@ -3,13 +3,15 @@ import { NextResponse } from "next/server";
 import { getProfile, currentFarmId, effectiveFarmRole, accessibleFarms } from "@/lib/auth";
 import { farmLifecycle } from "@/lib/billing/service";
 import { exportRefusal } from "@/lib/farm-export-policy";
-import { canViewFarmCosts, readMachineFinancials } from "@/lib/cost-visibility";
+import { canViewFarmCosts } from "@/lib/cost-visibility";
 import { captureError } from "@/lib/observability";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { PAGE_ROWS } from "@/lib/supabase/read-all";
 import { isUuid } from "@/lib/ids";
 import { EXPORT_TABLES } from "@/lib/farm-export/tables";
+import { localDay } from "@/lib/format";
+import { addWithheldCosts } from "@/lib/farm-export/costs";
 
 /**
  * Everything this farm has put into FLEETWISE, as one JSON file.
@@ -129,22 +131,8 @@ export async function GET(request: Request) {
               break;
             }
             const rows = (Array.isArray(data) ? data : []) as unknown as Record<string, unknown>[];
-            // Purchase and finance figures for a role that may see the farm's costs: they are
-            // not readable from the machines table itself (20260903074350). Ten at a time.
-            if (spec.name === "machines" && rows.length > 0 && costsVisible) {
-              for (let i = 0; i < rows.length; i += 10) {
-                const batch = rows.slice(i, i + 10);
-                const figures = await Promise.all(batch.map((m) => readMachineFinancials(supabase, String(m.id))));
-                batch.forEach((m, j) => {
-                  const f = figures[j];
-                  if (!f) return;
-                  const money: Record<string, unknown> = { ...f };
-                  delete money.machine_id;
-                  delete money.farm_id;
-                  Object.assign(m, money);
-                });
-              }
-            }
+            // What a vehicle and a tyre cost, for a role that may see the farm's costs.
+            if (costsVisible) await addWithheldCosts(supabase, spec.name, farmId, rows);
             if (wrote === 0) write(`${firstTable ? "" : ","}\n${JSON.stringify(spec.name)}:[`);
             for (const row of rows) {
               write(`${wrote ? "," : ""}\n${JSON.stringify(row)}`);
@@ -190,7 +178,7 @@ export async function GET(request: Request) {
     },
   });
 
-  const stamp = exportedAt.slice(0, 10);
+  const stamp = localDay(exportedAt);
   return new NextResponse(stream, {
     status: 200,
     headers: {

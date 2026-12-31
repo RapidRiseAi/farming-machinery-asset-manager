@@ -11,6 +11,8 @@ import { INSTALL_HREF, useStandalone } from "./use-standalone";
 export type NavItemData = {
   href: string;
   label: string;
+  /** What the phone's bottom bar calls it, when the full name does not fit a fifth of the screen. */
+  short?: string;
   icon: IconName;
   /** Optional "needs you" count → a small pill on the item (e.g. the inbox). */
   badge?: number;
@@ -117,7 +119,7 @@ export function NavLink({
           <Icon name={item.icon} className="text-xl" />
           {item.badge ? <Badge count={item.badge} cap={9} className="absolute right-1.5 -top-1 ring-2 ring-surface" /> : null}
         </span>
-        <span className="w-full truncate text-center tracking-tight">{item.label}</span>
+        <span className="w-full truncate text-center tracking-tight">{item.short ?? item.label}</span>
       </Link>
     );
   }

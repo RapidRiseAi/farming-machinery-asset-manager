@@ -27,18 +27,22 @@ tree; the migration and application must be released together.
 
 ## QR access
 
-Anonymous visitors and people without active membership receive the same branded
-gate, without vehicle identity, photo, readings or capture controls. Options are
-log in, sign up for Fleetwise and discover Fleetwise. Signing up does not join the
-vehicle's farm: the manager must invite the person. Existing employee invitations
-and activation remain the account-creation path for farm staff.
+Redesigned 29 December 2026 (`src/app/(public)/m/[token]/`: `page.tsx` decides who sees
+what, `qr-frame.tsx` is the frame, `qr-member.tsx` the member's screen, `qr-fault.tsx` the
+problem form).
 
-Signed-in farm members receive vehicle-specific problem, reading, fuel (where the
-plan permits) and driver-activity actions. Maintenance, inspection and paperwork
-links appear when their existing vehicle permissions permit those records. A
-supplier or inspector needs a farm-member account with suitable permissions for
-this QR flow; a workshop link alone does not grant this farm-members-only entry.
-Existing contractor workflows and access remain separate.
+- **A visitor who is not signed in** gets a gate: sign in first, and what FLEETWISE is
+  below it. No vehicle name, photo, reading or capture control is in the page. Signing up
+  does not join the vehicle's business: a manager invites the person.
+- **Somebody signed in whose business does not have this vehicle** is told it is not on
+  their account, with a button to their own screen.
+- **A member of the business** sees the vehicle and four large buttons in their own
+  language: report a problem, write down a reading, log fuel (where the plan has it) and
+  start driving. Maintenance, inspection and paperwork links appear when their vehicle
+  permissions allow those records. A refused save comes back with the form open, what was
+  typed still in it, and the reason.
+- **A contractor linked to the business** goes straight to that vehicle's page, which their
+  link already lets them read. Before, they were told to sign up.
 
 The token identifies the vehicle, but is no longer an authorization credential.
 `resolve_member_qr` checks current membership. `record_member_qr` repeats that
@@ -141,9 +145,18 @@ session, and invite staff who previously used anonymous capture.
 The isolated Codex R-044 contribution adds optional kilometre readings, a current
 destination and up to 50 ordered written stops to start, arrive, depart and finish.
 Manual capture works on Essential, Professional and Complete without a routing provider.
-Readings are independent of the asset service meter. Missing readings stay unknown;
-distance is shown only when both start and finish readings exist. Intermediate readings
-cannot decrease within one session. Existing sessions and legacy writers remain valid.
+Missing readings stay unknown; distance is shown only when both start and finish readings
+exist. Intermediate readings cannot decrease within one session. Existing sessions and
+legacy writers remain valid.
+
+**Superseded 29 December 2026 (`20261229100000_road_readings.sql`):** readings used to be
+independent of the vehicle's service meter, so a service due by km never heard about them.
+A kilometre reading on a drive, and the opening and closing reading of a trip, now reach the
+vehicle as well (`app.road_meter_reading`, from triggers on `driving_events` and `trips`):
+only forward, only on a vehicle that counts that unit, never on a sold or retired one, and
+never dated before its last reading. The drive or trip is saved either way. The form asks for
+kilometres only on a vehicle that counts them and shows the last reading under the box
+(`driving_vehicles` returns the meter with the name).
 
 The new record_manual_driving_event RPC rechecks current membership, account and asset
 eligibility, binds retries to their original payload, and preserves existing event rules.

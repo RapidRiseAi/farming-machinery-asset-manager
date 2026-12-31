@@ -46,7 +46,7 @@ export function normalizeAssistantText(value: string): string {
     // Azure's Afrikaans model glues the possessive on with a full stop ("oompiet.se
     // trok"), and every recogniser ends a sentence with one ("6155."): neither belongs
     // to a word. A dot between digits stays, for models ("T7.210") and readings.
-    .replace(/(?<=[a-z])\.(?=[a-z])/g, " ")
+    .replace(/([a-z])\.(?=[a-z])/g, "$1 ")
     .replace(/\.(?=\s|$)/g, " ")
     .replace(/[^a-z0-9.'/-]+/g, " ")
     .replace(/\s+/g, " ")

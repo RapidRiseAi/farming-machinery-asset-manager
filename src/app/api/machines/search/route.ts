@@ -43,7 +43,7 @@ export async function GET(request: Request) {
 
   let query = supabase
     .from("machines")
-    .select("id, name, make, model, reg_no, status")
+    .select("id, name, type, make, model, reg_no, status")
     .is("deleted_at", null)
     // Scoped to the farm the shell is currently showing. RLS already limits
     // this to farms the person may reach; this narrows it to the one they are

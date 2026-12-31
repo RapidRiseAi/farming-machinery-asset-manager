@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { errorMessage } from "@/lib/errors";
 import { redirect } from "next/navigation";
 import { requireProfile, currentWorkshop, checkWorkshopEntitlement } from "@/lib/auth";
@@ -15,13 +14,15 @@ import {
   SCHEDULE_ERROR_KEYS,
   type ExpenseSchedule,
 } from "@/lib/recurring-expenses";
-import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Flash } from "@/components/ui/flash";
 import { GetStarted } from "@/components/ui/empty-state";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { ExpenseScheduleForm } from "@/components/recurring-expenses/schedule-form";
 import { must } from "@/lib/supabase/must";
+import { LinkRow, RowList } from "@/components/ui/link-row";
+import { Stat, StatGrid } from "@/components/ui/stat";
+import { ReceiptIcon } from "@/components/ui/icons";
 
 export const dynamic = "force-dynamic";
 
@@ -78,98 +79,62 @@ export default async function RecurringExpensesPage({
 
   const schedules = (data ?? []) as ExpenseSchedule[];
   const due = schedules.filter((s) => isDue(s));
-  const live = schedules.filter((s) => isLive(s));
+  // What goes off tonight first, then by date, and what no longer runs last.
+  const place = (s: ExpenseSchedule) => (isDue(s) ? 0 : isLive(s) ? 1 : 2);
+  const shown = [...schedules].sort((a, b) => place(a) - place(b) || a.next_due_date.localeCompare(b.next_due_date));
 
   // What the partner has committed to over a year, across everything still running. The
   // number that makes somebody open a schedule they have not looked at since they set it
   // up, a monthly figure never does.
-  const committedExCents = live.reduce((sum, s) => sum + annualisedExCents(s), 0);
+  const committedExCents = schedules.filter((s) => isLive(s)).reduce((sum, s) => sum + annualisedExCents(s), 0);
   const dueTotalCents = due.reduce((sum, s) => sum + scheduleTotalCents(s), 0);
 
   const errorKey = sp.error ? SCHEDULE_ERROR_KEYS[sp.error] : undefined;
+  const form = <ExpenseScheduleForm locale={locale} vatRegistered={workshop.vat_registered !== false} />;
 
   return (
     <PageContainer>
-      <PageHeader
-        title={t("recexp.title", locale)}
-        lead={t("recexp.lead", locale)}
-        actions={<ExpenseScheduleForm locale={locale} vatRegistered={workshop.vat_registered !== false} />}
-      />
+      <PageHeader title={t("recexp.title", locale)} lead={t("recexp.lead", locale)} actions={schedules.length > 0 ? form : undefined} />
 
       <Flash tone="error" message={errorKey ? t(errorKey, locale) : errorMessage(sp.error, locale)} />
       <Flash tone="success" message={sp.deleted ? t("recexp.deletedFlash", locale) : undefined} />
 
-      {due.length > 0 ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("recexp.dueTitle", locale)}</CardTitle>
-          </CardHeader>
-          <p className="mb-3 text-sm text-sand-600">
-            {t("recexp.dueBody", locale)}{" "}
-            <span className="font-semibold tabular-nums text-sand-900">{rands(dueTotalCents)}</span>
-          </p>
-          <ul className="flex flex-col gap-2">
-            {due.map((s) => (
-              <li key={s.id}>
-                <Link
+      {schedules.length === 0 ? (
+        <GetStarted icon={<ReceiptIcon />} title={t("recexp.emptyTitle", locale)} hint={t("recexp.emptyBody", locale)} action={form} />
+      ) : (
+        <>
+          <StatGrid columns={2}>
+            <Stat size="md" label={t("recexp.tonight", locale)} value={rands(dueTotalCents)} tone={due.length > 0 ? "due" : "default"} />
+            <Stat size="md" label={t("recurring.aYear", locale)} value={rands(committedExCents)} />
+          </StatGrid>
+          <RowList>
+            {shown.map((s) => {
+              const live = isLive(s);
+              return (
+                <LinkRow
+                  key={s.id}
                   href={`/recurring-expenses/${s.id}`}
-                  className="focus-ring flex flex-wrap items-center gap-2 rounded-lg border border-sand-200 px-3 py-2.5 hover:bg-sand-50"
-                >
-                  <span className="min-w-0 font-medium text-sand-900">{s.name}</span>
-                  <Badge tone="warning">{t("recexp.dueBadge", locale)}</Badge>
-                  <span className="text-sm text-sand-600">{s.supplier_name}</span>
-                  <span className="ml-auto tabular-nums text-sm text-sand-800">{rands(scheduleTotalCents(s))}</span>
-                  {/* A span, not a link: the whole row is already an anchor, and nesting
-                      one inside another is invalid HTML the browser silently un-nests -
-                      which is what threw React #418 on the machines list. */}
-                  <span className="text-sm font-medium text-brand-ink">{t("recexp.dueOpen", locale)} →</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      ) : null}
-
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("recexp.listTitle", locale)}</CardTitle>
-        </CardHeader>
-        {schedules.length === 0 ? (
-          <GetStarted title={t("recexp.emptyTitle", locale)} hint={t("recexp.emptyBody", locale)} />
-        ) : (
-          <>
-            <p className="mb-3 text-sm text-sand-600">
-              {t("recexp.committed", locale)}{" "}
-              <span className="font-semibold tabular-nums text-sand-900">{rands(committedExCents)}</span>{" "}
-              {t("recexp.committedSuffix", locale)}
-            </p>
-            <ul className="flex flex-col divide-y divide-sand-100">
-              {schedules.map((s) => (
-                <li key={s.id} className="py-2.5">
-                  <Link href={`/recurring-expenses/${s.id}`} className="focus-ring flex flex-wrap items-center gap-2 rounded">
-                    <span className="font-medium text-sand-900">{s.name}</span>
-                    <Badge tone="neutral">{t(`cadence.${s.cadence}`, locale)}</Badge>
-                    <Badge tone="neutral">{t(`expenseCategory.${s.category}`, locale)}</Badge>
-                    {s.auto_paid ? <Badge tone="info">{t("recexp.autoPaidBadge", locale)}</Badge> : null}
-                    {!isLive(s) ? <Badge tone="neutral">{t("recexp.pausedBadge", locale)}</Badge> : null}
-                    <span className="ml-auto whitespace-nowrap tabular-nums text-sm font-medium text-sand-900">{rands(scheduleTotalCents(s))}</span>
-                  </Link>
-                  <p className="mt-0.5 text-xs text-sand-500">
-                    {s.supplier_name}
-                    {" · "}
-                    {isLive(s)
-                      ? `${t("recexp.nextOn", locale)} ${shortDate(s.next_due_date, locale)}`
-                      : t("recexp.stopped", locale)}
-                    {s.last_period_start ? ` · ${t("recexp.lastCaptured", locale)} ${shortDate(s.last_period_start, locale)}` : ""}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </Card>
-
-      <p className="text-sm text-sand-500">{t("recexp.footnote", locale)}</p>
+                  title={s.name}
+                  figure={rands(scheduleTotalCents(s))}
+                  figureNote={t(`cadence.${s.cadence}`, locale)}
+                  sub={s.supplier_name}
+                  badges={
+                    <>
+                      {isDue(s) ? <Badge tone="warning">{t("recexp.dueBadge", locale)}</Badge> : null}
+                      {s.auto_paid ? <Badge tone="info">{t("recexp.autoPaidBadge", locale)}</Badge> : null}
+                      {!live ? <Badge tone="neutral">{t("recexp.pausedBadge", locale)}</Badge> : null}
+                    </>
+                  }
+                  meta={[
+                    t(`expenseCategory.${s.category}`, locale),
+                    live ? `${t("recexp.nextOn", locale)} ${shortDate(s.next_due_date, locale)}` : t("recexp.stopped", locale),
+                  ].join(" · ")}
+                />
+              );
+            })}
+          </RowList>
+        </>
+      )}
     </PageContainer>
   );
 }

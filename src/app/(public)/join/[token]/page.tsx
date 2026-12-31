@@ -9,7 +9,7 @@ import { deviceLocale } from "@/lib/locale";
 import { captureError } from "@/lib/observability";
 import { INVITE_CODE_LENGTH, INVITE_TOKEN, JOIN_SENT_COOKIE, hashInviteToken } from "@/lib/partner-invites";
 import { createServiceClient } from "@/lib/supabase/service";
-import { HeroAside, PublicShell, SplitLayout } from "@/components/public-shell";
+import { HeroAside, PublicShell, SplitLayout, PublicHeading } from "@/components/public-shell";
 import { buttonVariants } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { Flash } from "@/components/ui/flash";
@@ -17,6 +17,7 @@ import { CheckIcon, JobCardsIcon, MachinesIcon, WarningIcon, WorkIcon } from "@/
 import { Input } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { claimInvite } from "./actions";
+import { PublicNotice } from "@/components/public-notice";
 
 /**
  * Where a contractor lands from a farmer's message.
@@ -57,7 +58,7 @@ async function peek(token: string): Promise<Peek | null> {
 function Pitch({ locale }: { locale: Locale }) {
   const app = (s: string) => s.replaceAll("{app}", () => APP_NAME);
   return (
-    <section className="mt-8 rounded-md border border-sand-200 bg-surface p-5 shadow-xs">
+    <section className="mt-8 rounded-2xl border border-sand-200 bg-surface p-4 shadow-xs sm:p-5">
       <h3 className="text-lg font-bold text-ink">{app(t("join.pitchTitle", locale))}</h3>
       <p className="mt-1 text-sm leading-relaxed text-ink-muted">{app(t("join.pitchBody", locale))}</p>
       <Link href="/become-a-partner" className={`mt-4 ${buttonVariants({ variant: "secondary", size: "sm" })}`}>
@@ -76,8 +77,7 @@ function Notice({ title, body, tone }: { title: string; body: string; tone: "goo
         <WarningIcon className="mt-1 shrink-0 text-2xl text-status-due" />
       )}
       <div className="min-w-0">
-        <h2 className="text-3xl font-bold tracking-tight text-ink">{title}</h2>
-        <p className="mt-2 break-words text-lg text-ink-muted">{body}</p>
+        <PublicHeading title={title}>{body}</PublicHeading>
       </div>
     </div>
   );
@@ -130,6 +130,12 @@ export default async function JoinPage({
     </Field>
   );
 
+  if (!sentTo && state !== "open" && state !== "claimed") {
+    // The same words for a link that was never real and one somebody typed wrong.
+    const key = ["used", "expired", "revoked", "locked"].includes(state) ? state : "invalid";
+    return <PublicNotice tone="warn" title={say(`${key}Title`)} locale={locale}>{say(`${key}Body`)}</PublicNotice>;
+  }
+
   let content;
   if (sentTo) {
     content = (
@@ -141,8 +147,7 @@ export default async function JoinPage({
   } else if (state === "open") {
     content = (
       <>
-        <h2 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">{say("title")}</h2>
-        <p className="mt-2 text-lg text-ink-muted">{say("body")}</p>
+        <PublicHeading title={say("title")}>{say("body")}</PublicHeading>
         <Flash tone="error" message={flash} className="mt-5" />
         <form action={claimInvite} className="mt-6 space-y-5">
           <input type="hidden" name="token" value={token} />
@@ -158,7 +163,7 @@ export default async function JoinPage({
         <p className="mt-4 text-sm text-ink-muted">{say("safety")}</p>
       </>
     );
-  } else if (state === "claimed") {
+  } else {
     content = (
       <>
         <Notice tone="stop" title={say("usedTitle")} body={say("usedBody")} />
@@ -175,10 +180,6 @@ export default async function JoinPage({
         </form>
       </>
     );
-  } else {
-    // The same words for a link that was never real and one somebody typed wrong.
-    const key = ["used", "expired", "revoked", "locked"].includes(state) ? state : "invalid";
-    content = <Notice tone="stop" title={say(`${key}Title`)} body={say(`${key}Body`)} />;
   }
 
   return (

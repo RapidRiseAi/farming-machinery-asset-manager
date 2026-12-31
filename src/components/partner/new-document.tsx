@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { type Lang } from "@/lib/i18n";
 import { createDocument } from "@/app/(app)/documents/actions";
 import { NewDocumentForm, type ClientVehicle, type Preset, type Recipient } from "./new-document-form";
+import { bothNames } from "@/lib/both-names";
 import { mustAll } from "@/lib/supabase/must";
 
 /**
@@ -74,12 +75,12 @@ export async function NewDocument({
   const linkedFarms = new Set(farms.map((f) => f.id));
   // The registered name beside the one the partner uses, when they differ (F9), so the right
   // business is picked: "Swartland Vervoer (Swartland Vervoer (Edms) Bpk)" reads oddly, so the
-  // trading name follows a dot instead.
+  // trading name follows a dot instead. "De Hoek" with "De Hoek (Pty) Ltd" is said once, by the longer one.
   const clients: Recipient[] = ((clientData ?? []) as { id: string; name: string; trading_name: string | null; farm_id: string | null }[])
     .filter((c) => !c.farm_id || !linkedFarms.has(c.farm_id))
     .map((c) => ({
       id: c.id,
-      name: c.trading_name && c.trading_name.trim() !== c.name.trim() ? `${c.name} · ${c.trading_name}` : c.name,
+      name: bothNames(c.name, c.trading_name),
     }));
   const vehicles = (vehicleData ?? []) as (ClientVehicle & { client_id: string })[];
   const vehiclesByClient: Record<string, ClientVehicle[]> = {};

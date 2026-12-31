@@ -61,6 +61,11 @@ begin
   if v <> '' then raise exception '(d) driver B was told "%"', v; end if;
   v := pg_temp.seen('3d100000-0000-4000-8000-000000000005');
   if v <> '' then raise exception '(e) another business''s owner was told "%"', v; end if;
+  -- A driver trusted with every vehicle is told about every vehicle (20261230120000); who drives stays with the drive.
+  insert into public.user_permission_grants (user_id, farm_id, permission, granted_by) values
+    ('3d100000-0000-4000-8000-000000000004', '3d000000-0000-4000-8000-000000000001', 'see_all_vehicles', '3d100000-0000-4000-8000-000000000001');
+  v := pg_temp.seen('3d100000-0000-4000-8000-000000000004');
+  if v <> '3D bakkie=,3D tractor=Driver B' then raise exception '(d) driver B, who sees every vehicle, was told "%"', v; end if;
   -- A finished drive is no longer "in use".
   update public.driving_sessions set ended_at = now()
    where machine_id = '3d200000-0000-4000-8000-000000000001' and ended_at is null;

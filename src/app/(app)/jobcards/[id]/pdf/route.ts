@@ -5,6 +5,8 @@ import { canViewFarmCosts } from "@/lib/cost-visibility";
 import { rands } from "@/lib/money";
 import { Pdf, pdfResponse } from "@/lib/pdf/doc";
 import { isUuid } from "@/lib/ids";
+import { localDay } from "@/lib/format";
+import { qtyText } from "@/lib/num";
 
 export const dynamic = "force-dynamic";
 
@@ -51,7 +53,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   pdf.kv("Type / status", `${jc.type.replace(/_/g, " ")} · ${jc.status.replace(/_/g, " ")}`);
   pdf.kv("Date in / out", `${dash(jc.date_in)}  →  ${dash(jc.date_out)}`);
   pdf.kv("Meter reading", jc.meter_reading != null ? `${jc.meter_reading} ${machine?.meter_type ?? ""}` : "-");
-  if (jc.approved_at) pdf.kv("Approved", jc.approved_at.slice(0, 10));
+  if (jc.approved_at) pdf.kv("Approved", localDay(jc.approved_at));
 
   pdf.heading("Problem & work");
   pdf.text(`Reported: ${dash(jc.reported_problem)}`, { gap: 2 });
@@ -66,7 +68,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       ["Description", "Detail", "Line total"],
       lines.map((l) => [
         l.description ?? l.kind,
-        l.kind === "part" ? `${l.qty ?? 0} × ${rands(l.unit_cost_cents)}` : l.kind === "labour" ? `${l.hours ?? 0}h × ${rands(l.rate_cents)}` : rands(l.unit_cost_cents),
+        l.kind === "part" ? `${qtyText(l.qty ?? 0)} × ${rands(l.unit_cost_cents)}` : l.kind === "labour" ? `${qtyText(l.hours ?? 0)} h × ${rands(l.rate_cents)}` : rands(l.unit_cost_cents),
         rands(l.total_cents),
       ]),
       [270, 130, 99],
@@ -77,7 +79,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       ["Description", "Quantity / hours"],
       lines.map((l) => [
         l.description ?? l.kind,
-        l.kind === "part" ? String(l.qty ?? 0) : l.kind === "labour" ? `${l.hours ?? 0}h` : "",
+        l.kind === "part" ? qtyText(l.qty ?? 0) : l.kind === "labour" ? `${qtyText(l.hours ?? 0)} h` : "",
       ]),
       [350, 149],
     );

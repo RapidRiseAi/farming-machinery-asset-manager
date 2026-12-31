@@ -24,7 +24,8 @@ test("values are written as people read them, in both languages", () => {
   assert.equal(conflictValue("recurring_invoices", "auto_send", true, "af"), "Ja");
   assert.equal(conflictFieldLabel("reg_no", "en"), "Registration");
   assert.equal(conflictFieldLabel("some_new_id", "en"), "Some new");
-  assert.equal(conflictTitle({ entity: "machines", label: "Hilux" }, "en"), "Vehicle or machine: Hilux");
+  assert.equal(conflictTitle({ entity: "machines", label: "Hilux" }, "en"), "Hilux");
+  assert.equal(conflictTitle({ entity: "job_cards", label: "Oil leak" }, "en"), "Job card: Oil leak");
   assert.equal(conflictTitle({ entity: "nope", label: null }, "en"), "Record");
 });
 

@@ -11,6 +11,7 @@ import { captureError } from "@/lib/observability";
 import { isIsoDate } from "@/lib/ids";
 import { runOnce } from "@/lib/request-claim";
 import { readRequestId, REQUEST_FIELD } from "@/lib/request-id";
+import { typedNumber } from "@/lib/typed-number";
 
 /**
  * Run the service engine for this machine now, so a plan just added, edited, marked done or
@@ -23,12 +24,7 @@ async function refreshServiceStatus(supabase: Awaited<ReturnType<typeof createCl
   if (error) captureError(error, { where });
 }
 
-function numOrNull(fd: FormData, k: string): number | null {
-  const v = String(fd.get(k) ?? "").trim();
-  if (v === "") return null;
-  const n = Number(v);
-  return Number.isFinite(n) ? n : null;
-}
+const numOrNull = (fd: FormData, k: string): number | null => typedNumber(fd.get(k));
 function strOrNull(fd: FormData, k: string): string | null {
   const v = String(fd.get(k) ?? "").trim();
   return v === "" ? null : v;

@@ -25,6 +25,7 @@ import { DownloadIcon } from "@/components/ui/icons";
 import { DownloadLink } from "@/components/ui/download-link";
 import { downloadLabels } from "@/lib/interaction-labels";
 import { isIsoDate } from "@/lib/ids";
+import { Sum, SumRow } from "@/components/ui/sum";
 
 export const dynamic = "force-dynamic";
 
@@ -155,8 +156,7 @@ export default async function VatPage({
               second green primary on a screen whose one job is the amount below. */}
           <div className="flex flex-col gap-2">
             <p className="text-sm text-sand-600">
-              {t("vat.periodBody", locale)}{" "}
-              <Badge tone="neutral">{t(`vat.category${category === "monthly" ? "Monthly" : category}`, locale)}</Badge>
+              {t(category === "monthly" ? "vat.periodsMonthly" : category === "B" ? "vat.periodsB" : "vat.periodsA", locale)}
             </p>
             <PeriodChips
               label={t("vat.periodTitle", locale)}
@@ -189,42 +189,18 @@ export default async function VatPage({
               {t("vat.invoiceBasis", locale)}
             </p>
 
-            <dl className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1.5 border-t border-sand-200 pt-3 text-sm sm:max-w-md">
-              <dt className="text-sand-600">{t("vat.standardSales", locale)}</dt>
-              <dd className="text-right tabular-nums text-sand-900">{rands(vat.standard_ex_cents)}</dd>
-              {vat.zero_rated_cents > 0 ? (
-                <>
-                  <dt className="text-sand-600">{t("vat.zeroRated", locale)}</dt>
-                  <dd className="text-right tabular-nums text-sand-900">{rands(vat.zero_rated_cents)}</dd>
-                </>
-              ) : null}
-              {vat.credits_ex_cents > 0 ? (
-                <>
-                  <dt className="text-sand-600">{t("vat.creditsIssued", locale)}</dt>
-                  <dd className="text-right tabular-nums text-sand-900">{lessRands(vat.credits_ex_cents)}</dd>
-                </>
-              ) : null}
-              <dt className="font-medium text-sand-800">{t("vat.outputVat", locale)}</dt>
-              <dd className="text-right font-medium tabular-nums text-sand-900">{rands(vat.output_vat_cents)}</dd>
+            <Sum className="mt-4 border-t border-sand-200 pt-3 sm:max-w-md">
+              <SumRow label={t("vat.standardSales", locale)}>{rands(vat.standard_ex_cents)}</SumRow>
+              {vat.zero_rated_cents > 0 ? <SumRow label={t("vat.zeroRated", locale)}>{rands(vat.zero_rated_cents)}</SumRow> : null}
+              {vat.credits_ex_cents > 0 ? <SumRow label={t("vat.creditsIssued", locale)}>{lessRands(vat.credits_ex_cents)}</SumRow> : null}
+              <SumRow strong label={t("vat.outputVat", locale)}>{rands(vat.output_vat_cents)}</SumRow>
 
-              <dt className="mt-2 text-sand-600">{t("vat.purchases", locale)}</dt>
-              <dd className="mt-2 text-right tabular-nums text-sand-900">{rands(vat.input_ex_cents)}</dd>
-              <dt className="font-medium text-sand-800">{t("vat.inputVat", locale)}</dt>
-              <dd className="text-right font-medium tabular-nums text-sand-900">{lessRands(vat.input_vat_cents)}</dd>
-              {vat.blocked_vat_cents > 0 ? (
-                <>
-                  <dt className="text-sand-600">{t("vat.blockedVat", locale)}</dt>
-                  <dd className="text-right tabular-nums text-sand-500">{rands(vat.blocked_vat_cents)}</dd>
-                </>
-              ) : null}
+              <SumRow className="mt-2" label={t("vat.purchases", locale)}>{rands(vat.input_ex_cents)}</SumRow>
+              <SumRow strong label={t("vat.inputVat", locale)}>{lessRands(vat.input_vat_cents)}</SumRow>
+              {vat.blocked_vat_cents > 0 ? <SumRow label={t("vat.blockedVat", locale)}>{rands(vat.blocked_vat_cents)}</SumRow> : null}
 
-              <dt className="mt-1 border-t border-sand-200 pt-1 font-semibold text-sand-900">
-                {payable ? t("vat.netPayable", locale) : t("vat.netRefundable", locale)}
-              </dt>
-              <dd className="mt-1 border-t border-sand-200 pt-1 text-right font-bold tabular-nums text-sand-900">
-                {rands(netAbs)}
-              </dd>
-            </dl>
+              <SumRow total label={payable ? t("vat.netPayable", locale) : t("vat.netRefundable", locale)}>{rands(netAbs)}</SumRow>
+            </Sum>
 
             {/* A written-off invoice still declared its VAT. Bad-debt relief (s22) is a
                 separate claim with its own conditions, so this points at it rather than
@@ -235,12 +211,12 @@ export default async function VatPage({
               </p>
             ) : null}
 
-            <div className="mt-4 flex flex-wrap gap-2">
-              <DownloadLink href={`/api/vat/csv?${q}`} className={buttonVariants({ variant: "secondary", size: "sm" })} labels={downloadLabels(locale)}>
-                <DownloadIcon /> {t("vat.downloadCsv", locale)}
-              </DownloadLink>
+            <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
               <DownloadLink href={`/api/vat/pdf?${q}`} className={buttonVariants({ variant: "secondary", size: "sm" })} labels={downloadLabels(locale)}>
                 <DownloadIcon /> {t("vat.downloadPdf", locale)}
+              </DownloadLink>
+              <DownloadLink href={`/api/vat/csv?${q}&as=xlsx`} className={buttonVariants({ variant: "secondary", size: "sm" })} labels={downloadLabels(locale)}>
+                <DownloadIcon /> {t("vat.downloadCsv", locale)}
               </DownloadLink>
             </div>
           </Card>
@@ -277,7 +253,7 @@ export default async function VatPage({
                               <Badge tone="danger" className="ml-2">{t("docStatus.written_off", locale)}</Badge>
                             ) : null}
                           </Td>
-                          <Td label={t("vat.colCustomer", locale)} className="text-sand-700">{d.bill_to_name}</Td>
+                          <Td lead label={t("vat.colCustomer", locale)} className="text-sand-700">{d.bill_to_name}</Td>
                           <Td label={t("vat.colExVat", locale)} className="text-right tabular-nums text-sand-800">{rands(net)}</Td>
                           <Td label={t("vat.colVat", locale)} className="text-right tabular-nums text-sand-800">{rands(sign * d.vat_cents)}</Td>
                         </Tr>
@@ -321,7 +297,7 @@ export default async function VatPage({
                     {expenses.map((e) => (
                       <Tr key={e.id}>
                         <Td label={t("vat.colDate", locale)} className="whitespace-nowrap text-sand-600">{shortDate(e.expense_date, locale)}</Td>
-                        <Td label={t("expenses.colSupplier", locale)} className="text-sand-900">
+                        <Td lead label={t("expenses.colSupplier", locale)} className="text-sand-900">
                           {e.supplier_name}
                           <span className="block text-xs text-sand-500">{t(`expenseCategory.${e.category}`, locale)}</span>
                           {claimNeedsProof(e) ? (

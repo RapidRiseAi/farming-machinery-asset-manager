@@ -25,7 +25,8 @@
  * succeeds; when it is refused (?error=), the dialog stays, or reopens after the page
  * remounts, with what was typed and the reason in its action bar.
  * `DialogSection`: `title`, `defaultOpen?`; a collapsed group of optional fields that
- * spans both columns of `DialogFields`. `DialogFields`: `columns?` (1 | 2).
+ * spans both columns of `DialogFields` and says on its row what is filled in inside.
+ * `DialogFields`: `columns?` (1 | 2). `DialogPair`: two short fields side by side on a phone too.
  * `useDialogForm()`: `{ close, titleId }` for anything inside that must close it.
  */
 
@@ -35,6 +36,7 @@ import {
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -49,6 +51,9 @@ import { Disclosure } from "./disclosure";
 import { CloseIcon } from "./icons";
 import { cn } from "./cn";
 import { PendingGuardProvider, usePendingContainer } from "./pending-guard";
+import { heldFields, heldLine } from "./fold-holds";
+import { restoreFields, useFieldsRestored } from "./fields-restored";
+import { KeptNote } from "./kept-note";
 
 /**
  * A form that lives in a dialog instead of on the page.
@@ -140,8 +145,11 @@ export type DialogFormProps = {
    * Without this the two look like different kinds of thing stacked in one menu, and
    * `triggerClassName` cannot fix it: `cn` does not de-duplicate, so button padding
    * and menu-row padding would both land.
+   *
+   * `bare` is a plain button wearing only `triggerClassName`: a whole row that opens its
+   * own form (a task on the calendar, 28 Dec 2026).
    */
-  triggerLook?: "button" | "menuItem" | "tile";
+  triggerLook?: "button" | "menuItem" | "tile" | "bare";
   triggerTone?: "default" | "danger";
   /** For a `tile`: one short line under the label saying what it records. */
   triggerHint?: ReactNode;
@@ -179,16 +187,39 @@ export function DialogForm({
   children,
 }: DialogFormProps) {
   const [open, setOpen] = useState(defaultOpen);
+  /** Something was filled in since it was opened; a ref, because typing must not draw the dialog again. */
+  const touchedRef = useRef(false);
+  const touched = () => {
+    touchedRef.current = true;
+  };
+  const [kept, setKept] = useState(false);
+  /** "Start over" puts a fresh form in the place of this one. */
+  const [round, setRound] = useState(0);
   const uid = useId();
   const titleId = `dialog-form-title-${uid}`;
   const descId = `dialog-form-desc-${uid}`;
   // Not while its form is saving: closing would unmount the form mid-request, and the
   // dialog reopened would offer a fresh, unlocked Save (pending-guard.tsx).
   const { busyRef, rootRef, value: guard } = usePendingContainer();
+  // Closed on purpose (Cancel, Close) or because it was saved: the next time it opens it is empty.
   const close = useCallback(() => {
     if (busyRef.current) return;
+    touchedRef.current = false;
+    setKept(false);
     setOpen(false);
   }, [busyRef]);
+  // Closed by a tap beside it, Back or Esc, which is easily done by accident: a form somebody had begun to fill in
+  // stays as it was, out of sight, and says so when it is opened again (29 Dec 2026, open request 48).
+  const dismiss = useCallback(() => {
+    if (busyRef.current) return;
+    setKept(touchedRef.current);
+    setOpen(false);
+  }, [busyRef]);
+  const startOver = () => {
+    touchedRef.current = false;
+    setKept(false);
+    setRound((n) => n + 1);
+  };
   const openDialog = () => setOpen(true);
   const restoreRef = useRef<Restore | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -250,7 +281,7 @@ export function DialogForm({
         >
           <ActionTileBody icon={triggerIcon} label={trigger} hint={triggerHint} primary={triggerVariant === "primary"} />
         </button>
-      ) : triggerLook === "menuItem" ? (
+      ) : triggerLook === "menuItem" || triggerLook === "bare" ? (
         <button
           ref={triggerRef}
           type="button"
@@ -258,7 +289,7 @@ export function DialogForm({
           aria-haspopup="dialog"
           data-retry-key={retryBase}
           onClick={openDialog}
-          className={menuItemClass(triggerTone, triggerClassName)}
+          className={triggerLook === "bare" ? triggerClassName : menuItemClass(triggerTone, triggerClassName)}
         >
           {triggerIcon}
           {trigger}
@@ -283,7 +314,8 @@ export function DialogForm({
 
       <Overlay
         open={open}
-        onClose={close}
+        kept={kept}
+        onClose={dismiss}
         align="responsive"
         wide={size === "lg"}
         labelledBy={titleId}
@@ -303,17 +335,11 @@ export function DialogForm({
                 48px button), while a title with a description still starts at the top.
                 This matches `Modal`'s header in dialog.tsx.
               */}
-              <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-sand-100 bg-surface px-5 py-3.5">
-                <div className="flex min-h-[48px] min-w-0 flex-col justify-center sm:min-h-[40px]">
-                  <h2 id={titleId} className="text-base font-semibold text-sand-900">
+              <div className="sticky top-0 z-10 border-b border-sand-100 bg-surface px-5 py-3">
+                <div className="flex items-center justify-between gap-3">
+                  <h2 id={titleId} className="min-w-0 break-words text-lg font-semibold leading-snug tracking-tight text-ink">
                     {title}
                   </h2>
-                  {description ? (
-                    <p id={descId} className="mt-0.5 text-sm text-sand-600">
-                      {description}
-                    </p>
-                  ) : null}
-                </div>
                 <button
                   type="button"
                   onClick={close}
@@ -323,8 +349,12 @@ export function DialogForm({
                   <CloseIcon />
                   <span className="text-sm font-medium">{closeLabel}</span>
                 </button>
+                </div>
+                {/* Under the title and Close, not beside Close: four words a line made it six lines tall. */}
+                {description ? <p id={descId} className="pb-1 text-sm text-sand-600">{description}</p> : null}
               </div>
-              <div className="px-5 py-4">{children}</div>
+              {kept ? <KeptNote className="border-b" onStartOver={startOver} /> : null}
+              <div key={round} className="px-5 py-4" onInputCapture={touched} onChangeCapture={touched}>{children}</div>
             </div>
           </DialogFormContext.Provider>
         </PendingGuardProvider>
@@ -422,13 +452,13 @@ export function DialogActions({
   }, [restoreRef]);
 
   return (
-    <div ref={bar} className="sticky bottom-0 -mx-5 mt-1 flex flex-wrap items-center justify-end gap-2 border-t border-sand-100 bg-surface px-5 py-3">
+    <div ref={bar} className="sticky bottom-0 -mx-5 mt-4 flex flex-wrap [.flex-col>&]:mt-1 items-center justify-end gap-2 border-t border-sand-100 bg-surface px-5 py-3">
       {failure ? (
         <p role="alert" className="w-full rounded-lg bg-callout-danger-bg px-3 py-2 text-sm font-medium text-callout-danger-ink">
           {failure}
         </p>
       ) : null}
-      {note ? <p className="mr-auto text-xs text-sand-500">{note}</p> : null}
+      {note ? <p className="mr-auto text-xs text-sand-500 max-sm:w-full">{note}</p> : null}
       <Button type="button" variant="ghost" onClick={close} disabled={pending}>
         {cancelLabel}
       </Button>
@@ -485,22 +515,6 @@ function clearRetrySnapshot() {
   }
 }
 
-/** Put snapshot values back into a form's own fields (not hidden ones the page renders). */
-function restoreFields(form: HTMLFormElement, fields: Array<[string, string]>) {
-  for (const [name, value] of fields) {
-    for (const element of form.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(`[name="${CSS.escape(name)}"]`)) {
-      if (element instanceof HTMLInputElement) {
-        if (element.type === "hidden" || element.type === "file") continue;
-        if (element.type === "checkbox" || element.type === "radio") {
-          element.checked = element.value === value;
-          continue;
-        }
-      }
-      element.value = value;
-    }
-  }
-}
-
 /** The text of the page's error banner (a Flash with tone "error"), or "" when there is none. */
 function pageErrorMessage(): string {
   const banner = document.querySelector('main [role="alert"]');
@@ -522,8 +536,13 @@ function pageErrorMessage(): string {
  * nothing moves to another screen, which matters because the person filling this in
  * may well have all of it in front of them on an insurer's letter.
  *
- * Open it by default when a row being EDITED already has values in it, so an update
- * never hides data the person came to change.
+ * Closed, it says on its own row what is filled in inside ("John Deere · 6120M · Year 2019"), so
+ * nothing is hidden from a person changing a record and the form still fits a phone
+ * (29 Dec 2026: opening every fold with a value in it made Edit machine five screens long). Open it
+ * by default only when its fields are what the person came for.
+ *
+ * A field inside that the form still needs opens the fold (`FieldChecks`): a Save that pointed at a
+ * box nobody could see did nothing at all.
  */
 export function DialogSection({
   title,
@@ -534,13 +553,43 @@ export function DialogSection({
   defaultOpen?: boolean;
   children: ReactNode;
 }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [holds, setHolds] = useState("");
+  useLayoutEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    const read = () => setHolds(heldLine(heldFields(root), document.documentElement.lang));
+    read();
+    root.addEventListener("toggle", read, true);
+    return () => root.removeEventListener("toggle", read, true);
+  }, []);
+  useFieldsRestored(ref, () => {
+    if (ref.current) setHolds(heldLine(heldFields(ref.current), document.documentElement.lang));
+  });
   return (
-    <div className="sm:col-span-2">
-      <Disclosure summary={title} variant="inline" defaultOpen={defaultOpen}>
+    <div ref={ref} className="sm:col-span-2">
+      <Disclosure
+        summary={
+          <>
+            <span className="block">{title}</span>
+            {holds ? <span className="mt-0.5 line-clamp-2 break-words text-xs font-normal text-ink-muted group-open:hidden">{holds}</span> : null}
+          </>
+        }
+        variant="inline"
+        defaultOpen={defaultOpen}
+      >
         <DialogFields className="pt-1">{children}</DialogFields>
       </Disclosure>
     </div>
   );
+}
+
+/**
+ * Two short fields side by side on a phone as well: a rate and a term, a first and a last day. On a wider screen they
+ * are two ordinary cells of `DialogFields`. Not for a field with a long hint under it, which would be four lines tall.
+ */
+export function DialogPair({ children }: { children: ReactNode }) {
+  return <div className="field-pair grid grid-cols-2 gap-3 sm:contents [&>*]:min-w-0">{children}</div>;
 }
 
 /** Grid for the fields inside a dialog form. One column on a phone, two from `sm`. */

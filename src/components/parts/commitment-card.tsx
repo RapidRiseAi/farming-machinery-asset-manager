@@ -13,6 +13,7 @@ import {
 } from "@/lib/reorder";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/badge";
+import { RowFacts, RowHead } from "@/components/ui/row-head";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -111,71 +112,34 @@ export function CommitmentCard({
       {committed.length > 0 ? (
         <>
 
-          <ul className="mt-3 flex flex-col divide-y divide-sand-100">
+          <ul className="mt-3 flex flex-col divide-y divide-edge-soft">
             {committed.map((r) => {
               const machines = sourcesByMachine(readSources(r.sources));
               return (
-                <li key={r.stock_item_id} className="py-3">
-                  <div className="flex flex-wrap items-baseline gap-2">
-                    <span className="font-mono text-sm font-medium text-sand-900">
-                      {r.part_no ?? "-"}
-                    </span>
-                    {r.description ? (
-                      <span className="text-sm text-sand-600">{r.description}</span>
-                    ) : null}
-                    <span className="ml-auto">
-                      {r.is_short ? (
-                        <StatusBadge
-                          label={t("reorder.shortBy", locale).replace(
-                            "{qty}",
-                            qtyLabel(r.short_qty, r.unit),
-                          )}
-                          tone="danger"
-                          shape="square"
-                          size="md"
-                        />
-                      ) : (
-                        <StatusBadge
-                          label={t("reorder.covered", locale)}
-                          tone="ok"
-                          shape="check"
-                          size="md"
-                        />
-                      )}
-                    </span>
-                  </div>
-
+                <li key={r.stock_item_id} className="py-4 first:pt-1 last:pb-1">
+                  <RowHead
+                    badges={r.is_short ? (
+                      <StatusBadge label={t("reorder.shortBy", locale).replace("{qty}", qtyLabel(r.short_qty, r.unit))} tone="danger" shape="square" />
+                    ) : (
+                      <StatusBadge label={t("reorder.covered", locale)} tone="ok" shape="check" />
+                    )}
+                  >
+                    <p className="break-words font-semibold text-ink">{r.description || r.part_no || "-"}</p>
+                    {r.description && r.part_no ? <p className="mt-0.5 text-sm text-ink-muted">{r.part_no}</p> : null}
+                  </RowHead>
                   {/* On hand, committed, and what is left, the three numbers the whole
                       card exists to put side by side. */}
-                  <dl className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-sm">
-                    <div className="flex gap-1.5">
-                      <dt className="text-sand-500">{t("reorder.onHand", locale)}</dt>
-                      <dd className="font-medium tabular-nums text-sand-900">
-                        {qtyLabel(r.on_hand, r.unit)}
-                      </dd>
-                    </div>
-                    <div className="flex gap-1.5">
-                      <dt className="text-sand-500">{t("reorder.committed", locale)}</dt>
-                      <dd className="font-medium tabular-nums text-sand-900">
-                        {qtyLabel(r.committed_qty, r.unit)}
-                      </dd>
-                    </div>
-                    <div className="flex gap-1.5">
-                      <dt className="text-sand-500">{t("reorder.leftOver", locale)}</dt>
-                      <dd
-                        className={
-                          r.is_short
-                            ? "font-semibold tabular-nums text-status-overdue"
-                            : "font-medium tabular-nums text-sand-900"
-                        }
-                      >
-                        {qtyLabel(r.projected_qty, r.unit)}
-                      </dd>
-                    </div>
-                  </dl>
+                  <RowFacts
+                    className="grid-cols-3 sm:grid-cols-3"
+                    items={[
+                      { label: t("reorder.onHand", locale), value: qtyLabel(r.on_hand, r.unit) },
+                      { label: t("reorder.committed", locale), value: qtyLabel(r.committed_qty, r.unit) },
+                      { label: t("reorder.leftOver", locale), value: <span className={r.is_short ? "font-semibold text-status-overdue" : undefined}>{qtyLabel(r.projected_qty, r.unit)}</span> },
+                    ]}
+                  />
 
                   {machines.length > 0 ? (
-                    <p className="mt-1 text-xs text-sand-500">
+                    <p className="mt-2 text-xs text-ink-muted">
                       {t("reorder.forMachines", locale)}{" "}
                       {machines.map((m, i) => (
                         <span key={m.machine_id}>

@@ -1,7 +1,7 @@
 import { requireRole, currentWorkshop, workshopEntitlementOr403 } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { readAll } from "@/lib/supabase/read-all";
-import { toCsv, csvResponse, centsToR } from "@/app/(app)/reports/data";
+import { spreadsheetResponse, centsToR } from "@/app/(app)/reports/data";
 import { EMPTY_VAT_RETURN, type VatReturn } from "@/lib/expenses";
 import { mustAll } from "@/lib/supabase/must";
 
@@ -91,5 +91,5 @@ export async function GET(request: Request) {
     ]);
   }
 
-  return csvResponse(`vat-return-${from}-to-${to}.csv`, toCsv(rows));
+  return spreadsheetResponse(request, `vat-return-${from}-to-${to}`, "VAT", rows);
 }

@@ -26,6 +26,8 @@ import { cn } from "./cn";
  */
 
 export type DisclosureProps = {
+  /** For a link that leads here. The browser does not open a closed fold for an address: give the page a reason to (`defaultOpen`). */
+  id?: string;
   summary: ReactNode;
   /** Right-aligned in the summary row, e.g. a count or a total. */
   meta?: ReactNode;
@@ -37,6 +39,7 @@ export type DisclosureProps = {
 };
 
 export function Disclosure({
+  id,
   summary,
   meta,
   variant = "card",
@@ -47,10 +50,13 @@ export function Disclosure({
   const card = variant === "card";
   return (
     <details
+      id={id}
       open={defaultOpen}
+      data-card={card ? "" : undefined}
       className={cn(
         "group",
         card && "rounded-2xl border border-sand-200 bg-surface shadow-xs",
+        id && "scroll-mt-20",
         className,
       )}
     >
@@ -63,7 +69,7 @@ export function Disclosure({
           "[&::-webkit-details-marker]:hidden",
           // The inline one (a dialog's More details) is a button with an edge, not green words
           // (28 Dec 2026, open request 46: "actual buttons").
-          card ? "p-4 sm:p-5" : "min-h-[48px] rounded-xl border border-edge-soft bg-surface px-3.5 shadow-xs hover:bg-surface-hover sm:min-h-[40px]",
+          card ? "p-4 sm:p-5" : "min-h-[48px] rounded-xl border border-edge-soft bg-surface px-3.5 py-2 shadow-xs hover:bg-surface-hover sm:min-h-[40px]",
         )}
       >
         <span className={cn("min-w-0", card ? "section-mark font-bold tracking-tight text-ink sm:text-lg" : "text-sm font-semibold text-ink")}>
@@ -76,5 +82,20 @@ export function Disclosure({
       </summary>
       <div className={cn(card ? "px-4 pb-4 sm:px-5 sm:pb-5" : "px-1 pb-2 pt-3")}>{children}</div>
     </details>
+  );
+}
+
+/**
+ * Several folds as one list: a set of questions, a set of rules. One surface with hairlines between them, instead of a
+ * column of separate cards each with its own edge and shadow (28 Dec 2026, open request 48).
+ */
+export function DisclosureList({ children }: { children: ReactNode }) {
+  return (
+    <div
+      data-card=""
+      className="divide-y divide-edge-soft overflow-hidden rounded-2xl border border-sand-200 bg-surface shadow-xs [&>details]:rounded-none [&>details]:border-x-0 [&>details]:border-b-0 [&>details]:border-edge-soft [&>details]:shadow-none [&>details:first-child]:border-t-0 [&_summary_.section-mark]:pl-0 [&_summary_.section-mark]:text-base [&_summary_.section-mark]:font-semibold [&_summary_.section-mark]:before:hidden"
+    >
+      {children}
+    </div>
   );
 }

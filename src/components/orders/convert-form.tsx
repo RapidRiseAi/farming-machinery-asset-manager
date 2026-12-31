@@ -1,192 +1,75 @@
 "use client";
 
-import { useState } from "react";
 import { t, type Lang } from "@/lib/i18n";
-import { rands, parseRandsToCents } from "@/lib/money";
-import { percentToBps } from "@/lib/format";
-import { splitInclusive, EXPENSE_CATEGORIES } from "@/lib/expenses";
-import { Field, TextField, SelectField } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { rands } from "@/lib/money";
+import { todayLocal } from "@/lib/format";
+import { amountBox, figureBox } from "@/lib/typed-number";
+import { Field, TextField } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { DialogActions, DialogSection } from "@/components/ui/dialog-form";
-import type { PurchaseOrder } from "@/lib/purchase-orders";
+import { DialogActions, DialogFields, DialogPair, DialogSection } from "@/components/ui/dialog-form";
+import { PhotoOrFile } from "@/components/ui/photo-or-file";
+import { RequestIdInput } from "@/components/ui/request-id-input";
+import { ExpenseCategoryField, InvoiceAmount, InvoiceSplit, InvoiceVat, useInvoiceMoney } from "@/components/expenses/invoice-parts";
 import { convertOrder } from "@/app/(app)/orders/actions";
 
 /**
- * The supplier's invoice arrived, capture it, and remember which order it settles.
+ * The supplier's invoice arrived: write it down, and remember which order it settles. The only place in this feature
+ * where money goes on the books; it is the same purchase it would have been without an order.
  *
- * This is the ONLY place in the feature where money enters the books. Everything before it
- * is a commitment; this row is the cost, and it is the same `partner_expenses` row it
- * would have been if no purchase order had ever existed.
- *
- * A client component for the reason the expense form is one, plus a second: it shows the
- * VAT split live, AND it compares what is being invoiced against what was ordered. That
- * comparison is the entire commercial point of keeping purchase orders, a supplier who
- * ships eight and invoices ten is not rare, and nobody catches it by remembering what the
- * order said three weeks ago. The difference is stated in rands, before anything is saved.
- *
- * The amount is PREFILLED from the order and fully editable: the order is what we asked
- * for, the invoice is what we are being charged, and a price rise between the two is
- * ordinary. Storing the ordered amount because it was convenient would make the books
- * disagree with the paper. `convertOrder` does the same arithmetic server-side and both
- * call `splitInclusive`, so the preview cannot disagree with what is stored.
- *
- * It opens in a dialog ("Record the supplier's invoice"). What every invoice has stays in
- * view: who, their number, the date, the amount and the comparison with the order. The
- * rest (kind of spend, paid date, VAT rate and amount, claimability, their VAT number, a
- * description) arrives prefilled or is rarely needed, so it waits in "More details".
+ * It opens with what their invoice will probably say (`expectedInvoiceCents`), and says before anything is saved how the
+ * invoice compares with what was ordered. That comparison is why orders are kept: a supplier who sends eight and bills
+ * ten is not rare, and nobody catches it from memory three weeks later.
  */
-export function ConvertForm({ locale, order, today }: { locale: Lang; order: PurchaseOrder; today: string }) {
-  const [amount, setAmount] = useState((order.subtotal_cents / 100).toFixed(2));
-  // Unchecked to start, because the figure above it is the order's EX-VAT subtotal. The
-  // switch is here for the partner who would rather type the big number off the invoice.
-  const [inclusive, setInclusive] = useState(false);
-  const [percent, setPercent] = useState(String(order.vat_rate_bps / 100));
-  const [vatOverride, setVatOverride] = useState("");
-
-  const rateBps = percentToBps(percent) ?? 0;
-  const typed = parseRandsToCents(amount) ?? 0;
-  const split = inclusive
-    ? splitInclusive(typed, rateBps)
-    : { exCents: typed, vatCents: Math.round((typed * rateBps) / 10000) };
-  const overrideCents = parseRandsToCents(vatOverride);
-  const vatCents = rateBps === 0 ? 0 : overrideCents != null && overrideCents >= 0 ? overrideCents : split.vatCents;
-
-  // Compared ex-VAT against ex-VAT, so a different VAT rate on the invoice cannot show up
-  // as an overcharge on the goods.
-  const difference = split.exCents - order.subtotal_cents;
-
+export function ConvertForm({ locale, orderId, vatRateBps, vatRegistered, expectedCents, leftCents, before, vatNumber }: {
+  locale: Lang;
+  orderId: string;
+  /** The order's own rate; their invoice may say another. */
+  vatRateBps: number;
+  /** The workshop charges VAT itself, so it may claim this back. */
+  vatRegistered: boolean;
+  /** What it will probably come to, VAT in. */
+  expectedCents: number;
+  /** What of the order is not invoiced yet, before VAT; null when an item was ordered without a price. */
+  leftCents: number | null;
+  /** Another invoice came before this one. */
+  before: boolean;
+  vatNumber: string | null;
+}) {
+  const invoice = useInvoiceMoney({
+    amount: expectedCents > 0 ? amountBox(expectedCents) : "",
+    percent: figureBox(vatRateBps / 100),
+  });
+  // Before VAT on both sides, so another rate on their invoice does not look like a higher price for the goods.
+  const over = leftCents == null || invoice.typedCents <= 0 ? null : invoice.exCents - leftCents;
   return (
     <form action={convertOrder} className="flex flex-col gap-3">
-      <input type="hidden" name="order_id" value={order.id} />
-
-      <div className="grid gap-3 sm:grid-cols-2">
-        <TextField
-          name="supplier_name"
-          id="convert-supplier"
-          label={t("po.supplier", locale)}
-          defaultValue={order.supplier_name}
-          required
-        />
-        <TextField
-          name="reference"
-          id="convert-reference"
-          label={t("po.invoiceNumber", locale)}
-          hint={t("po.invoiceNumberHint", locale)}
-        />
-        <TextField
-          name="expense_date"
-          id="convert-date"
-          type="date"
-          label={t("po.invoiceDate", locale)}
-          hint={t("po.invoiceDateHint", locale)}
-          defaultValue={today}
-        />
-        <Field label={t("po.invoiceAmount", locale)} htmlFor="convert-amount" required>
-          <Input
-            id="convert-amount"
-            name="amount"
-            inputMode="decimal"
-            required
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-          />
-        </Field>
-      </div>
-
-      <Checkbox
-        name="amount_incl_vat"
-        label={t("po.inclVat", locale)}
-        checked={inclusive}
-        onChange={(e) => setInclusive(e.target.checked)}
-      />
-
-      {typed > 0 ? (
-        <div className="flex min-w-0 flex-col gap-1 rounded-lg bg-sand-50 px-3 py-2 text-sm text-sand-700">
-          <p className="break-words">
-            {t("po.splitPreview", locale)}{" "}
-            <span className="font-semibold tabular-nums text-sand-900">{rands(split.exCents)}</span>
-            {rateBps > 0 ? (
-              <>
-                {" + "}
-                <span className="font-semibold tabular-nums text-sand-900">{rands(vatCents)}</span>{" "}
-                {t("po.splitVat", locale)}
-              </>
-            ) : null}
-            {" = "}
-            <span className="font-semibold tabular-nums text-sand-900">{rands(split.exCents + vatCents)}</span>
-          </p>
-
-          {/* The comparison the order exists to make. Silence when it matches. */}
-          {difference === 0 ? (
-            <p className="text-status-ok">{t("po.matchesOrder", locale)}</p>
+      <RequestIdInput action="orders:invoice" />
+      <input type="hidden" name="order_id" value={orderId} />
+      <DialogFields>
+        <DialogPair>
+          <TextField name="reference" label={t("po.invoiceNumber", locale)} maxLength={80} autoComplete="off" />
+          <TextField name="expense_date" type="date" label={t("po.invoiceDate", locale)} defaultValue={todayLocal()} />
+        </DialogPair>
+        <InvoiceAmount invoice={invoice} label={t("po.invoiceAmount", locale)} locale={locale} />
+        <InvoiceSplit invoice={invoice} locale={locale}>
+          {over == null ? null : Math.abs(over) < 100 ? (
+            <p className="font-medium text-status-ok">{t(before ? "po.matchesRest" : "po.matchesOrder", locale)}</p>
+          ) : over > 0 ? (
+            <p className="font-medium text-status-due">{t("po.overOrder", locale).replace("{x}", rands(over))}</p>
           ) : (
-            <p className={difference > 0 ? "break-words font-medium text-status-due" : "break-words text-sand-600"}>
-              {difference > 0 ? t("po.moreThanOrdered", locale) : t("po.lessThanOrdered", locale)}{" "}
-              <span className="font-semibold tabular-nums">{rands(Math.abs(difference))}</span>{" "}
-              {t("po.comparedToOrder", locale)}{" "}
-              <span className="tabular-nums">{rands(order.subtotal_cents)}</span>
-            </p>
+            <p>{t("po.underOrder", locale).replace("{x}", rands(-over))}</p>
           )}
-        </div>
-      ) : null}
-
-      <div className="grid gap-3 sm:grid-cols-2">
+        </InvoiceSplit>
+        <Field label={t("expenses.receiptLabel", locale)} htmlFor="order-receipt" className="sm:col-span-2">
+          <PhotoOrFile id="order-receipt" name="receipt" takeLabel={t("upload.takePhoto", locale)} chooseLabel={t("upload.chooseFile", locale)} />
+        </Field>
+        <InvoiceVat invoice={invoice} registered={vatRegistered} vatNumber={vatNumber ?? undefined} locale={locale} />
         <DialogSection title={t("po.moreDetails", locale)}>
-          <SelectField name="category" id="convert-category" label={t("po.category", locale)} defaultValue="parts">
-            {EXPENSE_CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {t(`expenseCategory.${c}`, locale)}
-              </option>
-            ))}
-          </SelectField>
-          <TextField name="paid_on" id="convert-paid" type="date" label={t("po.paidOn", locale)} />
-          <Field label={t("po.vatPercent", locale)} htmlFor="convert-vat-percent">
-            <div className="relative">
-              <Input
-                id="convert-vat-percent"
-                name="vat_percent"
-                inputMode="decimal"
-                value={percent}
-                onChange={(e) => setPercent(e.target.value)}
-                className="pr-9"
-              />
-              <span
-                className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-base font-medium text-sand-500"
-                aria-hidden
-              >
-                %
-              </span>
-            </div>
-          </Field>
-          <Field label={t("po.vatAmount", locale)} htmlFor="convert-vat-amount" hint={t("po.vatAmountHint", locale)}>
-            <Input
-              id="convert-vat-amount"
-              name="vat_amount"
-              inputMode="decimal"
-              value={vatOverride}
-              onChange={(e) => setVatOverride(e.target.value)}
-            />
-          </Field>
-          <Checkbox
-            id="convert-claimable"
-            name="vat_claimable"
-            defaultChecked
-            label={t("po.claimable", locale)}
-            hint={t("po.claimableHint", locale)}
-            className="sm:col-span-2"
-          />
-          <TextField
-            name="supplier_vat_number"
-            id="convert-supplier-vat"
-            label={t("po.supplierVat", locale)}
-            hint={t("po.supplierVatHint", locale)}
-          />
-          <TextField name="description" id="convert-description" label={t("po.expenseDescription", locale)} />
+          <ExpenseCategoryField defaultValue="parts" locale={locale} />
+          <TextField name="paid_on" type="date" label={t("expenses.paidOn", locale)} hint={t("expenses.paidOnHint", locale)} />
+          <TextField name="description" label={t("expenses.description", locale)} fieldClassName="sm:col-span-2" />
         </DialogSection>
-      </div>
-
+      </DialogFields>
       <DialogActions cancelLabel={t("common.cancel", locale)}>
         <SubmitButton variant="primary">{t("po.convertSave", locale)}</SubmitButton>
       </DialogActions>

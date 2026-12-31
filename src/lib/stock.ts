@@ -11,8 +11,9 @@
  * from here. Anything in this file that looks like it computes a quantity is computing a
  * PREVIEW for the screen, not a value to store.
  */
-import { t, type Lang } from "./i18n";
 import { num } from "./format";
+import { fill } from "./fill";
+import { t, type Lang } from "./i18n";
 
 export const MOVE_KINDS = ["receipt", "issue", "adjustment", "return"] as const;
 export type MoveKind = (typeof MOVE_KINDS)[number];
@@ -52,28 +53,20 @@ export function stockTone(item: Pick<StockItem, "on_hand" | "reorder_point">): S
 }
 
 /**
- * The units the app itself writes, with a word for each language. A new stock item is
- * "each" unless told otherwise (`parts/stock-actions.ts`); a unit somebody typed is
- * shown exactly as they typed it.
+ * Counted in pieces: the unit a new stock item gets unless told otherwise (`parts/stock-actions.ts`). It is not said:
+ * "28", not "28 each" (28 Dec 2026). A unit somebody typed ("L", "m", "boxes") is shown exactly as they typed it.
  */
-const UNIT_KEYS: Record<string, string> = { each: "stock.unit.each" };
+export const countedUnit = (unit: string): string => (unit.trim().toLowerCase() === "each" ? "" : unit.trim());
 
-/**
- * Quantities read as words, not floats: 3, 2.5, 0.25, never "3.000".
- *
- * Given a `locale`, the number is written the way `num()` writes every other number
- * ("2,5", "1 200") and a known unit is translated, so an Afrikaans store reads
- * "4 stuks" rather than "4 each". Without one it keeps the old plain form, which is
- * what a caller that has not been handed the locale yet still gets.
- */
-export function qtyLabel(qty: number, unit: string, locale?: Lang): string {
-  const n = Number(qty);
-  const rounded = Number(n.toFixed(3));
-  if (!locale) {
-    const trimmed = Number.isInteger(n) ? String(n) : String(rounded);
-    return `${trimmed} ${unit}`;
-  }
+/** Quantities read as words, not floats, written the way `num()` writes every other number: 3, 2,5, 1 200, "20 L". */
+export function qtyLabel(qty: number, unit: string): string {
+  const rounded = Number(Number(qty).toFixed(3));
   const decimals = Number.isInteger(rounded) ? 0 : (String(rounded).split(".")[1] ?? "").length;
-  const key = UNIT_KEYS[unit.trim().toLowerCase()];
-  return `${num(rounded, Math.min(decimals, 3))} ${key ? t(key, locale) : unit}`;
+  return `${num(rounded, Math.min(decimals, 3))} ${countedUnit(unit)}`.trim();
+}
+
+/** "28 left", "20 L left", "None left"; below nothing the figure stands alone, beside its warning (31 Dec 2026). */
+export function leftWords(qty: number, unit: string, locale: Lang): string {
+  if (qty < 0) return qtyLabel(qty, unit);
+  return qty === 0 ? t("stock.noneLeft", locale) : fill(t("stock.left", locale), { qty: qtyLabel(qty, unit) });
 }

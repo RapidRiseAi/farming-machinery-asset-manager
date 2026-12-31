@@ -1,9 +1,8 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { errorMessage } from "@/lib/errors";
-import { requireProfile, homePathFor, currentPlan } from "@/lib/auth";
+import { requireProfile, currentPlan, requireRole } from "@/lib/auth";
 import { planAllows } from "@/lib/entitlements";
 import { createClient } from "@/lib/supabase/server";
 import { must } from "@/lib/supabase/must";
@@ -23,8 +22,8 @@ import { Flash } from "@/components/ui/flash";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
 import { VatRateField } from "@/components/vat-rate-field";
 import { SupportVisits } from "@/components/support/support-visits";
-import { PrefRow } from "@/components/preferences/pref-row";
 import { buttonVariants } from "@/components/ui/button";
+import { LinkRow, RowList } from "@/components/ui/link-row";
 import { OWNED_FIELD } from "@/lib/settings";
 import { MODULE_KEYS, moduleOn, moduleSettingKey, simpleDriverMode } from "@/lib/modules";
 import { CompleteExport } from "@/components/export/complete-export";
@@ -61,8 +60,10 @@ export default async function SettingsPage({
 }: {
   searchParams: Promise<{ error?: string; saved?: string; tab?: string }>;
 }) {
-  const profile = await requireProfile();
-  if (profile.role !== "owner" && profile.role !== "manager") redirect(`${homePathFor(profile.role)}?denied=1`);
+  // The business in use, as every save here writes to it. Read from the person's own profile,
+  // somebody with two businesses saw the first one's settings and saved them over the other's.
+  const profile = await requireRole(["owner", "manager"]);
+  const homeFarmId = (await requireProfile()).farm_id;
   const locale = profile.lang;
   const sp = await searchParams;
   // The same gate the shell's "API access" nav item uses, so the link below appears
@@ -95,19 +96,20 @@ export default async function SettingsPage({
   // Units live in the VALUE ("25 hours"), not in the label ("... (hours) 25").
   const hoursOf = (v: number) => countLabel(v, "settings.nHoursOne", "settings.nHours", locale);
   const daysOf = (v: number) => countLabel(v, "settings.nDaysOne", "settings.nDays", locale);
-  const inHours = t("settings.inHours", locale);
-  const inDays = t("settings.inDays", locale);
-  const inPercent = t("settings.inPercent", locale);
+  // A box to type in has no unit in it, so there the label carries it.
+  const inUnit = (label: string, unit: "hours" | "days" | "%") => `${label} (${unit === "%" ? unit : t(`settings.unit.${unit}`, locale)})`;
   const hourOptions = Array.from({ length: 24 }, (_, h) => (
     <option key={h} value={String(h)}>
       {hourOfDay(h, locale)}
     </option>
   ));
   const heading = (id: string, key: string) => (
-    <h2 id={id} className="section-mark pt-2 text-lg font-bold tracking-tight text-ink sm:text-xl xl:[column-span:all]">
+    <h2 id={id} className="section-mark mt-2 text-lg font-bold tracking-tight text-ink sm:text-xl xl:[column-span:all]">
       {t(key, locale)}
     </h2>
   );
+  // Under a tab that already says it, only for a screen reader.
+  const quietHeading = (id: string, key: string) => <h2 id={id} className="sr-only">{t(key, locale)}</h2>;
   const closeLabel = t("ui.close", locale);
   const cancelLabel = t("common.cancel", locale);
   const notSet = t("settings.notSet", locale);
@@ -126,6 +128,7 @@ export default async function SettingsPage({
     fields,
     hint,
     tab,
+    id,
   }: {
     title: string;
     owns: string[];
@@ -134,8 +137,10 @@ export default async function SettingsPage({
     hint?: string;
     /** The part of the page it is in: its save comes back there (SETTINGS_TABS). */
     tab?: string;
+    /** For a link that means exactly this group. */
+    id?: string;
   }) => (
-    <Card>
+    <Card id={id} className={id ? "scroll-mt-20" : undefined}>
       <CardHeader
         action={
           <DialogForm
@@ -158,7 +163,7 @@ export default async function SettingsPage({
           </DialogForm>
         }
       >
-        <CardTitle as="h3">{title}</CardTitle>
+        <CardTitle>{title}</CardTitle>
       </CardHeader>
       <FactList>{facts}</FactList>
     </Card>
@@ -181,20 +186,39 @@ export default async function SettingsPage({
         tabs={[
           { key: "business", label: t("settings.tabBusiness", locale), content: (<div className="flex flex-col gap-6">
       <Card>
-        <CardHeader>
-          <CardTitle as="h3">{t("settings.companyType", locale)}</CardTitle>
+        <CardHeader
+          action={
+            <DialogForm
+              trigger={t("common.edit", locale)}
+              triggerVariant="secondary"
+              triggerSize="sm"
+              title={t("settings.companyType", locale)}
+              description={t("settings.companyTypeHint", locale)}
+              closeLabel={closeLabel}
+              size="md"
+            >
+              <form action={setCompanyType}>
+                <DialogFields columns={1}>
+                  <Field label={t("settings.companyType", locale)} htmlFor="company_type">
+                    <Select id="company_type" name="company_type" defaultValue={farm?.company_type ?? "other"}>
+                      {companyTypes.map((c) => (
+                        <option key={c} value={c}>{t(`companyType.${c}`, locale)}</option>
+                      ))}
+                    </Select>
+                  </Field>
+                </DialogFields>
+                <DialogActions cancelLabel={cancelLabel}>
+                  <SubmitButton variant="primary">{t("common.save", locale)}</SubmitButton>
+                </DialogActions>
+              </form>
+            </DialogForm>
+          }
+        >
+          <CardTitle>{t("settings.companyTypeNow", locale)}</CardTitle>
         </CardHeader>
-        <p className="mb-3 text-sm text-sand-600">{t("settings.companyTypeHint", locale)}</p>
-        <form action={setCompanyType} className="flex flex-wrap items-end gap-3">
-          <div className="min-w-0 flex-1 basis-64">
-            <Select name="company_type" aria-label={t("settings.companyType", locale)} defaultValue={farm?.company_type ?? "other"}>
-              {companyTypes.map((c) => (
-                <option key={c} value={c}>{t(`companyType.${c}`, locale)}</option>
-              ))}
-            </Select>
-          </div>
-          <SubmitButton>{t("common.save", locale)}</SubmitButton>
-        </form>
+        <FactList>
+          <Fact label={t("settings.companyType", locale)} value={t(`companyType.${farm?.company_type ?? "other"}`, locale)} />
+        </FactList>
       </Card>
 
       {/* The other settings screens, and what belongs to the person rather than the
@@ -202,58 +226,20 @@ export default async function SettingsPage({
           company type they read as an afterthought, and were missed. */}
       <Card>
         <CardHeader>
-          <CardTitle as="h3">{t("settings.moreTitle", locale)}</CardTitle>
+          <CardTitle>{t("settings.moreTitle", locale)}</CardTitle>
         </CardHeader>
-        <FactList>
+        <RowList bleed>
           {/* Personal settings (language, wording, alerts) belong to the person, not the
               company. They live in Your account and preferences, which every role can open. */}
-          <PrefRow
-            label={t("nav.accountAndPrefs", locale)}
-            value={t("settings.rowAccount", locale)}
-            action={
-              <Link href="/account" className={buttonVariants({ variant: "secondary", size: "sm" })}>
-                {t("settings.openScreen", locale)}
-              </Link>
-            }
-          />
+          <LinkRow href="/account" title={t("nav.account", locale)} sub={t("settings.rowAccount", locale)} />
           {/* /settings/api names Settings in its back link; this is the way there from here,
               not only from the nav. */}
-          {apiAllowed ? (
-            <PrefRow
-              label={t("nav.apiTokens", locale)}
-              value={t("settings.apiLink", locale)}
-              action={
-                <Link href="/settings/api" className={buttonVariants({ variant: "secondary", size: "sm" })}>
-                  {t("settings.openScreen", locale)}
-                </Link>
-              }
-            />
-          ) : null}
+          {apiAllowed ? <LinkRow href="/settings/api" title={t("nav.apiTokens", locale)} sub={t("settings.apiLink", locale)} /> : null}
           {/* The business's own asset fields (B5): owners and managers, Professional and up. */}
-          {customFieldsAllowed ? (
-            <PrefRow
-              label={t("customFields.title", locale)}
-              value={t("customFields.settingsLink", locale)}
-              action={
-                <Link href="/settings/fields" className={buttonVariants({ variant: "secondary", size: "sm" })}>
-                  {t("settings.openScreen", locale)}
-                </Link>
-              }
-            />
-          ) : null}
+          {customFieldsAllowed ? <LinkRow href="/settings/fields" title={t("customFields.title", locale)} sub={t("customFields.settingsLink", locale)} /> : null}
           {/* What voice and AI cost, and the limit: money, so the owner's alone (BILLING.md 10). */}
-          {profile.role === "owner" ? (
-            <PrefRow
-              label={t("aiUsage.title", locale)}
-              value={t("settings.rowAi", locale)}
-              action={
-                <Link href="/settings/ai" className={buttonVariants({ variant: "secondary", size: "sm" })}>
-                  {t("settings.openScreen", locale)}
-                </Link>
-              }
-            />
-          ) : null}
-        </FactList>
+          {profile.role === "owner" ? <LinkRow href="/settings/ai" title={t("aiUsage.title", locale)} sub={t("settings.rowAi", locale)} /> : null}
+        </RowList>
       </Card>
 
       {/* == Money and invoices ================================================ */}
@@ -265,6 +251,8 @@ export default async function SettingsPage({
             input VAT back. They go on the document, not in a settings blob, which is
             also why this group's `__fields` is what permits the billing RPC to run. */}
         {group({ tab: "business",
+          // /billing sends an owner here to fill in who the invoice is made out to.
+          id: "set-billing",
           title: t("settings.billingSection", locale),
           hint: t("settings.billingHint", locale),
           owns: ["trading_name", "reg_number", "vat_number", "billing_address", "billing_email"],
@@ -330,7 +318,7 @@ export default async function SettingsPage({
           </div>) },
           { key: "alerts", label: t("settings.tabAlerts", locale), content: (<div className="flex flex-col gap-6">
       <section aria-labelledby="settings-alerts" className="flex flex-col gap-4 xl:block xl:columns-2 xl:gap-4 xl:[&>*]:mb-4 xl:[&>*]:break-inside-avoid">
-        {heading("settings-alerts", "settings.sectionAlerts")}
+        {quietHeading("settings-alerts", "settings.sectionAlerts")}
 
         {group({ tab: "alerts",
           title: t("settings.thresholds", locale),
@@ -345,17 +333,17 @@ export default async function SettingsPage({
           ),
           fields: (
             <>
-              <Field label={t("settings.dueHours", locale)} hint={inHours} htmlFor="due_soon_hours">
+              <Field label={t("settings.dueHours", locale)} htmlFor="due_soon_hours">
                 <Input id="due_soon_hours" name="due_soon_hours" type="number" inputMode="numeric" min={0} defaultValue={n("due_soon_hours", 25)} />
               </Field>
               {/* A km vehicle has its own window (open request 47): 25 km is twenty minutes for a lorry. */}
-              <Field label={t("settings.dueKm", locale)} hint={t("settings.inKm", locale)} htmlFor="due_soon_km">
+              <Field label={t("settings.dueKm", locale)} htmlFor="due_soon_km">
                 <Input id="due_soon_km" name="due_soon_km" type="number" inputMode="numeric" min={0} defaultValue={n("due_soon_km", 1000)} />
               </Field>
-              <Field label={t("settings.dueDays", locale)} hint={inDays} htmlFor="due_soon_days">
+              <Field label={t("settings.dueDays", locale)} htmlFor="due_soon_days">
                 <Input id="due_soon_days" name="due_soon_days" type="number" inputMode="numeric" min={0} defaultValue={n("due_soon_days", 14)} />
               </Field>
-              <Field label={t("settings.staleDays", locale)} hint={inDays} htmlFor="stale_reading_days">
+              <Field label={inUnit(t("settings.staleDays", locale), "days")} htmlFor="stale_reading_days">
                 <Input id="stale_reading_days" name="stale_reading_days" type="number" inputMode="numeric" min={0} defaultValue={n("stale_reading_days", 30)} />
               </Field>
             </>
@@ -375,16 +363,16 @@ export default async function SettingsPage({
           ),
           fields: (
             <>
-              <Field label={t("settings.warrantyLeadDays", locale)} hint={inDays} htmlFor="warranty_lead_days">
+              <Field label={inUnit(t("settings.warrantyLeadDays", locale), "days")} htmlFor="warranty_lead_days">
                 <Input id="warranty_lead_days" name="warranty_lead_days" type="number" inputMode="numeric" min={0} defaultValue={n("warranty_lead_days", 30)} />
               </Field>
-              <Field label={t("settings.warrantyHoursLead", locale)} hint={inHours} htmlFor="warranty_hours_lead">
+              <Field label={inUnit(t("settings.warrantyHoursLead", locale), "hours")} htmlFor="warranty_hours_lead">
                 <Input id="warranty_hours_lead" name="warranty_hours_lead" type="number" inputMode="numeric" min={0} defaultValue={n("warranty_hours_lead", 50)} />
               </Field>
-              <Field label={t("settings.licenceLeadDays", locale)} hint={inDays} htmlFor="licence_lead_days">
+              <Field label={inUnit(t("settings.licenceLeadDays", locale), "days")} htmlFor="licence_lead_days">
                 <Input id="licence_lead_days" name="licence_lead_days" type="number" inputMode="numeric" min={0} defaultValue={n("licence_lead_days", 30)} />
               </Field>
-              <Field label={t("settings.aartoLeadDays", locale)} hint={inDays} htmlFor="aarto_nomination_lead_days">
+              <Field label={inUnit(t("settings.aartoLeadDays", locale), "days")} htmlFor="aarto_nomination_lead_days">
                 <Input id="aarto_nomination_lead_days" name="aarto_nomination_lead_days" type="number" inputMode="numeric" min={0} defaultValue={n("aarto_nomination_lead_days", 14)} />
               </Field>
             </>
@@ -405,7 +393,7 @@ export default async function SettingsPage({
           ),
           fields: (
             <>
-              <Field label={t("settings.fuelAnomalyPct", locale)} hint={inPercent} htmlFor="fuel_anomaly_pct">
+              <Field label={inUnit(t("settings.fuelAnomalyPct", locale), "%")} htmlFor="fuel_anomaly_pct">
                 <Input id="fuel_anomaly_pct" name="fuel_anomaly_pct" type="number" inputMode="numeric" min={1} defaultValue={n("fuel_anomaly_pct", 50)} />
               </Field>
               <Field label={t("settings.fuelMinHistory", locale)} htmlFor="fuel_anomaly_min_history">
@@ -448,7 +436,7 @@ export default async function SettingsPage({
           </div>) },
           { key: "menus", label: t("settings.tabMenus", locale), content: (<div className="flex flex-col gap-6">
       <section aria-labelledby="settings-menus" className="flex flex-col gap-4">
-        {heading("settings-menus", "settings.sectionMenus")}
+        {quietHeading("settings-menus", "settings.sectionMenus")}
 
         {group({ tab: "menus",
           title: t("settings.modulesTitle", locale),
@@ -496,7 +484,7 @@ export default async function SettingsPage({
           </div>) },
           { key: "workflow", label: t("settings.tabWorkflow", locale), content: (<div className="flex flex-col gap-6">
       <section aria-labelledby="settings-workflow" className="flex flex-col gap-4 xl:block xl:columns-2 xl:gap-4 xl:[&>*]:mb-4 xl:[&>*]:break-inside-avoid">
-        {heading("settings-workflow", "settings.sectionWorkflow")}
+        {quietHeading("settings-workflow", "settings.sectionWorkflow")}
 
         {group({ tab: "workflow",
           title: t("settings.workflow", locale),
@@ -541,10 +529,10 @@ export default async function SettingsPage({
           ),
           fields: (
             <>
-              <Field label={t("settings.repairReplacePct", locale)} hint={inPercent} htmlFor="repair_replace_pct">
+              <Field label={inUnit(t("settings.repairReplacePct", locale), "%")} htmlFor="repair_replace_pct">
                 <Input id="repair_replace_pct" name="repair_replace_pct" type="number" inputMode="numeric" min={1} defaultValue={n("repair_replace_pct", 60)} />
               </Field>
-              <Field label={t("settings.utilHoursPerDay", locale)} hint={inHours} htmlFor="utilisation_hours_per_day">
+              <Field label={t("settings.utilHoursPerDay", locale)} htmlFor="utilisation_hours_per_day">
                 <Input id="utilisation_hours_per_day" name="utilisation_hours_per_day" type="number" inputMode="numeric" min={1} defaultValue={n("utilisation_hours_per_day", 10)} />
               </Field>
               <Field label={t("settings.utilKmPerDay", locale)} htmlFor="utilisation_km_per_day">
@@ -581,16 +569,17 @@ export default async function SettingsPage({
       {/* The complete export with files (20261120110000), for the owner and managers. */}
       {profile.farm_id ? (
         <Card id="export">
-          <CardHeader><CardTitle as="h3">{t("exportJob.title", locale)}</CardTitle></CardHeader>
+          <CardHeader><CardTitle>{t("exportJob.title", locale)}</CardTitle></CardHeader>
           <CompleteExport farmId={profile.farm_id} locale={locale} labels={downloadLabels(locale)} />
         </Card>
       ) : null}
 
-      {profile.role === "owner" ? (
-        <p className="text-sm text-sand-600">
-          {t("closure.settingsLine", locale)}{" "}
-          <Link href="/close-account" className={buttonVariants({ variant: "secondary", size: "sm" })}>{t("closure.settingsLink", locale)}</Link>
-        </p>
+      {/* Closing works on the person's own business only, so it is not offered beside another one's settings. */}
+      {profile.role === "owner" && profile.farm_id === homeFarmId ? (
+        <Card>
+          <CardHeader><CardTitle>{t("closure.settingsLine", locale)}</CardTitle></CardHeader>
+          <Link href="/close-account" className={buttonVariants({ variant: "secondary" })}>{t("closure.settingsLink", locale)}</Link>
+        </Card>
       ) : null}
 
       {/* Rapid Rise's support visits to this farm, with the reason given: the owner's. */}

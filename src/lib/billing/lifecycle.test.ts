@@ -7,7 +7,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { billingToday } from "./policy";
-import { mayExport } from "@/components/billing/retrieval-notice";
+import { mayExport } from "@/components/billing/records-card";
 import type { FarmLifecycle } from "./service";
 
 test("today turns at midnight in South Africa, 22:00 UTC", () => {

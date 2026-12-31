@@ -126,6 +126,7 @@ const CODE_KEYS: Record<string, string> = {
   "transfer-invalid": "errors.transferInvalid",
   "transfer-same-tank": "errors.transferSameTank",
   "transfer-future": "errors.transferFuture",
+  "fuel-future": "errors.fuelFuture",
   "line-failed": "errors.recurringLineFailed",
   "lines-failed": "errors.documentLinesFailed",
 
@@ -149,6 +150,12 @@ const CODE_KEYS: Record<string, string> = {
   "job-meter-required": "errors.jobMeterRequired",
   "job-return-reason": "errors.jobReturnReason",
   "job-assignee-invalid": "errors.jobAssigneeInvalid",
+  "job-taken": "errors.jobTaken",
+  "job-remove-finished": "errors.jobRemoveFinished",
+  "job-remove-request": "errors.jobRemoveRequest",
+  "job-remove-invoice": "errors.jobRemoveInvoice",
+  "job-remove-claim": "errors.jobRemoveClaim",
+  "job-remove-started": "errors.jobRemoveStarted",
   "job-meter-decreased": "errors.jobMeterDecreased",
   // record_meter_reading and record_fuel_issue (20261208120000): a reading for today or later
   // that is lower than the machine already reads. Raised in the database's own words.
@@ -204,6 +211,7 @@ const CODE_KEYS: Record<string, string> = {
   "part-number-is-required": "errors.needPartNo",
   "pick-a-part-or-enter-a-part-number": "errors.needPartNo",
   "need-amount": "errors.needAmount",
+  "quote-date": "docAnswer.extendPast",
   "budget-amount-is-required": "errors.needAmount",
   "enter-a-quote-amount": "errors.needQuote",
   "enter-an-invoice-amount": "errors.needInvoice",
@@ -215,6 +223,9 @@ const CODE_KEYS: Record<string, string> = {
   "need-description": "errors.needDescription",
   // New quote / invoice with its lines in one save (17 Dec 2026).
   "too-many-lines": "errors.tooManyLines",
+  // A price or a discount that cannot be read is said, not saved as nothing (31 Dec 2026).
+  "line-price": "errors.linePrice",
+  "discount-unclear": "errors.discountUnclear",
   "lines-not-saved": "errors.linesNotSaved",
   // Two people changed the same record (20261217090000).
   "already-decided": "conflicts.errAlreadyDecided",
@@ -307,9 +318,14 @@ const CODE_KEYS: Record<string, string> = {
   "fuel-card-file": "fuelCards.errors.file",
   "fuel-card-columns": "fuelCards.errors.columns",
   "fuel-card-empty": "fuelCards.errors.empty",
+  "fuel-card-vehicle": "fuelCards.errors.vehicle",
   "trip-vehicle": "trips.errors.vehicle",
   "trip-failed": "trips.errors.failed",
   "trip-reading": "trips.errors.reading",
+  "trip-ended-time": "trips.errors.endedTime",
+  "trip-already-started": "trips.errors.alreadyStarted",
+  "trip-not-underway": "trips.errors.notUnderway",
+  "trip-load-closed": "trips.errors.loadClosed",
   "trip-closing-required": "trips.errors.closingRequired",
   "trip-customer": "trips.errors.customer",
   "trip-received-by": "trips.errors.receivedBy",
@@ -501,6 +517,11 @@ const CODE_KEYS: Record<string, string> = {
   "tyre-missing": "errors.tyreMissing",
   "tyre-not-fitted": "errors.tyreNotFitted",
   "tyre-save-failed": "errors.tyreSaveFailed",
+  "tyre-runs-back": "errors.tyreRunsBack",
+  "tyre-off-before-on": "errors.tyreOffBeforeOn",
+  "tyre-same-place": "errors.tyreSamePlace",
+  "tyre-nothing-measured": "errors.tyreNothingMeasured",
+  "tyre-too-many": "errors.tyreTooMany",
   "billing-save-failed": "errors.saveFailed",
 
   // == Somebody's own account (20260911190000) ===============================
@@ -542,8 +563,15 @@ const CODE_KEYS: Record<string, string> = {
   "logo-format": "errors.logoFormat",
   "logo-too-big": "errors.logoTooBig",
   "receipt": "errors.receipt",
-  // The expense saved but its photo did not link (expenses/actions.ts).
-  "receipt-failed": "errors.receipt",
+  // The purchase saved but its photo did not stick (keepPostedReceipt), and why.
+  "receipt-failed": "expenses.receiptErr.failed",
+  "receipt-no-file": "expenses.receiptErr.no_file",
+  "receipt-too-big": "expenses.receiptErr.too_big",
+  "receipt-wrong-type": "expenses.receiptErr.wrong_type",
+  // The same number from the same supplier is on the books already (partner_expenses_supplier_ref_uq, 0501).
+  "purchase-twice": "expenses.errTwice",
+  "purchase-bank-total": "expenses.errBankTotal",
+  "purchase-money": "expenses.errMoney",
   // A contractor or an API call aimed at a farm that is suspended, closed or not paid yet.
   "farm-not-active": "errors.farmNotActive",
   "support-look-only": "errors.supportLookOnly",
@@ -580,11 +608,11 @@ const CODE_KEYS: Record<string, string> = {
   // lower-cases WITHOUT inserting a separator, so the lookup key has no hyphen
   // in the second half. Verified against what the code actually emits rather
   // than guessed; `scripts/` has a check that every emitted code is covered.
-  "po-alreadyconverted": "po.err.alreadyConverted",
   "po-badstatus": "errors.badValues",
   "po-cannotconvert": "errors.poCannot",
   "po-failed": "errors.saveFailed",
   "po-hasexpense": "errors.poHas",
+  "po-linefailed": "po.err.lineFailed",
   "po-needamount": "errors.needAmount",
   "po-needdescription": "errors.needDescription",
   "po-needqty": "errors.needQty",
@@ -682,6 +710,7 @@ const CODE_KEYS: Record<string, string> = {
   // The machine import (B3): refusals said in words, not English in the address bar.
   "import-empty": "errors.importEmpty",
   "import-header": "errors.importHeader",
+  "sheet-unreadable": "errors.sheetUnreadable",
   "import-no-valid": "errors.importNoValid",
   "import-too-many": "errors.importTooMany",
   // Capacity and conversion (20261114090300).

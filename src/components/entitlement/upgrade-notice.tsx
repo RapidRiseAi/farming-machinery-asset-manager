@@ -7,6 +7,9 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { buttonVariants } from "@/components/ui/button";
 import { InfoIcon } from "@/components/ui/icons";
 
+/** The plans themselves, open: /billing alone opened on the bill, with the plans in a closed fold below it. */
+const PLANS = "/billing?manage=plan";
+
 /**
  * Server-rendered upgrade prompt shown IN PLACE of a gated surface. The gated content is
  * never rendered when the plan is insufficient, this is a server-side denial, not a
@@ -62,7 +65,7 @@ export function UpgradeNotice({
         <p className="mt-1 text-sand-500">{hint}</p>
         {owner ? (
           <Link
-            href="/billing"
+            href={PLANS}
             className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-2" })}
           >
             {t("upgrade.seePlans", locale)}
@@ -92,12 +95,9 @@ export function UpgradeNotice({
       hint={hint}
       action={
         owner ? (
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <Link href="/billing" className={buttonVariants({ variant: "primary", size: "sm" })}>
+<Link href={PLANS} className={buttonVariants({ variant: "primary", size: "sm" })}>
               {t("upgrade.seePlans", locale)}
             </Link>
-            {home}
-          </div>
         ) : (
           home
         )

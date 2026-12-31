@@ -1662,14 +1662,15 @@ insert into checklist_instance_values (id, farm_id, instance_id, template_field_
 set role authenticated;
 do $$ declare c bigint; begin
   perform _t_login('a1111111-1111-1111-1111-111111111111');   -- Owner A
-  perform _t_assert('checklist_templates',       2, 'ownerA'); -- Farm A + GLOBAL
-  perform _t_assert('checklist_template_fields', 3, 'ownerA'); -- 2 Farm A fields + 1 GLOBAL
+  -- Everybody also reads the list FLEETWISE ships, "Before you drive" with its 8 questions (20261230130000).
+  perform _t_assert('checklist_templates',       3, 'ownerA'); -- Farm A + GLOBAL + shipped
+  perform _t_assert('checklist_template_fields', 11, 'ownerA'); -- 2 Farm A fields + 1 GLOBAL + 8 shipped
   execute $q$ select count(*) from checklist_templates where farm_id = '22222222-2222-2222-2222-222222222222' $q$ into c;
   if c <> 0 then raise exception 'CHECKLIST ISOLATION FAIL [ownerA]: sees % Farm B templates', c; end if;
 end $$;
-do $$ begin perform _t_login('b2222222-2222-2222-2222-222222222222'); perform _t_assert('checklist_templates', 2, 'ownerB'); perform _t_assert('checklist_template_fields', 2, 'ownerB'); end $$;  -- Farm B + GLOBAL
-do $$ begin perform _t_login('c3333333-3333-3333-3333-333333333333'); perform _t_assert('checklist_templates', 2, 'workshopW'); perform _t_assert('checklist_template_fields', 3, 'workshopW'); end $$;  -- Farm A + GLOBAL
-do $$ begin perform _t_login('d4444444-4444-4444-4444-444444444444'); perform _t_assert('checklist_templates', 3, 'rrAdmin'); perform _t_assert('checklist_template_fields', 4, 'rrAdmin'); end $$;  -- A + B + GLOBAL
+do $$ begin perform _t_login('b2222222-2222-2222-2222-222222222222'); perform _t_assert('checklist_templates', 3, 'ownerB'); perform _t_assert('checklist_template_fields', 10, 'ownerB'); end $$;  -- Farm B + GLOBAL + shipped
+do $$ begin perform _t_login('c3333333-3333-3333-3333-333333333333'); perform _t_assert('checklist_templates', 3, 'workshopW'); perform _t_assert('checklist_template_fields', 11, 'workshopW'); end $$;  -- Farm A + GLOBAL + shipped
+do $$ begin perform _t_login('d4444444-4444-4444-4444-444444444444'); perform _t_assert('checklist_templates', 4, 'rrAdmin'); perform _t_assert('checklist_template_fields', 12, 'rrAdmin'); end $$;  -- A + B + GLOBAL + shipped
 reset role;
 
 -- == (b) instances / values farm isolation =========================
@@ -6112,16 +6113,17 @@ do $$ declare v_pl bigint; v_vat bigint; begin
 end $$;
 
 -- == (d) Who owes me: aggregated, credit-noted, and not chasing a write-off ===
---   YI-0001 total 115000 less credit note 23000 = 92000 outstanding
+--   YI-0001 total 115000 less credit note 23000 plus debit note 11500 = 103500 outstanding (20261229120000: until then
+--   the debit note was in the revenue above and in the statement, and missing here)
 --   YI-0002 written off  -> must NOT appear
 do $$ declare r record; n bigint; begin
   select count(*) into n from app.partner_debtors('6a100000-0000-0000-0000-000000000001', current_date);
   if n <> 1 then raise exception 'G14 FAIL: debtors returned % customers rather than 1', n; end if;
   select * into r from app.partner_debtors('6a100000-0000-0000-0000-000000000001', current_date);
-  if r.total_cents <> 92000 then
-    raise exception 'G14 FAIL: owed is % rather than 92000 (115000 invoice less a 23000 credit note)', r.total_cents;
+  if r.total_cents <> 103500 then
+    raise exception 'G14 FAIL: owed is % rather than 103500 (115000 invoice less a 23000 credit note plus an 11500 debit note)', r.total_cents;
   end if;
-  if r.d90_cents <> 92000 then
+  if r.d90_cents <> 103500 then
     raise exception 'G14 FAIL: an invoice ~700 days old landed in the wrong bucket (90+ shows %)', r.d90_cents;
   end if;
 end $$;

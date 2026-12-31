@@ -1,111 +1,52 @@
-import { TestBanner } from "@/components/billing/test-banner";
 import Link from "next/link";
 
-import { requireRole, currentFarmId } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/server";
-import { errorMessage } from "@/lib/errors";
-import { t, type Lang } from "@/lib/i18n";
-import { rands } from "@/lib/money";
-import { enumLabel, shortDate, vatPercent } from "@/lib/format";
-
-import {
-  ATTEMPT_COLUMNS,
-  INVOICE_COLUMNS,
-  PAYMENT_COLUMNS,
-  PAYMENT_METHOD_COLUMNS,
-  PRICE_COLUMNS,
-  SETTINGS_COLUMNS,
-  SUBSCRIPTION_COLUMNS,
-  FARM_BILLING_COLUMNS,
-  SUBSCRIPTION_LOOK,
-  INVOICE_LOOK,
-  accountNotice,
-  activePrice,
-  assetBreakdown,
-  billedUnits,
-  billingLook,
-  billsOnQuota,
-  cardBrandLabel,
-  cardExpiry,
-  cardExpiryState,
-  cardSummary,
-  chargeSummary,
-  estimateNextCharge,
-  subscriptionPrice,
-  fleetSummary,
-  invoiceDocuments,
-  nextChargeState,
-  outstandingCents,
-  paymentsFor,
-  payableInvoice,
-  primaryCard,
-  planDiverged,
-  quoteReasonKey,
-  retryOffer,
-  savedNotice,
-  showsVat,
-  type AttemptRow,
-  type BillingSettingsRow,
-  type FarmBillingRow,
-  type InvoiceRow,
-  type PaymentMethodRow,
-  type PaymentRow,
-  type PriceRow,
-  type SubscriptionRow,
-} from "@/lib/billing/view";
-
-import { Card, CardHeader, CardTitle } from "@/components/ui/card";
-import { EftDetails } from "@/components/billing/eft-details";
-import { rapidRiseEft } from "@/lib/billing/eft";
-import { Stat } from "@/components/ui/stat";
-import { Table, Thead, Tbody, Tr, Th, Td } from "@/components/ui/table";
-import { StatusBadge } from "@/components/ui/badge";
-import { Flash } from "@/components/ui/flash";
-import { SavedMessage } from "@/components/billing/saved-message";
-import { GetStarted } from "@/components/ui/empty-state";
-import { SubmitButton } from "@/components/ui/submit-button";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { PageContainer, PageHeader } from "@/components/ui/page-header";
-import { Fact, FactList } from "@/components/ui/facts";
-import { buttonVariants } from "@/components/ui/button";
-import {
-  AdminIcon,
-  ChevronDownIcon,
-  DocumentsIcon,
-  InfoIcon,
-  LockIcon,
-  WarningIcon,
-} from "@/components/ui/icons";
-
-// Written by Agent 2. Imported, never re-declared, a "use server" module is the only
-// place a server action may live, and duplicating one here would give the same button
-// two different implementations.
-import {
-  acceptChange,
-  cancelChange,
-  cancelSubscription,
-  payChange,
-  removePaymentMethod,
-  replacePaymentMethod,
-  requestChange,
-  resumeBilling,
-  retryPayment,
-  saveStorageAuto,
-  startCheckout,
-} from "./actions";
-import { StorageCard } from "@/components/billing/storage-card";
-import { ServicesCard } from "@/components/billing/services-card";
-import { acceptAgreement, acceptServiceOrder } from "./service-actions";
-import { storageStatus } from "@/lib/billing/storage";
-import { PLANS, BILLING_PERIODS } from "@/lib/entitlements";
-import { createServiceClient } from "@/lib/supabase/service";
-import { creditBalance, farmLifecycle } from "@/lib/billing/service";
-import { QUOTE_COLUMNS, type QuoteRow } from "@/lib/billing/view";
+import { AccountNotice } from "@/components/billing/account-notice";
 import { ChangeReview, PendingChanges } from "@/components/billing/change-review";
-import { DownloadLink } from "@/components/ui/download-link";
-import { downloadLabels } from "@/lib/interaction-labels";
-import { PendingGroup } from "@/components/ui/pending-guard";
+import { InvoiceList } from "@/components/billing/invoice-list";
+import { PayCard, type BilledThrough } from "@/components/billing/pay-card";
+import { PlanCard } from "@/components/billing/plan-card";
+import { SavedMessage } from "@/components/billing/saved-message";
+import { ServicesCard } from "@/components/billing/services-card";
+import { StorageCard } from "@/components/billing/storage-card";
+import { TestBanner } from "@/components/billing/test-banner";
+import { GoToLinks } from "@/components/ui/action-bar";
+import { buttonVariants } from "@/components/ui/button";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { Disclosure } from "@/components/ui/disclosure";
+import { GetStarted } from "@/components/ui/empty-state";
+import { Flash } from "@/components/ui/flash";
+import { AdminIcon, LockIcon } from "@/components/ui/icons";
+import { NextSteps } from "@/components/ui/next-steps";
+import { PageContainer, PageHeader } from "@/components/ui/page-header";
+import { currentFarmId, effectiveFarmRole, requireRole } from "@/lib/auth";
+import { rapidRiseEft } from "@/lib/billing/eft";
+import { farmLifecycle } from "@/lib/billing/service";
+import { readUpcoming } from "@/lib/billing/upcoming";
+import {
+  ATTEMPT_COLUMNS, FARM_BILLING_COLUMNS, INVOICE_COLUMNS, PAYMENT_COLUMNS, PAYMENT_METHOD_COLUMNS, PRICE_COLUMNS,
+  QUOTE_COLUMNS, SETTINGS_COLUMNS, SUBSCRIPTION_COLUMNS,
+  activePrice, assetBreakdown, billedUnits, cardExpiryState, chargeSummary, payableInvoice, planChoices, primaryCard,
+  retryOffer, savedNotice, subscriptionPrice, upcomingBill,
+  type AttemptRow, type BillingSettingsRow, type FarmBillingRow, type InvoiceRow,
+  type PaymentMethodRow, type PaymentRow, type PriceRow, type QuoteRow, type SubscriptionRow,
+} from "@/lib/billing/view";
+import type { BillingPeriod } from "@/lib/entitlements";
+import { errorMessage } from "@/lib/errors";
+import { fill } from "@/lib/fill";
+import { shortDate, todayLocal } from "@/lib/format";
+import { t } from "@/lib/i18n";
+import { isUuid } from "@/lib/ids";
 import { must, mustAll, soft } from "@/lib/supabase/must";
+import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/service";
+
+// A "use server" module is the only place a server action may live: imported, never declared again here.
+import {
+  acceptChange, cancelChange, cancelSubscription, payChange, removePaymentMethod, replacePaymentMethod, requestChange,
+  resumeBilling, retryPayment, saveStorageAuto, startCheckout,
+} from "./actions";
+import { acceptAgreement, acceptServiceOrder } from "./service-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -156,34 +97,26 @@ export const dynamic = "force-dynamic";
  * BEEN DELETED. A farmer reading this screen is already worried, and a dunning notice
  * would be the wrong genre for a message whose real content is "your data is fine".
  */
-export default async function BillingPage({
-  searchParams,
-}: {
+export default async function BillingPage({ searchParams }: {
   searchParams: Promise<{
     error?: string;
     saved?: string;
     checkout?: string;
     /** A priced change (billing_change_quotes.id) to review before it is accepted. */
     quote?: string;
-    /** Any value opens the change-plan-or-spaces disclosure. Never itself changes anything. */
+    /** "plan" or "slots" opens that pop-up. Never itself changes anything. */
     manage?: string;
   }>;
 }) {
   const profile = await requireRole(["owner", "rr_admin"]);
   const locale = profile.lang;
   const sp = await searchParams;
+  const admin = profile.role === "rr_admin";
 
   // rr_admin has no farm of its own; in support mode `currentFarmId` narrows to the
   // customer being helped, which is exactly the farm whose bill should be on screen.
-  const farmId = profile.role === "rr_admin" ? await currentFarmId(profile) : profile.farm_id;
+  const farmId = admin ? await currentFarmId(profile) : profile.farm_id;
 
-  // Who may change what the farm pays. The same rule `requireBillingAdmin` enforces in the
-  // actions, owner, or Rapid Rise, and it is enforced THERE regardless of this. Hiding a
-  // control is not a guard; this only spares a manager a button that would refuse them.
-  const canManage = profile.role === "owner" || profile.role === "rr_admin";
-
-  // The kit header: title alone on its row, the quiet "What is this?" beneath it, then
-  // the lead, so the summary tiles still start within the first screen at 360px.
   // A test account is told it pays with test cards where it pays, not on every screen
   // (review 16 Dec 2026: the demo farms are test accounts that never pay).
   const header = (
@@ -198,16 +131,8 @@ export default async function BillingPage({
       <PageContainer>
         {header}
         <GetStarted
-          icon={<AdminIcon />}
-          title={t("billing.noFarmTitle", locale)}
-          hint={t("billing.noFarmBody", locale)}
-          action={
-            profile.role === "rr_admin" ? (
-              <Link href="/admin/billing" className={buttonVariants({ variant: "primary" })}>
-                {t("billing.noFarmCta", locale)}
-              </Link>
-            ) : undefined
-          }
+          icon={<AdminIcon />} title={t("billing.noFarmTitle", locale)} hint={t("billing.noFarmBody", locale)}
+          action={admin ? <Link href="/admin/billing" className={buttonVariants({ variant: "primary" })}>{t("billing.noFarmCta", locale)}</Link> : undefined}
         />
       </PageContainer>
     );
@@ -219,36 +144,17 @@ export default async function BillingPage({
     // The primary key is a uuid; the one-row invariant lives on `singleton`, so this is
     // the only correct way to address the row.
     supabase.from("billing_settings").select(SETTINGS_COLUMNS).eq("singleton", true).maybeSingle(),
-    supabase
-      .from("billing_subscriptions")
-      .select(SUBSCRIPTION_COLUMNS)
-      .eq("farm_id", farmId)
-      .is("deleted_at", null)
-      .maybeSingle(),
+    supabase.from("billing_subscriptions").select(SUBSCRIPTION_COLUMNS).eq("farm_id", farmId).is("deleted_at", null).maybeSingle(),
     // Every generation, retired ones too: a farm still on the launch list is priced from
     // its own row (subscriptionPrice), not today's.
     supabase.from("billing_price_versions").select(PRICE_COLUMNS),
     supabase.from("machines").select("status, profile").eq("farm_id", farmId).is("deleted_at", null),
-    supabase
-      .from("billing_invoices")
-      .select(INVOICE_COLUMNS)
-      .eq("farm_id", farmId)
-      .is("deleted_at", null)
-      .order("period_start", { ascending: false })
-      .limit(24),
-    supabase
-      .from("billing_payments")
-      .select(PAYMENT_COLUMNS)
-      .eq("farm_id", farmId)
-      .is("deleted_at", null)
-      .order("paid_at", { ascending: false })
-      .limit(48),
-    supabase
-      .from("billing_payment_attempts")
-      .select(ATTEMPT_COLUMNS)
-      .eq("farm_id", farmId)
-      .order("requested_at", { ascending: false })
-      .limit(24),
+    supabase.from("billing_invoices").select(INVOICE_COLUMNS).eq("farm_id", farmId).is("deleted_at", null)
+      .order("period_start", { ascending: false }).limit(24),
+    supabase.from("billing_payments").select(PAYMENT_COLUMNS).eq("farm_id", farmId).is("deleted_at", null)
+      .order("paid_at", { ascending: false }).limit(48),
+    supabase.from("billing_payment_attempts").select(ATTEMPT_COLUMNS).eq("farm_id", farmId)
+      .order("requested_at", { ascending: false }).limit(24),
     // NEVER `*`, and never a filter on `deleted_at`, see the credential note above.
     supabase.from("billing_payment_methods").select(PAYMENT_METHOD_COLUMNS).eq("farm_id", farmId),
   ]);
@@ -256,15 +162,8 @@ export default async function BillingPage({
   // was offered while a payment was in flight; the subscribe offer showed to a subscriber.
   mustAll(results, "billing:page");
   const [
-    { data: farmData },
-    { data: settingsData },
-    { data: subData },
-    { data: priceData },
-    { data: machineData },
-    { data: invoiceData },
-    { data: paymentData },
-    { data: attemptData },
-    { data: methodData },
+    { data: farmData }, { data: settingsData }, { data: subData }, { data: priceData }, { data: machineData },
+    { data: invoiceData }, { data: paymentData }, { data: attemptData }, { data: methodData },
   ] = results;
 
   const farm = (farmData as FarmBillingRow | null) ?? null;
@@ -272,1267 +171,179 @@ export default async function BillingPage({
   const sub = (subData as SubscriptionRow | null) ?? null;
   const prices = (priceData as PriceRow[] | null) ?? [];
   // Full spaces and support equipment are counted apart (20261114090300), as the invoice run does.
-  const machineRows = (machineData as { status: string; profile?: string | null }[] | null) ?? [];
-  const statuses = machineRows.filter((m) => m.profile !== "equipment").map((m) => m.status);
-  const equipmentInUse = machineRows.filter((m) => m.profile === "equipment" && m.status !== "retired" && m.status !== "sold").length;
+  const machines = (machineData as { status: string; profile?: string | null }[] | null) ?? [];
+  const assets = assetBreakdown(machines.filter((m) => m.profile !== "equipment").map((m) => m.status));
+  const ownEquipment = machines.filter((m) => m.profile === "equipment" && m.status !== "retired" && m.status !== "sold").length;
   const invoices = (invoiceData as InvoiceRow[] | null) ?? [];
   const payments = (paymentData as PaymentRow[] | null) ?? [];
   const attempts = (attemptData as AttemptRow[] | null) ?? [];
   const methods = (methodData as PaymentMethodRow[] | null) ?? [];
 
+  // Everything that depends on which subscription it is.
+  //
+  // The quotes are read through the owner's own session (RLS: the payer and Rapid Rise only). A change is priced by
+  // `requestChange` and kept as a quote with the basis it was priced on; the review sends its amounts back, so the
+  // engine refuses a price that moved instead of charging it.
+  const mainFarm = farm?.billed_through ?? null;
+  const [waitingRead, askedRead, life, { credit, storage, rewardBps, agreement, capacity }, mainRead, mainRole] = await Promise.all([
+    sub ? supabase.from("billing_change_quotes").select(QUOTE_COLUMNS).eq("subscription_id", sub.id)
+      .in("status", ["awaiting_payment", "scheduled"]).order("created_at", { ascending: false }).limit(20) : null,
+    sub && isUuid(sp.quote ?? "")
+      ? supabase.from("billing_change_quotes").select(QUOTE_COLUMNS).eq("id", sp.quote as string).eq("subscription_id", sub.id).maybeSingle() : null,
+    // A payment late (20261115120000): the seven days of grace, said with the amount and the date.
+    sub ? farmLifecycle(supabase, farmId) : null,
+    // What goes on the next bill besides the plan. The storage card is left out when its part cannot be read.
+    readUpcoming(supabase, farmId, sub, mainFarm),
+    mainFarm ? supabase.from("farms").select("id, name").eq("id", mainFarm).maybeSingle() : null,
+    mainFarm && !admin ? effectiveFarmRole(mainFarm, profile) : null,
+  ]);
+  const waiting = (waitingRead ? must(waitingRead, "billing:quotes") as QuoteRow[] | null : null) ?? [];
+  const asked = (askedRead ? must(askedRead, "billing:quote") as QuoteRow | null : null) ?? null;
+  const main = (mainRead ? soft(mainRead, "billing:through") as { id: string; name: string } | null : null) ?? null;
+  const through: BilledThrough | null = mainFarm && !sub
+    ? { id: mainFarm, name: main?.name ?? null, open: admin ? "admin" : mainRole === "owner" ? "switch" : null }
+    : null;
+
+  const today = todayLocal();
   const vatRegistered = settings?.vat_registered ?? false;
-  const assets = assetBreakdown(statuses);
+  const used = capacity?.full?.active ?? assets.billable;
+  const equipment = capacity?.equipment?.active ?? ownEquipment;
 
   // The COMMERCIAL plan (what they bought) drives the price lookup; `farms.plan` is the
   // EFFECTIVE plan and may be lower while a payment is outstanding. Pricing a downgraded
   // farm off its reduced plan would quietly change what they are billed for missing a
   // payment, which is not what a downgrade is.
-  const commercialPlan = sub?.plan ?? farm?.plan ?? "essential";
-  const period = sub?.billing_period ?? farm?.billing_period ?? "monthly";
+  const plan = sub?.plan ?? farm?.plan ?? "essential";
+  const period: BillingPeriod = (sub?.billing_period ?? farm?.billing_period) === "annual" ? "annual" : "monthly";
   // The price THIS farm is billed at (its pin, its last invoice, then today's list), as
   // app.billing_price_for_subscription resolves it. With no subscription yet, today's list.
-  const price = sub
-    ? subscriptionPrice({ ...sub, plan: commercialPlan, billing_period: period }, prices, invoices)
-    : activePrice(prices, commercialPlan, period);
-  // The QUOTA when one was bought, the counted fleet when it was not, `billedUnits`
-  // mirrors `app.billing_billable_units`, which is what the invoice generator uses.
-  // Passing `assets.billable` here showed a farm holding slots it had not filled a
-  // smaller number than it was charged, and showed a farm that had just paid R0,00.
-  const unitsBilled = billedUnits(sub, assets.billable);
-  const onQuota = billsOnQuota(sub);
-  const saved = savedNotice(sp.saved);
+  const price = sub ? subscriptionPrice(sub, prices, invoices) : activePrice(prices, plan, period);
+  const choices = planChoices({ sub, plan, period, price, prices, units: billedUnits(sub, used), equipmentInUse: equipment });
 
-  // == Changes priced, accepted, waiting (20261115110000) =======================
-  //
-  // A change is PRICED by `requestChange` and kept as a quote with the basis it was priced
-  // on; this page shows that stored quote, and the accept form sends its amounts back, so
-  // the engine refuses a price that moved instead of charging it. The quotes are read
-  // through the owner's own session (RLS: the payer and Rapid Rise only). A change is made
-  // only once it is paid, so the waiting ones are listed with Pay and Cancel.
-  // Not on a paused or unpaid subscription: the engine refuses changes there.
-  const canChange = canManage && !!sub && sub.status !== "suspended" && sub.status !== "pending";
-  let quotes: QuoteRow[] = [];
-  let reviewQuote: QuoteRow | null = null;
-  let credit = 0;
-  if (sub && canManage) {
-    quotes =
-      (must(
-        await supabase
-          .from("billing_change_quotes")
-          .select(QUOTE_COLUMNS)
-          .eq("subscription_id", sub.id)
-          .in("status", ["quoted", "awaiting_payment", "scheduled"])
-          .order("created_at", { ascending: false })
-          .limit(20),
-        "billing:quotes",
-      ) as QuoteRow[] | null) ?? [];
-    if (sp.quote) {
-      reviewQuote =
-        (must(
-          await supabase
-            .from("billing_change_quotes")
-            .select(QUOTE_COLUMNS)
-            .eq("id", sp.quote)
-            .eq("subscription_id", sub.id)
-            .maybeSingle(),
-          "billing:quote",
-        ) as QuoteRow | null) ?? null;
-    }
-    // Service client: the balance wrapper is service-role only, like every billing RPC.
-    credit = (await creditBalance(createServiceClient(), sub.id)) ?? 0;
-  }
-  // A payment late (20261115120000): the seven days of grace, said with the amount and the date.
-  const life = sub ? await farmLifecycle(supabase, farmId) : null;
-  // The customer's pooled storage (20261118120000), through the owner's own session: how full,
-  // the blocks and what they cost. Null when it cannot be read; the card is then left out.
-  const storage = await storageStatus(supabase, farmId);
-
-  // The change section is closed unless somebody was sent here to change something, or a
-  // change they asked for was refused (the reason is in ?error=).
-  const manageOpen = !!sp.manage;
-  // Old agreements have no equipment terms (20261114090300): equipment needs the current list.
-  const equipmentTerms = price?.equipment_period_incl_cents != null;
-  // The subscription goes in because the farm may have a deal, a Founding Farmer rate,
-  // or something agreed at a kitchen table. The same rule runs in the database when the
-  // invoice is raised (`app.billing_discount_cents`), and `view.test.ts` pins the two
-  // together: a screen and the engine disagreeing about a price is the mistake that quoted
-  // a production farm R0,00 against a real R750,00 invoice.
-  // A referral reward waiting (20261210100000): the oldest free credit is what the next regular
-  // bill takes, so the estimate shows it. Read as the owner (referral_credits_sel); a failed
-  // read shows the bill without it rather than a smaller figure than will be charged.
-  const waitingReferral = sub
-    ? ((soft(
-        await supabase
-          .from("referral_credits")
-          .select("percent_bps")
-          .eq("farm_id", sub.farm_id)
-          .is("invoice_id", null)
-          .order("created_at")
-          .limit(1),
-        "billing:referral-credit",
-      ) as { percent_bps: number }[] | null) ?? [])[0] ?? null
-    : null;
-  const estimate = estimateNextCharge({
-    price,
-    assetCount: unitsBilled,
-    vatRegistered,
-    subscription: sub,
-    equipmentInUse,
-    on: sub?.next_billing_on ?? undefined,
-    referralCreditBps: waitingReferral?.percent_bps ?? null,
+  // A screen and the engine disagreeing about a price is the mistake that quoted a production farm R0,00 against a real
+  // R750,00 invoice, so it is worked out in one place for this page and for Rapid Rise's.
+  const exempt = farm?.billing_exempt === true;
+  const { terms, estimate, next, bill } = upcomingBill({
+    sub, listPrice: price, prices, invoices, counted: used, equipment, agreement, vatRegistered, exempt, rewardBps,
+    storageCents: storage?.money?.next_monthly_cents ?? 0, creditCents: credit,
   });
-  const next = nextChargeState(sub, estimate);
-  const notice = accountNotice(sub);
-  const diverged = sub ? planDiverged(sub, farm?.plan) : false;
 
+  // What can be paid now: exactly what the Pay button would charge, or a payment that is still out.
+  const offer = retryOffer(payableInvoice(invoices, payments), attempts);
   const card = primaryCard(methods);
-  // Mirrors `app.billing_cards_expiring` exactly, same 45-day horizon, same
-  // end-of-the-printed-month reading, same silences, so the screen and the email cannot
-  // become two opinions. `view.test.ts` pins the arithmetic and it was compared against
-  // the SQL itself over 182 (month, year) pairs.
-  const expiry = cardExpiryState(card, sub, new Date().toISOString().slice(0, 10));
-  const payable = payableInvoice(invoices);
-  const offer = retryOffer(payable, attempts);
+  // Only the subscription's own card is ever charged by itself.
+  const autoCard = methods.find((m) => m.id === sub?.default_payment_method_id && m.status === "active" && m.reusable) ?? null;
   // Only with a bill to pay, so the invoice number can be the reference, and never while a
   // card payment is in flight, which could end in paying it twice.
   const eft = !profile.is_test && offer.kind === "offer" ? await rapidRiseEft(supabase) : null;
 
-  // The three tiles at the top of the page. Each only CHOOSES between figures worked out
-  // above, the estimate, the retry offer, the billed units, the expiry reading, and the
-  // choice is tested in `view.test.ts`. Nothing here is recomputed.
-  const charge = chargeSummary(sub, next, estimate, offer);
-  const fleet = fleetSummary(sub, unitsBilled, assets);
-  const cardTile = cardSummary(card, expiry, charge);
-
-  // The history renders twice, cards on a phone, a table from `sm:` up, from this ONE
-  // pass, so the two can never disagree about a row, its status or its documents.
-  const history = invoices.map((inv) => ({
-    inv,
-    owed: outstandingCents(inv),
-    paidOn: paymentsFor(payments, inv.id)[0]?.paid_at ?? null,
-    look: billingLook(INVOICE_LOOK, inv.status),
-    docs: invoiceDocuments(inv.status),
-  }));
-
-  const nextSentence = (() => {
-    switch (next.kind) {
-      case "dueOn":
-        return t("billing.nextDue", locale).replace("{date}", shortDate(next.on, locale));
-      case "trialEnds":
-        return t("billing.nextTrial", locale).replace("{date}", shortDate(next.on, locale));
-      case "retryOn":
-        return t("billing.nextRetry", locale).replace("{date}", shortDate(next.on, locale));
-      case "graceEndsOn":
-        return t("billing.nextGrace", locale).replace("{date}", shortDate(next.on, locale));
-      case "endsOn":
-        return t("billing.nextEnds", locale).replace("{date}", shortDate(next.on, locale));
-      case "unpriced":
-        return t("billing.nextUnpriced", locale);
-      default:
-        return t("billing.nextNone", locale);
-    }
-  })();
-
-  // Under the first tile's figure. An outstanding bill is named rather than dated, the
-  // renewal date beside a pro-rata balance would read as that balance's due date, except
-  // while the account is being retried or is in grace, when the next-charge sentence IS the
-  // date that matters for it.
-  const chargeWhen =
-    charge.kind === "checking"
-      ? t("billing.statCheckingHint", locale)
-      : charge.kind === "owed" && next.kind !== "retryOn" && next.kind !== "graceEndsOn"
-        ? t("billing.statOwedRef", locale).replace("{ref}", charge.invoiceRef)
-        : nextSentence;
-
-  const printedExpiry = card ? cardExpiry(card.exp_month, card.exp_year) : null;
-  const cardWhen = !card
-    ? cardTile.tone === "default"
-      ? undefined
-      : t("billing.statCardNeeded", locale)
-    : expiry.kind === "expired"
-      ? t("billing.statCardExpired", locale).replace("{date}", shortDate(expiry.on, locale))
-      : expiry.kind === "soon"
-        ? t("billing.statCardSoon", locale).replace("{date}", shortDate(expiry.on, locale))
-        : printedExpiry
-          ? t("billing.cardExpires", locale).replace("{expiry}", printedExpiry)
-          : undefined;
-
   const endsOn = sub?.ended_on ?? sub?.current_period_end ?? null;
+  const ends = endsOn ? shortDate(endsOn, locale) : t("ui.none", locale);
+  // Not on a paused, unpaid or ended subscription: the engine refuses changes there.
+  const canChange = !!sub && !["suspended", "pending", "cancelled"].includes(sub.status);
   // Not for a sign-up that has not paid (review round 5, finding money-8): setCancellation
   // refuses it, since an unpaid subscription closes by itself.
-  const cancellable =
-    !!sub &&
-    sub.status !== "cancelled" &&
-    sub.status !== "non_renewing" &&
-    sub.status !== "pending" &&
-    !sub.cancel_at_period_end;
+  const cancellable = !!sub && !["cancelled", "non_renewing", "pending"].includes(sub.status) && !sub.cancel_at_period_end;
+  const paid = sp.checkout === "paid";
 
   return (
     <PageContainer>
       {header}
 
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
-      {/* Every action here already reports WHICH of several things happened, charged now
-          or scheduled for the renewal, taken or merely being checked, and all of it used
-          to collapse into one "Saved changes". `savedNotice` is the shared resolver, so
-          the owner's screen and the admin's cannot describe the same outcome differently.
-          A confirmation clears itself as a toast; anything that must stay, "checking"
-          above all, stays as a banner. */}
-      <SavedMessage notice={saved} locale={locale} />
-
-      {/* Back from Paystack. The callback computes this state carefully and then nothing
-          rendered it, so somebody who had just handed over a card was told nothing at all.
-          "Pending" gets its own sentence rather than being folded into failure: it is the
-          ordinary case where the webhook is a second behind the browser, and telling
-          somebody their payment failed when it is merely in flight makes them pay twice. */}
-      {sp.checkout === "paid" ? (
-        <Flash tone="success" message={t("billing.checkoutPaid", locale)} />
-      ) : null}
-      {/* The callback sends everybody here. That is a fair receipt and a poor welcome:
-          a farm that has just paid has NO vehicles yet, and nothing else on this page
-          points at adding one. Shown only while the fleet really is empty, so it
-          disappears the moment it stops being true rather than nagging somebody who has
-          forty machines. */}
-      {sp.checkout === "paid" && assets.total === 0 ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("billing.nextStepsTitle", locale)}</CardTitle>
-          </CardHeader>
-          <p className="text-sm leading-relaxed text-sand-700">
-            {t("billing.nextStepsBody", locale)}
-          </p>
-          <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-            <Link href="/machines/new" className={buttonVariants({ variant: "primary" })}>
-              {t("billing.nextStepsAdd", locale)}
-            </Link>
-            <Link href="/onboarding" className={buttonVariants({ variant: "secondary" })}>
-              {t("billing.nextStepsChecklist", locale)}
-            </Link>
-          </div>
+      {/* `savedNotice` says WHICH of several things happened, charged now or only being checked. A confirmation clears
+          itself as a toast; anything that must stay, "checking" above all, stays as a banner. */}
+      <SavedMessage notice={savedNotice(sp.saved)} locale={locale} />
+      {/* Back from Paystack. "Pending" has its own sentence: it is the ordinary case where the webhook is a second behind
+          the browser, and telling somebody their payment failed while it is in flight makes them pay twice. */}
+      {paid ? <Flash inline tone="success" message={t("billing.checkoutPaid", locale)} /> : null}
+      {sp.checkout === "pending" ? <Flash tone="info" message={t("billing.checkoutPending", locale)} /> : null}
+      {sp.checkout === "failed" ? <Flash tone="error" message={t("billing.checkoutFailed", locale)} /> : null}
+      {sp.checkout === "unknown" ? <Flash tone="warning" message={t("billing.checkoutUnknown", locale)} /> : null}
+      {/* A business that has just paid has no vehicles yet, and nothing else here points at adding one. */}
+      {paid && assets.total === 0 ? (
+        <Card data-span="full">
+          <CardHeader><CardTitle>{t("billing.nextStepsTitle", locale)}</CardTitle></CardHeader>
+          <p className="mb-4 text-sm text-ink-muted">{t("billing.nextStepsBody", locale)}</p>
+          <NextSteps>
+            <Link href="/machines/new" className={buttonVariants({ variant: "primary" })}>{t("billing.nextStepsAdd", locale)}</Link>
+            <Link href="/onboarding" className={buttonVariants({ variant: "secondary" })}>{t("billing.nextStepsChecklist", locale)}</Link>
+          </NextSteps>
         </Card>
       ) : null}
 
-      {sp.checkout === "pending" ? (
-        <Flash tone="info" message={t("billing.checkoutPending", locale)} />
+      <AccountNotice sub={sub} life={life} endsOn={endsOn} resume={resumeBilling} locale={locale} />
+      {asked && sub && ["quoted", "expired", "superseded"].includes(asked.status) ? (
+        <ChangeReview quote={asked} sub={sub} locale={locale} accept={acceptChange} />
       ) : null}
-      {sp.checkout === "failed" ? (
-        <Flash tone="error" message={t("billing.checkoutFailed", locale)} />
-      ) : null}
-      {sp.checkout === "unknown" ? (
-        <Flash tone="warning" message={t("billing.checkoutUnknown", locale)} />
-      ) : null}
+      {sub ? <PendingChanges quotes={waiting} sub={sub} locale={locale} pay={payChange} cancel={cancelChange} /> : null}
 
-      {/* == "Here is what that will cost." The stored quote, before anything is accepted. */}
-      {reviewQuote ? <ChangeReview quote={reviewQuote} locale={locale} accept={acceptChange} /> : null}
-      {canManage ? <PendingChanges quotes={quotes} locale={locale} pay={payChange} cancel={cancelChange} /> : null}
-      {/* == The three answers, before anything else =========================
-          How much and when; how full the slots are; whether the card will work. The
-          first used to sit in the footer of the third card, three scrolls of plan and
-          vehicle admin on a phone before anybody learned it. Rendered through `Stat`, the
-          same tile `/admin/billing` uses, so the two billing screens read as one product.
-          The next charge spans the row on a phone: it is the question most people came
-          with, and a rand figure needs the width. */}
-      <section
-        aria-label={t("billing.summaryLabel", locale)}
-        className="grid grid-cols-2 gap-3 sm:grid-cols-3"
-      >
-        <Stat
-          className="col-span-2 sm:col-span-1"
-          label={t(
-            charge.kind === "owed"
-              ? "billing.statOwed"
-              : charge.kind === "checking"
-                ? "billing.statPayment"
-                : "billing.nextTitle",
-            locale,
-          )}
-          value={
-            charge.kind === "next" || charge.kind === "owed"
-              ? rands(charge.cents)
-              : t(charge.kind === "checking" ? "billing.statChecking" : "billing.statNone", locale)
-          }
-          // "None" or "Checking" is a word, and set at number size it read as a figure.
-          valueKind={charge.kind === "next" || charge.kind === "owed" ? "number" : "text"}
-          tone={charge.tone}
-          // "When" is half the question, so it is read at body size rather than as a
-          // footnote.
-          delta={<span className="text-sm font-medium text-sand-700">{chargeWhen}</span>}
-        />
-
-        {fleet.kind === "quota" ? (
-          <Stat
-            label={t("billing.slotsTitle", locale)}
-            // The count in use is the big figure and the ceiling sits beside it smaller,
-            // so a three-digit fleet still reads on one line in a half-width tile.
-            value={
-              <>
-                <span aria-hidden>
-                  {fleet.used}
-                  <span className="text-lg font-semibold text-sand-500"> / {fleet.bought}</span>
-                </span>
-                <span className="sr-only">
-                  {t("billing.quotaUsing", locale)
-                    .replace("{used}", String(fleet.used))
-                    .replace("{quota}", String(fleet.bought))}
-                </span>
-              </>
-            }
-            tone={fleet.tone}
-            delta={
-              fleet.free > 0
-                ? t("billing.statSlotsFree", locale).replace("{n}", String(fleet.free))
-                : t("billing.statSlotsFull", locale)
-            }
-          />
-        ) : (
-          <Stat
-            label={t("billing.statVehicles", locale)}
-            value={fleet.billed}
-            tone={fleet.tone}
-            delta={
-              fleet.notCounted > 0
-                ? t("billing.statNotCounted", locale).replace("{n}", String(fleet.notCounted))
-                : t("billing.statAllCounted", locale)
-            }
-          />
-        )}
-
-        <Stat
-          label={t("billing.statCard", locale)}
-          value={card ? `···· ${card.last4 ?? "····"}` : t("billing.statNone", locale)}
-          valueKind="text"
-          tone={cardTile.tone}
-          delta={cardWhen}
-        />
-      </section>
-
-      {storage ? (
-        <StorageCard status={storage} locale={locale} canChange={canChange} request={requestChange} saveAuto={saveStorageAuto} />
-      ) : null}
-
-      {/* Done-For-You agreements, optional setup and training, and the support hours (20261120100000). */}
-      <ServicesCard
-        farmId={farmId}
-        locale={locale}
-        canAccept={profile.role === "owner"}
-        acceptAgreement={acceptAgreement}
-        acceptOrder={acceptServiceOrder}
+      <PayCard
+        sub={sub} next={next} charge={chargeSummary(next, estimate, offer, bill?.payCents)} offer={offer} estimate={estimate} bill={bill}
+        terms={terms} credit={credit} exempt={exempt} through={through} vatRegistered={vatRegistered}
+        termsDays={settings?.payment_terms_days ?? 0} storageBlocks={storage?.next.blocks ?? 0}
+        card={card} autoCard={autoCard} expiry={cardExpiryState(card, sub, today)} eft={eft} today={today}
+        checkout={startCheckout} retry={retryPayment} replace={replacePaymentMethod} remove={removePaymentMethod} locale={locale}
       />
 
-      {/* What has gone wrong, in the order a worried person needs it: what happened,
-          what to do, and that nothing has been deleted. */}
-      {notice ? (
-        <Card
-          className={
-            notice.tone === "error"
-              ? "border-callout-danger-edge bg-callout-danger-bg"
-              : notice.tone === "warning"
-                ? "border-callout-warn-edge bg-callout-warn-bg"
-                : "border-callout-info-edge bg-callout-info-bg"
-          }
-        >
-          <div className="flex items-start gap-3">
-            <span
-              className={
-                notice.tone === "info"
-                  ? "mt-0.5 shrink-0 text-xl text-callout-info-ink"
-                  : notice.tone === "error"
-                    ? "mt-0.5 shrink-0 text-xl text-callout-danger-ink"
-                    : "mt-0.5 shrink-0 text-xl text-callout-warn-ink"
-              }
-              aria-hidden
-            >
-              {notice.tone === "info" ? <InfoIcon /> : <WarningIcon />}
-            </span>
-            <div className="min-w-0">
-              <p className="text-base font-semibold text-sand-900">
-                {t(`billing.notice.${notice.stem}Title`, locale)}
-              </p>
-              <p className="mt-1 text-sm leading-relaxed text-sand-800">
-                {t(`billing.notice.${notice.stem}Body`, locale)}
-              </p>
-              {notice.offerRetry ? (
-                <p className="mt-2 text-sm font-medium text-sand-800">
-                  {t("billing.notice.nothingDeleted", locale)}
-                </p>
-              ) : null}
-            </div>
-          </div>
-        </Card>
-      ) : null}
+      {through ? null : (
+        <PlanCard
+          data-span="half" sub={sub} plan={plan} period={period} effectivePlan={farm?.plan ?? null} price={price}
+          used={used} own={assets.billable} equipment={equipment} choices={choices}
+          open={sp.manage === "plan" || sp.manage === "slots" ? sp.manage : null}
+          waiting={waiting} canChange={canChange} admin={admin} farmId={farmId} request={requestChange} locale={locale}
+        />
+      )}
+      {storage ? <StorageCard data-span="half" status={storage} locale={locale} canChange={canChange} request={requestChange} saveAuto={saveStorageAuto} /> : null}
+      {through && invoices.length === 0 ? null : (
+        <InvoiceList data-span="half" invoices={invoices} payments={payments} noAddress={!farm?.billing_address} today={today} locale={locale} />
+      )}
+      <ServicesCard data-span="half" farmId={farmId} locale={locale} canAccept={!admin} acceptAgreement={acceptAgreement} acceptOrder={acceptServiceOrder} />
 
-      {/* The seven days of grace (decision 41): what is owed, until when work goes on as usual,
-          and that nothing new that costs money is sold meanwhile. */}
-      {life?.state === "grace" ? (
-        <Card className="border-callout-warn-edge bg-callout-warn-bg">
-          <div className="flex items-start gap-3">
-            <span className="mt-0.5 shrink-0 text-xl text-callout-warn-ink" aria-hidden>
-              <WarningIcon />
-            </span>
-            <div className="min-w-0">
-              <p className="text-base font-semibold text-sand-900">{t("billing.notice.graceTitle", locale)}</p>
-              <p className="mt-1 text-sm leading-relaxed text-sand-800">
-                {t("billing.notice.graceBody", locale)
-                  .replace("{amount}", rands(life.outstanding_cents ?? 0))
-                  .replace("{since}", life.overdue_since ? shortDate(life.overdue_since, locale) : "-")
-                  .replaceAll("{date}", life.grace_ends_on ? shortDate(life.grace_ends_on, locale) : "-")}
-              </p>
-            </div>
-          </div>
-        </Card>
-      ) : null}
-      {credit > 0 ? (
-        <Card>
-          <FactList>
-            <Fact label={t("billing.creditField", locale)} value={rands(credit)} />
-          </FactList>
-        </Card>
-      ) : null}
-      {/* == The plan ========================================================= */}
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("billing.planTitle", locale)}</CardTitle>
-        </CardHeader>
-        {/* Fact rows with dividers: as a bare two-column dl, a phone stacked label and
-            value into four look-alike lines ("Plan / Complete / Billed / Annual"). */}
-        <FactList>
-          <Fact label={t("billing.planField", locale)} value={t(`plan.${diverged && farm ? farm.plan : commercialPlan}`, locale)} />
-          <Fact label={t("billing.periodField", locale)} value={t(`billingPeriod.${period}`, locale)} />
-          {sub ? (
-            <Fact
-              label={t("billing.statusField", locale)}
-              value={
-                <StatusBadge
-                  label={enumLabel("billingSubStatus", sub.status, locale)}
-                  tone={billingLook(SUBSCRIPTION_LOOK, sub.status).tone}
-                  shape={billingLook(SUBSCRIPTION_LOOK, sub.status).shape}
-                  size="md"
-                />
-              }
-            />
-          ) : null}
-        </FactList>
-
-        {diverged && sub ? (
-          <p className="mt-3 rounded-lg bg-sand-50 px-3 py-2.5 text-sm text-sand-700">
-            {/* The sentence has no {plan}/{bought} slots, so these two replaces did
-                nothing. Naming both plans here would be an improvement, but it is a copy
-                decision in two languages rather than a bug fix, the card above already
-                states the plan in force. */}
-            {t("billing.reducedNote", locale)}
-          </p>
-        ) : null}
-
-        {!sub ? (
-          <p className="mt-3 rounded-lg bg-sand-50 px-3 py-2.5 text-sm text-sand-700">
-            <span className="block font-semibold text-sand-900">{t("billing.noSubTitle", locale)}</span>
-            {t("billing.noSubBody", locale)}
-          </p>
-        ) : null}
-      </Card>
-
-      {/* == What is being billed for, and the rule, in words ================== */}
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            {t(onQuota ? "billing.slotsCardTitle" : "billing.vehiclesTitle", locale)}
-          </CardTitle>
-        </CardHeader>
-        {/* The headline figure moved to the summary tiles at the top, which carry the
-            number the INVOICE is for: slots bought under a quota, which is not the same
-            number as the fleet. Showing the fleet while charging for the slots is what
-            made this screen quote R0,00 at a farm that had just paid. What stays here is
-            the explanation. */}
-        {onQuota ? (
-          <>
-            <p className="text-sm text-sand-700">
-              {t("billing.quotaUsing", locale)
-                .replace("{used}", String(assets.billable))
-                .replace("{quota}", String(unitsBilled))}
-            </p>
-            {/* A bar, because "7 of 10" is a sentence and "nearly full" is a glance.
-                Capped at 100% so a grandfathered fleet that exceeds its later quota
-                cannot render a bar wider than its track. */}
-            <div
-              className="mt-2 h-2 w-full overflow-hidden rounded-full bg-sand-100"
-              role="img"
-              aria-label={t("billing.quotaUsing", locale)
-                .replace("{used}", String(assets.billable))
-                .replace("{quota}", String(unitsBilled))}
-            >
-              <div
-                className={`h-full rounded-full ${
-                  assets.billable >= unitsBilled ? "bg-status-due" : "bg-brand-500"
-                }`}
-                style={{
-                  width: `${Math.min(100, unitsBilled > 0 ? (assets.billable / unitsBilled) * 100 : 0)}%`,
-                }}
-              />
-            </div>
-            <p className="mt-2 text-sm text-sand-600">{t("billing.quotaRule", locale)}</p>
-          </>
-        ) : (
-          <>
-            <p className="text-sm text-sand-700">
-              {assets.notCounted > 0
-                ? t("billing.vehiclesNotCounted", locale)
-                    .replace("{n}", String(assets.notCounted))
-                    .replace("{total}", String(assets.total))
-                : t("billing.vehiclesAllCounted", locale).replace("{total}", String(assets.total))}
-            </p>
-            <p className="mt-2 text-sm text-sand-600">{t("billing.vehiclesRule", locale)}</p>
-          </>
-        )}
-      </Card>
-
-      {/* == Changing what you pay, out of the way until it is asked for =====
-          Both change forms used to sit inside the cards that describe the plan and the
-          fleet, so reading this page meant scrolling past two forms nobody opened it
-          for. They live behind one disclosure now, native <details>, no JavaScript -
-          and the two-step is untouched: each form is still a GET to this page that
-          renders the priced review above, and only the review's own button commits.
-          `?manage=` opens it, which is how the vehicle-limit wall on /machines/new
-          lands an owner on the slots form rather than on a closed box. */}
-      {sub && canChange ? (
-        <details
-          id="manage"
-          open={manageOpen}
-          className="group scroll-mt-20 rounded-xl border border-sand-200 bg-surface shadow-card"
-        >
-          <summary className="focus-ring flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-xl p-4 sm:p-5 [&::-webkit-details-marker]:hidden">
-            <span className="min-w-0">
-              <span className="block text-base font-semibold text-sand-900">
-                {t("billing.manageTitle", locale)}
-              </span>
-              <span className="mt-0.5 block text-sm text-sand-600">
-                {t("billing.manageLead", locale)}
-              </span>
-            </span>
-            <ChevronDownIcon className="shrink-0 text-xl text-sand-500 transition-transform group-open:rotate-180" />
-          </summary>
-
-          <div className="border-t border-sand-200 p-4 sm:p-5">
-            {/* Choosing a plan PRICES the change (a quote, kept for 30 minutes); the
-                review above shows it, and only its own button accepts it. */}
-            <form action={requestChange}>
-              <input type="hidden" name="change" value="plan" />
-              <p className="text-sm font-semibold text-sand-900">
-                {t("billing.changePlanTitle", locale)}
-              </p>
-              <p className="mt-1 text-sm text-sand-600">{t("billing.changePlanNote", locale)}</p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <label className="sr-only" htmlFor="plan">
-                  {t("billing.planField", locale)}
-                </label>
-                <select
-                  id="plan"
-                  name="plan"
-                  defaultValue={sub.plan}
-                  className="min-h-12 flex-1 rounded-lg border border-sand-300 bg-surface px-3 sm:min-h-11"
-                >
-                  {PLANS.map((p) => (
-                    <option key={p} value={p}>
-                      {t(`plan.${p}`, locale)}
-                    </option>
-                  ))}
-                </select>
-                <label className="sr-only" htmlFor="billing_period">
-                  {t("billing.periodField", locale)}
-                </label>
-                <select
-                  id="billing_period"
-                  name="billing_period"
-                  defaultValue={sub.billing_period}
-                  className="min-h-12 flex-1 rounded-lg border border-sand-300 bg-surface px-3 sm:min-h-11"
-                >
-                  {BILLING_PERIODS.map((p) => (
-                    <option key={p} value={p}>
-                      {t(`billingPeriod.${p}`, locale)}
-                    </option>
-                  ))}
-                </select>
-                <SubmitButton variant="secondary">
-                  {t("billing.quoteReview", locale)}
-                </SubmitButton>
-              </div>
-            </form>
-
-            {/* An agreement from before support equipment has no equipment terms: moving it
-                to the current price list is an accepted change, at the renewal. */}
-            {!equipmentTerms ? (
-              <form action={requestChange} className="mt-4 border-t border-sand-200 pt-4">
-                <input type="hidden" name="change" value="plan" />
-                <input type="hidden" name="plan" value={sub.plan} />
-                <input type="hidden" name="billing_period" value={sub.billing_period} />
-                <input type="hidden" name="current_list" value="1" />
-                <p className="text-sm font-semibold text-sand-900">{t("billing.currentListTitle", locale)}</p>
-                <p className="mt-1 text-sm text-sand-600">{t("billing.currentListNote", locale)}</p>
-                <div className="mt-3">
-                  <SubmitButton variant="secondary">{t("billing.quoteReview", locale)}</SubmitButton>
-                </div>
-              </form>
-            ) : null}
-
-            {/* Spaces: full spaces bought, and extra support-equipment spaces for this
-                period. More is priced for the days left and made once paid; fewer full
-                spaces start at the renewal. */}
-            <form
-              id="slots"
-              action={requestChange}
-              className="mt-4 scroll-mt-20 border-t border-sand-200 pt-4"
-            >
-              <input type="hidden" name="change" value="capacity" />
-              <p className="text-sm font-semibold text-sand-900">
-                {t("billing.slotsTitle", locale)}
-              </p>
-              <p className="mt-1 text-sm text-sand-600">
-                {sub.asset_quota == null
-                  ? t("billing.slotsNoneYet", locale)
-                  : t("billing.slotsUsing", locale)
-                      .replace("{used}", String(assets.billable))
-                      .replace("{quota}", String(sub.asset_quota))}
-              </p>
-              <div className="mt-3 flex flex-wrap items-end gap-2">
-                <label className="flex flex-col gap-1 text-sm text-sand-700" htmlFor="full">
-                  {t("billing.changeFullField", locale)}
-                  <input
-                    id="full"
-                    name="full"
-                    type="number"
-                    inputMode="numeric"
-                    min={Math.max(assets.billable, price?.min_billed_slots ?? 0, 1)}
-                    defaultValue={sub.asset_quota ?? Math.max(assets.billable, price?.min_billed_slots ?? 0, 1)}
-                    className="min-h-12 w-28 rounded-lg border border-sand-300 bg-surface px-3 sm:min-h-11"
-                  />
-                </label>
-                {equipmentTerms && sub.asset_quota != null ? (
-                  <label className="flex flex-col gap-1 text-sm text-sand-700" htmlFor="equipment_extra">
-                    {t("billing.changeEquipmentField", locale)}
-                    <input
-                      id="equipment_extra"
-                      name="equipment_extra"
-                      type="number"
-                      inputMode="numeric"
-                      min={sub.equipment_extra_quota ?? 0}
-                      defaultValue={sub.equipment_extra_quota ?? 0}
-                      className="min-h-12 w-28 rounded-lg border border-sand-300 bg-surface px-3 sm:min-h-11"
-                    />
-                  </label>
-                ) : null}
-                <SubmitButton variant="secondary">
-                  {t("billing.quoteReview", locale)}
-                </SubmitButton>
-              </div>
-              <p className="mt-2 text-xs text-sand-600">{t("billing.slotsRule", locale)}</p>
-              {equipmentTerms ? (
-                <p className="mt-1 text-xs text-sand-600">
-                  {t("billing.changeEquipmentRule", locale).replace("{included}", String(price?.equipment_included ?? 0))}
-                </p>
-              ) : null}
-              {(price?.min_billed_slots ?? 0) > 1 ? (
-                <p className="mt-1 text-xs text-sand-600">
-                  {t("billing.slotsMinimum", locale).replace("{n}", String(price?.min_billed_slots))}
-                </p>
-              ) : null}
-            </form>          </div>
-        </details>
-      ) : null}
-
-      {/* == The estimate. `unpriced` is today's state and is said in words. === */}
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("billing.estimateTitle", locale)}</CardTitle>
-        </CardHeader>
-
-        {estimate.kind === "unpriced" ? (
-          <div className="rounded-lg border border-callout-info-edge bg-callout-info-bg px-3.5 py-3">
-            <p className="text-base font-semibold text-sand-900">{t("billing.unpricedTitle", locale)}</p>
-            <p className="mt-1 text-sm leading-relaxed text-sand-800">{t("billing.unpricedBody", locale)}</p>
-            <p className="mt-2 text-sm leading-relaxed text-sand-700">{t("billing.unpricedNote", locale)}</p>
-          </div>
-        ) : estimate.kind === "bespoke" ? (
-          <div className="rounded-lg border border-sand-200 bg-sand-50 px-3.5 py-3">
-            <p className="text-base font-semibold text-sand-900">{t("billing.bespokeTitle", locale)}</p>
-            <p className="mt-1 text-sm leading-relaxed text-sand-700">{t("billing.bespokeBody", locale)}</p>
-          </div>
-        ) : (
-          <>
-            {/* Whenever this total is the next charge, it heads the summary tiles at the
-                top; this card shows its working. */}
-            <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1 text-sm">
-              <dt className="text-sand-600">{t("billing.perVehicle", locale)}</dt>
-              <dd className="tabular-nums text-sand-900 text-right">
-                {rands(estimate.perVehicleInclCents)}
-              </dd>
-
-              {/* "× 10 slots", not "× 10 vehicles", when slots are what is being sold.
-                  The farm running seven of them would otherwise read a line that
-                  contradicts the fleet it can see on the same screen. */}
-              <dt className="text-sand-600">
-                {t(onQuota ? "billing.timesSlots" : "billing.timesVehicles", locale).replace(
-                  "{n}",
-                  String(estimate.assetCount),
-                )}
-              </dt>
-              <dd className="tabular-nums text-sand-900 text-right">
-                {rands(estimate.perVehicleInclCents * estimate.assetCount)}
-              </dd>
-              {estimate.atMinimum ? (
-                <dd className="col-span-2 text-xs text-sand-600">
-                  {t("billing.atMinimum", locale).replace("{n}", String(estimate.assetCount))}
-                </dd>
-              ) : null}
-
-              {estimate.monthsCharged > 1 ? (
-                <>
-                  <dt className="text-sand-600">
-                    {t("billing.timesMonths", locale).replace("{n}", String(estimate.monthsCharged))}
-                  </dt>
-                  <dd className="tabular-nums text-sand-900 text-right">
-                    {/* The running total BEFORE any deal. It used to read the final total,
-                        which was the same number until a discount existed and then quietly
-                        stopped being the product of the two lines above it. */}
-                    {rands(estimate.fullCents)}
-                  </dd>
-                </>
-              ) : null}
-
-              {/* Support equipment beyond the plan's allowance, counted, never labelled per item. */}
-              {estimate.equipmentCents > 0 ? (
-                <>
-                  <dt className="text-sand-600">
-                    {t("billing.equipmentLine", locale)
-                      .replace("{n}", String(estimate.equipmentCharged))
-                      .replace("{included}", String(estimate.equipmentIncluded))}
-                  </dt>
-                  <dd className="tabular-nums text-sand-900 text-right">{rands(estimate.equipmentCents)}</dd>
-                </>
-              ) : null}
-
-              {/* The deal, named and priced. A farm on a Founding Farmer rate should be
-                  able to see it on the screen that tells them what they pay, both what it
-                  costs and what they were given, and the same line appears on the invoice
-                  the generator raises, from the same rule in SQL. */}
-              {estimate.discountCents > 0 ? (
-                <>
-                  <dt className="text-callout-ok-ink">
-                    {estimate.discountLabel
-                      ? t("billing.discountNamed", locale).replace("{label}", estimate.discountLabel)
-                      : t("billing.discount", locale)}
-                  </dt>
-                  <dd className="tabular-nums text-callout-ok-ink text-right">
-                    −{rands(estimate.discountCents)}
-                  </dd>
-                </>
-              ) : null}
-
-              {/* A referral reward (20261210100000): 10% off this bill for a business that
-                  signed up through their link and paid. The bill raises the same line. */}
-              {estimate.referralCents > 0 ? (
-                <>
-                  <dt className="text-callout-ok-ink">{t("billing.referralReward", locale)}</dt>
-                  <dd className="tabular-nums text-callout-ok-ink text-right">
-                    −{rands(estimate.referralCents)}
-                  </dd>
-                </>
-              ) : null}
-
-              {/* Built in full and gated on one boolean: registering for VAT later is a
-                  flag flip, not a rewrite. Today it renders nothing at all. */}
-              {showsVat(vatRegistered, estimate.vatRateBps) ? (
-                <>
-                  <dt className="text-sand-600">{t("billing.subtotal", locale)}</dt>
-                  <dd className="tabular-nums text-sand-900 text-right">
-                    {rands(estimate.subtotalExVatCents)}
-                  </dd>
-                  <dt className="text-sand-600">
-                    {t("billing.vat", locale).replace("{rate}", vatPercent(estimate.vatRateBps))}
-                  </dt>
-                  <dd className="tabular-nums text-sand-900 text-right">{rands(estimate.vatCents)}</dd>
-                </>
-              ) : null}
-
-              <dt className="font-semibold text-sand-900">{t("billing.total", locale)}</dt>
-              <dd className="font-semibold tabular-nums text-sand-900 text-right">
-                {rands(estimate.totalInclCents)}
-              </dd>
-            </dl>
-
-            {period === "annual" ? (
-              <p className="mt-2 text-sm text-sand-600">
-                {t("billing.annualNote", locale).replace("{n}", String(estimate.monthsCharged))}
-              </p>
-            ) : null}
-            <p className="mt-2 text-xs text-sand-500">
-              {t("billing.priceVersion", locale).replace("{label}", estimate.versionLabel)}
-            </p>
-            {!vatRegistered ? (
-              <p className="mt-1 text-xs text-sand-500">{t("billing.noVatNote", locale)}</p>
-            ) : null}
-          </>
-        )}
-
-        <div className="mt-4 border-t border-sand-200 pt-3">
-          <p className="text-sm font-semibold text-sand-700">
-            {t("billing.nextTitle", locale)}
-          </p>
-          <p className="mt-1 text-sm text-sand-800">{nextSentence}</p>
-        </div>
-      </Card>
-
-      {/* == How you pay ====================================================== */}
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("billing.cardTitle", locale)}</CardTitle>
-        </CardHeader>
-
-        {card ? (
-          <div>
-            <p className="text-base font-semibold text-sand-900">
-              {cardBrandLabel(card.card_brand)
-                ? t("billing.cardLine", locale)
-                    .replace("{brand}", cardBrandLabel(card.card_brand) as string)
-                    .replace("{last4}", card.last4 ?? "····")
-                : t("billing.cardLineNoBrand", locale).replace("{last4}", card.last4 ?? "····")}
-            </p>
-            {cardExpiry(card.exp_month, card.exp_year) ? (
-              <p className="mt-1 text-sm text-sand-700">
-                {t("billing.cardExpires", locale).replace(
-                  "{expiry}",
-                  cardExpiry(card.exp_month, card.exp_year) as string,
-                )}
-              </p>
-            ) : null}
-            {card.is_default ? (
-              <p className="mt-1 text-sm text-sand-600">{t("billing.cardDefault", locale)}</p>
-            ) : null}
-            <p className="mt-2 text-xs text-sand-500">{t("billing.cardOnly4", locale)}</p>
-          </div>
-        ) : (
-          <div>
-            <p className="text-base font-semibold text-sand-900">{t("billing.cardNone", locale)}</p>
-            <p className="mt-1 text-sm text-sand-700">{t("billing.cardNoneBody", locale)}</p>
-          </div>
-        )}
-
-        {/* What the system has known for up to 45 days and never said on a screen.
-            WARN, NEVER BLOCK: a card past its printed expiry often still works, issuers
-            reissue on the same PAN and the networks run account-updater services, so
-            nothing here stops a charge being attempted. It sits directly above the
-            "Replace card" button, which is the one thing that fixes it. */}
-        {expiry.kind === "soon" || expiry.kind === "expired" ? (
-          <div className="mt-4">
-            <Flash
-              tone={expiry.kind === "expired" ? "error" : "warning"}
-              message={t(
-                expiry.kind === "expired" ? "billing.cardExpired" : "billing.cardExpiringSoon",
-                locale,
-              ).replace("{date}", shortDate(expiry.on, locale))}
-            />
-          </div>
-        ) : null}
-
-        {/* An attempt still in flight blocks every other attempt on that bill: the
-            provider never said whether the money moved, so the only safe recovery is
-            verifying that exact reference. A "try again" button here would be offering
-            the one action that takes the money twice. */}
-        {offer.kind === "blocked" ? (
-          <div className="mt-4 rounded-lg border border-callout-warn-edge bg-callout-warn-bg px-3.5 py-3">
-            <p className="text-sm font-semibold text-sand-900">{t("billing.waitTitle", locale)}</p>
-            <p className="mt-1 text-sm text-sand-800">
-              {t("billing.waitBody", locale).replace("{date}", shortDate(offer.by.requested_at, locale))}
-            </p>
-          </div>
-        ) : null}
-
-        {/* One lock for the row: a charge on the stored card and a card replacement (or
-            removal) must not be sent together. */}
-        <PendingGroup>
-          <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-            {offer.kind === "offer" ? (
-              card ? (
-                <form action={retryPayment}>
-                  <input type="hidden" name="farmId" value={farmId} />
-                  <input type="hidden" name="invoiceId" value={offer.invoice.id} />
-                  <SubmitButton variant="primary">
-                    {sub && (sub.status === "past_due" || sub.status === "grace" || sub.status === "downgraded")
-                      ? t("billing.tryAgain", locale)
-                      : t("billing.payNow", locale).replace("{amount}", rands(offer.amountCents))}
-                  </SubmitButton>
-                </form>
-              ) : (
-                <form action={startCheckout}>
-                  <input type="hidden" name="farmId" value={farmId} />
-                  <input type="hidden" name="invoiceId" value={offer.invoice.id} />
-                  <SubmitButton variant="primary">
-                    {t("billing.payNow", locale).replace("{amount}", rands(offer.amountCents))}
-                  </SubmitButton>
-                </form>
-              )
-            ) : null}
-
-            {card ? (
-              <>
-                <form action={replacePaymentMethod}>
-                  <input type="hidden" name="farmId" value={farmId} />
-                  <SubmitButton variant="secondary">{t("billing.replaceCard", locale)}</SubmitButton>
-                </form>
-                {/* `removePaymentMethod` was written, guarded and reachable by nothing, so
-                    the only way to take a card off the account was to cancel the whole
-                    subscription. Behind a confirm because removing the last card means the
-                    next renewal has nothing to charge, which the dialog says outright
-                    rather than leaving it to be discovered on the night. */}
-                <ConfirmDialog
-                  action={removePaymentMethod}
-                  triggerVariant="ghost"
-                  triggerLabel={t("billing.removeCard", locale)}
-                  title={t("billing.removeCardTitle", locale)}
-                  intro={t("billing.removeCardIntro", locale)}
-                  facts={[
-                    {
-                      label: t("billing.cardTitle", locale),
-                      value: cardBrandLabel(card.card_brand)
-                        ? `${cardBrandLabel(card.card_brand)} ···· ${card.last4 ?? "····"}`
-                        : `···· ${card.last4 ?? "····"}`,
-                    },
-                  ]}
-                  consequencesTitle={t("billing.cancelWhatHappens", locale)}
-                  consequences={[
-                    t("billing.removeCardEffect1", locale),
-                    t("billing.removeCardEffect2", locale),
-                  ]}
-                  confirmLabel={t("billing.removeCardYes", locale)}
-                  cancelLabel={t("billing.cancelNo", locale)}
-                  closeLabel={t("ui.close", locale)}
-                >
-                  <input type="hidden" name="farmId" value={farmId} />
-                  <input type="hidden" name="payment_method_id" value={card.id} />
-                </ConfirmDialog>
-              </>
-            ) : estimate.kind === "priced" && offer.kind !== "offer" ? (
-              // Only offered when there is genuinely a price to charge against. With the
-              // catalogue empty there is nothing to authorise a card for, and a button
-              // that cannot do anything is its own small dishonesty.
-              <form action={startCheckout}>
+      {/* A paused farm is not cancelled until it has paid (review finding money-4): `setCancellation` refuses it, so the
+          reason is said here instead of offering a dialog whose only answer is that refusal. Rapid Rise reads its own
+          sentence: "contact Rapid Rise" told the support desk to contact itself (finding app-6). */}
+      {cancellable && sub ? (
+        <Disclosure summary={t("billing.cancelTitle", locale)}>
+          {sub.status === "suspended" ? (
+            <p className="text-sm text-ink-muted">{t(admin ? "billing.cancelSuspendedRr" : "billing.cancelSuspended", locale)}</p>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+              <p className="text-sm text-ink-muted">{t("billing.cancelLead", locale)}</p>
+              <ConfirmDialog
+                action={cancelSubscription} triggerVariant="secondary" triggerLabel={t("billing.cancelTrigger", locale)} triggerIcon={<LockIcon />}
+                title={t("billing.cancelDialogTitle", locale)} intro={fill(t("billing.cancelIntro", locale), { date: ends })}
+                facts={[
+                  { label: t("billing.cancelFactPlan", locale), value: t(`plan.${sub.plan}`, locale) },
+                  { label: t("billing.cancelFactUntil", locale), value: ends },
+                ]}
+                consequencesTitle={t("billing.cancelWhatHappens", locale)}
+                consequences={[
+                  t("billing.cancelEffect1", locale),
+                  fill(t("billing.cancelEffect2", locale), { date: ends }),
+                  t("billing.cancelEffect3", locale),
+                  // Decision 26: no automatic refund of unused time; requests are looked at
+                  // one by one, and the law's own rights stand (flagged for legal review).
+                  t("billing.cancelRefund", locale),
+                ]}
+                footnote={t("billing.cancelFootnote", locale)}
+                confirmLabel={t("billing.cancelYes", locale)} cancelLabel={t("billing.cancelNo", locale)} closeLabel={t("ui.close", locale)}
+              >
                 <input type="hidden" name="farmId" value={farmId} />
-                <SubmitButton variant="primary">{t("billing.addCard", locale)}</SubmitButton>
-              </form>
-            ) : null}
-          </div>
-        </PendingGroup>
-
-        {offer.kind === "offer" && eft ? (
-          <EftDetails
-            className="mt-5"
-            details={eft}
-            title={t("activate.eftTitle", locale)}
-            reference={t("billing.eftReference", locale).replace("{ref}", offer.invoice.invoice_ref)}
-          />
-        ) : null}
-      </Card>
-
-      {/* == Bills and receipts =============================================== */}
-      <Card flush>
-        <div className="p-4 pb-0 sm:p-5 sm:pb-0">
-          <CardTitle>{t("billing.historyTitle", locale)}</CardTitle>
-          <p className="mt-1 text-sm text-sand-600">{t("billing.historyLead", locale)}</p>
-        </div>
-
-        {invoices.length === 0 ? (
-          <div className="p-4 sm:p-5">
-            <GetStarted
-              icon={<DocumentsIcon />}
-              title={t("billing.historyEmptyTitle", locale)}
-              hint={t("billing.historyEmptyBody", locale)}
-            />
-          </div>
-        ) : (
-          <div className="mt-3">
-            {/* On a phone, a stacked card per bill. Seven columns in a sideways scroll is
-                the kit's pattern and it works, but "did October go through" should not
-                need thumb work: reference, period, amount and status read top to bottom,
-                with the downloads at full touch size. Same rows, same order, same badges
-                and same documents as the table, both render from `history`. */}
-            <ul className="divide-y divide-edge-soft border-t border-edge-soft sm:hidden">
-              {history.map(({ inv, owed, paidOn, look, docs }) => (
-                <li key={inv.id} className="px-4 py-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="font-medium text-sand-900">{inv.invoice_ref}</p>
-                      <p className="text-sm text-sand-600">
-                        {shortDate(inv.period_start, locale)} - {shortDate(inv.period_end, locale)}
-                      </p>
-                      <InvoiceAiNote inv={inv} locale={locale} />
-                    </div>
-                    <StatusBadge
-                      label={enumLabel("billingInvoiceStatus", inv.status, locale)}
-                      tone={look.tone}
-                      shape={look.shape}
-                    />
-                  </div>
-                  <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-3">
-                    <p className="text-base font-semibold tabular-nums text-sand-900">
-                      {rands(inv.total_incl_cents)}
-                    </p>
-                    {owed > 0 ? (
-                      <p className="text-sm font-medium text-status-due">
-                        {t("billing.stillOwed", locale).replace("{amount}", rands(owed))}
-                      </p>
-                    ) : paidOn ? (
-                      <p className="text-sm text-sand-600">
-                        {t("billing.receiptOn", locale).replace("{date}", shortDate(paidOn, locale))}
-                      </p>
-                    ) : null}
-                  </div>
-                  {docs.receipt || docs.invoice ? (
-                    <div className="flex flex-wrap gap-x-5">
-                      {docs.receipt ? (
-                        <DownloadLink
-                          href={`/api/billing/invoice/${inv.id}/receipt.pdf`}
-                          className={buttonVariants({ variant: "secondary", size: "sm" })}
-                          labels={downloadLabels(locale)}
-                        >
-                          {t("billing.downloadReceiptFull", locale)}
-                        </DownloadLink>
-                      ) : null}
-                      {docs.invoice ? (
-                        <DownloadLink
-                          href={`/api/billing/invoice/${inv.id}/invoice.pdf`}
-                          className={buttonVariants({ variant: "secondary", size: "sm" })}
-                          labels={downloadLabels(locale)}
-                        >
-                          {t("billing.downloadInvoice", locale)}
-                        </DownloadLink>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-
-            <div className="hidden sm:block">
-              <Table>
-                <Thead>
-                  <Tr>
-                    <Th>{t("billing.colRef", locale)}</Th>
-                    <Th>{t("billing.colPeriod", locale)}</Th>
-                    <Th className="text-right">{t("billing.colVehicles", locale)}</Th>
-                    <Th className="text-right">{t("billing.colTotal", locale)}</Th>
-                    <Th>{t("billing.colPaid", locale)}</Th>
-                    <Th>{t("billing.colStatus", locale)}</Th>
-                    <Th>{t("billing.colReceipt", locale)}</Th>
-                  </Tr>
-                </Thead>
-                <Tbody>
-                  {history.map(({ inv, owed, paidOn, look, docs }) => (
-                    <Tr key={inv.id}>
-                      <Td className="font-medium text-sand-900">{inv.invoice_ref}</Td>
-                      <Td className="whitespace-nowrap text-sand-600">
-                        {shortDate(inv.period_start, locale)} - {shortDate(inv.period_end, locale)}
-                        <InvoiceAiNote inv={inv} locale={locale} />
-                      </Td>
-                      <Td className="text-right tabular-nums">{inv.kind === "ai_usage" ? "-" : inv.asset_count}</Td>
-                      <Td className="text-right tabular-nums">{rands(inv.total_incl_cents)}</Td>
-                      <Td>
-                        <span className="block tabular-nums text-sand-900">
-                          {rands(inv.amount_paid_cents)}
-                        </span>
-                        {owed > 0 ? (
-                          <span className="block text-xs text-status-due">
-                            {t("billing.stillOwed", locale).replace("{amount}", rands(owed))}
-                          </span>
-                        ) : paidOn ? (
-                          <span className="block text-xs text-sand-500">
-                            {t("billing.receiptOn", locale).replace("{date}", shortDate(paidOn, locale))}
-                          </span>
-                        ) : null}
-                      </Td>
-                      <Td>
-                        <StatusBadge
-                          label={enumLabel("billingInvoiceStatus", inv.status, locale)}
-                          tone={look.tone}
-                          shape={look.shape}
-                        />
-                      </Td>
-                      <Td>
-                        {/* Which documents, and why a receipt is never offered for money
-                            that has not arrived: `invoiceDocuments` in view.ts. The routes
-                            refuse the same cases; these are only the affordances. */}
-                        <div className="flex flex-col gap-1">
-                          {docs.receipt ? (
-                            <DownloadLink
-                              href={`/api/billing/invoice/${inv.id}/receipt.pdf`}
-                              className={buttonVariants({ variant: "secondary", size: "sm" })}
-                              labels={downloadLabels(locale)}
-                            >
-                              {t("billing.downloadReceipt", locale)}
-                            </DownloadLink>
-                          ) : null}
-                          {docs.invoice ? (
-                            <DownloadLink
-                              href={`/api/billing/invoice/${inv.id}/invoice.pdf`}
-                              className={buttonVariants({ variant: "secondary", size: "sm" })}
-                              labels={downloadLabels(locale)}
-                            >
-                              {t("billing.downloadInvoice", locale)}
-                            </DownloadLink>
-                          ) : (
-                            <span className="text-sm text-sand-500">-</span>
-                          )}
-                        </div>
-                      </Td>
-                    </Tr>
-                  ))}
-                </Tbody>
-              </Table>
+                <input type="hidden" name="subscriptionId" value={sub.id} />
+              </ConfirmDialog>
             </div>
-          </div>
-        )}
-      </Card>
-
-      {/* == Changing your mind, while there is still time ===================== */}
-      {/* `resumeBilling` has existed since cancellation shipped and was imported by
-          nothing, so a farm that cancelled by mistake, or changed its mind the next
-          morning, had no way back except email. The engine already allows it right up
-          until `billing_close_cancellations` closes the period, and this is that window
-          made visible. */}
-      {sub && sub.status === "non_renewing" && canManage ? (
-        <Card className="border-callout-warn-edge bg-callout-warn-bg">
-          <CardHeader>
-            <CardTitle>{t("billing.resumeTitle", locale)}</CardTitle>
-          </CardHeader>
-          <p className="text-sm leading-relaxed text-sand-800">
-            {t("billing.resumeLead", locale).replace(
-              "{date}",
-              endsOn ? shortDate(endsOn, locale) : t("ui.none", locale),
-            )}
-          </p>
-          <form action={resumeBilling} className="mt-3">
-            <SubmitButton variant="primary">{t("billing.resumeTrigger", locale)}</SubmitButton>
-          </form>
-        </Card>
+          )}
+        </Disclosure>
       ) : null}
 
-      {/* == Stopping ========================================================= */}
-      {/* A paused farm is not cancelled until it has paid (review finding money-4):
-          `setCancellation` refuses it, so the reason is said here instead of offering a
-          dialog whose only answer is that refusal. A page opened before the pause still
-          gets the refusal as the error banner above, like the other cancel errors.
-          Rapid Rise reads its own sentence: "contact Rapid Rise" told the support desk to
-          contact itself (review round 5, finding app-6). */}
-      {cancellable && sub?.status === "suspended" ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("billing.cancelTitle", locale)}</CardTitle>
-          </CardHeader>
-          <p className="text-sm text-sand-700">
-            {t(profile.role === "rr_admin" ? "billing.cancelSuspendedRr" : "billing.cancelSuspended", locale)}
-          </p>
-        </Card>
-      ) : cancellable && sub ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("billing.cancelTitle", locale)}</CardTitle>
-          </CardHeader>
-          <p className="text-sm text-sand-700">{t("billing.cancelLead", locale)}</p>
-          <div className="mt-3">
-            <ConfirmDialog
-              action={cancelSubscription}
-              triggerVariant="secondary"
-              triggerLabel={t("billing.cancelTrigger", locale)}
-              triggerIcon={<LockIcon />}
-              title={t("billing.cancelDialogTitle", locale)}
-              intro={t("billing.cancelIntro", locale).replace(
-                "{date}",
-                endsOn ? shortDate(endsOn, locale) : t("ui.none", locale),
-              )}
-              facts={[
-                { label: t("billing.cancelFactPlan", locale), value: t(`plan.${sub.plan}`, locale) },
-                {
-                  label: t("billing.cancelFactUntil", locale),
-                  value: endsOn ? shortDate(endsOn, locale) : t("ui.none", locale),
-                },
-              ]}
-              consequencesTitle={t("billing.cancelWhatHappens", locale)}
-              consequences={[
-                t("billing.cancelEffect1", locale),
-                t("billing.cancelEffect2", locale).replace(
-                  "{date}",
-                  endsOn ? shortDate(endsOn, locale) : t("ui.none", locale),
-                ),
-                t("billing.cancelEffect3", locale),
-                // Decision 26: no automatic refund of unused time; requests are looked at
-                // one by one, and the law's own rights stand (flagged for legal review).
-                t("billing.cancelRefund", locale),
-              ]}
-              footnote={t("billing.cancelFootnote", locale)}
-              confirmLabel={t("billing.cancelYes", locale)}
-              cancelLabel={t("billing.cancelNo", locale)}
-              closeLabel={t("ui.close", locale)}
-            >
-              <input type="hidden" name="farmId" value={farmId} />
-              <input type="hidden" name="subscriptionId" value={sub.id} />
-            </ConfirmDialog>
-          </div>
-        </Card>
-      ) : null}
-
-      {/* == Who the invoice is made out to =================================== */}
-      {/* Every invoice snapshots the farm's billing details at issue and freezes them,
-          so a blank address is blank for ever on that document. All six invoices on
-          production carry a null `bill_to_snapshot.billing_address`, the fields exist on
-          /settings and nothing has ever pointed a new customer at them. Shown only while
-          something is actually missing, so it stops nagging the moment it is filled in. */}
-      {canManage && !farm?.billing_address ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("billing.detailsTitle", locale)}</CardTitle>
-          </CardHeader>
-          <p className="text-sm leading-relaxed text-sand-700">{t("billing.detailsBody", locale)}</p>
-          <p className="mt-2 text-sm font-medium text-status-due">
-            {t("billing.detailsMissing", locale)}
-          </p>
-          <Link
-            href="/settings#set-billing"
-            className={`${buttonVariants({ variant: "secondary" })} mt-3`}
-          >
-            {t("billing.detailsCta", locale)}
-          </Link>
-        </Card>
-      ) : null}
-
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("billing.helpTitle", locale)}</CardTitle>
-        </CardHeader>
-        <p className="text-sm text-sand-700">
-          {settings?.support_email || settings?.billing_email
-            ? t("billing.helpBody", locale).replace(
-                "{email}",
-                (settings.support_email || settings.billing_email) as string,
-              )
-            : t("billing.helpNoEmail", locale)}
-        </p>
-      </Card>
+      <GoToLinks
+        label={t("goTo.label", locale)}
+        links={[
+          { href: "/settings?tab=business#set-billing", label: t("settings.billingSection", locale) },
+          admin ? { href: "/admin/billing", label: t("billing.noFarmCta", locale) } : { href: "/help?from=/billing", label: t("help.title", locale) },
+        ]}
+      />
     </PageContainer>
   );
-}
-
-/**
- * What a history row says about AI and voice use (20261010090000): an invoice for the use
- * alone names itself, since it has no vehicles and the period is the months of use; a plan
- * invoice that also carries use says how much of its total that is.
- */
-function InvoiceAiNote({ inv, locale }: { inv: InvoiceRow; locale: Lang }) {
-  if (inv.kind === "ai_usage") {
-    return <span className="block text-xs text-sand-600">{t("billing.aiUseInvoice", locale)}</span>;
-  }
-  if (Number(inv.ai_usage_incl_cents) > 0) {
-    return (
-      <span className="block text-xs text-sand-600">
-        {t("billing.includesAi", locale).replace("{amount}", rands(Number(inv.ai_usage_incl_cents)))}
-      </span>
-    );
-  }
-  return null;
 }

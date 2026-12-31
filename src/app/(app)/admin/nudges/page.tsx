@@ -122,38 +122,36 @@ export default async function AdminNudgesPage() {
         {preview.length === 0 ? (
           <p className="px-4 pb-4 text-sm text-sand-600 sm:px-5 sm:pb-5">{t("adminNudges.previewNone", locale)}</p>
         ) : (
-          <div className="overflow-x-auto px-4 pb-4 sm:px-5 sm:pb-5">
-            <Table>
-              <Thead>
-                <Tr>
-                  <Th>{t("adminNudges.colBusiness", locale)}</Th>
-                  <Th>{t("adminNudges.colTip", locale)}</Th>
-                  <Th>{t("adminNudges.colGoes", locale)}</Th>
+          <Table stacked>
+            <Thead>
+              <Tr>
+                <Th>{t("adminNudges.colBusiness", locale)}</Th>
+                <Th>{t("adminNudges.colTip", locale)}</Th>
+                <Th>{t("adminNudges.colGoes", locale)}</Th>
+              </Tr>
+            </Thead>
+            <Tbody>
+              {preview.map((p) => (
+                <Tr key={p.farm_id}>
+                  <Td label={t("adminNudges.colBusiness", locale)}>
+                    <span className="flex flex-wrap items-center gap-2">
+                      <Link href={`/admin/farms/${p.farm_id}`} className="text-brand-ink underline">{p.farm_name}</Link>
+                      {p.is_test ? testBadge : null}
+                    </span>
+                  </Td>
+                  <Td label={t("adminNudges.colTip", locale)}>
+                    <span className="block font-medium text-sand-900">{kindLabel(p.kind)}</span>
+                    <span className="block text-sm text-sand-600">{formatNotification(nudgeTemplate(p.kind), p.payload ?? {}, locale)}</span>
+                  </Td>
+                  <Td label={t("adminNudges.colGoes", locale)}>
+                    <Badge tone={p.switched_on ? "ok" : "neutral"}>
+                      {p.switched_on ? t("adminNudges.yes", locale) : t("adminNudges.noSwitchedOff", locale)}
+                    </Badge>
+                  </Td>
                 </Tr>
-              </Thead>
-              <Tbody>
-                {preview.map((p) => (
-                  <Tr key={p.farm_id}>
-                    <Td>
-                      <span className="flex flex-wrap items-center gap-2">
-                        <Link href={`/admin/farms/${p.farm_id}`} className="text-brand-ink underline">{p.farm_name}</Link>
-                        {p.is_test ? testBadge : null}
-                      </span>
-                    </Td>
-                    <Td>
-                      <span className="block font-medium text-sand-900">{kindLabel(p.kind)}</span>
-                      <span className="block text-sm text-sand-600">{formatNotification(nudgeTemplate(p.kind), p.payload ?? {}, locale)}</span>
-                    </Td>
-                    <Td>
-                      <Badge tone={p.switched_on ? "ok" : "neutral"}>
-                        {p.switched_on ? t("adminNudges.yes", locale) : t("adminNudges.noSwitchedOff", locale)}
-                      </Badge>
-                    </Td>
-                  </Tr>
-                ))}
-              </Tbody>
-            </Table>
-          </div>
+              ))}
+            </Tbody>
+          </Table>
         )}
       </Card>
 
@@ -164,39 +162,37 @@ export default async function AdminNudgesPage() {
         {sent.length === 0 ? (
           <p className="px-4 pb-4 text-sm text-sand-600 sm:px-5 sm:pb-5">{t("adminNudges.sentNone", locale)}</p>
         ) : (
-          <div className="overflow-x-auto px-4 pb-4 sm:px-5 sm:pb-5">
-            <Table>
-              <Thead>
-                <Tr>
-                  <Th>{t("adminNudges.colBusiness", locale)}</Th>
-                  <Th>{t("adminNudges.colTip", locale)}</Th>
-                  <Th className="text-right">{t("adminNudges.colOwners", locale)}</Th>
-                  <Th className="text-right">{t("adminNudges.colWhen", locale)}</Th>
-                </Tr>
-              </Thead>
-              <Tbody>
-                {sent.map((s) => {
-                  const f = farm.get(s.farm_id);
-                  return (
-                    <Tr key={s.id}>
-                      <Td>
-                        <span className="flex flex-wrap items-center gap-2">
-                          <Link href={`/admin/farms/${s.farm_id}`} className="text-brand-ink underline">{f?.name ?? s.farm_id}</Link>
-                          {f?.is_test ? testBadge : null}
-                        </span>
-                      </Td>
-                      <Td>
-                        <span className="block font-medium text-sand-900">{kindLabel(s.kind)}</span>
-                        <span className="block text-sm text-sand-600">{s.subject}</span>
-                      </Td>
-                      <Td className="text-right">{num(s.owners, 0)}</Td>
-                      <Td className="text-right">{dateTime(s.sent_at, locale)}</Td>
-                    </Tr>
-                  );
-                })}
-              </Tbody>
-            </Table>
-          </div>
+          <Table stacked>
+            <Thead>
+              <Tr>
+                <Th>{t("adminNudges.colBusiness", locale)}</Th>
+                <Th>{t("adminNudges.colTip", locale)}</Th>
+                <Th className="text-right">{t("adminNudges.colOwners", locale)}</Th>
+                <Th className="text-right">{t("adminNudges.colWhen", locale)}</Th>
+              </Tr>
+            </Thead>
+            <Tbody>
+              {sent.map((s) => {
+                const f = farm.get(s.farm_id);
+                return (
+                  <Tr key={s.id}>
+                    <Td label={t("adminNudges.colBusiness", locale)}>
+                      <span className="flex flex-wrap items-center gap-2">
+                        <Link href={`/admin/farms/${s.farm_id}`} className="text-brand-ink underline">{f?.name ?? s.farm_id}</Link>
+                        {f?.is_test ? testBadge : null}
+                      </span>
+                    </Td>
+                    <Td label={t("adminNudges.colTip", locale)}>
+                      <span className="block font-medium text-sand-900">{kindLabel(s.kind)}</span>
+                      <span className="block text-sm text-sand-600">{s.subject}</span>
+                    </Td>
+                    <Td label={t("adminNudges.colOwners", locale)} className="text-right">{num(s.owners, 0)}</Td>
+                    <Td label={t("adminNudges.colWhen", locale)} className="text-right">{dateTime(s.sent_at, locale)}</Td>
+                  </Tr>
+                );
+              })}
+            </Tbody>
+          </Table>
         )}
       </Card>
     </PageContainer>

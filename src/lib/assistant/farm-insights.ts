@@ -15,6 +15,8 @@ import {
   type FarmDataScope,
 } from "./farm-data";
 import { readByIds } from "@/lib/supabase/read-all";
+import { localDay } from "@/lib/format";
+import { LEGAL_MIN_TREAD_MM, treadVerdict, WATCH_TREAD_MM } from "@/lib/tyres";
 
 /**
  * The rest of the business's records, for the questions farm-data.ts could not answer.
@@ -258,7 +260,7 @@ export async function serviceHistory(
     if (input.type && ["scheduled_service", "repair", "inspection", "other"].includes(input.type)) q = q.eq("type", input.type);
     return q.range(a, b);
   });
-  const done = (job: JobRow) => job.date_out ?? job.date_in ?? job.created_at.slice(0, 10);
+  const done = (job: JobRow) => job.date_out ?? job.date_in ?? localDay(job.created_at);
   const jobs = jobRows.filter((job) => done(job) >= period.from && done(job) <= period.to);
   const names = await machineNames(scope, jobs.map((job) => job.machine_id));
 
@@ -437,28 +439,29 @@ export async function tyreStatus(scope: FarmDataScope, input: { machine?: string
     paged<Row>((a, b) => scope.supabase.rpc("tyre_life", { p_farm: scope.farmId }).order("tyre_id").range(a, b)),
   ]);
   const tyreById = new Map(life.list.map((t) => [String(t.tyre_id), t]));
-  const fleet = fleetById(scope);
   const names = await machineNames(scope, fitments.list.map((f) => String(f.machine_id)));
-  const fitted = fitments.list.map((f) => {
+  // A tyre that was removed from the list keeps its places: it is not on the vehicle any more.
+  const fitted = fitments.list.filter((f) => tyreById.has(String(f.tyre_id))).map((f) => {
     const tyre = tyreById.get(String(f.tyre_id)) ?? {};
     const check = tyre.latest_checked_on
       ? { checked_on: tyre.latest_checked_on, tread_mm: tyre.latest_tread_mm, pressure_kpa: tyre.latest_pressure_kpa }
       : null;
     const newTread = tyre.new_tread_mm != null ? num(tyre.new_tread_mm) : null;
     const tread = check && check.tread_mm != null ? num(check.tread_mm) : null;
-    const machine = fleet.get(String(f.machine_id));
-    const used = machine?.currentReading != null && f.fitted_reading != null ? num(machine.currentReading) - num(f.fitted_reading) : null;
     const leftPercent = tread != null && newTread ? Math.round((tread / newTread) * 100) : null;
+    const verdict = treadVerdict({ latest_tread_mm: tread, new_tread_mm: newTread });
     return {
       machine: names.get(String(f.machine_id)) ?? "Machine",
       position: f.position_label ?? f.axle,
       tyre: [tyre.brand, tyre.pattern, tyre.size].filter(Boolean).join(" ") || "Tyre",
       fittedOn: f.fitted_on,
-      ...(used != null && used >= 0 ? { usedSinceFitted: round(used, 0), unit: machine?.meterType === "km" ? "km" : "hours" } : {}),
+      // On every vehicle it has been, over a replaced meter too, and never as a spare (tyre_life).
+      ...(tyre.units_run != null && tyre.meter_type ? { ranSoFar: round(num(tyre.units_run), 0), unit: tyre.meter_type === "km" ? "km" : "hours" } : {}),
       ...(check ? { lastCheck: { date: check.checked_on, treadMm: tread, ...(check.pressure_kpa != null ? { pressureKpa: num(check.pressure_kpa) } : {}) } } : { lastCheck: null }),
       ...(newTread != null ? { newTreadMm: newTread } : {}),
       ...(leftPercent != null ? { treadLeftPercent: leftPercent } : {}),
-      replaceSoon: tread != null && (tread <= 3 || (leftPercent != null && leftPercent <= 25)),
+      replaceNow: verdict === "replace",
+      replaceSoon: verdict === "watch",
       ...(scope.costsVisible && tyre.purchase_cost_cents != null ? { costRand: rand(tyre.purchase_cost_cents as number) } : {}),
     };
   });
@@ -467,7 +470,7 @@ export async function tyreStatus(scope: FarmDataScope, input: { machine?: string
   for (const t of inStock) sizes.set(String(t.size ?? "unknown size"), (sizes.get(String(t.size ?? "unknown size")) ?? 0) + 1);
   return {
     money: money(scope),
-    rule: "replaceSoon: 3 mm of tread or less, or a quarter of the new tread or less, at the last check.",
+    rule: `replaceNow: ${LEGAL_MIN_TREAD_MM} mm of tread or less, the legal minimum, at the last check. replaceSoon: ${WATCH_TREAD_MM} mm or less, or a quarter of the new tread or less.`,
     fitted: fitted.slice(0, 60),
     ...(fitted.length > 60 ? { moreFitted: fitted.length - 60 } : {}),
     inStock: [...sizes.entries()].map(([size, count]) => ({ size, count })),
@@ -562,7 +565,7 @@ export async function finesIncidentsClaims(
                 excessInclVatRand: rand(incidentRows.reduce((t, i) => t + num(i.excess_incl_cents), 0)) ?? 0,
               }
             : {}),
-          list: incidentRows.slice(0, 15).map((i) => ({ date: String(i.occurred_at).slice(0, 10), machine: name(i), kind: i.kind, status: i.status })),
+          list: incidentRows.slice(0, 15).map((i) => ({ date: localDay(String(i.occurred_at)), machine: name(i), kind: i.kind, status: i.status })),
         },
     warrantyClaims: claimRows === null
       ? "not visible for this role"

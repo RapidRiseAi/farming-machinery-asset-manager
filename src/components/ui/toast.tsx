@@ -1,16 +1,15 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "./cn";
 import { CheckIcon, WarningIcon, InfoIcon, CloseIcon } from "./icons";
 import type { FlashTone } from "./flash";
-import { buttonVariants } from "./button";
 
-const TONES: Record<FlashTone, { wrap: string; icon: ReactNode }> = {
-  success: { wrap: "border-callout-ok-edge bg-callout-ok-bg text-callout-ok-ink", icon: <CheckIcon /> },
-  error: { wrap: "border-callout-danger-edge bg-callout-danger-bg text-callout-danger-ink", icon: <WarningIcon /> },
-  warning: { wrap: "border-callout-warn-edge bg-callout-warn-bg text-callout-warn-ink", icon: <WarningIcon /> },
-  info: { wrap: "border-callout-info-edge bg-callout-info-bg text-callout-info-ink", icon: <InfoIcon /> },
+const TONES: Record<FlashTone, { mark: string; icon: ReactNode }> = {
+  success: { mark: "bg-callout-ok-bg text-callout-ok-ink", icon: <CheckIcon /> },
+  error: { mark: "bg-callout-danger-bg text-callout-danger-ink", icon: <WarningIcon /> },
+  warning: { mark: "bg-callout-warn-bg text-callout-warn-ink", icon: <WarningIcon /> },
+  info: { mark: "bg-callout-info-bg text-callout-info-ink", icon: <InfoIcon /> },
 };
 
 export type ToastProps = {
@@ -31,6 +30,10 @@ export type ToastProps = {
  * Dismissible, auto-hiding transient alert. Client component. Mount it when you
  * want a self-clearing confirmation; for a persistent server-rendered banner use
  * `Flash`.
+ *
+ * A white card that floats over the page, its tone in the round mark (28 Dec 2026): it wore the
+ * tone's own tint edge to edge and a "Dismiss" button as wide as its words. The clock stops while
+ * a finger, a pointer or the keyboard is on it, so nobody is hurried off a sentence.
  */
 export function Toast({
   message,
@@ -41,6 +44,8 @@ export function Toast({
   className,
 }: ToastProps) {
   const [open, setOpen] = useState(true);
+  const [held, setHeld] = useState(false);
+  const left = useRef(duration);
   const s = TONES[tone];
 
   useEffect(() => {
@@ -48,35 +53,41 @@ export function Toast({
       onDismissed?.();
       return;
     }
-    if (duration <= 0) return;
-    const id = window.setTimeout(() => setOpen(false), duration);
-    return () => window.clearTimeout(id);
-  }, [open, duration, onDismissed]);
+    if (duration <= 0 || held) return;
+    const from = Date.now();
+    const id = window.setTimeout(() => setOpen(false), left.current);
+    return () => {
+      window.clearTimeout(id);
+      left.current = Math.max(800, left.current - (Date.now() - from));
+    };
+  }, [open, held, duration, onDismissed]);
 
   if (!open) return null;
 
   return (
     <div
       role={tone === "error" ? "alert" : "status"}
+      onPointerEnter={() => setHeld(true)}
+      onPointerLeave={() => setHeld(false)}
+      onFocusCapture={() => setHeld(true)}
+      onBlurCapture={() => setHeld(false)}
       className={cn(
-        "flex items-start gap-2.5 rounded-lg border px-3.5 py-3 text-sm font-medium shadow-soft animate-fade-in",
-        s.wrap,
+        "flex animate-toast-in items-center gap-3 rounded-2xl border border-edge-soft bg-surface py-2 pl-3 pr-1.5 text-sm font-medium text-ink shadow-pop",
         className,
       )}
     >
-      <span className="mt-0.5 shrink-0 text-lg" aria-hidden>
+      <span className={cn("grid size-8 shrink-0 place-items-center rounded-full text-lg", s.mark)} aria-hidden>
         {s.icon}
       </span>
-      <span className="min-w-0 flex-1">{message}</span>
-      {/* Icon AND word, at the 48px floor, a toast close is still a thing a dusty
-          thumb has to hit, and a lone ✕ is the one glyph this product does not use. */}
+      <span className="min-w-0 flex-1 py-1">{message}</span>
       <button
         type="button"
         onClick={() => setOpen(false)}
-        className={buttonVariants({ variant: "ghost", size: "sm", className: "-my-1 -mr-1 shrink-0" })}
+        aria-label={closeLabel}
+        title={closeLabel}
+        className="focus-ring grid size-11 shrink-0 place-items-center rounded-full text-lg text-ink-muted hover:bg-surface-hover active:bg-sand-100"
       >
         <CloseIcon />
-        {closeLabel}
       </button>
     </div>
   );

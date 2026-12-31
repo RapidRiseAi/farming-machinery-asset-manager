@@ -34,6 +34,8 @@ test("blank, ambiguous or not a sum is refused", () => {
   assert.equal(parseRandsToCents(null), null);
   assert.equal(parseRandsToCents("1,2345"), null);
   assert.equal(parseRandsToCents("1,50,000"), null);
+  // A nought groups nothing: this was R500 (29 Dec 2026).
+  assert.equal(parseRandsToCents("0,500"), null);
   assert.equal(parseRandsToCents("abc"), null);
   assert.equal(parseRandsToCents("1.2.3"), null);
   assert.equal(parseRandsToCents("R"), null);

@@ -1,7 +1,8 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { cn } from "@/components/ui/cn";
 import { CheckIcon } from "@/components/ui/icons";
+import { PeriodSelect } from "./period-select";
+import { chipClass } from "@/components/ui/chip";
 
 /**
  * Which stretch of time a books screen is showing, as one row of chips.
@@ -18,7 +19,8 @@ import { CheckIcon } from "@/components/ui/icons";
 export type PeriodChip = {
   key: string;
   href: string;
-  label: ReactNode;
+  /** Text, so a long list can be a picker. */
+  label: string;
   active: boolean;
 };
 
@@ -32,6 +34,15 @@ export function PeriodChips({
   label: string;
   className?: string;
 }) {
+  if (items.length > 5) {
+    return (
+      <PeriodSelect
+        label={label}
+        options={items.map((p) => ({ href: p.href, label: p.label }))}
+        value={(items.find((p) => p.active) ?? items[0]).href}
+      />
+    );
+  }
   return (
     <nav aria-label={label} className={cn("flex min-w-0 flex-wrap gap-2", className)}>
       {items.map((p) => (
@@ -40,12 +51,7 @@ export function PeriodChips({
           href={p.href}
           scroll={false}
           aria-current={p.active ? "true" : undefined}
-          className={cn(
-            "focus-ring inline-flex min-h-[48px] max-w-full items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors sm:min-h-[40px]",
-            p.active
-              ? "border-brand-600 bg-brand-tint text-brand-ink"
-              : "border-sand-200 bg-surface text-sand-700 hover:border-sand-300 hover:bg-sand-50",
-          )}
+          className={chipClass(p.active)}
         >
           {p.active ? <CheckIcon className="shrink-0" /> : null}
           <span className="min-w-0">{p.label}</span>

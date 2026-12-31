@@ -1,43 +1,33 @@
 import Link from "next/link";
-import { unstable_rethrow } from "next/navigation";
-import { memberQr } from "@/lib/member-qr";
-import { getProfile } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/server";
-import { Photo } from "@/components/ui/photo";
-import { createServiceClient } from "@/lib/supabase/service";
-import { ReadFailed, soft } from "@/lib/supabase/must";
-import { captureError } from "@/lib/observability";
+import { redirect, unstable_rethrow } from "next/navigation";
+import { effectiveFarmRole, getProfile, homePathFor, type Profile } from "@/lib/auth";
+import { usableBy } from "@/lib/checklists";
+import { canViewFarmCosts } from "@/lib/cost-visibility";
+import { isPlan, planAllows, profileRefuses } from "@/lib/entitlements";
+import { mapsAvailable } from "@/lib/features";
 import { t } from "@/lib/i18n";
 import { deviceLocale } from "@/lib/locale";
-import { APP_NAME } from "@/lib/env";
-import { meterReading, relativeDate } from "@/lib/format";
-import { DeviceLanguageSwitcher } from "@/components/ui/device-language-switcher";
-import { FaultCapture } from "@/components/fault-capture";
-import { FUEL_ACTIVITIES, activityLabel } from "@/lib/fuel";
-import { isPlan, planAllows, profileRefuses } from "@/lib/entitlements";
-import { Field } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
+import { memberQr } from "@/lib/member-qr";
+import { moduleOn } from "@/lib/modules";
+import { captureError } from "@/lib/observability";
+import { ReadFailed, soft } from "@/lib/supabase/must";
+import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/service";
+import { PublicShell } from "@/components/public-shell";
 import { buttonVariants } from "@/components/ui/button";
-import { MachinesIcon, CheckIcon, WarningIcon } from "@/components/ui/icons";
-import { QrChooser, type QrTask } from "./qr-chooser";
-import { submitReading, submitFuel } from "./actions";
-import { freshSent, sentHref } from "./remembered-name";
-import { SubmitButton } from "@/components/ui/submit-button";
-import { RequestIdInput } from "@/components/ui/request-id-input";
+import { CheckIcon, KeyIcon, WarningIcon } from "@/components/ui/icons";
+import { QrFrame, QrMessage } from "./qr-frame";
+import { QrMember, type QrVehicle } from "./qr-member";
+import { freshSent } from "./remembered-name";
+import { sinceTime } from "@/lib/format";
 
 // Public branded gate; vehicle content requires current farm membership. Always dynamic.
 export const dynamic = "force-dynamic";
 
-type PublicMachine = {
-  id: string;
-  name: string;
-  meter_type: string;
-  current_reading: number | null;
-  current_reading_date: string | null;
+type ScannedVehicle = QrVehicle & {
   primary_attachment_id: string | null;
   profile: string | null;
-  farms: { plan: string } | null;
+  farms: { plan: string; settings: Record<string, unknown> | null } | null;
 };
 
 /**
@@ -49,8 +39,8 @@ type PublicMachine = {
  * Each status is its OWN member rather than `"not_found" | "unavailable"` on one,
  * so TypeScript narrows to `found` after the two early returns.
  */
-type MachineLookup =
-  | { status: "found"; machine: PublicMachine }
+type VehicleLookup =
+  | { status: "found"; vehicle: ScannedVehicle }
   | { status: "not_found" }
   | { status: "unavailable" };
 
@@ -63,8 +53,8 @@ const SENT_COPY: Record<"fault" | "reading" | "fuel", { title: string; body: str
   fuel: { title: "qr.sentFuelTitle", body: "qr.sentFuelBody" },
 };
 
-/** The kiosk's one filled button, focus ring included, without a client component. */
-const SUBMIT_CLASS = buttonVariants({ variant: "primary", size: "lg", fullWidth: true });
+const PRIMARY = buttonVariants({ variant: "primary", size: "lg", fullWidth: true });
+const SECONDARY = buttonVariants({ variant: "secondary", size: "lg", fullWidth: true });
 
 const QR_ERROR_KEYS: Record<string, string> = {
   invalid_reading: "qr.errorInvalidReading",
@@ -77,13 +67,13 @@ const QR_ERROR_KEYS: Record<string, string> = {
   "1": "qr.errorUnavailable",
 };
 
-async function getMachine(token: string): Promise<MachineLookup> {
+async function getVehicle(token: string): Promise<VehicleLookup> {
   if (!UUID_PATTERN.test(token)) return { status: "not_found" };
   try {
     const svc = createServiceClient();
     const { data, error } = await svc
       .from("machines")
-      .select("id, name, meter_type, current_reading, current_reading_date, primary_attachment_id, profile, farms!inner(plan, status, deleted_at)")
+      .select("id, farm_id, name, type, reg_no, meter_type, current_reading, current_reading_date, primary_attachment_id, profile, farms!inner(plan, settings, status, deleted_at)")
       .eq("public_token", token)
       .is("deleted_at", null)
       .in("farms.status", ["trial", "active"])
@@ -102,7 +92,7 @@ async function getMachine(token: string): Promise<MachineLookup> {
     const farms = Array.isArray(row.farms) ? (row.farms[0] ?? null) : (row.farms ?? null);
     return {
       status: "found",
-      machine: { ...(row as object), farms } as PublicMachine,
+      vehicle: { ...(row as object), farms } as ScannedVehicle,
     };
   } catch (error) {
     // Told it could not run, like a failed read above; reported so that we hear of it too.
@@ -138,7 +128,103 @@ async function getPhotoUrl(attachmentId: string | null): Promise<string | null> 
   }
 }
 
-export default async function PublicMachinePage({
+/** Who is signed in. A failed read is reported and answers nobody; Next's own signals go on. */
+async function signedIn(): Promise<Profile | null> {
+  try {
+    return await getProfile();
+  } catch (error) {
+    unstable_rethrow(error);
+    captureError(error, { where: "public-qr:profile" });
+    return null;
+  }
+}
+
+type Drive = { id: string; machine_id: string; started_at: string };
+
+/** What a member may do with it. Each part decides only whether a row shows; the form behind it checks again. */
+async function whatMayBeDone(vehicle: ScannedVehicle, profile: Profile | null) {
+  const db = await createClient();
+  const settings = vehicle.farms?.settings ?? null;
+  const plan = vehicle.farms?.plan;
+  const driveOn = moduleOn(settings, "driver_activity") && !!profile;
+  const [visibleRes, cost, role, mapOn, vehiclesRes, driveRes, listsRes] = await Promise.all([
+    db.from("machines").select("id").eq("id", vehicle.id).maybeSingle(),
+    canViewFarmCosts(db, vehicle.farm_id),
+    profile ? effectiveFarmRole(vehicle.farm_id, profile) : null,
+    profile ? mapsAvailable(vehicle.farm_id, profile) : false,
+    driveOn ? db.rpc("driving_vehicles", { p_farm: vehicle.farm_id }) : null,
+    driveOn
+      ? db.from("driving_sessions").select("id, machine_id, started_at").eq("farm_id", vehicle.farm_id).eq("driver_id", profile.id)
+          .is("ended_at", null).order("started_at", { ascending: false }).limit(1)
+      : null,
+    moduleOn(settings, "checklists")
+      ? db.from("checklist_templates").select("farm_id, workshop_id, accepted_at, machine_type").is("deleted_at", null)
+          .or(`machine_type.eq.${vehicle.type},machine_type.is.null`).limit(500)
+      : null,
+  ]);
+  const open = !!soft(visibleRes, "public-qr:machine-visible");
+  const vehicles = (vehiclesRes ? (soft(vehiclesRes, "public-qr:driving-vehicles") as { id: string; name: string }[] | null) : null) ?? [];
+  const drive = driveRes ? (((soft(driveRes, "public-qr:drive") as Drive[] | null) ?? [])[0] ?? null) : null;
+  const lists = ((listsRes ? (soft(listsRes, "public-qr:checklists") as { farm_id: string | null; workshop_id: string | null; accepted_at: string | null }[] | null) : null) ?? [])
+    .filter((r) => r.farm_id == null || r.farm_id === vehicle.farm_id);
+  return {
+    role,
+    mapOn,
+    drive: drive ? { vehicle: vehicles.find((v) => v.id === drive.machine_id)?.name ?? "", since: drive.started_at } : null,
+    can: {
+      // The server refuses it too; support equipment keeps no fuel records whatever the plan (20261114090200).
+      fuel: !!plan && isPlan(plan) && planAllows(plan, "fuel") && !profileRefuses(vehicle.profile, "fuel") && moduleOn(settings, "fuel"),
+      cost,
+      open,
+      checklist: open && usableBy(lists, null).length > 0,
+      drive: driveOn && !drive && vehicles.some((v) => v.id === vehicle.id),
+    },
+  };
+}
+
+/** Somebody the sticker does not belong to, or nobody. */
+async function NotAMember({ token }: { token: string }) {
+  const profile = await signedIn();
+  if (!profile) {
+    const locale = await deviceLocale();
+    return (
+      <PublicShell locale={locale}>
+        <div className="flex flex-col gap-5 pt-10">
+          <h1 className="text-3xl font-bold leading-tight tracking-tight text-ink">{t("qr.visitorTitle", locale)}</h1>
+          <p className="text-base leading-relaxed text-ink-muted">{t("qr.visitorBody", locale)}</p>
+          <div className="flex flex-col gap-2.5">
+            <Link className={PRIMARY} href={`/login?next=${encodeURIComponent(`/m/${token}`)}`}>{t("notFound.signIn", locale)}</Link>
+            <Link className={SECONDARY} href="/">{t("qr.visitorWhat", locale)}</Link>
+          </div>
+          <p className="text-sm leading-relaxed text-ink-muted">{t("qr.visitorNoAccount", locale)}</p>
+        </div>
+      </PublicShell>
+    );
+  }
+  const locale = profile.lang;
+  // A contractor who works for this business, or Rapid Rise, reads the vehicle through their own access, so its
+  // sticker opens its page. Until 29 Dec 2026 a contractor beside a client's vehicle was told to sign up.
+  if (UUID_PATTERN.test(token)) {
+    const db = await createClient();
+    const theirs = soft(await db.from("machines").select("id").eq("public_token", token).is("deleted_at", null).maybeSingle(), "public-qr:own-access");
+    if (theirs) redirect(`/machines/${(theirs as { id: string }).id}`);
+  }
+  return (
+    <QrFrame locale={locale} centre>
+      <QrMessage
+        icon={<KeyIcon />}
+        tone="warn"
+        title={t("qr.outsiderTitle", locale)}
+        body={t("qr.outsiderBody", locale).replace("{name}", profile.name)}
+      >
+        <Link className={PRIMARY} href={homePathFor(profile.role)}>{t("notFound.home", locale)}</Link>
+        <Link className={SECONDARY} href="/account">{t("account.title", locale)}</Link>
+      </QrMessage>
+    </QrFrame>
+  );
+}
+
+export default async function VehicleStickerPage({
   params,
   searchParams,
 }: {
@@ -147,354 +233,67 @@ export default async function PublicMachinePage({
 }) {
   const { token } = await params;
   const sp = await searchParams;
-  const locale = await deviceLocale();
   const member = await memberQr(token);
-  if (!member) return (
-    <main className="mx-auto flex min-h-dvh max-w-sm flex-col justify-center gap-6 p-6">
-      <p className="text-sm font-semibold text-brand-ink">{APP_NAME}</p>
-      <h1 className="text-3xl font-bold">{t("driving.qrWelcome", locale)}</h1>
-      <p className="text-ink-muted">{t("driving.qrPrivate", locale)}</p>
-      <Link className={SUBMIT_CLASS} href={`/login?next=${encodeURIComponent(`/m/${token}`)}`}>{t("driving.login", locale)}</Link>
-      <Link className={SUBMIT_CLASS} href="/signup">{t("driving.signup", locale)}</Link>
-      <p className="text-sm text-ink-muted">{t("driving.inviteHint", locale)}</p>
-      <Link className={SUBMIT_CLASS} href="/">{t("driving.visit", locale)}</Link>
-    </main>
-  );
-  const lookup = await getMachine(token);
-  // Nobody is signed in here, so there is no `users.language` to read, the device
-  // decides (cookie → Accept-Language → English). Reads a cookie and a header only:
-  // the zero-anon-DB property of this route is untouched. Audit bug 2.
+  if (!member) return <NotAMember token={token} />;
 
-  if (lookup.status === "unavailable") {
+  const [lookup, profile] = await Promise.all([getVehicle(token), signedIn()]);
+  // Their own language, not the phone's: a shared phone set to English greeted an Afrikaans driver in English.
+  const locale = profile?.lang ?? (await deviceLocale());
+
+  if (lookup.status !== "found") {
+    const missing = lookup.status === "not_found";
     return (
-      <main className="mx-auto flex min-h-dvh max-w-sm flex-col items-center justify-center gap-6 p-6 text-center">
-        <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-600 text-3xl text-white shadow-soft">
-          <MachinesIcon aria-hidden />
-        </span>
-        <div className="flex flex-col gap-2">
-          <p className="text-sm font-semibold uppercase tracking-wider text-brand-ink">{APP_NAME}</p>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">{t("qr.unavailableTitle", locale)}</h1>
-          <p className="text-base text-ink-muted">{t("qr.unavailableBody", locale)}</p>
-        </div>
-        <form action={`/m/${encodeURIComponent(token)}`} method="get" className="w-full">
-          <button
-            type="submit"
-            className="focus-ring flex min-h-[48px] w-full items-center justify-center rounded-lg bg-brand-600 px-5 text-base font-semibold text-white transition-colors hover:bg-brand-700"
-          >
-            {t("qr.tryAgain", locale)}
-          </button>
-        </form>
-        <DeviceLanguageSwitcher current={locale} label={t("auth.language", locale)} />
-      </main>
-    );
-  }
-
-  if (lookup.status === "not_found") {
-    /*
-      This is the one screen a farm worker with no login may ever see, and the
-      product's shop window on every client farm. It used to be a heading, a
-      sentence and a language toggle stretched across the full width, no logo,
-      no product name, and no link anywhere, so a driver who scanned a damaged
-      sticker reached an anonymous dead end and stopped.
-
-      Still ZERO ANON DB: nothing below queries anything. The lookup already
-      failed; this branch only renders words.
-    */
-    return (
-      <main className="mx-auto flex min-h-dvh max-w-sm flex-col items-center justify-center gap-6 p-6 text-center">
-        <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-600 text-3xl text-white shadow-soft">
-          <MachinesIcon aria-hidden />
-        </span>
-        <div className="flex flex-col gap-2">
-          <p className="text-sm font-semibold uppercase tracking-wider text-brand-ink">{APP_NAME}</p>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">{t("qr.notFoundTitle", locale)}</h1>
-          <p className="text-base text-ink-muted">{t("qr.notFoundBody", locale)}</p>
-        </div>
-        <Link
-          href="/login"
-          className="focus-ring flex min-h-[48px] w-full items-center justify-center rounded-lg border border-edge bg-surface px-5 text-base font-medium text-ink transition-colors hover:bg-surface-sunken"
+      <QrFrame locale={locale} centre>
+        <QrMessage
+          icon={<WarningIcon />}
+          tone="warn"
+          title={t(missing ? "qr.notFoundTitle" : "qr.unavailableTitle", locale)}
+          body={t(missing ? "qr.notFoundBody" : "qr.unavailableBody", locale)}
         >
-          {t("qr.notFoundSignIn", locale)}
-        </Link>
-        <DeviceLanguageSwitcher current={locale} label={t("auth.language", locale)} />
-      </main>
+          {/* A plain address, so that trying again loads the page again. */}
+          {missing ? null : <a className={PRIMARY} href={`/m/${encodeURIComponent(token)}`}>{t("qr.tryAgain", locale)}</a>}
+          <Link className={missing ? PRIMARY : SECONDARY} href="/home">{t("notFound.home", locale)}</Link>
+        </QrMessage>
+      </QrFrame>
     );
   }
 
-  const machine = lookup.machine;
-
+  const vehicle = lookup.vehicle;
   const actionError = sp.error ? t(QR_ERROR_KEYS[sp.error] ?? "qr.errorUnavailable", locale) : null;
-  // A capture that just went through gets a screen of its own, not a banner over the
-  // same chooser: on a no-login page the worker cannot otherwise tell whether THIS
-  // visit sent anything. A stale or missing stamp falls back to the chooser.
+  // A capture that just went through gets a screen of its own, not a notice over the
+  // same list: beside a vehicle, "was it sent?" is the only question. A stale or missing
+  // stamp falls back to the list.
   const sent = actionError ? null : freshSent(sp.sent, sp.at);
-
   if (sent) {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-sm flex-col gap-5 bg-sand-50 p-5">
-        <header className="flex items-center justify-between gap-2.5">
-          <span className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-600 text-white" aria-hidden>
-              <MachinesIcon />
-            </span>
-            <span className="text-sm font-semibold text-sand-500">{t("app.name", locale)}</span>
-          </span>
-          <DeviceLanguageSwitcher current={locale} label={t("auth.language", locale)} />
-        </header>
-
-        <section
-          role="status"
-          className="flex flex-col items-center gap-4 rounded-2xl border border-sand-200 bg-surface px-5 py-8 text-center shadow-card"
-        >
-          <span
-            className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-tint text-4xl text-brand-ink"
-            aria-hidden
-          >
-            <CheckIcon />
-          </span>
-          <div className="flex flex-col gap-2">
-            <h1 className="text-2xl font-bold leading-tight tracking-tight text-sand-950">
-              {t(SENT_COPY[sent].title, locale)}
-            </h1>
-            <p className="text-base text-ink-muted">{t(SENT_COPY[sent].body, locale)}</p>
-          </div>
-          <p className="min-w-0 break-words text-sm font-medium text-sand-600">{machine.name}</p>
+      <QrFrame locale={locale} centre>
+        <QrMessage live icon={<CheckIcon />} title={t(SENT_COPY[sent].title, locale)} body={t(SENT_COPY[sent].body, locale)} note={vehicle.name}>
           {/* A plain link to the bare URL: it drops ?sent, so nothing re-shows or resends. */}
-          <Link href={`/m/${encodeURIComponent(token)}`} className={SUBMIT_CLASS}>
-            {t("qr.sentAnother", locale)}
-          </Link>
-        </section>
-
-        <Link
-          href="/login"
-          className="focus-ring mx-auto inline-flex min-h-[48px] items-center justify-center rounded-lg px-3 text-center text-sm font-medium text-sand-500"
-        >
-          {t("qr.workHere", locale)}
-        </Link>
-      </main>
+          <Link href={`/m/${encodeURIComponent(token)}`} className={PRIMARY}>{t("qr.sentAnother", locale)}</Link>
+          <Link href="/home" className={SECONDARY}>{t("nav.driverHome", locale)}</Link>
+        </QrMessage>
+      </QrFrame>
     );
   }
 
-  const db=await createClient();
-  const [photoUrl, profile, visibleRes] = await Promise.all([
-    getPhotoUrl(machine.primary_attachment_id),
-    // Only fills in the name boxes, which the driver can type: a failed profile read is
-    // reported and the capture screen still opens.
-    getProfile().catch((error) => {
-      unstable_rethrow(error);
-      captureError(error, { where: "public-qr:profile" });
-      return null;
-    }),
-    db.from("machines").select("id").eq("id",member.id).maybeSingle(),
-  ]);
-  // Only decides whether the extra links show, and each linked page checks access itself,
-  // so a failure is reported and the capture screen still works without them.
-  const visible = soft(visibleRes, "public-qr:machine-visible");
-  const rememberedName=profile?.name;
-  const nameHint = t("driving.signedInAs",locale);
-
-  // Only surface the fuel quick-action when the farm's plan unlocks fuel (the server
-  // action enforces this too, this just hides the UI on under-plan farms).
-  const machinePlan = machine.farms?.plan;
-  // Support equipment keeps no fuel records whatever the plan (20261114090200 refuses them).
-  const fuelAllowed = !!machinePlan && isPlan(machinePlan) && planAllows(machinePlan, "fuel") && !profileRefuses(machine.profile, "fuel");
-  const metered = machine.meter_type !== "none";
-
-  const lastReading =
-    machine.current_reading != null
-      ? `${meterReading(machine.current_reading, machine.meter_type, locale)}${
-          machine.current_reading_date ? ` · ${relativeDate(machine.current_reading_date, locale)}` : ""
-        }`
-      : null;
-
-  const tiles: { task: QrTask; title: string; hint: string }[] = [
-    { task: "fault", title: t("qr.tileProblem", locale), hint: t("qr.tileProblemHint", locale) },
-    ...(metered
-      ? [
-          {
-            task: "reading" as QrTask,
-            // A truck's meter is kilometres: "write down the hours" was on every sticker
-            // page until 6 Dec 2026, whatever the meter.
-            title: t(machine.meter_type === "km" ? "qr.tileKm" : "qr.tileHours", locale),
-            hint: lastReading
-              ? t("qr.tileHoursHint", locale).replace("{last}", lastReading)
-              : t("qr.tileHoursNoneHint", locale),
-          },
-        ]
-      : []),
-    ...(fuelAllowed
-      ? [{ task: "fuel" as QrTask, title: t("qr.tileFuel", locale), hint: t("qr.tileFuelHint", locale) }]
-      : []),
-  ];
-
-  const unitHint = metered ? t(`format.unit.${machine.meter_type}`, locale) : undefined;
-
+  const [photo, may] = await Promise.all([getPhotoUrl(vehicle.primary_attachment_id), whatMayBeDone(vehicle, profile)]);
   return (
-    <main className="mx-auto flex min-h-dvh max-w-sm flex-col gap-5 bg-sand-50 p-5">
-      <header className="flex items-center justify-between gap-2.5">
-        <span className="flex items-center gap-2.5">
-          {/* The app's own icon, not a tractor emoji, that rendered differently on
-              every Android in the district and was read aloud as "tractor". */}
-          <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-600 text-white" aria-hidden>
-            <MachinesIcon />
-          </span>
-          <span className="text-sm font-semibold text-sand-500">{t("app.name", locale)}</span>
-        </span>
-        <DeviceLanguageSwitcher current={locale} label={t("auth.language", locale)} />
-      </header>
-
-      {actionError ? (
-        <p
-          className="flex items-start gap-2 rounded-xl border border-status-overdue/30 bg-callout-danger-bg p-3.5 text-sm font-medium text-status-overdue"
-          role="alert"
-        >
-          <WarningIcon className="mt-0.5 shrink-0 text-lg" />
-          {actionError}
-        </p>
-      ) : null}
-
-      {/* What you scanned, photo first, so a wrong sticker is caught immediately. */}
-      <section className="flex items-center gap-3.5 rounded-2xl border border-sand-200 bg-surface p-3.5 shadow-card">
-        {/* Leads the page so a wrong sticker is caught instantly, eager for
-            that reason. */}
-        <Photo
-          src={photoUrl}
-          alt=""
-          size="detail"
-          priority
-          className="h-[88px] w-[88px] shrink-0 rounded-xl ring-1 ring-sand-200"
-          placeholder={<MachinesIcon className="text-3xl" />}
-        />
-        <div className="min-w-0">
-          <p className="text-sm font-medium text-sand-700">
-            {t("qr.thisIsMachine", locale)}
-          </p>
-          <h1 className="mt-0.5 text-xl font-bold leading-tight text-sand-950">{machine.name}</h1>
-        </div>
-      </section>
-
-      <QrChooser
+    <QrFrame locale={locale}>
+      <QrMember
+        token={token}
+        vehicle={vehicle}
+        photo={photo}
+        can={may.can}
+        driving={may.drive ? {
+          vehicle: may.drive.vehicle,
+          since: sinceTime(may.drive.since, locale),
+        } : null}
+        driveHref={may.role === "operator" ? "/driver" : "/driver/activity"}
+        mapOn={may.mapOn}
+        person={profile ? { id: profile.id, name: profile.name } : null}
         locale={locale}
-        tiles={tiles}
-        panels={{
-          fault: (
-            <FaultCapture
-              endpoint="/api/public/fault"
-              token={token}
-              redirectTo={sentHref(token, "fault")}
-              locale={locale}
-              variant="public"
-              defaultName={rememberedName ?? undefined}
-            />
-          ),
-          reading: metered ? (
-            <form action={submitReading} className="flex flex-col gap-4">
-              <RequestIdInput action="qr:reading" />
-              <input type="hidden" name="token" value={token} />
-              {/* Every field has a real label that stays put, there was not one
-                  `<label>` on this page, and a placeholder disappears the moment you
-                  start typing. */}
-              <Field label={t("qr.newReadingLabel", locale)} htmlFor="qr-reading" hint={unitHint} required>
-                <Input
-                  id="qr-reading"
-                  name="reading"
-                  type="number"
-                  inputMode="decimal"
-                  min="0"
-                  max="99999999999.9"
-                  step="0.1"
-                  required
-                />
-              </Field>
-              <Field label={t("qr.yourNameLabel", locale)} htmlFor="qr-reading-name" hint={nameHint}>
-                <Input
-                  id="qr-reading-name"
-                  name="name"
-                  autoComplete="name"
-                  maxLength={200}
-                  defaultValue={rememberedName ?? undefined}
-                  readOnly
-                />
-              </Field>
-              <SubmitButton size="lg" fullWidth>
-                {t("qr.logReading", locale)}
-              </SubmitButton>
-            </form>
-          ) : null,
-          fuel: fuelAllowed ? (
-            <form action={submitFuel} className="flex flex-col gap-4">
-              <RequestIdInput action="qr:fuel" />
-              <input type="hidden" name="token" value={token} />
-              <Field label={t("qr.fuelLitresLabel", locale)} htmlFor="qr-litres" required>
-                <Input
-                  id="qr-litres"
-                  name="litres"
-                  type="number"
-                  inputMode="decimal"
-                  min="0.1"
-                  max="99999999999.9"
-                  step="0.1"
-                  required
-                />
-              </Field>
-              {metered ? (
-                <Field label={t("qr.fuelReadingLabel", locale)} htmlFor="qr-fuel-reading" hint={unitHint}>
-                  <Input
-                    id="qr-fuel-reading"
-                    name="reading"
-                    type="number"
-                    inputMode="decimal"
-                    min="0"
-                    max="99999999999.9"
-                    step="0.1"
-                  />
-                </Field>
-              ) : null}
-              <Field label={t("qr.fuelCostLabel", locale)} htmlFor="qr-cost" hint={t("qr.fuelCostHint", locale)}>
-                <Input id="qr-cost" name="cost" inputMode="decimal" />
-              </Field>
-              <Field label={t("qr.fuelActivityLabel", locale)} htmlFor="qr-activity">
-                <Select id="qr-activity" name="activity" defaultValue="">
-                  <option value="">{t("qr.fuelActivityNone", locale)}</option>
-                  {FUEL_ACTIVITIES.map((a) => (
-                    <option key={a} value={a}>{activityLabel(a, locale)}</option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label={t("qr.yourNameLabel", locale)} htmlFor="qr-fuel-name" hint={nameHint}>
-                <Input
-                  id="qr-fuel-name"
-                  name="name"
-                  autoComplete="name"
-                  maxLength={200}
-                  defaultValue={rememberedName ?? undefined}
-                  readOnly
-                />
-              </Field>
-              <SubmitButton size="lg" fullWidth>
-                {t("qr.logFuelBtn", locale)}
-              </SubmitButton>
-            </form>
-          ) : null,
-        }}
+        error={actionError}
       />
-
-      <nav className="grid gap-3" aria-label={t("driving.quickActions", locale)}>
-        <Link className={SUBMIT_CLASS} href={`/driver/activity?farm=${member.farm_id}&machine=${member.id}`}>{t("driving.title", locale)}</Link>
-        {visible && <>
-          <Link className={SUBMIT_CLASS} href={`/machines/${member.id}`}>{t("driving.vehicleDetails", locale)}</Link>
-          <Link className={SUBMIT_CLASS} href={`/machines/${member.id}?tab=servicing`}>{t("machine.tabServicing", locale)}</Link>
-          <Link className={SUBMIT_CLASS} href={`/machines/${member.id}/checklists/new`}>{t("driving.inspection", locale)}</Link>
-          <Link className={SUBMIT_CLASS} href={`/machines/${member.id}?tab=papers`}>{t("machine.tabPapers", locale)}</Link>
-        </>}
-      </nav>
-
-      <Link
-        href="/account"
-        className="focus-ring mx-auto mb-6 inline-flex min-h-[48px] items-center justify-center rounded-lg px-3 text-center text-sm font-medium text-sand-500"
-      >
-        {t("account.title", locale)}
-      </Link>
-    </main>
+    </QrFrame>
   );
 }

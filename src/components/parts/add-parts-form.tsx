@@ -12,6 +12,7 @@ import { CloseIcon, PlusIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { RequestIdInput } from "@/components/ui/request-id-input";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { useFieldsReturning } from "@/components/ui/fields-restored";
 
 /**
  * Add part, one or many (28 Dec 2026, open request 46, the founder: "if you choose add part ... there should be the
@@ -21,7 +22,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
  * supplier and "price includes VAT" are asked once, for them all, as one supplier's invoice is how parts arrive. A
  * part number already in the catalogue, or listed twice, is named on its card and Save waits until it is fixed.
  */
-type Row = { key: number; partNo: string };
+type Row = { key: number; partNo: string; description?: string; category?: string; price?: string };
 
 export function AddPartsForm({
   locale,
@@ -47,6 +48,15 @@ export function AddPartsForm({
     focusRow.current = null;
   }, [rows.length]);
 
+  // After a refused save every card comes back with what was on it (ui/fields-restored.ts).
+  useFieldsReturning(listRef, (sent) => {
+    const [descriptions, kinds, prices] = ["description", "category", "typical_cost"].map(sent);
+    const back = sent("part_no").map((partNo, i): Row => ({ key: i, partNo, description: descriptions[i], category: kinds[i], price: prices[i] }));
+    if (back.length === 0) return;
+    next.current = back.length;
+    setRows(back);
+  });
+
   const problems = rows.map((row, i) => {
     const k = partKey(row.partNo);
     if (!k) return null;
@@ -56,7 +66,8 @@ export function AddPartsForm({
     return null;
   });
   const filled = rows.filter((row) => row.partNo.trim() !== "").length;
-  const blocked = filled === 0 || problems.some(Boolean);
+  // Nothing typed yet: the browser points at the first part number. A part that is there already says so at its box.
+  const blocked = problems.some(Boolean);
 
   const add = () => {
     if (rows.length >= MAX_PART_ROWS) return;
@@ -79,7 +90,7 @@ export function AddPartsForm({
                   type="button"
                   onClick={() => remove(row.key)}
                   aria-label={t("parts.manyRemove", locale).replace("{n}", String(i + 1))}
-                  className="focus-ring inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-surface-sunken text-lg text-ink-muted hover:bg-sand-200 hover:text-ink active:translate-y-px"
+                  className="focus-ring inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-surface-sunken text-lg text-ink-muted hover:bg-sand-200 hover:text-ink active:translate-y-px"
                 >
                   <CloseIcon aria-hidden />
                 </button>
@@ -108,14 +119,14 @@ export function AddPartsForm({
               </div>
               <div className="col-span-2 sm:col-span-1">
               <Field label={t("parts.description", locale)} htmlFor={`ap-desc-${row.key}`}>
-                <Input id={`ap-desc-${row.key}`} name="description" autoComplete="off" maxLength={200} />
+                <Input id={`ap-desc-${row.key}`} name="description" autoComplete="off" maxLength={200} defaultValue={row.description} />
               </Field>
               </div>
               <Field label={t("parts.category", locale)} htmlFor={`ap-cat-${row.key}`}>
-                <Input id={`ap-cat-${row.key}`} name="category" list="ap-cat-list" autoComplete="off" maxLength={80} placeholder={t("parts.categoryPlaceholder", locale)} />
+                <Input id={`ap-cat-${row.key}`} name="category" list="ap-cat-list" autoComplete="off" maxLength={80} placeholder={t("parts.categoryPlaceholder", locale)} defaultValue={row.category} />
               </Field>
               <Field label={t("parts.price", locale)} htmlFor={`ap-cost-${row.key}`}>
-                <Input id={`ap-cost-${row.key}`} name="typical_cost" inputMode="decimal" autoComplete="off" />
+                <Input id={`ap-cost-${row.key}`} name="typical_cost" inputMode="decimal" autoComplete="off" defaultValue={row.price} />
               </Field>
             </div>
           </li>

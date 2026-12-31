@@ -11,6 +11,7 @@
  */
 
 import type { BadgeTone } from "@/components/ui/badge";
+import { todayLocal } from "@/lib/format";
 
 /** `public.incident_kind`. */
 export const INCIDENT_KINDS = [
@@ -107,7 +108,7 @@ export function incidentOpen(status: IncidentStatus): boolean {
  */
 export function daysWaiting(row: Pick<IncidentRow, "status" | "claim_lodged_on">, on?: string): number | null {
   if (!claimOpen(row.status) || !row.claim_lodged_on) return null;
-  const today = on ?? new Date().toISOString().slice(0, 10);
+  const today = on ?? todayLocal();
   const ms = Date.parse(`${today}T00:00:00Z`) - Date.parse(`${row.claim_lodged_on}T00:00:00Z`);
   if (Number.isNaN(ms)) return null;
   return Math.max(0, Math.round(ms / 86_400_000));

@@ -1,12 +1,11 @@
-import Link from "next/link";
-import { shownNumber } from "@/lib/partner-docs";
+import { shownNumber, type DocLineKind, type DocStatus } from "@/lib/partner-docs";
 import { errorMessage } from "@/lib/errors";
 import { notFound, redirect } from "next/navigation";
 import { requireProfile, currentWorkshop } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { t } from "@/lib/i18n";
-import { rands } from "@/lib/money";
-import { shortDate } from "@/lib/format";
+import { rands, lessRands } from "@/lib/money";
+import { shortDate, vatPercent } from "@/lib/format";
 import {
   CADENCES, advanceByCadence, scheduleNetCents, scheduleTotalCents, isLive,
   type Schedule, type ScheduleLine,
@@ -17,19 +16,27 @@ import { Flash } from "@/components/ui/flash";
 import { TextField, SelectField, TextareaField } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Fact, FactList } from "@/components/ui/facts";
-import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
+import { DialogActions, DialogFields, DialogForm, DialogPair } from "@/components/ui/dialog-form";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { backHref } from "@/components/ui/back-href";
-import { TrashIcon } from "@/components/ui/icons";
-import { RequestIdInput } from "@/components/ui/request-id-input";
+import { TrashIcon, PauseIcon, PlayIcon } from "@/components/ui/icons";
 import {
-  updateSchedule, addScheduleLine, removeScheduleLine,
+  updateSchedule, addScheduleLine, updateScheduleLine, removeScheduleLine,
   toggleSchedule, runScheduleNow, deleteSchedule,
 } from "../actions";
 import { must, mustAll } from "@/lib/supabase/must";
 import { isUuid } from "@/lib/ids";
+import { qtyText } from "@/lib/num";
+import { LineMenu } from "@/components/documents/line-menu";
+import { AddLines } from "@/components/documents/add-lines";
+import { ActionMenu } from "@/components/ui/action-menu";
+import { LinkRow, ListHeading, RowList } from "@/components/ui/link-row";
+import { DocStatus as DocStatusBadge } from "@/components/ui/status";
+import { keepWords } from "@/components/ui/keep-words";
+import { Sum, SumRow } from "@/components/ui/sum";
+import { amountBox } from "@/lib/typed-number";
 
 export const dynamic = "force-dynamic";
 
@@ -62,7 +69,7 @@ export default async function SchedulePage({
   const results = await Promise.all([
     supabase
       .from("recurring_invoice_lines")
-      .select("id, sort_order, description, qty, unit_price_cents, discount_cents")
+      .select("id, sort_order, kind, part_no, description, qty, unit_price_cents, discount_cents")
       .eq("recurring_id", id)
       .is("deleted_at", null)
       .order("sort_order"),
@@ -85,11 +92,18 @@ export default async function SchedulePage({
           .eq("client_id", schedule.partner_client_id)
           .order("name")
       : Promise.resolve({ data: [], error: null }),
+    // Who it bills, by name: the page said what and when, never to whom.
+    schedule.farm_id
+      ? supabase.from("farms").select("name").eq("id", schedule.farm_id).maybeSingle()
+      : schedule.partner_client_id
+        ? supabase.from("partner_clients").select("name").eq("id", schedule.partner_client_id).maybeSingle()
+        : Promise.resolve({ data: { name: schedule.bill_to_name }, error: null }),
   ]);
   // The lines are what each invoice bills, and the raised document is the proof the schedule
   // works: a failed read of either is the error screen, not "no lines" or "never raised".
   mustAll(results, "recurring:detail-parts");
-  const [{ data: lineData }, { data: raisedData }, { data: vehicleData }] = results;
+  const [{ data: lineData }, { data: raisedData }, { data: vehicleData }, { data: whoData }] = results;
+  const who = (whoData as { name: string | null } | null)?.name ?? null;
   type Vehicle = { id: string; name: string; reg_no: string | null; deleted_at: string | null };
   const clientVehicles = (vehicleData ?? []) as Vehicle[];
   // Offer the vehicles still on the client's record, and keep the one the schedule names.
@@ -97,13 +111,19 @@ export default async function SchedulePage({
   const namedVehicle = clientVehicles.find((v) => v.id === schedule.partner_client_vehicle_id) ?? null;
   const vehicleLabel = (v: Vehicle) => (v.reg_no ? `${v.name} · ${v.reg_no}` : v.name);
 
-  const lines = (lineData ?? []) as ScheduleLine[];
-  const netCents = scheduleNetCents(lines);
-  const totalCents = scheduleTotalCents(lines, schedule.vat_rate_bps);
+  type Line = ScheduleLine & { kind: DocLineKind; part_no: string | null };
+  const lines = (lineData ?? []) as Line[];
+  const netCents = scheduleNetCents(lines, schedule.discount_cents);
+  const totalCents = scheduleTotalCents(lines, schedule.vat_rate_bps, schedule.discount_cents);
   const live = isLive(schedule);
 
   // Only the document this schedule last raised (`last_document_id`).
-  const raised = (raisedData ?? []) as { id: string; number: string; status: string; issue_date: string; total_cents: number }[];
+  const raised = (raisedData ?? []) as { id: string; number: string; status: DocStatus; issue_date: string; total_cents: number }[];
+
+  const owner = { name: "schedule_id" as const, id: schedule.id };
+  const scheduleId = <input type="hidden" name="schedule_id" value={schedule.id} />;
+  const closeLabel = t("ui.close", locale);
+  const cancelLabel = t("common.cancel", locale);
 
   return (
     <PageContainer>
@@ -111,12 +131,54 @@ export default async function SchedulePage({
         title={schedule.name}
         back={{ href: backHref(sp.from, "/recurring"), label: t("recurring.title", locale) }}
         badge={
-          <>
-            <Badge tone="neutral">{t(`cadence.${schedule.cadence}`, locale)}</Badge>
-            {schedule.auto_send ? <Badge tone="info">{t("recurring.autoSendBadge", locale)}</Badge> : null}
-            {!live ? <Badge tone="warning">{t("recurring.pausedBadge", locale)}</Badge> : null}
-          </>
+          !live ? <Badge tone="warning">{t("recurring.pausedBadge", locale)}</Badge>
+          : schedule.auto_send ? <Badge tone="info">{t("recurring.autoSendBadge", locale)}</Badge>
+          : undefined
         }
+        meta={[who, t(`cadence.${schedule.cadence}`, locale)].filter(Boolean).join(" · ")}
+        menu={
+          <ActionMenu title={schedule.name} label={t("nav.more", locale)} closeLabel={closeLabel}>
+            <form action={toggleSchedule}>
+              {scheduleId}
+              <input type="hidden" name="active" value={schedule.active ? "0" : "1"} />
+              <SubmitButton look="menuItem" leftIcon={schedule.active ? <PauseIcon /> : <PlayIcon />}>{t(schedule.active ? "recurring.pause" : "recurring.resume", locale)}</SubmitButton>
+            </form>
+            <ConfirmDialog
+              action={deleteSchedule}
+              triggerLook="menuItem"
+              triggerLabel={t("common.remove", locale)}
+              triggerIcon={<TrashIcon />}
+              title={t("recurring.deleteTitle", locale)}
+              intro={schedule.name}
+              consequences={[t("recurring.deleteConsequence", locale)]}
+              confirmLabel={t("common.remove", locale)}
+              cancelLabel={cancelLabel}
+              closeLabel={closeLabel}
+            >
+              {scheduleId}
+            </ConfirmDialog>
+          </ActionMenu>
+        }
+        actions={lines.length > 0 ? (
+          <ConfirmDialog
+            action={runScheduleNow}
+            triggerLabel={t("recurring.runNow", locale)}
+            triggerVariant="primary"
+            tone="brand"
+            title={t("recurring.runNowTitle", locale)}
+            intro={t("recurring.runNowBody", locale)}
+            facts={[{ label: t("recurring.eachTime", locale), value: rands(totalCents) }]}
+            consequences={[
+              schedule.auto_send ? t("recurring.runNowSends", locale) : t("recurring.runNowDrafts", locale),
+              t("recurring.runNowIdempotent", locale),
+            ]}
+            confirmLabel={t("recurring.runNow", locale)}
+            cancelLabel={cancelLabel}
+            closeLabel={closeLabel}
+          >
+            {scheduleId}
+          </ConfirmDialog>
+        ) : undefined}
       />
 
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
@@ -128,52 +190,36 @@ export default async function SchedulePage({
         <CardHeader><CardTitle>{t("recurring.whatItBills", locale)}</CardTitle></CardHeader>
 
         {lines.length === 0 ? (
-          <p className="mb-3 text-sm text-status-due">{t("recurring.noLines", locale)}</p>
+          <p className="mb-4 text-sm text-ink-muted">{t("recurring.noLines", locale)}</p>
         ) : (
-          <ul className="mb-3 flex flex-col divide-y divide-sand-100 text-sm">
-            {lines.map((l) => (
-              <li key={l.id} className="flex flex-wrap items-center gap-2 py-2">
-                <span className="text-sand-900">{l.description}</span>
-                <span className="text-sand-500">× {l.qty}</span>
-                <span className="ml-auto tabular-nums text-sand-800">{rands(l.unit_price_cents)}</span>
-                <ConfirmDialog
-                  action={removeScheduleLine}
-                  triggerLabel={t("common.remove", locale)}
-                  triggerIcon={<TrashIcon />}
-                  triggerVariant="ghost"
-                  triggerSize="sm"
-                  title={t("recurring.removeLineTitle", locale)}
-                  intro={l.description}
-                  confirmLabel={t("common.remove", locale)}
-                  cancelLabel={t("common.cancel", locale)}
-                  closeLabel={t("ui.close", locale)}
-                >
-                  <input type="hidden" name="schedule_id" value={schedule.id} />
-                  <input type="hidden" name="line_id" value={l.id} />
-                </ConfirmDialog>
-              </li>
-            ))}
-          </ul>
+          <>
+            <ul className="flex flex-col divide-y divide-edge-soft">
+              {lines.map((l) => (
+                <li key={l.id} className="flex items-start gap-3 py-3 text-sm first:pt-0">
+                  <div className="min-w-0 flex-1">
+                    <p className="break-words font-medium text-ink">{keepWords(l.description)}</p>
+                    <p className="mt-0.5 text-xs tabular-nums text-ink-muted">
+                      {keepWords([`${qtyText(l.qty)} × ${rands(l.unit_price_cents)}`, l.part_no].filter(Boolean).join(" · "))}
+                    </p>
+                  </div>
+                  <p className="shrink-0 font-medium tabular-nums text-ink">{rands(scheduleNetCents([l]))}</p>
+                  <LineMenu line={l} owner={owner} update={updateScheduleLine} remove={removeScheduleLine} vat={schedule.vat_rate_bps > 0} locale={locale} />
+                </li>
+              ))}
+            </ul>
+            <Sum className="mb-4 ml-auto border-t border-sand-200 pt-3 sm:max-w-xs">
+              {schedule.vat_rate_bps > 0 || schedule.discount_cents > 0 ? (
+                <SumRow label={t(schedule.vat_rate_bps > 0 ? "doc.subtotal" : "doc.subtotalNoVat", locale)}>{rands(scheduleNetCents(lines))}</SumRow>
+              ) : null}
+              {schedule.discount_cents > 0 ? <SumRow label={t("doc.discount", locale)}>{lessRands(schedule.discount_cents)}</SumRow> : null}
+              {schedule.vat_rate_bps > 0 ? (
+                <SumRow label={`${t("doc.vat", locale)} (${vatPercent(schedule.vat_rate_bps)})`}>{rands(totalCents - netCents)}</SumRow>
+              ) : null}
+              <SumRow total={schedule.vat_rate_bps > 0 || schedule.discount_cents > 0} strong label={t("recurring.eachTime", locale)}>{rands(totalCents)}</SumRow>
+            </Sum>
+          </>
         )}
-
-        <dl className="mb-3 grid grid-cols-2 gap-x-6 gap-y-1 border-t border-sand-200 pt-2 text-sm sm:max-w-xs">
-          <dt className="text-sand-600">{t("doc.subtotal", locale)}</dt>
-          <dd className="text-right tabular-nums text-sand-900">{rands(netCents)}</dd>
-          <dt className="font-medium text-sand-800">{t("recurring.eachTime", locale)}</dt>
-          <dd className="text-right font-semibold tabular-nums text-sand-900">{rands(totalCents)}</dd>
-        </dl>
-
-        <form action={addScheduleLine} className="flex flex-col gap-3 border-t border-sand-100 pt-3">
-          <RequestIdInput action="recurring:add-line" />
-          <input type="hidden" name="schedule_id" value={schedule.id} />
-          <input type="hidden" name="sort_order" value={lines.length} />
-          <div className="grid gap-3 sm:grid-cols-3">
-            <TextField name="description" label={t("recurring.lineDescription", locale)} required className="sm:col-span-2" />
-            <TextField name="unit_price" inputMode="decimal" label={t("recurring.linePrice", locale)} required />
-          </div>
-          <Checkbox name="incl_vat" defaultChecked label={t("recurring.priceInclVat", locale)} />
-          <SubmitButton variant="secondary" className="self-start">{t("recurring.addLine", locale)}</SubmitButton>
-        </form>
+        <AddLines owner={owner} action={addScheduleLine} requestAction="recurring:add-line" vatRateBps={schedule.vat_rate_bps} first={lines.length === 0} locale={locale} />
       </Card>
 
       <Card>
@@ -186,13 +232,12 @@ export default async function SchedulePage({
               trigger={t("common.edit", locale)}
               triggerVariant="secondary"
               triggerSize="sm"
-              title={t("recurring.whenTitle", locale)}
-              description={schedule.name}
-              closeLabel={t("ui.close", locale)}
+              title={t("recurring.editTitle", locale)}
+              closeLabel={closeLabel}
               size="md"
             >
               <form action={updateSchedule}>
-                <input type="hidden" name="schedule_id" value={schedule.id} />
+                {scheduleId}
                 <DialogFields columns={1}>
                   <TextField name="name" label={t("recurring.name", locale)} defaultValue={schedule.name} required />
                   <TextField name="subject" label={t("recurring.subject", locale)} defaultValue={schedule.subject ?? ""} />
@@ -201,8 +246,14 @@ export default async function SchedulePage({
                       <option key={c} value={c}>{t(`cadence.${c}`, locale)}</option>
                     ))}
                   </SelectField>
-                  <TextField name="next_issue_date" type="date" label={t("recurring.nextIssue", locale)} defaultValue={schedule.next_issue_date} />
-                  <TextField name="ends_on" type="date" label={t("recurring.endsOn", locale)} defaultValue={schedule.ends_on ?? ""} />
+                  <DialogPair>
+                    <TextField name="next_issue_date" type="date" label={t("recurring.nextIssue", locale)} defaultValue={schedule.next_issue_date} />
+                    <TextField name="ends_on" type="date" label={t("recurring.endsOn", locale)} defaultValue={schedule.ends_on ?? ""} />
+                  </DialogPair>
+                  <TextField
+                    name="discount" inputMode="decimal" label={t("recurring.discount", locale)}
+                    defaultValue={schedule.discount_cents > 0 ? amountBox(schedule.discount_cents) : ""}
+                  />
                   {schedule.partner_client_id ? (
                     <SelectField name="partner_client_vehicle_id" label={t("doc.forVehicle", locale)} defaultValue={schedule.partner_client_vehicle_id ?? ""}>
                       <option value="">{t("doc.noVehicle", locale)}</option>
@@ -219,7 +270,7 @@ export default async function SchedulePage({
                     hint={t("recurring.autoSendHint", locale)}
                   />
                 </DialogFields>
-                <DialogActions cancelLabel={t("common.cancel", locale)}>
+                <DialogActions cancelLabel={cancelLabel}>
                   <SubmitButton variant="primary">{t("common.save", locale)}</SubmitButton>
                 </DialogActions>
               </form>
@@ -228,19 +279,14 @@ export default async function SchedulePage({
         >
           <CardTitle>{t("recurring.whenTitle", locale)}</CardTitle>
         </CardHeader>
-        <p className="text-sm text-sand-600">
-          {live
-            ? `${t("recurring.nextOn", locale)} ${shortDate(schedule.next_issue_date, locale)} · ${t("recurring.thenPreview", locale)} ${shortDate(advanceByCadence(schedule.next_issue_date, schedule.cadence), locale)}`
-            : t("recurring.stopped", locale)}
-        </p>
-        <FactList className="mt-3">
-          <Fact label={t("recurring.howOften", locale)} value={t(`cadence.${schedule.cadence}`, locale)} />
-          <Fact label={t("recurring.nextIssue", locale)} value={shortDate(schedule.next_issue_date, locale)} />
+        <FactList>
           <Fact
-            label={t("recurring.endsOn", locale)}
-            value={schedule.ends_on ? shortDate(schedule.ends_on, locale) : t("settings.notSet", locale)}
-            muted={!schedule.ends_on}
+            label={t("recurring.nextIssue", locale)}
+            value={live ? shortDate(schedule.next_issue_date, locale) : t("recurring.stopped", locale)}
+            hint={live ? t("recurring.thenDate", locale).replace("{date}", shortDate(advanceByCadence(schedule.next_issue_date, schedule.cadence), locale)) : undefined}
+            wide
           />
+          {schedule.ends_on ? <Fact label={t("recurring.endsOn", locale)} value={shortDate(schedule.ends_on, locale)} /> : null}
           <Fact label={t("recurring.autoSend", locale)} value={t(schedule.auto_send ? "common.yes" : "common.no", locale)} />
           {schedule.partner_client_id ? (
             <Fact
@@ -249,75 +295,26 @@ export default async function SchedulePage({
               muted={!namedVehicle}
             />
           ) : null}
+          {schedule.notes ? <Fact label={t("doc.notes", locale)} value={schedule.notes} wide /> : null}
         </FactList>
       </Card>
 
-      <Card>
-        <CardHeader><CardTitle>{t("recurring.controlsTitle", locale)}</CardTitle></CardHeader>
-        <div className="flex flex-wrap items-center gap-2">
-          {lines.length > 0 ? (
-            <ConfirmDialog
-              action={runScheduleNow}
-              triggerLabel={t("recurring.runNow", locale)}
-              triggerVariant="primary"
-              triggerSize="sm"
-              tone="brand"
-              title={t("recurring.runNowTitle", locale)}
-              intro={t("recurring.runNowBody", locale)}
-              facts={[{ label: t("recurring.eachTime", locale), value: rands(totalCents) }]}
-              consequences={[
-                schedule.auto_send ? t("recurring.runNowSends", locale) : t("recurring.runNowDrafts", locale),
-                t("recurring.runNowIdempotent", locale),
-              ]}
-              confirmLabel={t("recurring.runNow", locale)}
-              cancelLabel={t("common.cancel", locale)}
-              closeLabel={t("ui.close", locale)}
-            >
-              <input type="hidden" name="schedule_id" value={schedule.id} />
-            </ConfirmDialog>
-          ) : null}
-
-          <form action={toggleSchedule}>
-            <input type="hidden" name="schedule_id" value={schedule.id} />
-            <input type="hidden" name="active" value={schedule.active ? "0" : "1"} />
-            <SubmitButton variant="secondary" size="sm">
-              {schedule.active ? t("recurring.pause", locale) : t("recurring.resume", locale)}
-            </SubmitButton>
-          </form>
-
-          <ConfirmDialog
-            action={deleteSchedule}
-            triggerLabel={t("common.remove", locale)}
-            triggerIcon={<TrashIcon />}
-            triggerVariant="ghost"
-            triggerSize="sm"
-            title={t("recurring.deleteTitle", locale)}
-            intro={schedule.name}
-            consequences={[t("recurring.deleteConsequence", locale)]}
-            confirmLabel={t("common.remove", locale)}
-            cancelLabel={t("common.cancel", locale)}
-            closeLabel={t("ui.close", locale)}
-          >
-            <input type="hidden" name="schedule_id" value={schedule.id} />
-          </ConfirmDialog>
-        </div>
-      </Card>
-
       {raised.length > 0 ? (
-        <Card>
-          <CardHeader><CardTitle>{t("recurring.raisedTitle", locale)}</CardTitle></CardHeader>
-          <ul className="flex flex-col divide-y divide-sand-100 text-sm">
+        <section data-span="full" className="flex flex-col gap-3">
+          <ListHeading>{t("recurring.raisedTitle", locale)}</ListHeading>
+          <RowList>
             {raised.map((d) => (
-              <li key={d.id} className="flex flex-wrap items-center gap-2 py-2">
-                <Link href={`/documents/${d.id}`} className="focus-ring rounded font-medium text-brand-ink underline-offset-2 hover:underline">
-                  {shownNumber(d.number, t("doc.unnumberedShort", locale))}
-                </Link>
-                <span className="text-sand-500">{shortDate(d.issue_date, locale)}</span>
-                <span className="ml-auto tabular-nums text-sand-900">{rands(d.total_cents)}</span>
-              </li>
+              <LinkRow
+                key={d.id}
+                href={`/documents/${d.id}?from=/recurring/${schedule.id}`}
+                title={shownNumber(d.number, t("doc.unnumberedShort", locale))}
+                figure={rands(d.total_cents)}
+                badges={<DocStatusBadge value={d.status} locale={locale} />}
+                meta={shortDate(d.issue_date, locale)}
+              />
             ))}
-          </ul>
-        </Card>
+          </RowList>
+        </section>
       ) : null}
     </PageContainer>
   );

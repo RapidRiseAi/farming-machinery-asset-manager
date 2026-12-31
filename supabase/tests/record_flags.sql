@@ -60,7 +60,7 @@ insert into public.fuel_tanks (id, farm_id, name, capacity_l) values
   ('b8200000-0000-4000-8000-000000000003', 'b8000000-0000-4000-8000-000000000001', 'B8 draws only', null);
 insert into public.fuel_deliveries (id, farm_id, tank_id, date, litres, price_per_l_cents, vat_rate_bps) values
   ('b8500000-0000-4000-8000-000000000001', 'b8000000-0000-4000-8000-000000000001', 'b8200000-0000-4000-8000-000000000001',
-   current_date - 5, 1000, 2000, 1500);
+   current_date - 5, 1000, 2000, 0);
 insert into public.fuel_transfers (id, farm_id, from_tank_id, to_tank_id, date, litres, by_user) values
   ('b8400000-0000-4000-8000-000000000001', 'b8000000-0000-4000-8000-000000000001', 'b8200000-0000-4000-8000-000000000001',
    'b8200000-0000-4000-8000-000000000002', current_date - 1, 280, 'b8100000-0000-4000-8000-000000000001');
@@ -224,6 +224,8 @@ begin
 end $$;
 
 -- == (e) The stick disagrees with the book ========================================================
+-- The count before the dips: from here it runs from them (20261230090000, fuel_tank_level.sql).
+create temporary table b8_book on commit drop as select app.tank_book_litres('b8200000-0000-4000-8000-000000000001') as litres;
 insert into public.fuel_dips (id, farm_id, tank_id, dipped_on, litres) values
   ('b8700000-0000-4000-8000-000000000001', 'b8000000-0000-4000-8000-000000000001', 'b8200000-0000-4000-8000-000000000002',
    current_date, 0);
@@ -231,12 +233,15 @@ insert into public.fuel_dips (id, farm_id, tank_id, dipped_on, litres) values
   ('b8700000-0000-4000-8000-000000000002', 'b8000000-0000-4000-8000-000000000001', 'b8200000-0000-4000-8000-000000000001',
    current_date, 0);
 do $$
-declare v_book numeric := app.tank_book_litres('b8200000-0000-4000-8000-000000000001');
+declare v_book numeric := (select litres from b8_book);
 begin
-  -- The bowser book is -156 against a dip of 0: 156 off, past 50 litres and 5 % of 1 000.
-  if not exists (select 1 from public.record_flags where kind = 'dip_variance'
-                  and entity_id = 'b8700000-0000-4000-8000-000000000001' and (detail->>'off')::numeric = 156) then
-    raise exception '(e) a dip 156 litres off the book was not flagged';
+  -- The bowser's first dip finds 0 where the book said -156: more than was ever written in, so the
+  -- count starts there. That it went below zero was flagged when it did.
+  if exists (select 1 from public.record_flags where entity_id = 'b8700000-0000-4000-8000-000000000001') then
+    raise exception '(e) a first dip above the book was flagged';
+  end if;
+  if app.tank_book_litres('b8200000-0000-4000-8000-000000000002') <> 0 then
+    raise exception '(e) the count does not run from the dip';
   end if;
   if not exists (select 1 from public.record_flags where kind = 'dip_variance'
                   and entity_id = 'b8700000-0000-4000-8000-000000000002' and (detail->>'book')::numeric = v_book) then
@@ -244,9 +249,9 @@ begin
   end if;
 end $$;
 -- Within the margin: nothing.
-insert into public.fuel_dips (id, farm_id, tank_id, dipped_on, litres)
-  select 'b8700000-0000-4000-8000-000000000003', 'b8000000-0000-4000-8000-000000000001', 'b8200000-0000-4000-8000-000000000001',
-         current_date, app.tank_book_litres('b8200000-0000-4000-8000-000000000001') - 40;
+insert into public.fuel_dips (id, farm_id, tank_id, dipped_on, litres) values
+  ('b8700000-0000-4000-8000-000000000003', 'b8000000-0000-4000-8000-000000000001', 'b8200000-0000-4000-8000-000000000001',
+   current_date + 1, 40);
 do $$
 begin
   if exists (select 1 from public.record_flags where entity_id = 'b8700000-0000-4000-8000-000000000003') then

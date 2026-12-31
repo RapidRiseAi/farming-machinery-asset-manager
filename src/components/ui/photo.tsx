@@ -39,6 +39,11 @@ export type PhotoProps = {
   priority?: boolean;
   /** Classes for the wrapper (set the display size and radius here). */
   className?: string;
+  /**
+   * "contain" shows the whole picture (a logo, a screenshot, a code). Said as a class it lost to the "cover" every photo
+   * has, so a wide logo was cropped on every quote (31 Dec 2026, open request 48).
+   */
+  fit?: "cover" | "contain";
   /** Classes for the <img> itself. */
   imgClassName?: string;
 };
@@ -50,6 +55,7 @@ export function Photo({
   placeholder,
   priority = false,
   className,
+  fit = "cover",
   imgClassName,
 }: PhotoProps) {
   const box = INTRINSIC[size];
@@ -70,7 +76,7 @@ export function Photo({
           loading={priority ? "eager" : "lazy"}
           decoding={priority ? "sync" : "async"}
           fetchPriority={priority ? "high" : "auto"}
-          className={cn("h-full w-full object-cover", imgClassName)}
+          className={cn("h-full w-full", fit === "contain" ? "object-contain" : "object-cover", imgClassName)}
         />
       ) : (
         <span

@@ -108,6 +108,7 @@ export function GetStarted({
   action,
   secondaryAction,
   preview,
+  previewTitle,
   className,
 }: {
   title: ReactNode;
@@ -117,6 +118,8 @@ export function GetStarted({
   secondaryAction?: ReactNode;
   /** Faded, non-interactive sample of the populated state. */
   preview?: ReactNode;
+  /** What the sample is. Said above it, in ink that can be read: only the sample itself is faded. */
+  previewTitle?: ReactNode;
   className?: string;
 }) {
   return (
@@ -143,11 +146,11 @@ export function GetStarted({
         ) : null}
       </div>
       {preview ? (
-        <div
-          className="pointer-events-none select-none border-t border-sand-100 bg-sand-50/70 px-4 py-4 opacity-45 [mask-image:linear-gradient(to_bottom,black,transparent)]"
-          aria-hidden
-        >
-          {preview}
+        <div className="border-t border-sand-100 bg-sand-50/70 px-4 py-4">
+          {previewTitle ? <p className="mb-2 text-sm font-medium text-sand-700">{previewTitle}</p> : null}
+          <div className="pointer-events-none select-none opacity-45 [mask-image:linear-gradient(to_bottom,black,transparent)]" aria-hidden>
+            {preview}
+          </div>
         </div>
       ) : null}
     </div>

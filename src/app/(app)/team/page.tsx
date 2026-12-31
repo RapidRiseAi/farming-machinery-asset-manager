@@ -14,7 +14,6 @@ import {
 import { t } from "@/lib/i18n";
 import { cancelOwnershipOffer, inviteUser, offerOwnership, setUserActive, erasePerson, setUserPermissions } from "./actions";
 import { Card } from "@/components/ui/card";
-import { Table, Thead, Tbody, Tr, Th, Td } from "@/components/ui/table";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -28,12 +27,15 @@ import { ActionMenu } from "@/components/ui/action-menu";
 import { Disclosure } from "@/components/ui/disclosure";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { menuItemClass } from "@/components/ui/menu-item";
-import { ChevronRightIcon, DownloadIcon, KeyIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
+import { DownloadIcon, KeyIcon, PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
 import { roleLabel } from "@/lib/format";
 import { DownloadLink } from "@/components/ui/download-link";
 import { downloadLabels } from "@/lib/interaction-labels";
 import { RequestIdInput } from "@/components/ui/request-id-input";
+import { RowHead } from "@/components/ui/row-head";
+import { LinkRow, RowList } from "@/components/ui/link-row";
+import { EmailText } from "@/components/ui/email-text";
 
 type TeamUser = {
   id: string;
@@ -281,31 +283,11 @@ export default async function TeamPage({
           who may legally drive (that one). Linked rather than merged because a farm opens
           them on different days, one when somebody joins, the other when a truck is being
           loaded or an AARTO notice lands. */}
-      <div className="grid gap-3 sm:grid-cols-2">
-      <Link
-        href="/team/licences"
-        className="focus-ring flex min-h-[48px] items-center justify-between gap-3 rounded-2xl border border-sand-200 bg-surface p-4 shadow-xs sm:p-5"
-      >
-        <span className="min-w-0">
-          <span className="block font-semibold text-ink">{t("credentials.teamLink", locale)}</span>
-          <span className="mt-0.5 block text-sm text-sand-600">
-            {t("credentials.teamLinkHint", locale)}
-          </span>
-        </span>
-        <ChevronRightIcon className="shrink-0 text-sand-400" />
-      </Link>
-      {/* Who drove what and where: a card like the one beside it, not a loose button (28 Dec 2026). */}
-      <Link
-        href="/driver/activity"
-        className="focus-ring flex min-h-[48px] items-center justify-between gap-3 rounded-2xl border border-sand-200 bg-surface p-4 shadow-xs sm:p-5"
-      >
-        <span className="min-w-0">
-          <span className="block font-semibold text-ink">{t("driving.title", locale)}</span>
-          <span className="mt-0.5 block text-sm text-sand-600">{t("team.drivingHint", locale)}</span>
-        </span>
-        <ChevronRightIcon className="shrink-0 text-sand-400" />
-      </Link>
-      </div>
+      <RowList>
+        <LinkRow href="/team/licences" title={t("credentials.teamLink", locale)} sub={t("credentials.teamLinkHint", locale)} />
+        {/* Who drove what and where: a row like the one above it, not a loose button (28 Dec 2026). */}
+        <LinkRow href="/driver/activity" title={t("driving.title", locale)} sub={t("team.drivingHint", locale)} />
+      </RowList>
 
       {/*
         One row per person: who they are and their role. Only the exceptions are said
@@ -318,56 +300,28 @@ export default async function TeamPage({
         {users.length === 0 ? (
           <p className="p-4 text-sm text-sand-500">{t("team.empty", locale)}</p>
         ) : (
-          <Table stacked>
-            <Thead>
-              <Tr>
-                <Th>{t("team.name", locale)}</Th>
-                <Th>{t("team.role", locale)}</Th>
-                <Th>{t("team.email", locale)}</Th>
-                {canManage ? <Th /> : null}
-              </Tr>
-            </Thead>
-            <Tbody>
-              {users.map((u) => {
-                const label = personLabel(u);
-                const isMe = u.id === profile.id;
-                const extras = USER_PERMISSIONS.filter(
-                  (permission) => u.grants.has(permission) && !roleHasBaselinePermission(u.role, permission),
-                );
-                return (
-                  <Tr key={u.id}>
-                    <Td lead className="font-medium text-sand-900">
-                      <span className="break-words">{u.name}</span>
-                      {isMe ? <span className="ml-1 text-xs font-normal text-sand-500">({t("team.you", locale)})</span> : null}
-                      {!u.active ? (
-                        <StatusBadge
-                          label={t("team.deactivated", locale)}
-                          tone="neutral"
-                          shape="square"
-                          className="ml-2 align-middle"
-                        />
-                      ) : null}
-                      {!u.isPrimaryMember ? (
-                        <span className="mt-0.5 block text-xs font-normal text-sand-500">
-                          {t("team.secondaryMember", locale)}
-                        </span>
-                      ) : null}
-                      {extras.length > 0 ? (
-                        <span className="mt-0.5 block text-xs font-normal text-sand-600">
-                          {t("permissions.extraList", locale).replace(
-                            "{list}",
-                            extras.map((permission) => t(`permissions.${permission}`, locale)).join(", "),
-                          )}
-                        </span>
-                      ) : null}
-                    </Td>
-                    <Td label={t("team.role", locale)}><Badge tone="neutral">{roleLabel(u.role, locale)}</Badge></Td>
-                    <Td label={t("team.email", locale)} className="break-all text-sand-500">{u.email ?? "-"}</Td>
-                    {canManage ? (
-                      <Td corner className="text-right">
+          <ul className="divide-y divide-edge-soft">
+            {users.map((u) => {
+              const label = personLabel(u);
+              const isMe = u.id === profile.id;
+              const extras = USER_PERMISSIONS.filter(
+                (permission) => u.grants.has(permission) && !roleHasBaselinePermission(u.role, permission),
+              );
+              return (
+                <li key={u.id} className="px-4 py-3.5 sm:px-5">
+                  <RowHead
+                    badges={
+                      <>
+                        <Badge tone="neutral">{roleLabel(u.role, locale)}</Badge>
+                        {!u.active ? <StatusBadge label={t("team.deactivated", locale)} tone="neutral" shape="square" /> : null}
+                      </>
+                    }
+                    menu={
+                      canManage ? (
                         <ActionMenu title={label} label={t("common.actions", locale)} closeLabel={closeLabel}>
                           <Link href={`/driver/activity?driver=${u.id}`} className={menuItemClass()}>{t("team.theirDrives", locale)}</Link>
-                          {!isMe && u.active ? (
+                          {/* Nothing to tick when their role already covers all of it. */}
+                          {!isMe && u.active && USER_PERMISSIONS.some((permission) => !roleHasBaselinePermission(u.role, permission)) ? (
                             <DialogForm
                               triggerLook="menuItem"
                               trigger={t("permissions.menuItem", locale)}
@@ -401,6 +355,31 @@ export default async function TeamPage({
                                 </DialogActions>
                               </form>
                             </DialogForm>
+                          ) : null}
+
+                          {!isMe && u.active ? (
+                            <ReportStolenPhone locale={locale} back="/team" person={{ id: u.id, name: label }} />
+                          ) : null}
+
+                          {permissionState.role === "owner" && !isMe && u.active ? (
+                            <ConfirmDialog
+                              action={offerOwnership}
+                              triggerLook="menuItem"
+                              triggerLabel={t("handover.menuItem", locale)}
+                              title={t("handover.confirmTitle", locale).replace("{name}", () => label)}
+                              intro={t("handover.confirmIntro", locale)}
+                              consequences={[
+                                t("handover.confirm1", locale),
+                                t("handover.confirm2", locale),
+                                t("handover.confirm3", locale),
+                              ]}
+                              confirmLabel={t("handover.confirmYes", locale)}
+                              cancelLabel={cancelLabel}
+                              closeLabel={closeLabel}
+                              tone="brand"
+                            >
+                              <input type="hidden" name="user_id" value={u.id} />
+                            </ConfirmDialog>
                           ) : null}
 
                           <DownloadLink href={`/team/export?user=${u.id}`} className={menuItemClass()} labels={downloadLabels(locale)}>
@@ -463,42 +442,32 @@ export default async function TeamPage({
                             </ConfirmDialog>
                           ) : null}
 
-                          {permissionState.role === "owner" && !isMe && u.active ? (
-                            <ConfirmDialog
-                              action={offerOwnership}
-                              triggerLook="menuItem"
-                              triggerLabel={t("handover.menuItem", locale)}
-                              title={t("handover.confirmTitle", locale).replace("{name}", () => label)}
-                              intro={t("handover.confirmIntro", locale)}
-                              consequences={[
-                                t("handover.confirm1", locale),
-                                t("handover.confirm2", locale),
-                                t("handover.confirm3", locale),
-                              ]}
-                              confirmLabel={t("handover.confirmYes", locale)}
-                              cancelLabel={cancelLabel}
-                              closeLabel={closeLabel}
-                              tone="brand"
-                            >
-                              <input type="hidden" name="user_id" value={u.id} />
-                            </ConfirmDialog>
-                          ) : null}
-
-                          {!isMe && u.active ? (
-                            <ReportStolenPhone locale={locale} back="/team" person={{ id: u.id, name: label }} />
-                          ) : null}
-
                           {!u.isPrimaryMember ? (
                             <p className="px-1 pt-1 text-sm text-sand-500">{t("team.primaryFarmControls", locale)}</p>
                           ) : null}
                         </ActionMenu>
-                      </Td>
+                      ) : undefined
+                    }
+                  >
+                    <p className="break-words font-semibold text-ink">
+                      {u.name}
+                      {isMe ? <span className="ml-1 text-sm font-normal text-ink-muted">({t("team.you", locale)})</span> : null}
+                    </p>
+                    {u.email ? <p className="mt-0.5 text-sm text-ink-muted"><EmailText value={u.email} /></p> : null}
+                    {!u.isPrimaryMember ? <p className="mt-0.5 text-xs text-ink-muted">{t("team.secondaryMember", locale)}</p> : null}
+                    {extras.length > 0 ? (
+                      <p className="mt-0.5 text-xs text-ink-muted">
+                        {t("permissions.extraList", locale).replace(
+                          "{list}",
+                          extras.map((permission) => t(`permissions.${permission}`, locale)).join(", "),
+                        )}
+                      </p>
                     ) : null}
-                  </Tr>
-                );
-              })}
-            </Tbody>
-          </Table>
+                  </RowHead>
+                </li>
+              );
+            })}
+          </ul>
         )}
       </Card>
 

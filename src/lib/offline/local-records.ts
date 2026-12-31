@@ -207,8 +207,9 @@ function safeLocal(): Storage | null {
 }
 
 /** A line of a quote or invoice made offline, as its kept form holds it (New document's Lines). */
-export type KeptLine = { description: string; kind: string; qty: string; unitPrice: string };
-const LINE_FIELDS = ["line_description", "line_kind", "line_qty", "line_unit_price"] as const;
+export type KeptLine = { description: string; kind: string; qty: string; unitPrice: string; partNo: string };
+/** Every field of a line's row. The server reads them side by side, so one left out here would move onto another line. */
+const LINE_FIELDS = ["line_description", "line_kind", "line_qty", "line_unit_price", "line_part_no"] as const;
 
 /** The lines a kept "New document" carries, in order (rows left empty are not lines). */
 export function keptLines(m: QueuedMutation): KeptLine[] {
@@ -226,6 +227,7 @@ export function keptLines(m: QueuedMutation): KeptLine[] {
       kind: cols.line_kind?.[i] ?? "part",
       qty: cols.line_qty?.[i] ?? "",
       unitPrice: cols.line_unit_price?.[i] ?? "",
+      partNo: cols.line_part_no?.[i] ?? "",
     };
     if (line.description.trim() || line.unitPrice.trim()) out.push(line);
   }
@@ -246,6 +248,7 @@ export function withLines(m: QueuedMutation, lines: KeptLine[]): QueuedMutation 
     [`${prefix}line_kind`, l.kind],
     [`${prefix}line_qty`, l.qty],
     [`${prefix}line_unit_price`, l.unitPrice],
+    [`${prefix}line_part_no`, l.partNo],
   ] as FormEntryLike[]);
   // Before React's own root row ("0"): the server reads the body as it streams, and builds the form
   // from the fields that came BEFORE that row; a line after it was silently left out (found by
@@ -257,3 +260,8 @@ export function withLines(m: QueuedMutation, lines: KeptLine[]): QueuedMutation 
   return next;
 }
 type FormEntryLike = [string, string];
+
+/** Whether the prices on a kept quote or invoice were typed with VAT in them: one tick for all its lines. */
+export function keptPricesInclVat(m: QueuedMutation): boolean {
+  return (m.form_entries ?? []).some((e) => e.length === 2 && fieldName(e[0]) === "lines_incl_vat");
+}

@@ -5,16 +5,17 @@
  * ever shows the farm's own numbers.
  */
 import { localeOf, t, type Lang } from "@/lib/i18n";
+import { SERVICE_LOOK, URGENCY_LOOK, look, type StatusLook } from "@/components/ui/badge";
 import type { WidgetData } from "./compute";
+import { dateTag } from "@/lib/days";
 
 const months = (locale: Lang) => {
-  const tag = localeOf(locale) === "af" ? "af-ZA" : "en-ZA";
-  return Array.from({ length: 6 }, (_, i) => new Date(Date.UTC(2026, 5 + i, 15)).toLocaleDateString(tag, { month: "short", timeZone: "UTC" }));
+  return Array.from({ length: 6 }, (_, i) => new Date(Date.UTC(2026, 5 + i, 15)).toLocaleDateString(dateTag(locale), { month: "short", timeZone: "UTC" }));
 };
 const series = (locale: Lang, values: number[], format: "count" | "rands" | "litres"): WidgetData => ({
   kind: "series", format, points: months(locale).map((label, i) => ({ key: String(i), label, value: values[i] })),
 });
-const row = (key: string, title: string, sub: string, badge?: { label: string; tone: "danger" | "warning" | "ok" | "neutral" }) =>
+const row = (key: string, title: string, sub: string, badge?: { label: string } & StatusLook) =>
   ({ key, title, sub, href: "#", badge });
 
 export function sampleData(type: string, locale: Lang): WidgetData | null {
@@ -28,9 +29,9 @@ export function sampleData(type: string, locale: Lang): WidgetData | null {
     case "service_due": return { kind: "kpi", value: 5, format: "count", tone: "warn", sub: L("dash.sub.taskMany").replace("{n}", "7") };
     case "fleet_size": return { kind: "kpi", value: 12, format: "count", tone: "neutral", sub: L("dash.sub.working").replace("{n}", "9") };
     case "open_job_cards": return { kind: "kpi", value: 4, format: "count", tone: "neutral", sub: L("dash.sub.waitingParts").replace("{n}", "1") };
-    case "spend_month": return { kind: "kpi", value: 1_845_000, format: "rands", tone: "neutral", sub: L("dashboard.thisMonth"), delta: { amount: 230_000, more: false, month: months(locale)[4], tone: "ok" }, trend: [2_400_000, 1_200_000, 3_100_000, 1_900_000, 2_075_000, 1_845_000] };
-    case "fuel_litres_month": return { kind: "kpi", value: 3_420, format: "litres", tone: "neutral", sub: L("dashboard.thisMonth"), trend: [2_900, 4_100, 5_200, 3_800, 3_100, 3_420] };
-    case "fuel_spend_month": return { kind: "kpi", value: 8_550_000, format: "rands", tone: "neutral", sub: L("dashboard.thisMonth"), trend: [7_250_000, 10_250_000, 13_000_000, 9_500_000, 7_750_000, 8_550_000] };
+    case "spend_month": return { kind: "kpi", value: 1_845_000, format: "rands", tone: "neutral", delta: { amount: 230_000, more: false, month: months(locale)[4], tone: "ok" }, trend: [2_400_000, 1_200_000, 3_100_000, 1_900_000, 2_075_000, 1_845_000] };
+    case "fuel_litres_month": return { kind: "kpi", value: 3_420, format: "litres", tone: "neutral", trend: [2_900, 4_100, 5_200, 3_800, 3_100, 3_420] };
+    case "fuel_spend_month": return { kind: "kpi", value: 8_550_000, format: "rands", tone: "neutral", trend: [7_250_000, 10_250_000, 13_000_000, 9_500_000, 7_750_000, 8_550_000] };
     case "fuel_flags": return { kind: "kpi", value: 1, format: "count", tone: "bad", sub: L("dash.sub.last45") };
     case "fines_to_nominate": return { kind: "kpi", value: 2, format: "count", tone: "warn", sub: L("dash.sub.nextDeadline").replace("{when}", "3 d") };
     case "problems_trend": return series(locale, [4, 7, 3, 6, 5, 2], "count");
@@ -54,8 +55,8 @@ export function sampleData(type: string, locale: Lang): WidgetData | null {
         { key: "in_workshop", label: L("machineStatus.in_workshop"), value: 1, status: "warn" },
         { key: "out_of_service", label: L("machineStatus.out_of_service"), value: 1, status: "bad" }] };
     case "job_cards_by_status":
-      return { kind: "breakdown", format: "count", statusColoured: false, items: ["reported", "open", "in_progress", "waiting_parts"].map((k, i) =>
-        ({ key: k, label: L(`jobStatus.${k}`), value: [1, 2, 3, 1][i] })) };
+      return { kind: "breakdown", format: "count", statusColoured: false, items: ["open", "in_progress", "waiting_parts"].map((k, i) =>
+        ({ key: k, label: L(`jobStatus.${k}`), value: [2, 3, 1][i] })) };
     case "spend_by_type":
       return { kind: "breakdown", format: "rands", statusColoured: false, items: ["scheduled_service", "repair", "inspection", "other"].map((k, i) =>
         ({ key: k, label: L(`jobType.${k}`), value: [4_200_000, 3_100_000, 600_000, 450_000][i] })) };
@@ -66,13 +67,13 @@ export function sampleData(type: string, locale: Lang): WidgetData | null {
     case "attention":
     case "latest_problems":
       return { kind: "list", more: 0, empty: "", rows: [
-        row("1", "Tractor 1", `${L("urgency.stopped")} · 2 d`, { label: L("urgency.stopped"), tone: "danger" }),
-        row("2", "Truck 2", `${L("ui.statusOverdue")} · 5 d`, { label: L("ui.statusOverdue"), tone: "danger" }),
-        row("3", "Harvester", `${L("urgency.limping")} · 1 w`, { label: L("urgency.limping"), tone: "warning" })] };
+        row("1", "Tractor 1", `${L("urgency.stopped")} · 2 d`, { label: L("urgency.stopped"), ...look(URGENCY_LOOK, "stopped") }),
+        row("2", "Truck 2", `${L("ui.statusOverdue")} · 5 d`, { label: L("ui.statusOverdue"), ...look(SERVICE_LOOK, "overdue") }),
+        row("3", "Harvester", `${L("urgency.limping")} · 1 w`, { label: L("urgency.limping"), ...look(URGENCY_LOOK, "limping") })] };
     case "upcoming_services":
       return { kind: "list", more: 0, empty: "", rows: [
-        row("1", "Tractor 1", "250 h · 12 Nov", { label: L("ui.statusDueSoon"), tone: "warning" }),
-        row("2", "Bakkie 4", "15 000 km · 2 Dec", { label: L("ui.statusOk"), tone: "ok" })] };
+        row("1", "Tractor 1", "250 h · 12 Nov", { label: L("ui.statusDueSoon"), ...look(SERVICE_LOOK, "due_soon") }),
+        row("2", "Bakkie 4", "15 000 km · 2 Dec", { label: L("ui.statusOk"), ...look(SERVICE_LOOK, "ok") })] };
     case "stale_meters":
     case "in_workshop":
     case "expiring_papers":

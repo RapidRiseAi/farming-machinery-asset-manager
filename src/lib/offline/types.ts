@@ -64,5 +64,5 @@ export type QueuedMutation = {
   /** The record this save makes, and the id it will have (records made offline, local-records.ts). */
   creates?: { kind: string; id: string };
   /** The fields the person typed into, for "change it" before it is sent (form-summary.ts). */
-  form_fields?: { name: string; label: string; type: "text" | "number" | "date" | "long" }[];
+  form_fields?: { name: string; label: string; type: "text" | "number" | "date" | "long"; places?: number }[];
 };

@@ -22,6 +22,8 @@ import { PhotoFileInput } from "@/components/ui/photo-file-input";
 
 import { sendIdea } from "./actions";
 import { buttonVariants } from "@/components/ui/button";
+import { RowHead } from "@/components/ui/row-head";
+import { EmptyState } from "@/components/ui/empty-state";
 
 export const dynamic = "force-dynamic";
 
@@ -92,6 +94,7 @@ export default async function IdeasPage({
               maxBytes={IDEA_SCREENSHOT_MAX_BYTES}
               tooBigLabel={t("ideas.screenshotTooBig", locale)}
               preparingLabel={t("ideas.screenshotPreparing", locale)}
+              chooseLabel={t("upload.chooseFile", locale)}
             />
           </Field>
         </DialogFields>
@@ -114,20 +117,18 @@ export default async function IdeasPage({
           <CardTitle>{t("ideas.listTitle", locale)}</CardTitle>
         </CardHeader>
         {items.length === 0 ? (
-          <p className="text-sm text-sand-600">{t("ideas.empty", locale)}</p>
+          <EmptyState title={t("ideas.empty", locale)} />
         ) : (
-          <ul className="flex flex-col gap-3">
+          <ul className="divide-y divide-edge-soft">
             {items.map((i) => (
-              <li key={i.id} className="rounded-xl border border-sand-200 bg-surface p-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge tone="neutral">{t(`ideas.kindShort.${i.kind}`, locale)}</Badge>
-                  <Badge tone={ideaStatusTone(i.status)}>{t(`ideas.status.${i.status}`, locale)}</Badge>
-                  <span className="ml-auto text-xs text-sand-500">
-                    {t("ideas.sentOn", locale).replace("{date}", shortDate(i.created_at.slice(0, 10), locale))}
-                  </span>
-                </div>
-                <p className="mt-2 font-medium text-sand-900">{i.title}</p>
-                {i.body ? <p className="mt-1 whitespace-pre-line text-sm text-sand-700">{i.body}</p> : null}
+              <li key={i.id} className="py-4 first:pt-0 last:pb-0">
+                <RowHead badges={<Badge tone={ideaStatusTone(i.status)}>{t(`ideas.status.${i.status}`, locale)}</Badge>}>
+                  <p className="break-words font-semibold text-ink">{i.title}</p>
+                  <p className="mt-0.5 text-xs text-ink-muted">
+                    {t(`ideas.kindShort.${i.kind}`, locale)} · {t("ideas.sentOn", locale).replace("{date}", shortDate(i.created_at, locale))}
+                  </p>
+                </RowHead>
+                {i.body ? <p className="mt-2 whitespace-pre-line text-sm text-ink">{i.body}</p> : null}
                 {i.screenshot_path && shotUrls.get(i.screenshot_path) ? (
                   <a
                     href={shotUrls.get(i.screenshot_path)}

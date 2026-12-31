@@ -4,7 +4,8 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { DialogFields, DialogSection } from "@/components/ui/dialog-form";
+import { DialogFields, DialogPair, DialogSection } from "@/components/ui/dialog-form";
+import { TickReveals } from "@/components/ui/tick-reveals";
 import {
   AGREEMENT_FREQUENCIES,
   AGREEMENT_KINDS,
@@ -13,12 +14,12 @@ import {
   DEFAULT_CONTRACT_LEAD_DAYS,
   DEFAULT_INSTALMENT_LEAD_DAYS,
   bpsToPercentInput,
-  centsToInput,
   lenderKnown,
 } from "@/lib/asset-finance";
 import type { AgreementRow, ContractRow } from "@/lib/asset-finance-read";
 import { agreementKindLabel, contractKindLabel, frequencyLabel } from "./labels";
 import { SchedulePreview } from "./schedule-preview";
+import { amountBox } from "@/lib/typed-number";
 
 export type MachineOption = { id: string; name: string };
 
@@ -69,69 +70,71 @@ export function AgreementFields({
           defaultValue={a && lenderKnown(a.lender) ? a.lender : ""}
         />
       </Field>
-      <Field label={L("fieldAgreementNumber")} htmlFor={fid("number")}>
-        <Input id={fid("number")} name="agreement_number" maxLength={80} defaultValue={a?.agreement_number ?? ""} />
-      </Field>
       <Field label={L("fieldPrincipal")} htmlFor={fid("principal")} hint={L("fieldPrincipalHint")} required>
         <Input
           id={fid("principal")}
           name="principal"
           inputMode="decimal"
           required
-          defaultValue={centsToInput(a?.principal_cents)}
+          defaultValue={amountBox(a?.principal_cents)}
         />
       </Field>
-      <Field label={L("fieldRate")} htmlFor={fid("rate")} hint={L("fieldRateHint")}>
-        <Input id={fid("rate")} name="interest_rate" inputMode="decimal" defaultValue={bpsToPercentInput(a?.interest_rate_bps)} />
-      </Field>
-      <Field label={L("fieldTerm")} htmlFor={fid("term")} required>
-        <Input id={fid("term")} name="term_months" inputMode="numeric" required defaultValue={a?.term_months ?? ""} />
-      </Field>
-      <Field label={L("fieldFrequency")} htmlFor={fid("frequency")}>
-        <Select id={fid("frequency")} name="frequency" defaultValue={a?.frequency ?? "monthly"}>
-          {AGREEMENT_FREQUENCIES.map((f) => <option key={f} value={f}>{frequencyLabel(f, locale)}</option>)}
-        </Select>
-      </Field>
-      <Field label={L("fieldInstalment")} htmlFor={fid("instalment")} hint={L("fieldInstalmentHint")}>
-        <Input id={fid("instalment")} name="instalment" inputMode="decimal" defaultValue={centsToInput(a?.instalment_cents)} />
-      </Field>
+      <DialogPair>
+        <Field label={L("fieldTerm")} htmlFor={fid("term")} required>
+          <Input id={fid("term")} name="term_months" inputMode="numeric" required defaultValue={a?.term_months ?? ""} />
+        </Field>
+        <Field label={L("fieldFrequency")} htmlFor={fid("frequency")}>
+          <Select id={fid("frequency")} name="frequency" defaultValue={a?.frequency ?? "monthly"}>
+            {AGREEMENT_FREQUENCIES.map((f) => <option key={f} value={f}>{frequencyLabel(f, locale)}</option>)}
+          </Select>
+        </Field>
+      </DialogPair>
+      {/* Either one is enough, so the two stand together and one line says it. */}
+      <DialogPair>
+        <Field label={L("fieldRate")} htmlFor={fid("rate")}>
+          <Input id={fid("rate")} name="interest_rate" inputMode="decimal" step="0.0001" max={100} aria-describedby={fid("either")} defaultValue={bpsToPercentInput(a?.interest_rate_bps)} />
+        </Field>
+        <Field label={L("fieldInstalment")} htmlFor={fid("instalment")}>
+          <Input id={fid("instalment")} name="instalment" inputMode="decimal" aria-describedby={fid("either")} defaultValue={amountBox(a?.instalment_cents)} />
+        </Field>
+      </DialogPair>
+      <p id={fid("either")} className="-mt-1.5 text-sm text-ink-muted sm:col-span-2">{L("fieldEitherHint")}</p>
+      <DialogPair>
+        <Field label={L("fieldStart")} htmlFor={fid("start")} required>
+          <Input id={fid("start")} name="start_date" type="date" required defaultValue={a?.start_date ?? today} />
+        </Field>
+        <Field label={L("fieldFirstInstalment")} htmlFor={fid("first")} required>
+          <Input id={fid("first")} name="first_instalment_date" type="date" required defaultValue={a?.first_instalment_date ?? ""} />
+        </Field>
+      </DialogPair>
       <Field label={L("fieldBalloon")} htmlFor={fid("balloon")} hint={L("fieldBalloonHint")}>
-        <Input id={fid("balloon")} name="balloon" inputMode="decimal" defaultValue={a && a.balloon_cents > 0 ? centsToInput(a.balloon_cents) : ""} />
-      </Field>
-      <Field label={L("fieldStart")} htmlFor={fid("start")} required>
-        <Input id={fid("start")} name="start_date" type="date" required defaultValue={a?.start_date ?? today} />
-      </Field>
-      <Field label={L("fieldFirstInstalment")} htmlFor={fid("first")} required>
-        <Input id={fid("first")} name="first_instalment_date" type="date" required defaultValue={a?.first_instalment_date ?? ""} />
+        <Input id={fid("balloon")} name="balloon" inputMode="decimal" defaultValue={a && a.balloon_cents > 0 ? amountBox(a.balloon_cents) : ""} />
       </Field>
       <SchedulePreview locale={locale} />
       {isNew ? (
         <div className="sm:col-span-2">
-          <Checkbox
-            id={fid("already-paid")}
-            name="already_paid"
-            label={L("fieldAlreadyPaid")}
-            hint={L("fieldAlreadyPaidHint")}
-          />
-          <Field label={L("fieldPaidBefore")} htmlFor={fid("paid-before")}>
-            <Input id={fid("paid-before")} name="paid_before" type="date" defaultValue={today} />
-          </Field>
+          {/* The date only once it is ticked. */}
+          <TickReveals id={fid("already-paid")} name="already_paid" label={L("fieldAlreadyPaid")} hint={L("fieldAlreadyPaidHint")}>
+            <Field label={L("fieldPaidBefore")} htmlFor={fid("paid-before")}>
+              <Input id={fid("paid-before")} name="paid_before" type="date" defaultValue={today} />
+            </Field>
+          </TickReveals>
         </div>
       ) : null}
-      <DialogSection
-        title={L("moreDetails")}
-        defaultOpen={!isNew && Boolean(a && (a.deposit_cents > 0 || a.fee_cents > 0 || a.notes || a.kind !== "instalment_sale"))}
-      >
+      <DialogSection title={L("moreDetails")}>
         <Field label={L("fieldKind")} htmlFor={fid("kind")}>
           <Select id={fid("kind")} name="kind" defaultValue={a?.kind ?? "instalment_sale"}>
             {AGREEMENT_KINDS.map((k) => <option key={k} value={k}>{agreementKindLabel(k, locale)}</option>)}
           </Select>
         </Field>
+        <Field label={L("fieldAgreementNumber")} htmlFor={fid("number")}>
+          <Input id={fid("number")} name="agreement_number" maxLength={80} defaultValue={a?.agreement_number ?? ""} />
+        </Field>
         <Field label={L("fieldDeposit")} htmlFor={fid("deposit")} hint={L("fieldDepositHint")}>
-          <Input id={fid("deposit")} name="deposit" inputMode="decimal" defaultValue={a && a.deposit_cents > 0 ? centsToInput(a.deposit_cents) : ""} />
+          <Input id={fid("deposit")} name="deposit" inputMode="decimal" defaultValue={a && a.deposit_cents > 0 ? amountBox(a.deposit_cents) : ""} />
         </Field>
         <Field label={L("fieldFee")} htmlFor={fid("fee")} hint={L("fieldFeeHint")}>
-          <Input id={fid("fee")} name="fee" inputMode="decimal" defaultValue={a && a.fee_cents > 0 ? centsToInput(a.fee_cents) : ""} />
+          <Input id={fid("fee")} name="fee" inputMode="decimal" defaultValue={a && a.fee_cents > 0 ? amountBox(a.fee_cents) : ""} />
         </Field>
         <Field label={L("fieldLead")} htmlFor={fid("lead")}>
           <Input
@@ -188,7 +191,6 @@ export function ContractFields({
 }) {
   const L = (key: string) => t(`assetFinance.${key}`, locale);
   const c = contract;
-  const isNew = !c;
   const fid = (name: string) => `${idPrefix}-${name}`;
   return (
     <DialogFields>
@@ -212,30 +214,32 @@ export function ContractFields({
       <Field label={L("fieldParty")} htmlFor={fid("party")} required>
         <Input id={fid("party")} name="party" required maxLength={120} defaultValue={c?.party ?? ""} />
       </Field>
-      <Field label={L("fieldAmount")} htmlFor={fid("amount")} hint={L("fieldAmountHint")}>
-        <Input id={fid("amount")} name="amount" inputMode="decimal" defaultValue={centsToInput(c?.amount_cents)} />
-      </Field>
-      <Field label={L("fieldFrequency")} htmlFor={fid("frequency")}>
-        <Select id={fid("frequency")} name="frequency" defaultValue={c?.frequency ?? "monthly"}>
-          {CONTRACT_FREQUENCIES.map((f) => <option key={f} value={f}>{frequencyLabel(f, locale)}</option>)}
-        </Select>
-      </Field>
-      <Field label={L("fieldStart")} htmlFor={fid("start")} required>
-        <Input id={fid("start")} name="start_date" type="date" required defaultValue={c?.start_date ?? today} />
-      </Field>
-      <Field label={L("fieldEnd")} htmlFor={fid("end")} hint={L("fieldEndHint")}>
-        <Input id={fid("end")} name="end_date" type="date" defaultValue={c?.end_date ?? ""} />
-      </Field>
+      <DialogPair>
+        <Field label={L("fieldAmount")} htmlFor={fid("amount")}>
+          <Input id={fid("amount")} name="amount" inputMode="decimal" aria-describedby={fid("vat-hint")} defaultValue={amountBox(c?.amount_cents)} />
+        </Field>
+        <Field label={L("fieldFrequency")} htmlFor={fid("frequency")}>
+          <Select id={fid("frequency")} name="frequency" defaultValue={c?.frequency ?? "monthly"}>
+            {CONTRACT_FREQUENCIES.map((f) => <option key={f} value={f}>{frequencyLabel(f, locale)}</option>)}
+          </Select>
+        </Field>
+      </DialogPair>
+      <div className="-mt-1.5 sm:col-span-2">
+        <Checkbox id={fid("vat")} name="vat_charged" defaultChecked={c ? c.vat_rate_bps > 0 : false} label={L("fieldVatCharged")} hint={L("fieldVatHint")} />
+      </div>
+      <DialogPair>
+        <Field label={L("fieldStart")} htmlFor={fid("start")} required>
+          <Input id={fid("start")} name="start_date" type="date" required defaultValue={c?.start_date ?? today} />
+        </Field>
+        <Field label={L("fieldEnd")} htmlFor={fid("end")}>
+          <Input id={fid("end")} name="end_date" type="date" aria-describedby={fid("end-hint")} defaultValue={c?.end_date ?? ""} />
+        </Field>
+      </DialogPair>
+      <p id={fid("end-hint")} className="-mt-1.5 text-sm text-ink-muted sm:col-span-2">{L("fieldEndHint")}</p>
       <Field label={L("fieldNoticeDays")} htmlFor={fid("notice")} hint={L("fieldNoticeDaysHint")}>
         <Input id={fid("notice")} name="notice_days" inputMode="numeric" defaultValue={c?.notice_days ?? ""} />
       </Field>
-      <div className="sm:col-span-2">
-        <Checkbox id={fid("vat")} name="vat_charged" defaultChecked={c ? c.vat_rate_bps > 0 : false} label={L("fieldVatCharged")} />
-      </div>
-      <DialogSection
-        title={L("moreDetails")}
-        defaultOpen={!isNew && Boolean(c && (c.auto_renews || c.reference || c.notes || c.first_payment_date || !c.post_costs))}
-      >
+      <DialogSection title={L("moreDetails")}>
         <Field label={L("fieldReference")} htmlFor={fid("reference")}>
           <Input id={fid("reference")} name="reference" maxLength={80} defaultValue={c?.reference ?? ""} />
         </Field>

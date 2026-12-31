@@ -11,12 +11,12 @@ const m = (id: string, status = "active", extra: Partial<DashMachine> = {}): Das
 const base = (): DashData => ({
   now: NOW,
   machines: [m("a"), m("b"), m("c", "in_workshop"), m("old", "retired")],
-  service: [], faults: [], jobCards: [], fuel: [], licences: [], fines: [],
+  service: [], faults: [], jobCards: [], costs: [], fuel: [], licences: [], fines: [], tyres: [],
 });
 const ctx = { locale: "en" as const, staleDays: 30 };
 const run = <T,>(type: string, d: DashData, s = {}) => computeWidget(type, s, d, ctx) as T;
 const fault = (id: string, machine: string, urgency: string, status: string, created: string) =>
-  ({ id, machine_id: machine, description: `fault ${id}`, urgency, status, created_at: created });
+  ({ id, machine_id: machine, description: `fault ${id}`, urgency, status, created_at: created, job_card_id: null });
 
 test("the farm's day, not the server's: 23:30 UTC on 31 Oct is 1 Nov on the farm", () => {
   assert.equal(saDay("2026-10-31T23:30:00Z"), "2026-11-01");
@@ -51,10 +51,10 @@ test("open problems: resolved ones and retired machines do not count; stopped on
 test("a machine counts once, under its worst service", () => {
   const d = base();
   d.service = [
-    { machine_id: "a", status: "ok", task: "oil", next_due_date: "2027-01-01" },
-    { machine_id: "a", status: "overdue", task: "filters", next_due_date: "2026-10-01" },
-    { machine_id: "b", status: "due_soon", task: "oil", next_due_date: "2026-11-20" },
-    { machine_id: "old", status: "overdue", task: "oil", next_due_date: "2026-01-01" },
+    { machine_id: "a", status: "ok", task: "oil", next_due_date: "2027-01-01", next_due_reading: null },
+    { machine_id: "a", status: "overdue", task: "filters", next_due_date: "2026-10-01", next_due_reading: null },
+    { machine_id: "b", status: "due_soon", task: "oil", next_due_date: "2026-11-20", next_due_reading: null },
+    { machine_id: "old", status: "overdue", task: "oil", next_due_date: "2026-01-01", next_due_reading: null },
   ];
   assert.equal(run<KpiData>("service_overdue", d).value, 1);
   assert.equal(run<KpiData>("service_due", d).value, 2);
@@ -62,10 +62,33 @@ test("a machine counts once, under its worst service", () => {
   assert.deepEqual(s.items.map((i) => [i.key, i.value]), [["overdue", 1], ["due_soon", 1], ["ok", 0], ["none", 1]]);
 });
 
-test("spend this month against last, and the trend, from finished job cards on machines in use", () => {
+test("services coming up: late first, and one that goes by its reading says at what reading", () => {
   const d = base();
-  const jc = (machine: string, date_out: string, cents: number) => ({ machine_id: machine, type: "repair", status: "completed", total_cents: cents, date_in: null, date_out });
-  d.jobCards = [jc("a", "2026-11-02", 30_000), jc("b", "2026-10-15", 50_000), jc("old", "2026-11-03", 99_000)];
+  d.service = [
+    { machine_id: "a", status: "ok", task: "grease", next_due_date: "2026-11-10", next_due_reading: null },
+    { machine_id: "a", status: "due_soon", task: "oil", next_due_date: "2026-11-20", next_due_reading: null },
+    // The meter got there first: the date is still months away.
+    { machine_id: "a", status: "overdue", task: "filters", next_due_date: "2027-03-01", next_due_reading: 1250 },
+    // No date at all: it was left out of the list until 29 Dec 2026.
+    { machine_id: "b", status: "overdue", task: "gearbox", next_due_date: null, next_due_reading: 900 },
+    { machine_id: "b", status: "not_set", task: "belts", next_due_date: null, next_due_reading: null },
+  ];
+  const list = run<ListData>("upcoming_services", d, { rows: "5" });
+  assert.deepEqual(list.rows.map((r) => r.sub?.split(" · ")[0]), ["filters", "gearbox", "oil", "grease"]);
+  assert.match(list.rows[0].sub ?? "", /due at 1.250/);
+  assert.match(list.rows[1].sub ?? "", /due at 900/);
+  assert.match(list.rows[2].sub ?? "", /20 Nov 2026/);
+});
+
+test("spend this month against last, and the trend: everything in the cost ledger on machines in use, never a machine's own price", () => {
+  const d = base();
+  const cost = (machine: string | null, occurred_on: string, cents: number, type = "parts") => ({ machine_id: machine, type, amount_cents: cents, occurred_on });
+  d.costs = [
+    cost("a", "2026-11-02", 10_000), cost("a", "2026-11-03", 15_000, "fuel"), cost(null, "2026-11-04", 5_000, "fuel"),
+    cost("a", "2026-11-01", 99_000_000, "purchase"), cost("b", "2026-10-15", 50_000, "invoice"), cost("old", "2026-11-03", 99_000),
+  ];
+  // A finished job card alone adds nothing: its lines are in the ledger already.
+  d.jobCards = [{ id: "j", machine_id: "a", type: "repair", status: "completed", total_cents: 10_000, date_in: null, date_out: "2026-11-02" }];
   const k = run<KpiData>("spend_month", d);
   assert.equal(k.value, 30_000);
   assert.deepEqual(k.delta && [k.delta.amount, k.delta.more, k.delta.tone], [20_000, false, "ok"]);
@@ -77,7 +100,7 @@ test("spend this month against last, and the trend, from finished job cards on m
 test("the costliest machines fold the rest into Other", () => {
   const d = base();
   d.machines = Array.from({ length: 8 }, (_, i) => m(`m${i}`));
-  d.jobCards = d.machines.map((x, i) => ({ machine_id: x.id, type: "repair", status: "completed", total_cents: (i + 1) * 1000, date_in: null, date_out: "2026-10-10" }));
+  d.costs = d.machines.map((x, i) => ({ machine_id: x.id, type: "fuel", amount_cents: (i + 1) * 1000, occurred_on: "2026-10-10" }));
   const b = run<BreakdownData>("top_cost_machines", d, { rows: "5" });
   assert.deepEqual(b.items.map((i) => i.key), ["m7", "m6", "m5", "m4", "m3", "other"]);
   assert.equal(b.items.at(-1)!.value, 1000 + 2000 + 3000);

@@ -3,7 +3,7 @@ import { errorMessage } from "@/lib/errors";
 import { t } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/server";
 import { must } from "@/lib/supabase/must";
-import { MACHINE_TYPES, TYPE_LABELS } from "@/lib/machine-options";
+import { MACHINE_TYPES, TYPE_LABELS, defaultMeterFor } from "@/lib/machine-options";
 import { createTemplate, updateTemplate, deleteTemplate } from "./actions";
 import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
@@ -20,20 +20,28 @@ import { PlusIcon, TrashIcon } from "@/components/ui/icons";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { num } from "@/lib/format";
+import { RowHead } from "@/components/ui/row-head";
 
 type Line = { task: string; interval_hours: number | null; interval_months: number | null };
 type Template = { id: string; name: string; machine_type: string | null; lines: Line[] };
 
+/** What this kind of vehicle's meter counts: a bakkie's 10 000 is kilometres, a tractor's 250 is hours. */
+const unitOf = (type: string | null) => {
+  if (!type) return "hours or km";
+  const meter = defaultMeterFor(type);
+  return meter === "km" ? "km" : meter === "hours" ? "hours" : "hours or km";
+};
+
 /** One line, read as a sentence: "every 250 hours or 12 months". */
-const intervalText = (l: Line): string => {
+const intervalText = (l: Line, unit: string): string => {
   const parts = [
-    l.interval_hours != null ? `${num(l.interval_hours)} hours` : null,
+    l.interval_hours != null ? `${num(l.interval_hours)} ${unit}` : null,
     l.interval_months != null ? `${num(l.interval_months)} month${l.interval_months === 1 ? "" : "s"}` : null,
   ].filter(Boolean);
   return parts.length === 0 ? "no interval set" : `every ${parts.join(" or ")}`;
 };
 
-const LINES_HINT = "One line per task: Task | hours | months. Leave a number blank if it is not used.";
+const LINES_HINT = "One line per task: Task | hours or km | months. The first number is what the vehicle's own meter counts: km for a bakkie or truck, hours for a tractor. Leave a number blank if it is not used.";
 
 const linesToText = (lines: Line[]) =>
   lines.map((l) => `${l.task} | ${l.interval_hours ?? ""} | ${l.interval_months ?? ""}`).join("\n");
@@ -109,28 +117,12 @@ export default async function TemplatesPage({
           {templates.map((tpl) => (
             <li key={tpl.id}>
               <Card>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="min-w-0 break-words font-semibold text-sand-900">{tpl.name}</h2>
-                      <Badge tone="neutral">{tpl.machine_type ? TYPE_LABELS[tpl.machine_type] ?? tpl.machine_type : "Any type"}</Badge>
-                    </div>
-                    {(tpl.lines ?? []).length === 0 ? (
-                      <p className="mt-1 text-sm text-sand-500">No tasks yet.</p>
-                    ) : (
-                      <ul className="mt-2 flex flex-col gap-1 text-sm">
-                        {(tpl.lines ?? []).map((l, i) => (
-                          <li key={i} className="flex flex-wrap justify-between gap-x-3">
-                            <span className="min-w-0 break-words text-sand-900">{l.task}</span>
-                            <span className="tnum text-sand-500">{intervalText(l)}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
                 {/* Edit and delete, behind one button, like every other row in the
                     product. It was a `<details>` holding a three-field form plus the
                     delete, so each template shipped its editor to keep it hidden. */}
+                <RowHead
+                  badges={<Badge tone="neutral">{tpl.machine_type ? TYPE_LABELS[tpl.machine_type] ?? tpl.machine_type : "Any type"}</Badge>}
+                  menu={
                   <ActionMenu
                     title={tpl.name}
                     label={`Actions for ${tpl.name}`}
@@ -180,7 +172,22 @@ export default async function TemplatesPage({
                       <input type="hidden" name="id" value={tpl.id} />
                     </ConfirmDialog>
                   </ActionMenu>
-                </div>
+                  }
+                >
+                  <h2 className="break-words font-semibold text-ink">{tpl.name}</h2>
+                </RowHead>
+                    {(tpl.lines ?? []).length === 0 ? (
+                      <p className="mt-1 text-sm text-sand-500">No tasks yet.</p>
+                    ) : (
+                      <ul className="mt-2 flex flex-col gap-1 text-sm">
+                        {(tpl.lines ?? []).map((l, i) => (
+                          <li key={i} className="flex flex-wrap justify-between gap-x-3">
+                            <span className="min-w-0 break-words text-sand-900">{l.task}</span>
+                            <span className="tnum text-sand-500">{intervalText(l, unitOf(tpl.machine_type))}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
               </Card>
             </li>
           ))}

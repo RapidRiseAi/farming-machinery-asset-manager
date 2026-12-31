@@ -3,7 +3,7 @@ import { DM_Sans } from "next/font/google";
 import { headers } from "next/headers";
 import "./globals.css";
 import { ServiceWorkerRegister } from "@/components/offline/service-worker-register";
-import { NativeLinks, NativeSystemBars } from "@/components/native/native-shell";
+import { NativeBack, NativeLinks, NativeSystemBars } from "@/components/native/native-shell";
 import { NativeUpdateGate } from "@/components/native/update-gate";
 import { DeployWatch } from "@/components/ui/deploy-watch";
 import { deploymentId } from "@/lib/deployment";
@@ -18,6 +18,9 @@ import { deviceLocale } from "@/lib/locale";
 import { TEXT_SIZE_BOOTSTRAP } from "@/components/preferences/text-size";
 import { NONCE_HEADER } from "@/lib/security/csp";
 import { DRAWN_HEADER, DRAWN_META } from "@/lib/offline/seen";
+import { UiWordsProvider } from "@/components/ui/ui-words";
+import { FieldChecks } from "@/components/ui/field-checks";
+import { CHECK_WORDS, type CheckWords } from "@/components/ui/check-words";
 
 
 // The brand's typeface, as on fleet-wise.co.za. next/font downloads it at build time and
@@ -103,9 +106,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {/* Acknowledges a tap immediately, on every screen including the public QR
             pages, every route here is dynamic, so there is always a wait to cover. */}
         <RouteProgress />
-        {children}
+        <UiWordsProvider words={{ kept: t("ui.kept", locale), startOver: t("ui.startOver", locale) }}>{children}</UiWordsProvider>
         <ServiceWorkerRegister />
         <NativeLinks />
+        <NativeBack />
         <NativeSystemBars />
         {/* Versions (28 Nov 2026): an open page follows a new release of the site, and the
             Android app asks, or makes, the person update to the app Rapid Rise has published. */}
@@ -115,6 +119,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {/* What a failed download or button says (showNotice), on every screen, and a
             report of every uncaught browser error, not only the ones that crash a page. */}
         <NoticeHost closeLabel={t("ui.dismiss", locale)} />
+        {/* What a form still needs, under the field itself and in the person's language. */}
+        <FieldChecks words={Object.fromEntries(CHECK_WORDS.map((word) => [word, t(`ui.check.${word}`, locale)])) as CheckWords} />
         <ClientErrorReporter />
       </body>
     </html>

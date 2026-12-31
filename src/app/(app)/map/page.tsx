@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { currentFarmId, effectiveFarmRole, farmAllows, requireProfile } from "@/lib/auth";
-import { relativeDate } from "@/lib/format";
+import { whenText } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { isUuid } from "@/lib/ids";
 import { moduleOn } from "@/lib/modules";
@@ -85,7 +85,7 @@ export default async function MapPage({ searchParams }: { searchParams: Promise<
     },
     drivesOn ? {
       key: "history", href: "/map/history", icon: <HistoryIcon />, label: t("road.history", locale),
-      hint: last ? t("road.lastDrive", locale).replace("{when}", relativeDate(last, locale)) : t("road.noDrivesYet", locale),
+      hint: last ? t("road.lastDrive", locale).replace("{when}", whenText(last, locale)) : t("road.noDrivesYet", locale),
     } : null,
   ].filter((tile): tile is NonNullable<typeof tile> => tile !== null);
 

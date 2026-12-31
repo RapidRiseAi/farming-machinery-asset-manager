@@ -26,6 +26,7 @@ import { PeriodChips } from "@/components/books/period-chips";
 import { DownloadIcon } from "@/components/ui/icons";
 import { DownloadLink } from "@/components/ui/download-link";
 import { downloadLabels } from "@/lib/interaction-labels";
+import { LinkRow, RowList } from "@/components/ui/link-row";
 
 export const dynamic = "force-dynamic";
 
@@ -158,70 +159,10 @@ export default async function AccountingPage({
         }))}
       />
 
-      {/* The finding, said before anything is downloaded rather than after. Its title
-          says it in one line; the why and the how are there to open, not a card of
-          prose in front of the figures on every visit. */}
-      <Disclosure summary={t("accounting.genericTitle", locale)}>
-        <p className="text-sm text-sand-600">{t("accounting.genericBody", locale)}</p>
-        <p className="mt-2 text-sm text-sand-600">{t("accounting.genericHow", locale)}</p>
-      </Disclosure>
-
-      {totals.lines === 0 ? (
-        <AllClear title={t("accounting.emptyTitle", locale)} hint={t("accounting.emptyHint", locale)} />
-      ) : (
-        <>
-          <Card>
-            <CardHeader><CardTitle>{t("accounting.totalsTitle", locale)}</CardTitle></CardHeader>
-            <StatGrid columns={4}>
-              <Stat size="md" label={t("accounting.totalDebit", locale)} value={rands(totals.debit)} />
-              <Stat size="md" label={t("accounting.totalCredit", locale)} value={rands(totals.credit)} />
-              <Stat size="md" label={t("accounting.entries", locale)} value={num(totals.entries)} />
-              <Stat size="md" label={t("accounting.lines", locale)} value={num(totals.lines)} />
-            </StatGrid>
-            {/* Should never fire. It is here because the moment it does, the person
-                about to email this to an accountant is the person who needs to know. */}
-            {totals.unbalanced.length > 0 ? (
-              <p className="mt-3 rounded-lg border border-status-overdue/40 bg-status-overdue/10 px-3 py-2 text-sm text-sand-800">
-                {t("accounting.unbalanced", locale).replace("{count}", String(totals.unbalancedCount))}
-              </p>
-            ) : (
-              <p className="mt-3 rounded-lg bg-sand-50 px-3 py-2 text-sm text-sand-600">
-                {t("accounting.balanced", locale)}
-              </p>
-            )}
-            <p className="mt-2 text-sm text-sand-600">{t("accounting.basisNote", locale)}</p>
-          </Card>
-
-          <Card>
-            <CardHeader><CardTitle>{t("accounting.byAccountTitle", locale)}</CardTitle></CardHeader>
-              <Table stacked>
-                <Thead>
-                  <Tr>
-                    <Th>{t("accounting.colAccountCode", locale)}</Th>
-                    <Th>{t("accounting.colAccount", locale)}</Th>
-                    <Th className="text-right">{t("accounting.colDebit", locale)}</Th>
-                    <Th className="text-right">{t("accounting.colCredit", locale)}</Th>
-                  </Tr>
-                </Thead>
-                <Tbody>
-                  {accounts.map((a) => (
-                    <Tr key={a.key}>
-                      <Td label={t("accounting.colAccountCode", locale)} className="tabular-nums text-sand-500">{a.code}</Td>
-                      <Td label={t("accounting.colAccount", locale)}>{accountName(a.key, locale)}</Td>
-                      <Td label={t("accounting.colDebit", locale)} className="text-right tabular-nums">{a.debit ? rands(a.debit) : "-"}</Td>
-                      <Td label={t("accounting.colCredit", locale)} className="text-right tabular-nums">{a.credit ? rands(a.credit) : "-"}</Td>
-                    </Tr>
-                  ))}
-                </Tbody>
-              </Table>
-          </Card>
-        </>
-      )}
-
       <Card>
         <CardHeader><CardTitle>{t("accounting.downloadTitle", locale)}</CardTitle></CardHeader>
         <p className="text-sm text-sand-600">{t("accounting.layoutBody", locale)}</p>
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-3 grid gap-2 sm:flex sm:flex-wrap">
           <DownloadLink
             href={`/api/accounting/journal.csv?${q}&layout=dc`}
             className={buttonVariants({ variant: "primary", size: "sm" })}
@@ -246,6 +187,69 @@ export default async function AccountingPage({
         </div>
       </Card>
 
+      {totals.lines === 0 ? (
+        <AllClear title={t("accounting.emptyTitle", locale)} hint={t("accounting.emptyHint", locale)} />
+      ) : (
+        <>
+          <Card>
+            <CardHeader><CardTitle>{t("accounting.totalsTitle", locale)}</CardTitle></CardHeader>
+            <StatGrid columns={2}>
+              <Stat size="md" label={t("accounting.totalDebit", locale)} value={rands(totals.debit)} />
+              <Stat size="md" label={t("accounting.totalCredit", locale)} value={rands(totals.credit)} />
+              <Stat size="md" label={t("accounting.entries", locale)} value={num(totals.entries)} />
+              <Stat size="md" label={t("accounting.lines", locale)} value={num(totals.lines)} />
+            </StatGrid>
+            {/* Should never fire. It is here because the moment it does, the person
+                about to email this to an accountant is the person who needs to know. */}
+            {totals.unbalanced.length > 0 ? (
+              <p className="mt-3 rounded-lg border border-status-overdue/40 bg-status-overdue/10 px-3 py-2 text-sm text-sand-800">
+                {t("accounting.unbalanced", locale).replace("{count}", String(totals.unbalancedCount))}
+              </p>
+            ) : null}
+            <p className="mt-2 text-sm text-sand-600">{t("accounting.basisNote", locale)}</p>
+          </Card>
+
+          <Card>
+            <CardHeader><CardTitle>{t("accounting.byAccountTitle", locale)}</CardTitle></CardHeader>
+            <RowList bleed className="lg:hidden">
+              {accounts.flatMap((a) => ([["accounting.colDebit", a.debit], ["accounting.colCredit", a.credit]] as const)
+                .filter(([, cents]) => cents)
+                .map(([side, cents]) => (
+                  <LinkRow key={`${a.key}:${side}`} title={accountName(a.key, locale)} sub={a.code} figure={rands(cents)} figureNote={t(side, locale)} />
+                )))}
+            </RowList>
+            <div className="max-lg:hidden">
+              <Table>
+                <Thead>
+                  <Tr>
+                    <Th>{t("accounting.colAccountCode", locale)}</Th>
+                    <Th>{t("accounting.colAccount", locale)}</Th>
+                    <Th className="text-right">{t("accounting.colDebit", locale)}</Th>
+                    <Th className="text-right">{t("accounting.colCredit", locale)}</Th>
+                  </Tr>
+                </Thead>
+                <Tbody>
+                  {accounts.map((a) => (
+                    <Tr key={a.key}>
+                      <Td label={t("accounting.colAccountCode", locale)} className="tabular-nums text-ink-muted">{a.code}</Td>
+                      <Td label={t("accounting.colAccount", locale)}>{accountName(a.key, locale)}</Td>
+                      <Td label={t("accounting.colDebit", locale)} className="text-right tabular-nums">{a.debit ? rands(a.debit) : ""}</Td>
+                      <Td label={t("accounting.colCredit", locale)} className="text-right tabular-nums">{a.credit ? rands(a.credit) : ""}</Td>
+                    </Tr>
+                  ))}
+                </Tbody>
+              </Table>
+            </div>
+          </Card>
+        </>
+      )}
+
+      {/* What the file is, for whoever asks: to open, not prose in front of the figures on every visit. */}
+      <Disclosure summary={t("accounting.genericTitle", locale)}>
+        <p className="text-sm text-sand-600">{t("accounting.genericBody", locale)}</p>
+        <p className="mt-2 text-sm text-sand-600">{t("accounting.genericHow", locale)}</p>
+      </Disclosure>
+
       {/* For whoever sets up the import at the other end, once. A disclosure, not a
           twenty-row table at the foot of every visit. */}
       <Disclosure summary={t("accounting.chartTitle", locale)} meta={String(chart.length)}>
@@ -262,7 +266,7 @@ export default async function AccountingPage({
               {chart.map((a) => (
                 <Tr key={a.key}>
                   <Td label={t("accounting.colAccountCode", locale)} className="tabular-nums text-sand-500">{a.code}</Td>
-                  <Td label={t("accounting.colAccount", locale)}>{accountName(a.key, locale)}</Td>
+                  <Td lead label={t("accounting.colAccount", locale)}>{accountName(a.key, locale)}</Td>
                   <Td label={t("accounting.colAccountType", locale)}>
                     <Badge tone="neutral">{t(`accounting.kind.${a.kind}`, locale)}</Badge>
                   </Td>

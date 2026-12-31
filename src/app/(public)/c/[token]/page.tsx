@@ -1,19 +1,19 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createServiceClient } from "@/lib/supabase/service";
 import { brandingFrom, onBrand, DEFAULT_BRAND_PRIMARY } from "@/lib/branding";
 import { CLIENT_LINK_TOKEN, CLIENT_MESSAGE_KINDS, CLIENT_UPLOAD_MAX_BYTES, hashClientLinkToken } from "@/lib/client-links";
-import { balanceDueCents } from "@/lib/partner-docs";
+import { invoiceOwedCents } from "@/lib/partner-docs";
 import { rands } from "@/lib/money";
 import { dateTime, shortDate, todayLocal } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { deviceLocale } from "@/lib/locale";
 import { captureError } from "@/lib/observability";
 import { DeviceLanguageSwitcher } from "@/components/ui/device-language-switcher";
-import { Field } from "@/components/ui/field";
+import { Field, SelectField } from "@/components/ui/field";
+import { SelectReveals } from "@/components/ui/select-reveals";
+import { LinkRow, RowList } from "@/components/ui/link-row";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Flash } from "@/components/ui/flash";
@@ -22,18 +22,27 @@ import { JoinPromo } from "@/components/join-promo";
 import { sendFromClientPage } from "./actions";
 import { PhotoFileInput } from "@/components/ui/photo-file-input";
 import { MB } from "@/lib/limits";
+import { shiftDay } from "@/lib/days";
+import { notesByInvoice } from "@/lib/invoice-notes";
+import { ContactButtons } from "@/components/contact-buttons";
+import { ReachPartner } from "@/components/documents/reach-partner";
+import { keepWords } from "@/components/ui/keep-words";
+import { openedByCustomer } from "@/lib/opened-by";
 
 const UPLOAD_SIZE = `${CLIENT_UPLOAD_MAX_BYTES / MB} MB`;
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
 
-type LinkRow = { id: string; workshop_id: string; client_id: string; expires_at: string; revoked_at: string | null; last_viewed_at: string | null };
+type ClientLink = { id: string; workshop_id: string; client_id: string; expires_at: string; revoked_at: string | null; last_viewed_at: string | null };
 type Vehicle = { id: string; name: string; make: string | null; model: string | null; reg_no: string | null; status: string | null; status_note: string | null; status_updated_at: string | null };
 type Doc = {
   id: string; kind: string; status: string; number: string; total_cents: number; amount_paid_cents: number;
   due_date: string | null; issue_date: string; public_token: string; payment_claimed_at: string | null;
 };
+
+const SECTION = "overflow-hidden rounded-2xl border border-sand-200 bg-surface";
+const SECTION_HEAD = "px-4 pb-3 pt-4 text-lg font-semibold text-ink sm:px-5 sm:pt-5";
 
 const STATUS_TONE: Record<string, BadgeTone> = {
   booked: "info", in_service: "brand", waiting_parts: "warning", ready: "ok", collected: "neutral",
@@ -66,7 +75,7 @@ export default async function ClientPage({
     .eq("token_hash", hashClientLinkToken(token))
     .maybeSingle();
   if (linkError) throw linkError;
-  const link = linkData as LinkRow | null;
+  const link = linkData as ClientLink | null;
   if (!link) notFound();
 
   const [{ data: clientData, error: clientError }, { data: shopData, error: shopError }] = await Promise.all([
@@ -81,11 +90,13 @@ export default async function ClientPage({
   const ink = onBrand(accent);
   const closed = !client || !!client.deleted_at || !!link.revoked_at || new Date(link.expires_at) <= new Date();
 
+  const shop = shopData as { phone?: string | null; whatsapp?: string | null; email?: string | null } | null;
+  const Whose = closed ? "p" : "h1";
   const header = (
-    <header className="rounded-xl px-5 py-4" style={{ background: accent, color: ink }}>
+    <header className="rounded-2xl px-4 py-4 sm:px-5" style={{ background: accent, color: ink }}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-lg font-bold">{brand.name}</p>
+          <Whose className="text-lg font-bold">{brand.name}</Whose>
           {client && !closed ? <p className="text-sm opacity-85">{t("clientView.for", locale).replace("{name}", () => client.name)}</p> : null}
         </div>
         <DeviceLanguageSwitcher current={locale} label={t("ui.language", locale)} />
@@ -98,10 +109,10 @@ export default async function ClientPage({
     return (
       <main className="mx-auto flex min-h-screen w-full max-w-2xl flex-col gap-4 p-4 pb-16">
         {header}
-        <section className="rounded-xl border border-sand-200 bg-surface p-5" data-client-page="closed">
+        <section className="rounded-2xl border border-sand-200 bg-surface p-4 sm:p-5" data-client-page="closed">
           <h1 className="text-xl font-semibold text-sand-900">{t("clientView.closedTitle", locale)}</h1>
-          <p className="mt-1 text-sand-700">{t("clientView.closedBody", locale).replace("{name}", () => brand.name)}</p>
-          {brand.phone ? <p className="mt-2 text-sand-700">{brand.phone}</p> : null}
+          <p className="mb-4 mt-1 text-sand-700">{t("clientView.closedBody", locale).replace("{name}", () => brand.name)}</p>
+          <ContactButtons phone={shop?.phone} whatsapp={shop?.whatsapp} email={shop?.email} locale={locale} />
         </section>
         {promo}
       </main>
@@ -109,12 +120,12 @@ export default async function ClientPage({
   }
 
   // When they last opened it, for the partner. Once in ten minutes is plenty.
-  if (!link.last_viewed_at || Date.now() - new Date(link.last_viewed_at).getTime() > 10 * 60 * 1000) {
+  if ((!link.last_viewed_at || Date.now() - new Date(link.last_viewed_at).getTime() > 10 * 60 * 1000) && await openedByCustomer(svc, link.workshop_id)) {
     const { error } = await svc.from("partner_client_links").update({ last_viewed_at: new Date().toISOString() }).eq("id", link.id);
     if (error) captureError(error, { where: "client-page:viewed" });
   }
 
-  const yearAgo = new Date(Date.now() - 365 * 86_400_000).toISOString().slice(0, 10);
+  const yearAgo = shiftDay(todayLocal(), -365);
   let docsQuery = svc
     .from("partner_documents")
     .select("id, kind, status, number, total_cents, amount_paid_cents, due_date, issue_date, public_token, payment_claimed_at")
@@ -141,10 +152,104 @@ export default async function ClientPage({
   if (dError) throw dError;
   const vehicles = (vData ?? []) as Vehicle[];
   const docs = (dData ?? []) as Doc[];
-  const openInvoices = docs.filter((d) => d.kind === "invoice" && balanceDueCents(d) > 0 && d.status !== "cancelled" && d.status !== "written_off");
+  const notes = await notesByInvoice(svc, docs.filter((d) => d.kind === "invoice").map((d) => d.id));
+  const owedOn = (d: Doc) => invoiceOwedCents(d as Parameters<typeof invoiceOwedCents>[0], notes.get(d.id));
+  const openInvoices = docs.filter((d) => d.kind === "invoice" && owedOn(d) > 0 && d.status !== "cancelled");
   const quotesWaiting = docs.filter((d) => d.kind === "quote" && d.status === "sent");
   const shownDocs = [...quotesWaiting, ...openInvoices];
-  const owed = openInvoices.reduce((sum, d) => sum + balanceDueCents(d), 0);
+  const owed = openInvoices.reduce((sum, d) => sum + owedOn(d), 0);
+
+  // == Their vehicles, and where each stands ==
+  const fleet = (
+    <section className={SECTION}>
+      <h2 className={SECTION_HEAD}>{t("clientView.vehiclesTitle", locale)}</h2>
+      {vehicles.length === 0 ? (
+        <p className="px-4 pb-4 text-sm text-ink-muted sm:px-5">{t("clientView.noVehicles", locale)}</p>
+      ) : (
+        <RowList bare className="border-t border-edge-soft">
+          {vehicles.map((v) => (
+            <li key={v.id} className="px-4 py-3 sm:px-5" data-client-vehicle="">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                <span className="min-w-0 break-words font-semibold leading-snug text-ink">{v.name}</span>
+                {v.status && STATUS_TONE[v.status] ? <Badge tone={STATUS_TONE[v.status]}>{t(`vehicleStatus.${v.status}`, locale)}</Badge> : null}
+              </div>
+              {[v.make, v.model, v.reg_no].some(Boolean) ? (
+                <p className="mt-0.5 text-sm text-ink-muted">{keepWords([v.make, v.model, v.reg_no].filter(Boolean).join(" · "))}</p>
+              ) : null}
+              {v.status && v.status_note ? <p className="mt-1 whitespace-pre-line break-words text-sm text-ink">{v.status_note}</p> : null}
+              {v.status && v.status_updated_at ? (
+                <p className="mt-0.5 text-xs text-ink-muted">{t("clientView.updated", locale).replace("{when}", dateTime(v.status_updated_at, locale))}</p>
+              ) : null}
+            </li>
+          ))}
+        </RowList>
+      )}
+    </section>
+  );
+
+  // == Open quotes and invoices, and what they come to ==
+  const papers = (
+    <section className={SECTION}>
+      <h2 className={SECTION_HEAD}>{t("clientView.docsTitle", locale)}</h2>
+      {/* With one invoice open its own row says what is owed. */}
+      {openInvoices.length > 1 ? (
+        <p className="px-4 pb-4 text-sm text-ink-muted sm:px-5">
+          {t("clientView.owed", locale)}{" "}
+          <span className="block text-2xl font-semibold tabular-nums text-ink">{rands(owed)}</span>
+        </p>
+      ) : null}
+      {shownDocs.length === 0 ? (
+        <p className="px-4 pb-4 text-sm text-ink-muted sm:px-5">{t("clientView.noDocs", locale)}</p>
+      ) : (
+        <RowList bare className="border-t border-edge-soft">
+          {shownDocs.map((d) => {
+            // A date in the past is not "due", it is late (9 Dec 2026).
+            const late = d.kind === "invoice" && !!d.due_date && d.due_date < todayLocal();
+            return (
+              <LinkRow
+                key={d.id}
+                href={`/d/${d.public_token}`}
+                title={`${t(d.kind === "quote" ? "clientView.quote" : "clientView.invoice", locale)} ${d.number}`}
+                figure={rands(d.kind === "invoice" ? owedOn(d) : d.total_cents)}
+                sub={d.kind === "quote" ? (
+                  t("clientView.quoteWaiting", locale)
+                ) : d.due_date ? (
+                  <span className={late ? "font-medium text-status-overdue" : undefined}>
+                    {t(late ? "clientView.overdueSince" : "clientView.dueBy", locale).replace("{date}", shortDate(d.due_date, locale))}
+                  </span>
+                ) : (
+                  shortDate(d.issue_date, locale)
+                )}
+                meta={d.kind === "invoice" && d.payment_claimed_at ? t("clientView.paymentTold", locale) : undefined}
+              />
+            );
+          })}
+        </RowList>
+      )}
+    </section>
+  );
+
+  // Only a payment asks for the invoice, and anything else for the vehicle: both at once read as more to fill in.
+  const about = {
+    ...(openInvoices.length > 0 ? {
+      payment: (
+        <SelectField id="document_id" name="document_id" label={t("clientView.whichInvoice", locale)} defaultValue="">
+          <option value="">{t("clientView.noInvoice", locale)}</option>
+          {openInvoices.map((d) => (
+            <option key={d.id} value={d.id}>{`${d.number} · ${rands(owedOn(d))}`}</option>
+          ))}
+        </SelectField>
+      ),
+    } : {}),
+    ...(vehicles.length > 0 ? {
+      "message question details file": (
+        <SelectField id="vehicle_id" name="vehicle_id" label={t("clientView.aboutVehicle", locale)} defaultValue="">
+          <option value="">{t("clientView.noVehicle", locale)}</option>
+          {vehicles.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+        </SelectField>
+      ),
+    } : {}),
+  };
 
   return (
     <main className="mx-auto flex min-h-screen w-full max-w-2xl flex-col gap-4 p-4 pb-16" data-client-page="open">
@@ -157,122 +262,35 @@ export default async function ClientPage({
       <Flash tone="warning" message={sp.error === "file" ? t("clientView.badFile", locale).replace("{size}", UPLOAD_SIZE) : undefined} clearParams={false} />
       <Flash tone="error" message={sp.error === "try-again" ? t("pubDoc.tryAgain", locale) : undefined} clearParams={false} />
 
-      {/* == Their vehicles, and where each stands == */}
-      <section className="rounded-xl border border-sand-200 bg-surface p-5">
-        <h1 className="text-xl font-semibold text-sand-900">{t("clientView.vehiclesTitle", locale)}</h1>
-        {vehicles.length === 0 ? (
-          <p className="mt-1 text-sm text-sand-500">{t("clientView.noVehicles", locale)}</p>
-        ) : (
-          <ul className="mt-3 flex flex-col gap-2">
-            {vehicles.map((v) => (
-              <li key={v.id} className="flex flex-col gap-1 rounded-lg border border-sand-200 px-3 py-2" data-client-vehicle="">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium text-sand-900">{v.name}</span>
-                  {v.status && STATUS_TONE[v.status] ? <Badge tone={STATUS_TONE[v.status]}>{t(`vehicleStatus.${v.status}`, locale)}</Badge> : null}
-                </div>
-                {[v.make, v.model, v.reg_no].some(Boolean) ? (
-                  <p className="text-sm text-sand-600">{[v.make, v.model, v.reg_no].filter(Boolean).join(" · ")}</p>
-                ) : null}
-                {v.status && v.status_note ? <p className="text-sm text-sand-700">{v.status_note}</p> : null}
-                {v.status && v.status_updated_at ? (
-                  <p className="text-xs text-sand-500">{t("clientView.updated", locale).replace("{when}", dateTime(v.status_updated_at, locale))}</p>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {/* == Open quotes and invoices == */}
-      <section className="rounded-xl border border-sand-200 bg-surface p-5">
-        <h2 className="text-lg font-semibold text-sand-900">{t("clientView.docsTitle", locale)}</h2>
-        {owed > 0 ? (
-          <p className="mt-1 text-sand-700">
-            {t("clientView.owed", locale)} <span className="font-semibold tabular-nums text-sand-900">{rands(owed)}</span>
-          </p>
-        ) : null}
-        {shownDocs.length === 0 ? (
-          <p className="mt-1 text-sm text-sand-500">{t("clientView.noDocs", locale)}</p>
-        ) : (
-          <ul className="mt-3 flex flex-col gap-2">
-            {shownDocs.map((d) => (
-              <li key={d.id}>
-                <Link
-                  href={`/d/${d.public_token}`}
-                  className="focus-ring flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sand-200 px-3 py-2 hover:bg-sand-50"
-                >
-                  <span className="min-w-0">
-                    <span className="font-medium text-sand-900">
-                      {t(d.kind === "quote" ? "clientView.quote" : "clientView.invoice", locale)} {d.number}
-                    </span>
-                    <span className="block text-sm text-sand-600">
-                      {d.kind === "quote"
-                        ? t("clientView.quoteWaiting", locale)
-                        : d.due_date
-                          // A date in the past is not "due", it is late (9 Dec 2026).
-                          ? t(d.due_date < todayLocal() ? "clientView.overdueSince" : "clientView.dueBy", locale)
-                              .replace("{date}", shortDate(d.due_date, locale))
-                          : shortDate(d.issue_date, locale)}
-                      {d.kind === "invoice" && d.payment_claimed_at ? ` · ${t("clientView.paymentTold", locale)}` : ""}
-                    </span>
-                  </span>
-                  <span className="font-semibold tabular-nums text-sand-900">
-                    {rands(d.kind === "invoice" ? balanceDueCents(d) : d.total_cents)}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {/* What waits for them comes first: an answer to give or an invoice to pay. With nothing open, their vehicles. */}
+      {shownDocs.length > 0 ? <>{papers}{fleet}</> : <>{fleet}{papers}</>}
 
       {/* == Send the partner something == */}
-      <section id="send" className="rounded-xl border border-sand-200 bg-surface p-5">
-        <h2 className="text-lg font-semibold text-sand-900">{t("clientView.sendTitle", locale).replace("{name}", () => brand.name)}</h2>
-        <p className="mt-1 text-sm text-sand-600">{t("clientView.sendHint", locale)}</p>
-        <form action={sendFromClientPage} className="mt-4 flex flex-col gap-3">
+      <section id="send" className={SECTION}>
+        <h2 className={SECTION_HEAD}>{t("clientView.sendTitle", locale).replace("{name}", () => brand.name)}</h2>
+        <form action={sendFromClientPage} className="flex flex-col gap-4 px-4 pb-4 sm:px-5 sm:pb-5">
           <input type="hidden" name="token" value={token} />
-          <Field label={t("clientView.kind", locale)} htmlFor="kind">
-            <Select id="kind" name="kind" defaultValue="message">
-              {CLIENT_MESSAGE_KINDS.map((k) => (
-                <option key={k} value={k}>{t(`clientMessageKind.${k}`, locale)}</option>
-              ))}
-            </Select>
-          </Field>
-          {vehicles.length > 0 ? (
-            <Field label={t("clientView.aboutVehicle", locale)} htmlFor="vehicle_id">
-              <Select id="vehicle_id" name="vehicle_id" defaultValue="">
-                <option value="">{t("clientView.noVehicle", locale)}</option>
-                {vehicles.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-              </Select>
-            </Field>
-          ) : null}
-          {openInvoices.length > 0 ? (
-            <Field label={t("clientView.aboutInvoice", locale)} hint={t("clientView.aboutInvoiceHint", locale)} htmlFor="document_id">
-              <Select id="document_id" name="document_id" defaultValue="">
-                <option value="">{t("clientView.noInvoice", locale)}</option>
-                {openInvoices.map((d) => (
-                  <option key={d.id} value={d.id}>{`${d.number} · ${rands(balanceDueCents(d))}`}</option>
-                ))}
-              </Select>
-            </Field>
-          ) : null}
+          <SelectReveals id="kind" name="kind" label={t("clientView.kind", locale)} defaultValue="message" panels={about}>
+            {CLIENT_MESSAGE_KINDS.map((k) => (
+              <option key={k} value={k}>{t(`clientSends.${k}`, locale)}</option>
+            ))}
+          </SelectReveals>
           <Field label={t("clientView.message", locale)} htmlFor="body">
             <Textarea id="body" name="body" rows={4} maxLength={4000} />
           </Field>
           <Field label={t("clientView.file", locale)} hint={t("clientView.fileHint", locale).replace("{size}", UPLOAD_SIZE)} htmlFor="file">
-            <PhotoFileInput id="file" name="file" maxBytes={CLIENT_UPLOAD_MAX_BYTES} tooBigLabel={t("clientView.badFile", locale).replace("{size}", UPLOAD_SIZE)} preparingLabel={t("clientView.preparingPhoto", locale)} />
+            <PhotoFileInput id="file" name="file" maxBytes={CLIENT_UPLOAD_MAX_BYTES} tooBigLabel={t("clientView.badFile", locale).replace("{size}", UPLOAD_SIZE)} preparingLabel={t("clientView.preparingPhoto", locale)} chooseLabel={t("upload.chooseFile", locale)} />
           </Field>
           <Field label={t("clientView.yourName", locale)} htmlFor="sender_name">
             <Input id="sender_name" name="sender_name" maxLength={120} autoComplete="name" />
           </Field>
-          <SubmitButton className="self-start">{t("clientView.send", locale)}</SubmitButton>
+          <SubmitButton className="w-full sm:w-auto sm:self-start">{t("clientView.send", locale)}</SubmitButton>
         </form>
       </section>
 
-      <footer className="pt-2 text-center text-sm text-sand-500">
-        {brand.phone ? <p>{t("pubDoc.questions", locale)} {brand.phone}</p> : null}
-        <p className="mt-1">{t("clientView.worksUntil", locale).replace("{date}", shortDate(link.expires_at, locale))}</p>
+      <footer className="flex flex-col gap-4 pt-2 text-center text-sm text-sand-500">
+        <ReachPartner phone={brand.phone} shop={shop} locale={locale} />
+        <p>{t("clientView.worksUntil", locale).replace("{date}", shortDate(link.expires_at, locale))}</p>
       </footer>
       {promo}
     </main>

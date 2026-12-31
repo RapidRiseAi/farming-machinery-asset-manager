@@ -27,6 +27,9 @@ export type Supplier = {
 /** Just enough to render a picker. */
 export type SupplierOption = Pick<Supplier, "id" | "name">;
 
+/** What the picker (`SupplierPicker`) sends for somebody who is not in the book yet; their name comes with it. */
+export const NEW_SUPPLIER = "new";
+
 /** What the workshop's relationship with one supplier currently amounts to. */
 export type SupplierPosition = {
   invoices: number;

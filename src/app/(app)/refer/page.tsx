@@ -16,7 +16,7 @@ import { Flash } from "@/components/ui/flash";
 import { Stat, StatGrid } from "@/components/ui/stat";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { buttonVariants } from "@/components/ui/button";
-import { CopyField } from "@/app/(app)/partners/copy-field";
+import { CopyButton } from "@/components/ui/copy-field";
 
 export const dynamic = "force-dynamic";
 
@@ -86,8 +86,10 @@ export default async function ReferPage() {
         <CardHeader>
           <CardTitle>{t("refer.yourLink", locale)}</CardTitle>
         </CardHeader>
-        <CopyField value={link} copyLabel={t("refer.copy", locale)} copiedLabel={t("refer.copied", locale)} />
+        {/* Whole, wrapped: a box cut it short with the button beside it. */}
+        <p className="select-all break-all rounded-xl bg-surface-sunken px-3 py-2.5 font-medium text-ink">{link}</p>
         <div className="mt-3 flex flex-wrap gap-2">
+          <CopyButton value={link} label={t("refer.copy", locale)} copiedLabel={t("refer.copied", locale)} size="md" />
           <a
             href={`https://wa.me/?text=${encodeURIComponent(shareText)}`}
             target="_blank"

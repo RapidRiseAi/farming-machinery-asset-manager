@@ -118,7 +118,7 @@ export function MapScreen({
             if (d && !d.moved) onSize(size === "full" ? "half" : size === "half" ? "full" : "half");
           }}
           onPointerCancel={() => { drag.current = null; }}
-          className="focus-ring flex h-7 w-full shrink-0 touch-none items-center justify-center rounded-t-3xl lg:hidden"
+          className="focus-ring relative -mb-4 flex h-11 w-full shrink-0 touch-none items-start justify-center rounded-t-3xl pt-2.5 lg:hidden"
         >
           <span aria-hidden className="h-1.5 w-11 rounded-full bg-sand-300" />
         </button>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { t, type Lang } from "@/lib/i18n";
+import { shortDate } from "@/lib/format";
 import { displayValue, fieldInputName, groupDefinitions, type FieldDefinition, type FieldValue } from "@/lib/custom-fields";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Fact, FactList } from "@/components/ui/facts";
@@ -34,12 +35,17 @@ export async function CustomFieldsCard({ supabase, machineId, farmId, canEdit, l
   const shown = definitions.filter((d) => !d.retired_at || byDef.has(d.id));
   const active = definitions.filter((d) => !d.retired_at);
   const current = (d: FieldDefinition) => byDef.get(d.id);
+  // A date reads as every other date does ("14 Sept 2026"), not as it is stored.
+  const valueText = (d: FieldDefinition) => {
+    const v = current(d);
+    return d.field_type === "date" && v?.value_date ? shortDate(v.value_date, locale) : displayValue(d, v, yes, no);
+  };
 
   return (
     <Card>
       <CardHeader
         action={canEdit && active.length > 0 ? (
-          <DialogForm trigger={t("customFields.editValues", locale)} triggerVariant="secondary" title={t("customFields.editValuesTitle", locale)}
+          <DialogForm trigger={t("customFields.editValues", locale)} triggerVariant="secondary" triggerSize="sm" title={t("customFields.editValuesTitle", locale)}
             closeLabel={t("ui.close", locale)} size="md">
             <form action={setAssetFields}>
               <input type="hidden" name="machine_id" value={machineId} />
@@ -61,7 +67,7 @@ export async function CustomFieldsCard({ supabase, machineId, farmId, canEdit, l
                   );
                   return (
                     <TextField key={d.id} name={name} label={d.unit ? `${d.label} (${d.unit})` : d.label} required={d.required}
-                      type={d.field_type === "date" ? "date" : "text"} inputMode={d.field_type === "number" ? "decimal" : undefined}
+                      type={d.field_type === "date" ? "date" : "text"} {...(d.field_type === "number" ? { inputMode: "decimal" as const, step: "0.001", signed: true } : {})}
                       maxLength={d.field_type === "text" ? 500 : undefined}
                       defaultValue={d.field_type === "number" ? (v?.value_number ?? "") as string : d.field_type === "date" ? v?.value_date ?? "" : v?.value_text ?? ""} />
                   );
@@ -77,20 +83,18 @@ export async function CustomFieldsCard({ supabase, machineId, farmId, canEdit, l
         <CardTitle>{t("customFields.cardTitle", locale)}</CardTitle>
       </CardHeader>
       {groupDefinitions(shown).map(({ group, fields }) => (
-        <div key={group ?? "_"} className="mb-3 last:mb-0">
-          {group ? <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-sand-500">{group}</p> : null}
+        <div key={group ?? "_"} className="mb-4 last:mb-0">
+          {group ? <h3 className="mb-1.5 text-sm font-semibold text-ink">{group}</h3> : null}
           <FactList>
             {fields.map((d) => (
               <Fact key={d.id} label={d.retired_at ? `${d.label} (${t("customFields.retiredBadge", locale)})` : d.label}
-                value={displayValue(d, current(d), yes, no) ?? t("customFields.noValue", locale)} />
+                value={valueText(d) ?? t("customFields.noValue", locale)} muted={valueText(d) == null} />
             ))}
           </FactList>
         </div>
       ))}
       {canEdit ? (
-        <p className="mt-2 text-xs text-sand-500">
-          <Link href="/settings/fields" className={buttonVariants({ variant: "secondary", size: "sm" })}>{t("customFields.manage", locale)}</Link>
-        </p>
+        <Link href="/settings/fields" className={buttonVariants({ variant: "secondary", size: "sm", className: "mt-4" })}>{t("customFields.manage", locale)}</Link>
       ) : null}
     </Card>
   );

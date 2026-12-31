@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "./cn";
+import { keepWords } from "./keep-words";
 
 /**
  * Label-and-value rows: what a thing IS, rather than a box to type it into.
@@ -19,7 +20,8 @@ import { cn } from "./cn";
  *
  * `<dl>` and not a table, deliberately: these are name/value pairs, not rows of a
  * dataset, and a screen reader announces them as pairs. On a phone the value sits under
- * its label; from `sm` up they share a line, which is where the compactness comes from.
+ * its label, two short facts abreast (globals.css, `dl[data-facts]`); from `sm` up a pair
+ * shares a line, which is where the compactness comes from.
  */
 
 export type FactProps = {
@@ -30,20 +32,25 @@ export type FactProps = {
   hint?: ReactNode;
   /** Dim the value when nothing is set, so "not set" does not read as data. */
   muted?: boolean;
+  /** Give it the phone's whole width. Longer text does already. */
+  wide?: boolean;
 };
 
-export function Fact({ label, value, hint, muted = false }: FactProps) {
+const textLength = (n: ReactNode) => (typeof n === "string" || typeof n === "number" ? String(n).length : 0);
+
+export function Fact({ label, value, hint, muted = false, wide = false }: FactProps) {
+  const long = wide || textLength(value) > 20 || textLength(label) > 24 || textLength(hint) > 26;
   return (
-    <div className="flex flex-col gap-0.5 py-2 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-      <dt className="text-sm text-sand-600">{label}</dt>
+    <div data-fact={long ? "long" : "short"} className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4 sm:py-2">
+      <dt className="text-sm text-ink-muted sm:max-w-[50%] sm:shrink-0">{label}</dt>
       <dd
         className={cn(
-          "text-sm font-medium sm:text-right",
-          muted ? "text-sand-500" : "text-sand-900",
+          "min-w-0 break-words text-sm font-medium sm:text-right",
+          muted ? "text-ink-muted" : "text-ink",
         )}
       >
-        {value}
-        {hint ? <span className="block text-xs font-normal text-sand-500">{hint}</span> : null}
+        {keepWords(value)}
+        {hint ? <span className="block text-xs font-normal text-ink-muted">{keepWords(hint)}</span> : null}
       </dd>
     </div>
   );
@@ -56,5 +63,5 @@ export function FactList({
   children: ReactNode;
   className?: string;
 }) {
-  return <dl className={cn("divide-y divide-sand-100", className)}>{children}</dl>;
+  return <dl data-facts="" className={cn("sm:divide-y sm:divide-edge-soft", className)}>{children}</dl>;
 }

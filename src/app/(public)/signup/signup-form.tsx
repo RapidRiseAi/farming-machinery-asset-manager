@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { companyTypes, t } from "@/lib/i18n";
-import { TERMS_VERSION } from "@/lib/legal";
+import { TERMS_VERSION, COMPANY } from "@/lib/legal";
 import { deviceLocale } from "@/lib/locale";
 import { errorMessage } from "@/lib/errors";
 import {
@@ -25,11 +25,12 @@ import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Flash } from "@/components/ui/flash";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { HeroAside, SplitLayout, Tick } from "@/components/public-shell";
+import { HeroAside, SplitLayout, Tick, PublicHeading } from "@/components/public-shell";
 import { TurnstileWidget } from "@/components/turnstile-widget";
 import { turnstileWidget } from "@/lib/security/turnstile";
 import { PlanPicker } from "./plan-picker";
 import { signupPrefill } from "./prefill";
+import { mailtoHref } from "@/lib/contact";
 
 
 // The public page always supplies signUp. Only the admin page binds the
@@ -59,10 +60,10 @@ export default async function SignupForm({
     };
   });
 
-  // The same gold square the green panel numbers its steps with, as the website's contact page.
+  // The same gold tile the green panel numbers its steps with, as the website's contact page.
   const step = (nth: number, label: string) => (
     <div className="flex items-center gap-3">
-      <span aria-hidden="true" className="grid size-8 place-items-center bg-gold-500 text-sm font-bold text-accent-on-fill">
+      <span aria-hidden="true" className="grid size-8 place-items-center rounded-lg bg-gold-500 text-sm font-bold text-accent-on-fill">
         {nth}
       </span>
       <h3 className="text-lg font-bold text-ink">{label}</h3>
@@ -88,27 +89,27 @@ export default async function SignupForm({
           />
         }
       >
-      <h2 className="text-3xl font-bold tracking-tight text-ink sm:text-4xl">
-        {t(testEmail ? "adminBilling.testTitle" : "signup.title", locale)}
-      </h2>
-      <p className="mt-2 text-lg text-ink-muted lg:hidden">{t("signup.lead", locale)}</p>
+      <PublicHeading title={t(testEmail ? "adminBilling.testTitle" : "signup.title", locale)}>
+        <span className="lg:hidden">{t("signup.lead", locale)}</span>
+      </PublicHeading>
 
       {sp.error ? (
         <div className="mt-5">
           <Flash tone="error" message={errorMessage(sp.error, locale)} />
         </div>
-      ) : null}      {/* More than 200 full spaces: the request is with Rapid Rise (decision 39). */}
+      ) : null}
+      {/* More than 200 full spaces: the request is with Rapid Rise (decision 39). */}
       {sp.quote === "sent" ? (
         <div className="mt-5">
-          <Flash tone="success" message={t("signup.quoteSent", locale)} />
+          <Flash inline tone="success" message={t("signup.quoteSent", locale)} />
         </div>
       ) : null}
 
-      <form action={submit} className="mt-8 space-y-5">
+      <form action={submit} className="mt-6 space-y-5 sm:mt-8">
         {/* Step 1, the plan, the period and the vehicle count all move one number, so
             they belong in one box. The picker itself is untouched: its arithmetic is
             proven across 24 plan/period/count combinations. */}
-        <section className="rounded-md border border-sand-200 bg-surface p-5 shadow-xs sm:p-6">
+        <section className="rounded-2xl border border-sand-200 bg-surface p-4 shadow-xs sm:p-6">
           {step(1, t("signup.stepPlan", locale))}
           <div className="mt-4">
         <PlanPicker
@@ -125,6 +126,7 @@ export default async function SignupForm({
             ]),
           )}
           coreFeatures={CORE_FEATURE_KEYS.map((k) => t(`signup.feat.${k}`, locale))}
+          askHref={mailtoHref(COMPANY.email, t("signup.askPriceSubject", locale), t("signup.askPriceBody", locale))}
           labels={{
             vehicles: t("signup.vehicles", locale),
             compareTitle: t("signup.compareTitle", locale),
@@ -148,7 +150,7 @@ export default async function SignupForm({
             perYear: t("signup.perYear", locale),
             total: t("signup.total", locale),
             annualNote: t("signup.annualNote", locale),
-            unavailable: t("signup.unavailable", locale),
+            askPrice: t("signup.askPrice", locale),
             choosePlan: t("signup.choosePlan", locale),
             howOften: t("signup.howOften", locale),
             equipment: t("signup.equipment", locale),
@@ -173,7 +175,7 @@ export default async function SignupForm({
             real labels that stay put, and `aria-invalid` wiring. The hand-rolled inputs
             this replaces used `bg-surface`, a token committed config never defined, so
             they had no background at all in production. */}
-        <section className="rounded-md border border-sand-200 bg-surface p-5 shadow-xs sm:p-6">
+        <section className="rounded-2xl border border-sand-200 bg-surface p-4 shadow-xs sm:p-6">
           {step(2, t("signup.stepDetails", locale))}
           <div className="mt-4 space-y-4">
             <SelectField
@@ -189,15 +191,16 @@ export default async function SignupForm({
                 <option key={c} value={c}>{t(`companyType.${c}`, locale)}</option>
               ))}
             </SelectField>
-            <Field label={t("signup.farmName", locale)} htmlFor="farm_name">
+            <Field label={t("signup.farmName", locale)} htmlFor="farm_name" required>
               <Input id="farm_name" name="farm_name" required autoComplete="organization" />
             </Field>
-            <Field label={t("signup.yourName", locale)} htmlFor="name">
+            <Field label={t("signup.yourName", locale)} htmlFor="name" required>
               <Input id="name" name="name" required autoComplete="name" />
             </Field>
             <Field
               label={t("signup.email", locale)}
               htmlFor="email"
+              required
               hint={t(testEmail ? "adminBilling.testEmail" : "signup.emailHint", locale)}
             >
               <Input id="email" name="email" type="email" required readOnly={!!testEmail} defaultValue={testEmail} autoComplete={testEmail ? "off" : "email"} />
@@ -205,6 +208,7 @@ export default async function SignupForm({
             <Field
               label={t("signup.password", locale)}
               htmlFor="password"
+              required
               hint={t("signup.passwordHint", locale)}
             >
               <PasswordInput id="password" name="password" required minLength={8} autoComplete="new-password" />
@@ -220,7 +224,7 @@ export default async function SignupForm({
 
             The version travels with the form, so what gets recorded is what this page
             rendered rather than whatever is current by the time the submit lands. */}
-        <section className="rounded-md border border-sand-200 bg-surface p-5 shadow-xs sm:p-6">
+        <section className="rounded-2xl border border-sand-200 bg-surface p-4 shadow-xs sm:p-6">
           {step(3, t("signup.stepPay", locale))}
 
           {/* The three things somebody actually worries about with a card in their hand,

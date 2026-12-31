@@ -1,27 +1,23 @@
-import { TestBanner } from "@/components/billing/test-banner";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { APP_NAME } from "@/lib/env";
-import { t } from "@/lib/i18n";
+import { GatePage, GatePayCard } from "@/components/billing/gate-page";
+import { RecordsCard, mayExport } from "@/components/billing/records-card";
+import { Card } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { NextSteps } from "@/components/ui/next-steps";
+import { Standing } from "@/components/ui/standing";
 import { effectiveFarmRole, requireProfile } from "@/lib/auth";
-import { shortDate } from "@/lib/format";
-import { createClient } from "@/lib/supabase/server";
-import { must } from "@/lib/supabase/must";
 import { farmBillingGate, farmLifecycle } from "@/lib/billing/service";
-import { errorMessage } from "@/lib/errors";
-import { Flash } from "@/components/ui/flash";
-import { signOut } from "@/app/(app)/actions";
-import { payToReopen, reopenFarm } from "./actions";
-import { RetrievalNotice, mayExport } from "@/components/billing/retrieval-notice";
-import { DownloadLink } from "@/components/ui/download-link";
-import { CompleteExport } from "@/components/export/complete-export";
-import { downloadLabels } from "@/lib/interaction-labels";
-import { SubmitButton } from "@/components/ui/submit-button";
-import { SwitchFarm } from "@/components/billing/switch-farm";
-import { BrandMark, Wordmark } from "@/components/ui/brand-mark";
+import { stoppedBill } from "@/lib/billing/stopped-farm";
+import { fill } from "@/lib/fill";
+import { shortDate } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import { isUuid } from "@/lib/ids";
-import { buttonVariants } from "@/components/ui/button";
+import { rands } from "@/lib/money";
+import { must } from "@/lib/supabase/must";
+import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/service";
+import { payToReopen, reopenFarm } from "./actions";
 
 /**
  * The screen a farm sees once it has lapsed.
@@ -59,9 +55,8 @@ export default async function ClosedPage({
   if (!farmId) redirect("/home");
 
   const supabase = await createClient();
-  const gate = await farmBillingGate(supabase, farmId);
   // Open again, paid, reopened, or un-suspended. Nothing to see here.
-  if (gate !== "closed") redirect("/home");
+  if ((await farmBillingGate(supabase, farmId)) !== "closed") redirect("/home");
 
   // Read through the CALLER's client, so what is shown is what they are allowed to know.
   // The SELECT policy on the billing tables is `app.is_farm_billing_admin`, so an operator
@@ -69,7 +64,7 @@ export default async function ClosedPage({
   // commercial position, which is the right outcome, not a limitation to work around.
   // must: nothing back because of RLS is the operator's answer; a failed read is not, and
   // would have told an owner the farm was suspended and hidden the way back.
-  const data = must(
+  const sub = must(
     await supabase
       .from("billing_subscriptions")
       .select("status, ended_on, downgraded_at, plan")
@@ -79,13 +74,10 @@ export default async function ClosedPage({
       .limit(1)
       .maybeSingle(),
     "closed:subscription",
-  );
-  const sub = data as
-    | { status: string; ended_on: string | null; downgraded_at: string | null; plan: string }
-    | null;
+  ) as { status: string; ended_on: string | null; downgraded_at: string | null; plan: string } | null;
 
-  const farmRole = await effectiveFarmRole(farmId, profile);
-  const canReopen = farmRole === "owner" || farmRole === "manager";
+  const role = await effectiveFarmRole(farmId, profile);
+  const canReopen = role === "owner" || role === "manager";
   // Where it stands, from the database (20261115120000): a cancellation in its owner's 90 days
   // of reading, an unpaid account whose 90 days are over, or a Rapid Rise hold.
   const life = await farmLifecycle(supabase, farmId);
@@ -99,94 +91,55 @@ export default async function ClosedPage({
       : life?.reason === "unpaid" || sub?.status === "downgraded"
         ? "unpaid"
         : "suspended";
-  const since = sub?.ended_on ?? sub?.downgraded_at ?? null;
+  const ended = life?.ended_on ?? sub?.ended_on ?? null;
+  const lead = reason === "cancelled" && ended
+    ? fill(t("closed.reason.cancelledOn", locale), { date: shortDate(ended, locale) })
+    : t(`closed.reason.${reason}`, locale);
+  const frame = { profile, farmId, title: t("closed.title", locale), error: sp.error, locale };
+  if (!canReopen) return <GatePage {...frame} lead={`${lead} ${reason === "suspended" ? "" : t("closed.askOwner", locale)}`.trim()} />;
+
+  // What the button charges, for somebody who may pay (service client: a manager reads none of it through their own).
+  const bill = reason === "unpaid" ? await stoppedBill(createServiceClient(), farmId, "closed") : null;
+  const owes = !!bill?.paying && bill.payCents > 0;
+  const farm = farmId !== profile.farm_id ? farmId : null;
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-6 p-6">
-      <div className="flex items-center gap-3">
-        <BrandMark />
-        <Wordmark name={APP_NAME} className="text-xl" />
-      </div>
-
-      <div className="rounded-2xl border border-sand-300 bg-surface p-6">
-        {profile.is_test ? <TestBanner locale={locale} /> : null}
-        <h1 className="text-2xl font-semibold tracking-tight text-ink">{t("closed.title", locale)}</h1>
-        <p className="mt-2 text-sand-700">{t(`closed.reason.${reason}`, locale)}</p>
-        {since ? (
-          <p className="mt-1 text-sm text-sand-600">
-            {t("closed.since", locale).replace("{date}", shortDate(since, locale))}
-          </p>
-        ) : null}
-
-        <p className="mt-4 rounded-lg bg-brand-tint p-3 text-sm text-ink">
-          {t("closed.dataSafe", locale)}
-        </p>
-        <RetrievalNotice life={life} isOwner={farmRole === "owner"} locale={locale} />
-
-        {sp.error ? (
-          <div className="mt-4">
-            <Flash tone="error" message={errorMessage(sp.error, locale)} />
-          </div>
-        ) : null}
-
-        {canReopen && reason === "unpaid" ? (
-          <form action={payToReopen} className="mt-6">
-            {farmId !== profile.farm_id ? <input type="hidden" name="farm" value={farmId} /> : null}
-            <SubmitButton className="w-full">{t("closed.payToReopen", locale)}</SubmitButton>
-          </form>
-        ) : null}
-        {canReopen && reason === "cancelled" ? (
-          <form action={reopenFarm} className="mt-6">
-            {farmId !== profile.farm_id ? <input type="hidden" name="farm" value={farmId} /> : null}
-            <SubmitButton className="w-full">
-              {t("closed.reopen", locale)}
-            </SubmitButton>
-          </form>
-        ) : null}
-
-        {/* Their records, on the way out. This is what makes closing the door defensible:
-            the product has promised since the downgrade shipped that nothing is deleted,
-            and a promise you cannot act on is not one. A link, not a form, the route
-            streams a file and nothing is being changed; DownloadLink keeps a second
-            tap from starting a second export. */}
-        {/* The owner's export while their 90 days of reading are open (20261115120000). */}
-        {mayExport(life, farmRole === "owner") ? (
-          <DownloadLink
-            href={`/api/farm/export?farm=${farmId}`}
-            className="mt-3 flex min-h-12 w-full items-center justify-center rounded-lg border border-sand-300 px-4 text-sm font-medium sm:min-h-11"
-            labels={downloadLabels(locale)}
-          >
-            {t("closed.download", locale)}
-          </DownloadLink>
-        ) : null}
-        {mayExport(life, farmRole === "owner") && farmId ? (
-          <div className="mt-4 text-left">
-            <h2 className="mb-2 text-sm font-semibold text-sand-900">{t("exportJob.title", locale)}</h2>
-            <CompleteExport farmId={farmId} locale={locale} labels={downloadLabels(locale)} />
-          </div>
-        ) : null}
-
-        {farmRole === "owner" && farmId === profile.farm_id ? (
-          <p className="mt-3 text-center text-sm">
-            <Link href="/close-account" className={buttonVariants({ variant: "secondary", size: "sm" })}>{t("closure.settingsLink", locale)}</Link>
-          </p>
-        ) : null}
-        <p className="mt-4 text-xs text-sand-700">
-          {t("closed.help", locale).replace("{email}", "team@rapidriseai.com")}
-        </p>
-        <SwitchFarm profile={profile} current={farmId} locale={locale} />
-      </div>
-
-      {/* The same dead end /activate had: this screen catches every app route, so without
-          a way out somebody on the wrong account is stuck on it. */}
-      <form action={signOut} className="text-center">
-        <p className="text-xs text-sand-600">
-          {t("gate.signedInAs", locale).replace("{email}", profile.email ?? "-")}
-        </p>
-        <SubmitButton variant="secondary" size="sm" className="mt-1">
-          {t("gate.signOut", locale)}
-        </SubmitButton>
-      </form>
-    </main>
+    <GatePage {...frame} lead={lead} closable={role === "owner" && farmId === profile.farm_id}>
+      {bill ? (
+        <GatePayCard
+          label={t("activate.amount", locale)}
+          headline={owes ? rands(bill.payCents) : t("activate.unknown", locale)}
+          figure={owes}
+          lines={[
+            bill.paying ? { text: fill(t("billing.invoiceLine", locale), { ref: bill.paying.invoice_ref }) } : null,
+            bill.stillOverdueCents > 0 ? { text: fill(t("suspended.moreOverdue", locale), { amount: rands(bill.stillOverdueCents) }) } : { text: t("closed.payOpens", locale) },
+          ]}
+          button={owes ? fill(t("billing.payNow", locale), { amount: rands(bill.payCents) }) : t("suspended.pay", locale)}
+          settling={bill.settling} action={payToReopen} farm={farm} here={farm ? `/closed?farm=${farm}` : "/closed"} locale={locale}
+        />
+      ) : null}
+      {reason === "cancelled" ? (
+        <Card id="pay">
+          <Standing label={t("closed.againLabel", locale)} headline={t("closed.againTitle", locale)} lines={[{ text: t("closed.againBody", locale) }]}>
+            <NextSteps>
+              {/* Asked first: once it is started again the records can only be taken when it is paid. */}
+              <ConfirmDialog
+                action={reopenFarm} tone="brand" triggerVariant="primary" triggerLabel={t("closed.reopen", locale)}
+                title={t("closed.reopenTitle", locale)} intro={t("closed.reopenIntro", locale)}
+                consequencesTitle={t("billing.cancelWhatHappens", locale)}
+                consequences={[
+                  t("closed.payOpens", locale),
+                  ...(mayExport(life, role === "owner") ? [t("closed.reopenDownload", locale)] : []),
+                ]}
+                confirmLabel={t("closed.reopen", locale)} cancelLabel={t("confirm.keepIt", locale)} closeLabel={t("ui.close", locale)}
+              >
+                {farm ? <input type="hidden" name="farm" value={farm} /> : null}
+              </ConfirmDialog>
+            </NextSteps>
+          </Standing>
+        </Card>
+      ) : null}
+      <RecordsCard life={life} isOwner={role === "owner"} farmId={farmId} locale={locale} />
+    </GatePage>
   );
 }

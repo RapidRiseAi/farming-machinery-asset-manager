@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { errorCode } from "@/lib/action-errors";
-import { effectiveFarmRole, requireProfile } from "@/lib/auth";
+import { effectiveFarmRole, requireProfile, currentFarmId } from "@/lib/auth";
 import { isUuid } from "@/lib/ids";
 import { runOnce } from "@/lib/request-claim";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -25,7 +25,8 @@ function bounce(code: string): never {
 
 async function requireOwner(): Promise<{ id: string; farmId: string }> {
   const profile = await requireProfile();
-  const farmId = profile.farm_id;
+  // The business whose bill is open (the switcher's choice), as on the page itself.
+  const farmId = await currentFarmId(profile);
   if (!farmId) bounce("no-farm");
   if ((await effectiveFarmRole(farmId, profile)) !== "owner") bounce("forbidden");
   return { id: profile.id, farmId };

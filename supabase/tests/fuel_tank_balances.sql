@@ -44,7 +44,8 @@ select 'fb000000-0000-4000-9000-000000000001', 'fb300000-0000-4000-9000-00000000
   from generate_series(1, 650) n;
 insert into public.fuel_issues (farm_id, tank_id, machine_id, date, litres, deleted_at) values
   ('fb000000-0000-4000-9000-000000000001', 'fb300000-0000-4000-9000-000000000001', null, date '2026-01-16', 555, now());
--- Two dips; the later one is the one shown. Book on 1 Feb: 4500 - 1300 = 3200.
+-- Two dips; the later one is the one shown, and it is compared with the one before it
+-- (20261230090000): 4400 less the 1300 drawn between them = 3100. In the tank now: 3100 + 1000.
 insert into public.fuel_dips (farm_id, tank_id, dipped_on, litres) values
   ('fb000000-0000-4000-9000-000000000001', 'fb300000-0000-4000-9000-000000000001', date '2026-01-10', 4400),
   ('fb000000-0000-4000-9000-000000000001', 'fb300000-0000-4000-9000-000000000001', date '2026-02-01', 3100);
@@ -61,10 +62,10 @@ begin
   if n <> 2 then raise exception 'owner sees % tanks, expected 2', n; end if;
   select * into r from public.fuel_tank_balances('fb000000-0000-4000-9000-000000000001')
    where tank_id = 'fb300000-0000-4000-9000-000000000001';
-  if r.delivered_litres <> 5500 or r.issued_litres <> 1300 or r.balance_litres <> 4200 then
+  if r.delivered_litres <> 5500 or r.issued_litres <> 1300 or r.balance_litres <> 4100 then
     raise exception 'owner main tank totals wrong: %', row_to_json(r);
   end if;
-  if r.dipped_on <> date '2026-02-01' or r.dip_litres <> 3100 or r.book_at_dip_litres <> 3200 then
+  if r.dipped_on <> date '2026-02-01' or r.dip_litres <> 3100 or r.book_at_dip_litres <> 3100 then
     raise exception 'owner main tank dip wrong: %', row_to_json(r);
   end if;
   select * into r from public.fuel_tank_balances('fb000000-0000-4000-9000-000000000001')
@@ -88,10 +89,10 @@ begin
   if n <> 2 then raise exception 'operator sees % tanks, expected 2', n; end if;
   select * into r from public.fuel_tank_balances('fb000000-0000-4000-9000-000000000001')
    where tank_id = 'fb300000-0000-4000-9000-000000000001';
-  if r.delivered_litres <> 5500 or r.issued_litres <> 1300 or r.balance_litres <> 4200 then
+  if r.delivered_litres <> 5500 or r.issued_litres <> 1300 or r.balance_litres <> 4100 then
     raise exception 'operator main tank totals wrong: %', row_to_json(r);
   end if;
-  if r.dipped_on <> date '2026-02-01' or r.dip_litres <> 3100 or r.book_at_dip_litres <> 3200 then
+  if r.dipped_on <> date '2026-02-01' or r.dip_litres <> 3100 or r.book_at_dip_litres <> 3100 then
     raise exception 'operator main tank dip wrong: %', row_to_json(r);
   end if;
   select * into r from public.fuel_tank_balances('fb000000-0000-4000-9000-000000000001')

@@ -29,6 +29,10 @@
  * pills and one tap on Clear undoes them; Clear (or removing the last pill) forgets
  * them too. The search text is not remembered, and a remembered value that is no
  * longer one of the options (a deleted cost centre) is dropped rather than applied.
+ * Only what is chosen in the bar is remembered: a tile or a link that opens the list
+ * already filtered is not a habit ("Overdue" on the home page left the list of quotes
+ * showing late invoices only, 31 Dec 2026), and somebody who arrives with a search
+ * gets that search over the whole list.
  */
 
 import Link from "next/link";
@@ -38,6 +42,7 @@ import { cn } from "./cn";
 import { CloseIcon, ChevronDownIcon, ChevronUpIcon, FilterIcon } from "./icons";
 import { SearchField } from "./search-field";
 import { hrefWithParams, type FilterGroup } from "./filter-state";
+import { chipClass, chipCountClass } from "./chip";
 
 export type { ChipOption, FilterGroup } from "./filter-state";
 
@@ -132,8 +137,15 @@ export function FilterBar({
   const labelOf = (g: FilterGroup) =>
     g.options.find((o) => o.value === (g.current ?? ""))?.label ?? g.current ?? "";
 
+  const searchName = searchField?.name ?? "q";
+
   // == Remember / restore ==
   const firstRun = useRef(true);
+  /** Set by the bar's own chips and pills, just before they change the address. */
+  const chosen = useRef(false);
+  const choose = () => {
+    chosen.current = true;
+  };
   const groupsRef = useRef(groups);
   groupsRef.current = groups;
   useEffect(() => {
@@ -144,7 +156,7 @@ export function FilterBar({
 
     if (firstRun.current) {
       firstRun.current = false;
-      if (present.length === 0) {
+      if (present.length === 0 && !params.get(searchName)) {
         const saved = readStored(rememberKey);
         if (!saved) return;
         const stored = new URLSearchParams(saved);
@@ -158,17 +170,18 @@ export function FilterBar({
         } else {
           writeStored(rememberKey, null);
         }
-        return;
       }
+      return;
     }
 
-    // After arrival, the URL is the truth: remember what is set, forget when cleared.
+    // Chosen here: the URL is the truth. Remember what is set, forget when cleared.
+    if (!chosen.current) return;
+    chosen.current = false;
     const keepParams = new URLSearchParams();
     for (const g of present) keepParams.set(g.paramName, params.get(g.paramName) ?? "");
     writeStored(rememberKey, keepParams.toString() || null);
-  }, [rememberKey, search, path, router]);
+  }, [rememberKey, search, searchName, path, router]);
 
-  const searchName = searchField?.name ?? "q";
   const searchNode = searchField ? (
     <SearchField
       label={searchField.label}
@@ -187,29 +200,37 @@ export function FilterBar({
 
   return (
     <div className="flex flex-col gap-2.5">
-      <div className="flex flex-wrap items-center gap-2">
-        {/* A full row on a phone, so the box is not squeezed to "Search na…" beside
-            the Filters button; side by side once there is room. */}
-        {searchNode ? <div className="w-full min-w-0 sm:w-auto sm:min-w-[12rem] sm:flex-1">{searchNode}</div> : null}
+      <div className="flex items-center gap-2">
+        {/* One row on a phone too (28 Dec 2026): beside a search box the button is a square with the filter icon, as a
+            phone app has it, so the box keeps its width and the list starts higher. */}
+        {searchNode ? <div className="min-w-0 flex-1 sm:min-w-[12rem]">{searchNode}</div> : null}
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           className={cn(
-            "focus-ring inline-flex min-h-[48px] shrink-0 items-center gap-2 rounded-lg border px-4 text-sm font-semibold transition-colors sm:min-h-[44px]",
+            "focus-ring relative inline-flex min-h-[48px] shrink-0 items-center justify-center gap-2 rounded-lg border text-sm font-semibold transition-colors sm:min-h-[44px] sm:px-4",
+            searchNode ? "max-sm:w-12" : "max-sm:px-4",
             active.length > 0
               ? "border-brand-600 bg-brand-tint text-brand-ink"
               : "border-sand-300 bg-surface text-sand-700 hover:bg-sand-50",
           )}
         >
-          <FilterIcon className="text-base" />
-          {filtersLabel}
+          <FilterIcon className={searchNode ? "text-xl sm:text-base" : "text-base"} />
+          <span className={searchNode ? "max-sm:sr-only" : undefined}>{filtersLabel}</span>
           {active.length > 0 ? (
-            <span className="inline-flex min-w-[1.4rem] items-center justify-center rounded-full bg-brand-600 px-1.5 py-0.5 text-xs font-bold tabular-nums text-white">
+            <span
+              className={cn(
+                "inline-flex min-w-[1.4rem] items-center justify-center rounded-full bg-brand-600 px-1.5 py-0.5 text-xs font-bold tabular-nums text-white",
+                searchNode ? "max-sm:absolute max-sm:-right-1.5 max-sm:-top-1.5" : undefined,
+              )}
+            >
               {active.length}
             </span>
           ) : null}
-          {open ? <ChevronUpIcon className="text-base" /> : <ChevronDownIcon className="text-base" />}
+          <span aria-hidden className={searchNode ? "max-sm:hidden" : undefined}>
+            {open ? <ChevronUpIcon className="text-base" /> : <ChevronDownIcon className="text-base" />}
+          </span>
         </button>
       </div>
 
@@ -224,6 +245,7 @@ export function FilterBar({
               // Followed natively before the page works, the remembered filters would be
               // restored on arrival and undo the removal (boot-guard.ts holds it instead).
               data-needs-js=""
+              onClick={choose}
               className="focus-ring inline-flex min-h-[48px] min-w-0 items-center gap-1.5 rounded-full border border-sand-300 bg-surface px-3 text-sm font-medium text-sand-800 hover:bg-sand-50 sm:min-h-[36px]"
             >
               <span className="text-sand-500">{g.label}:</span>
@@ -255,7 +277,7 @@ export function FilterBar({
               <div
                 role="group"
                 aria-label={g.label}
-                className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                className="-mx-1 flex snap-x scroll-px-1 gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
               >
                 {g.options.map((o) => {
                   const on = (g.current ?? "") === o.value;
@@ -263,17 +285,13 @@ export function FilterBar({
                     <Link
                       key={o.value || "__all"}
                       href={hrefWith({ [g.paramName]: on && o.value ? "" : o.value })}
+                      onClick={choose}
                       aria-current={on ? "true" : undefined}
-                      className={cn(
-                        "focus-ring inline-flex min-h-[48px] shrink-0 snap-start items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-sm font-medium transition-colors sm:min-h-[40px]",
-                        on
-                          ? "border-ink bg-ink text-surface shadow-xs"
-                          : "border-sand-200 bg-surface text-sand-700 hover:border-sand-300 hover:bg-sand-50",
-                      )}
+                      className={chipClass(on, "shrink-0 snap-start whitespace-nowrap")}
                     >
                       {o.label}
                       {o.count != null ? (
-                        <span className={cn("tabular-nums", on ? "text-white/75" : "text-sand-400")}>
+                        <span className={chipCountClass(on)}>
                           {o.count}
                         </span>
                       ) : null}

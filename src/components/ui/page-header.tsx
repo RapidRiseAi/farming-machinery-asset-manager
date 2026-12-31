@@ -5,6 +5,7 @@ import { cn } from "./cn";
 import { ChevronLeftIcon } from "./icons";
 import { PageInfoButton } from "./page-info-button";
 import { InfoTip } from "./info-tip";
+import { keepWords } from "./keep-words";
 import { Card } from "./card";
 import { Disclosure } from "./disclosure";
 import { Table } from "./table";
@@ -52,11 +53,14 @@ const WIDTH: Record<PageWidth, string> = {
 /**
  * A run of cards on a PC: two balanced columns that the cards flow down (CSS columns), so
  * a short card sits under the one above it instead of beside a tall one with a hole under
- * it (the "weird spacing", 5 November). Below xl the wrapper is `display: contents` and
+ * it (the "weird spacing", 5 November). Below xl the wrappers are `display: contents` and
  * the cards stack exactly as they always did.
+ *
+ * The space under a card is the padding of a box round it, not the card's margin: a browser drops a margin where a
+ * column ends, and the -mb-6 of the run then pulled the next thing up against it (30 Dec 2026).
  */
-const CARD_COLUMNS =
-  "contents xl:-mb-6 xl:block xl:columns-2 xl:gap-6 xl:[&>*]:mb-6 xl:[&>*]:break-inside-avoid";
+const CARD_COLUMNS = "contents xl:-mb-6 xl:block xl:columns-2 xl:gap-6";
+const CARD_SLOT = "contents xl:block xl:break-inside-avoid xl:pb-6 xl:empty:hidden";
 
 const HALF_TYPES: unknown[] = [Card, Disclosure];
 
@@ -110,7 +114,7 @@ export function PageContainer({ size = "default", flow = "auto", className, chil
     <div className={cn(base, WIDTH[size], "xl:max-w-none", className)}>
       {groups.map((g) =>
         Array.isArray(g) ? (
-          <div key={`cards-${g[0]}`} className={CARD_COLUMNS}>{g.map((i) => flat[i])}</div>
+          <div key={`cards-${g[0]}`} className={CARD_COLUMNS}>{g.map((i) => <div key={i} className={CARD_SLOT}>{flat[i]}</div>)}</div>
         ) : (
           flat[g]
         ),
@@ -206,7 +210,7 @@ export type PageHeaderProps = InfoProps & {
   /**
    * The page's own actions. At most ONE filled primary (the thing this screen exists to
    * start), plus secondaries or an ActionMenu for the rest. Right-aligned from `sm`; on a
-   * phone the first takes the full width under the title and the rest pair up beneath it.
+   * phone two share a row; with more, the first takes a row and the rest pair up beneath it.
    */
   actions?: ReactNode;
   /**
@@ -284,26 +288,34 @@ export function PageHeader({
       <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           {eyebrow ? <p className="text-sm font-medium text-ink-subtle">{eyebrow}</p> : null}
-          <div className="flex min-w-0 items-start justify-between gap-3">
-            {/* FleetWise Green, bold, a step larger from `sm`, with a short gold bar under it
-                (7 Dec 2026). The 3 December neutral-ink title lost itself among the cards
-                under it; the founder asked for titles that stand apart. The bar is the
-                website's gold accent, one per screen, and decoration only (aria-hidden). */}
-            <div className={cn("flex min-w-0 gap-1.5", back ? "items-center" : "items-start")}>
-              {back ? <BackButton href={back.href} label={back.label} className="-ml-1 mr-1 sm:mt-0.5" /> : null}
-              <h1 id={titleId} className="min-w-0 break-words text-2xl font-bold tracking-tight text-heading sm:text-3xl">
-                {title}
-              </h1>
-              {info ? <span className="mt-0.5 shrink-0 sm:mt-1.5">{info}</span> : null}
+          <div className="flex min-w-0 items-start gap-2">
+            {back ? <BackButton href={back.href} label={back.label} className="-ml-1" /> : null}
+            {/* The title's first line sits level with the round Back or the menu beside it, both
+                taller than a line of text, hence the small step down. */}
+            <div className={cn("min-w-0 flex-1", back ? "pt-1.5 sm:pt-1" : menu ? "pt-2 sm:pt-0" : undefined)}>
+              {/* FleetWise Green, bold, a step larger from `sm`, with a short gold bar under it
+                  (7 Dec 2026). The 3 December neutral-ink title lost itself among the cards
+                  under it; the founder asked for titles that stand apart. The bar is the
+                  website's gold accent, one per screen, and decoration only (aria-hidden).
+
+                  The title runs on into its ⓘ like a word (28 Dec 2026, open request 48): the h1 is
+                  inline, so when a long title wraps the ⓘ follows its last word instead of standing
+                  at the far edge of the screen, and the bar belongs to the title alone, so a tall
+                  menu beside it no longer pushes the bar down. The word joiner keeps the ⓘ from
+                  landing on a line of its own. */}
+              <div className="text-balance text-2xl font-bold tracking-tight sm:text-3xl">
+                <h1 id={titleId} className="inline break-words text-heading">{typeof title === "string" ? keepWords(title) : title}</h1>
+                {info ? <span className="ml-1.5 whitespace-nowrap">{"\u2060"}{info}</span> : null}
+              </div>
+              <span aria-hidden className="mt-2 block h-1 w-10 rounded-full bg-gold-500" />
             </div>
             {menu ? <div className="shrink-0">{menu}</div> : null}
           </div>
-          <span aria-hidden className="mb-1 mt-1.5 block h-1 w-10 rounded-full bg-gold-500" />
 
           {metaRow ? (
-            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-muted">
+            <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-ink-muted">
               {badge}
-              {meta ? <span className="min-w-0 break-words">{meta}</span> : null}
+              {meta ? <span className="min-w-0 break-words">{keepWords(meta)}</span> : null}
             </div>
           ) : null}
 
@@ -311,11 +323,11 @@ export function PageHeader({
         </div>
 
         {actions ? (
-          // Phone: the first action (the page's primary) takes the full width under the title
-          // and the others pair up two to a row, a lone one stretching (7 Dec 2026). A column of
-          // three full-width slabs pushed the page's content below the fold on /fuel. A label
+          // Phone: one action takes the width, two share a row, and with more the first (the page's
+          // primary) takes a row of its own and the others pair up under it (7 and 28 Dec 2026). A
+          // column of full-width slabs pushed the page's content below the fold on /fuel. A label
           // too long for half the row wraps the button onto a row of its own, never overflows.
-          <div className="flex flex-wrap gap-2 sm:items-center sm:justify-end max-sm:[&>*:first-child]:basis-full max-sm:[&>*]:grow max-sm:[&>*]:basis-[calc(50%-0.25rem)] max-sm:[&>form>button]:w-full">
+          <div className="flex flex-wrap gap-2 sm:items-center sm:justify-end max-sm:[&>*:first-child:nth-last-child(n+3)]:basis-full max-sm:[&>*]:grow max-sm:[&>*]:basis-[calc(50%-0.25rem)] max-sm:[&>form>button]:w-full">
             {actions}
           </div>
         ) : null}

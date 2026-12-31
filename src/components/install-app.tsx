@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { CheckIcon, DownloadIcon, InfoIcon } from "@/components/ui/icons";
+import { CheckIcon, DownloadIcon } from "@/components/ui/icons";
 import { t, type Lang } from "@/lib/i18n";
 import { isNativeApp } from "@/lib/native/platform";
 
@@ -143,11 +143,8 @@ export function InstallApp({ locale, android }: { locale: Lang; android: Android
       </div>
     ) : (
       // iOS, or a browser that has not offered the prompt (already dismissed, or unsupported).
-      <div className="rounded-xl bg-sand-100 p-3.5">
-        <p className="flex items-center gap-2 text-sm font-semibold text-ink">
-          <InfoIcon className="text-lg text-ink-muted" />
-          {platform === "ios" ? t("install.iosTitle", locale) : t("install.otherTitle", locale)}
-        </p>
+      <div>
+        <h2 className="section-mark text-base font-bold tracking-tight text-ink sm:text-lg">{platform === "ios" ? t("install.iosTitle", locale) : t("install.otherTitle", locale)}</h2>
         <ol className="mt-2 flex list-decimal flex-col gap-1.5 pl-5 text-sm text-ink-muted">
           {lines(platform === "ios" ? "install.iosSteps" : "install.otherSteps").map((step) => <li key={step}>{step}</li>)}
         </ol>

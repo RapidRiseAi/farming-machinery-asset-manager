@@ -9,15 +9,18 @@
  * going to a parser should not arrive unexamined, and the day somebody reuses
  * the pattern on a query that is not RLS-bounded, the habit is what saves it.
  *
- * The punctuation is REMOVED rather than escaped: PostgREST has no escape for
- * these inside `or=(…)`, and none of them is meaningful in a machine's name, a
- * make, a model or a registration. `%` and `*` go too, they are LIKE
- * wildcards, so a lone `%` would otherwise match the entire table.
+ * PostgREST has no escape for these inside `or=(…)`, so each one becomes `_`,
+ * LIKE's "any one character": "O'Brien" and "J.P. Botha (Pty) Ltd" find
+ * themselves, and so does "O’Brien" typed on a phone, whose keyboard writes
+ * another apostrophe. They were taken out until 30 Dec 2026, and such a name
+ * found nothing at all. At the ends they say nothing and go. `%` and `*` go
+ * everywhere: a lone `%` would match the entire table.
  */
 export function sanitiseFilterTerm(raw: string, maxLength = 60): string {
   return raw
-    .replace(/[,()."'\\%*]/g, " ")
+    .replace(/[%*]/g, " ")
+    .replace(/[,()."'\u2018\u2019\u201c\u201d\\]/g, "_")
     .replace(/\s+/g, " ")
-    .trim()
+    .replace(/^[\s_]+|[\s_]+$/g, "")
     .slice(0, maxLength);
 }

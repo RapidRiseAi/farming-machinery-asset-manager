@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { cn } from "@/components/ui/cn";
+import { segmentClass, segmentedBarClass } from "@/components/ui/segmented";
 import { TEXT_SIZE_KEY, TEXT_SIZES, type TextSize } from "./text-size";
 
 /**
@@ -58,7 +59,7 @@ export function TextSizeControl({
     <div
       role="group"
       aria-label={label}
-      className={cn("inline-flex max-w-full flex-wrap gap-1 rounded-lg border border-edge bg-surface-sunken p-1", className)}
+      className={compact ? cn("inline-flex max-w-full gap-1 rounded-lg border border-edge bg-surface-sunken p-1", className) : segmentedBarClass(className)}
     >
       {TEXT_SIZES.map((s, i) => {
         const pressed = ready && s === size;
@@ -69,17 +70,20 @@ export function TextSizeControl({
             aria-pressed={pressed}
             aria-label={compact ? labels[s] : undefined}
             onClick={() => apply(s)}
-            className={cn(
-              "focus-ring inline-flex min-h-[48px] items-center justify-center gap-2 rounded-md font-medium transition-colors sm:min-h-[40px]",
-              compact ? "min-w-[44px] px-2" : "px-3",
-              pressed ? "bg-surface text-ink shadow-xs" : "text-ink-muted hover:text-ink",
-            )}
+            className={
+              compact
+                ? cn(
+                    "focus-ring inline-flex min-h-[48px] min-w-[44px] items-center justify-center rounded-md px-2 font-medium transition-colors sm:min-h-[40px]",
+                    pressed ? "bg-surface text-ink shadow-xs" : "text-ink-muted hover:text-ink",
+                  )
+                : segmentClass(pressed, "flex-col !gap-0 !px-1 py-1")
+            }
           >
             {/* A sample "A" at each step, so the choice shows its own size. */}
-            <span aria-hidden className={cn("font-semibold", ["text-xs", "text-sm", "text-base", "text-lg"][i] ?? "text-lg")}>
+            <span aria-hidden className={cn("flex h-7 items-center font-semibold leading-none", ["text-xs", "text-sm", "text-base", "text-lg"][i] ?? "text-lg")}>
               A
             </span>
-            {compact ? null : <span className="text-sm">{labels[s]}</span>}
+            {compact ? null : <span className="text-xs">{labels[s]}</span>}
           </button>
         );
       })}

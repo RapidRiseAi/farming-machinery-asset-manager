@@ -6,6 +6,7 @@ import { inAppPath } from "@/lib/native/links";
 import { resumeNativeRecording } from "@/lib/native/recorder";
 import { listenForNotificationTaps } from "@/lib/push/device";
 import { pushTapPath } from "@/lib/push/device-rules";
+import { closeTopmost } from "@/components/ui/back-closes";
 
 /**
  * In the Android app (B6): an emailed link to the app's own address (sign-in, invite, password
@@ -22,6 +23,34 @@ export function NativeLinks() {
       App.addListener("appUrlOpen", ({ url }) => {
         const path = inAppPath(url, window.location.origin);
         if (path) window.location.assign(path);
+      }).then((handle) => {
+        if (cancelled) void handle.remove();
+        else remove = () => void handle.remove();
+      }),
+    ).catch(() => undefined);
+    return () => {
+      cancelled = true;
+      remove?.();
+    };
+  }, []);
+  return null;
+}
+
+/**
+ * In the Android app: the phone's Back closes what is open (a form, a menu, a question) before it leaves the page, as
+ * every other app does; on the first page it puts FLEETWISE away instead of doing nothing (29 Dec 2026). Mounted once
+ * in the root layout; a browser does this for itself (`back-closes.ts`).
+ */
+export function NativeBack() {
+  useEffect(() => {
+    if (!isNativeApp()) return;
+    let remove: (() => void) | null = null;
+    let cancelled = false;
+    void import("@capacitor/app").then(({ App }) =>
+      App.addListener("backButton", ({ canGoBack }) => {
+        if (closeTopmost()) return;
+        if (canGoBack) window.history.back();
+        else void App.minimizeApp().catch(() => undefined);
       }).then((handle) => {
         if (cancelled) void handle.remove();
         else remove = () => void handle.remove();

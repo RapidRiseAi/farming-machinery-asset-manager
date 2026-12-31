@@ -37,8 +37,9 @@ export type WorkshopBrandingRow = {
   whatsapp?: string | null;
   email?: string | null;
   website?: string | null;
-  /** Service area, not part of the letterhead, but read alongside it. */
+  /** Service area and trade, not part of the letterhead, but read alongside it. */
   area?: string | null;
+  kind?: string | null;
   bank_name?: string | null;
   bank_account_name?: string | null;
   bank_account_number?: string | null;

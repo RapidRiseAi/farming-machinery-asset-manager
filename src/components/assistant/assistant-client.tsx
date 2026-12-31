@@ -61,6 +61,7 @@ import { planAssistantRoute } from "@/lib/assistant/routing";
 import { clarificationFromSpeech } from "@/lib/assistant/spoken-clarification";
 import { COMMAND_AUDIO_MAX_MS, INSTANT_CLIP_MAX_MS, LIVE_DICTATION_MAX_MS, RECORDING_WARN_BEFORE_MS } from "@/lib/limits";
 import { finishRecordedCommand, retryRecordedCommand, runRecordedCommand } from "@/lib/assistant/command-client";
+import { typedNumber } from "@/lib/typed-number";
 
 type Phase =
   | "idle"
@@ -1575,14 +1576,19 @@ export function AssistantClient({
         setError(t("assistant.fillRequired", locale));
         return;
       }
-      if (field.name === "reading") clarification.reading = Number(raw);
+      const figure = field.type === "number" ? typedNumber(raw) : null;
+      if (field.type === "number" && figure === null) {
+        setError(t("ui.check.number", locale));
+        return;
+      }
+      if (field.name === "reading") clarification.reading = figure ?? undefined;
       else if (field.name === "machineId") clarification.machineId = raw;
       else if (field.name === "description") clarification.description = raw;
       else if (field.name === "urgency") clarification.urgency = raw as AssistantClarification["urgency"];
       else if (field.name === "workPerformed") clarification.workPerformed = raw;
       else if (field.name === "readingDate") clarification.readingDate = raw;
       else if (field.name === "serviceDate") clarification.serviceDate = raw;
-      else if (field.name === "litres") clarification.litres = Number(raw);
+      else if (field.name === "litres") clarification.litres = figure ?? undefined;
       else if (field.name === "tankId") clarification.tankId = raw;
     }
     const continuation = { ...previous, clarification };
@@ -2216,7 +2222,7 @@ export function AssistantClient({
             someone who switched AI off it says so, and switching on is its own button. A
             hard request waiting for AI help is explained here, not in a second card. */}
         {noticeNeeded ? (
-          <Card className="border-callout-info-edge bg-callout-info-bg/40">
+          <Card tone="info">
             <h2 ref={noticeRef} tabIndex={-1} className="text-base font-semibold text-sand-900">
               {t(aiWithdrawn ? "assistant.noticeWithdrawnTitle" : "assistant.noticeTitle", locale)}
             </h2>
@@ -2252,7 +2258,7 @@ export function AssistantClient({
         ) : null}
 
         {offlineCaptures.length > 0 ? (
-          <Card className="border-callout-warn-edge bg-callout-warn-bg/50">
+          <Card tone="warn">
             <CardTitle>{t("assistant.offlineTitle", locale)}</CardTitle>
             <p className="mt-1 text-sm text-sand-700">
               {t(offlineCaptures.length === 1 ? "assistant.offlinePendingOne" : "assistant.offlinePending", locale).replace(

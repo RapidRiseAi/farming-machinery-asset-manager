@@ -1,7 +1,10 @@
 import { isUuid, isIsoDate } from "@/lib/ids";
 import { LIMITS } from "@/lib/limits";
+import { typedNumber } from "@/lib/typed-number";
 
 export type ManualDriveDraft={request:string;machine:string;driver:string;at:string;location:string;notes:string;km:string;destination:string;stops:string;lat:string;lng:string;planVersion:string};
+/** A vehicle to choose, with its meter (20261229100000): kilometres are asked only of one that counts them. */
+export type DriveVehicle={id:string;name:string;meter_type?:string|null;current_reading?:number|null;current_reading_date?:string|null};
 export type ManualDriveContext={farm:string;kind:"start"|"arrive"|"depart"|"end";session:string|null};
 export function manualDriveKey(user:string,context:ManualDriveContext){return `fw-driving:${user}:${context.farm}:${context.session??"new"}:${context.kind}`;}
 export function readManualDriveDraft(raw:string|null):ManualDriveDraft|null {
@@ -16,7 +19,7 @@ export function manualDriveArgs(draft:ManualDriveDraft,context:ManualDriveContex
   if(!isUuid(draft.request)||!isUuid(context.farm)||!isUuid(draft.machine)||!isUuid(draft.driver)
     ||!["start","arrive","depart","end"].includes(context.kind)
     ||(context.kind==="start"?context.session!==null:!isUuid(context.session)))return null;
-  const km=draft.km.trim().replace(",",".");
+  const typed=typedNumber(draft.km),km=typed==null?draft.km.trim():String(typed);
   if(context.session&&(!/^\d+$/.test(draft.planVersion)||!Number.isSafeInteger(Number(draft.planVersion))))return null;
   if(Boolean(draft.lat)!==Boolean(draft.lng)||(draft.lat&&(!Number.isFinite(Number(draft.lat))||Math.abs(Number(draft.lat))>90||!Number.isFinite(Number(draft.lng))||Math.abs(Number(draft.lng))>180)))return null;
   if(km&&(!/^\d+(\.\d)?$/.test(km)||Number(km)>LIMITS.drivingMaxKm.value))return null;

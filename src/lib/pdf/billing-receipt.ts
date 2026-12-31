@@ -3,7 +3,7 @@ import "server-only";
 import { Pdf } from "@/lib/pdf/doc";
 import { rands } from "@/lib/money";
 import { t, type Lang } from "@/lib/i18n";
-import { shortDate, vatPercent } from "@/lib/format";
+import { shortDate, vatPercent, todayLocal } from "@/lib/format";
 
 /**
  * The receipt a farm gets when their FLEETWISE subscription is paid.
@@ -133,7 +133,7 @@ export async function buildBillingReceiptPdf(d: BillingReceiptData): Promise<Uin
   // Compared at the moment of printing, which is the only honest reading, the document
   // says what was true when it was generated, and stamps that date in its own footer.
   const overdue =
-    isInvoice && outstandingCents > 0 && !!d.dueOn && d.dueOn < new Date().toISOString().slice(0, 10);
+    isInvoice && outstandingCents > 0 && !!d.dueOn && d.dueOn < todayLocal();
 
   const pdf = await Pdf.create(
     `${t(isInvoice ? "billingReceipt.invoiceTitle" : "billingReceipt.title", L)} ${d.invoiceRef}`,

@@ -1,5 +1,6 @@
 import type { BadgeTone } from "@/components/ui/badge";
 import { companyOf, type CompanyType, type Lang } from "@/lib/i18n";
+import { parseRandsToCents } from "@/lib/money";
 
 /**
  * What a trip form asks for, by company. Weight and seals mean nothing to a shuttle, and
@@ -146,11 +147,11 @@ export function tripReport(
   return { vehicles, finished, withoutReadings, zeroKm, cancelled, unfinished };
 }
 
-/** Rand typed by a person, as cents: "1 250,50" and "1250.50" are the same. Null if not a number. */
+/**
+ * Rand typed by a person, as cents, through the one reader of money: this one read "1,500" rand of trip income as R1,50
+ * (29 Dec 2026). Null when it is not an amount, or is below nothing.
+ */
 export function randsToCents(raw: string): number | null {
-  const plain = raw.replace(/[\sR]/g, "").replace(",", ".");
-  if (plain === "") return null;
-  const value = Number(plain);
-  if (!Number.isFinite(value) || value < 0) return null;
-  return Math.round(value * 100);
+  const cents = parseRandsToCents(raw);
+  return cents != null && cents >= 0 ? cents : null;
 }

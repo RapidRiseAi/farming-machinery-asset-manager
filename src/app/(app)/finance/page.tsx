@@ -1,13 +1,12 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { checkEntitlement, currentFarmId, homePathFor, requireProfile } from "@/lib/auth";
+import { checkEntitlement, currentFarmId, homePathFor, requireProfileHere } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { must } from "@/lib/supabase/must";
 import { errorMessage } from "@/lib/errors";
 import { t } from "@/lib/i18n";
 import { rands } from "@/lib/money";
-import { shortDate, todayLocal } from "@/lib/format";
+import { shortDate, todayLocal, countLabel } from "@/lib/format";
 import { longMonthYear } from "@/lib/month-names";
 import { downloadLabels } from "@/lib/interaction-labels";
 import {
@@ -22,10 +21,10 @@ import {
 } from "@/lib/asset-finance";
 import { canViewFarmFinance, readCommitments, readFinanceBook } from "@/lib/asset-finance-read";
 
+import { GoToLinks } from "@/components/ui/action-bar";
 import { Card, CardTitle } from "@/components/ui/card";
-import { Stat } from "@/components/ui/stat";
+import { Stat, StatGrid } from "@/components/ui/stat";
 import { Flash } from "@/components/ui/flash";
-import { Badge } from "@/components/ui/badge";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { GetStarted } from "@/components/ui/empty-state";
 import { DialogActions, DialogForm } from "@/components/ui/dialog-form";
@@ -33,13 +32,17 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { RequestIdInput } from "@/components/ui/request-id-input";
 import { DownloadLink } from "@/components/ui/download-link";
 import { buttonVariants } from "@/components/ui/button";
-import { PlusIcon } from "@/components/ui/icons";
+import { PlusIcon, DownloadIcon } from "@/components/ui/icons";
 import { UpgradeNotice } from "@/components/entitlement/upgrade-notice";
 import { AgreementCard, ContractCard } from "@/components/asset-finance/finance-cards";
 import { AgreementFields, ContractFields, type MachineOption } from "@/components/asset-finance/finance-fields";
 import { commitmentKindLabel } from "@/components/asset-finance/labels";
 
 import { createContract, createFinanceAgreement } from "./actions";
+import { keepWords } from "@/components/ui/keep-words";
+import { InfoTip } from "@/components/ui/info-tip";
+import { ShowMore } from "@/components/ui/show-more";
+import { num } from "@/lib/num";
 
 export const dynamic = "force-dynamic";
 
@@ -62,7 +65,7 @@ export default async function FinancePage({
 }: {
   searchParams: Promise<{ error?: string; saved?: string }>;
 }) {
-  const profile = await requireProfile();
+  const profile = await requireProfileHere();
   const locale = profile.lang;
   const L = (key: string) => t(`assetFinance.${key}`, locale);
   const closeLabel = t("ui.close", locale);
@@ -101,6 +104,10 @@ export default async function FinancePage({
     (c) => (c.kind === "contract_end" || c.kind === "contract_notice") && c.on_date <= upcomingEnd,
   ).length;
 
+  const late = book.agreements.flatMap((a) => {
+    const s = book.summaries.get(a.id);
+    return s && s.overdue_count > 0 ? [{ a, s }] : [];
+  });
   const upcoming = commitments.filter((c) => c.on_date <= upcomingEnd).slice(0, 40);
   const months = monthlyCashflow(commitments, today.slice(0, 7), CASHFLOW_MONTHS);
   const yearTotal = months.reduce((sum, m) => sum + m.totalCents, 0);
@@ -156,10 +163,10 @@ export default async function FinancePage({
         lead={L("lead")}
         actions={
           empty ? undefined : (
-            <div className="flex flex-wrap gap-2">
+            <>
               {addAgreement}
               {addContract}
-            </div>
+            </>
           )
         }
       />
@@ -176,100 +183,58 @@ export default async function FinancePage({
         />
       ) : (
         <>
-          {/* One tile a row on a phone: an amount is one unbreakable token (CLAUDE.md). */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Stat size="md" label={L("statOwed")} value={rands(owed)} valueClassName="text-xl" />
-            <Stat size="md" label={L("statDue30")} value={rands(due30)} valueClassName="text-xl" />
+          <StatGrid columns={4}>
+            <Stat size="md" label={L("statOwed")} value={rands(owed)} />
+            <Stat size="md" label={L("statDue30")} value={rands(due30)} />
             <Stat
               size="md"
               label={L("statOverdue")}
               value={overdueCount > 0 ? rands(overdueCents) : rands(0)}
               tone={overdueCount > 0 ? "overdue" : "default"}
-              valueClassName="text-xl"
             />
-            <Stat size="md" label={L("statContractDates")} value={String(contractDates)} valueClassName="text-xl" />
-          </div>
+            <Stat size="md" label={L("statContractDates")} value={String(contractDates)} />
+          </StatGrid>
 
           <Card>
-            <CardTitle>{L("upcomingTitle")}</CardTitle>
-            <p className="mt-1 text-xs text-sand-500">{L("upcomingHint")}</p>
-            {upcoming.length === 0 ? (
-              <p className="mt-3 text-sm text-sand-500">{L("upcomingEmpty")}</p>
+            <CardTitle className="flex items-center gap-1">
+              {L("upcomingTitle")}
+              <InfoTip>{L("upcomingHint")}</InfoTip>
+            </CardTitle>
+            {late.length + upcoming.length === 0 ? (
+              <p className="mt-3 text-sm text-ink-muted">{L("upcomingEmpty")}</p>
             ) : (
-              <ul className="mt-3 flex flex-col divide-y divide-sand-100">
-                {upcoming.map((c) => (
-                  <li key={`${c.kind}-${c.item_id ?? c.source_id}-${c.on_date}`} className="flex items-start justify-between gap-2 py-2">
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-ink">
-                        {shortDate(c.on_date, locale)}
-                        {" · "}
-                        {c.party ?? ""}
-                      </p>
-                      <p className="text-xs text-sand-600">
-                        {commitmentKindLabel(c.kind, locale)}
-                        {c.machine_name ? ` · ${c.machine_name}` : ""}
-                        {c.reference ? ` · ${c.reference}` : ""}
-                      </p>
-                    </div>
-                    {c.amount_cents != null ? (
-                      <span className="shrink-0 text-sm font-medium tabular-nums text-ink">{rands(commitmentGross(c))}</span>
-                    ) : (
-                      <Badge tone="warning">{L("dateOnly")}</Badge>
-                    )}
+              <ShowMore
+                more={late.length + upcoming.length > 5}
+                label={L("upcomingAll").replace("{n}", num(late.length + upcoming.length))}
+                region={L("upcomingTitle")}
+                className="mt-3 flex flex-col divide-y divide-edge-soft"
+              >
+                {/* What should have been paid already comes first: it stood only in the box above, with no lender beside it. */}
+                {late.map(({ a, s }) => (
+                  <li key={`late-${a.id}`} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 py-2.5 text-sm">
+                    <p className="min-w-0 break-words font-semibold text-ink">{a.lender}</p>
+                    <span className="text-right font-semibold tabular-nums text-status-overdue">{rands(s.overdue_cents)}</span>
+                    <p className="col-span-2 text-ink-muted">
+                      <span className="font-medium text-status-overdue">
+                        {s.next_due_date ? L("unpaidSince").replace("{date}", shortDate(s.next_due_date, locale)) : L("overdue")}
+                      </span>
+                      {" · "}
+                      {keepWords([countLabel(s.overdue_count, "assetFinance.overdueInstalmentOne", "assetFinance.overdueInstalmentMany", locale), machineName.get(a.machine_id)].filter(Boolean).join(" · "))}
+                    </p>
                   </li>
                 ))}
-              </ul>
+                {upcoming.map((c) => (
+                  <li key={`${c.kind}-${c.item_id ?? c.source_id}-${c.on_date}`} className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 py-2.5 text-sm">
+                    <p className="min-w-0 break-words font-semibold text-ink">{c.party ?? commitmentKindLabel(c.kind, locale)}</p>
+                    {/* A contract's end or its notice date has no amount: the line under says what falls on that day. */}
+                    <span className="text-right font-semibold tabular-nums text-ink">{c.amount_cents != null ? rands(commitmentGross(c)) : null}</span>
+                    <p className="col-span-2 text-ink-muted">
+                      {keepWords([shortDate(c.on_date, locale), c.party ? commitmentKindLabel(c.kind, locale) : null, c.machine_name, c.reference].filter(Boolean).join(" · "))}
+                    </p>
+                  </li>
+                ))}
+              </ShowMore>
             )}
-          </Card>
-
-          <Card id="cashflow">
-            <CardTitle>{L("cashflowTitle")}</CardTitle>
-            <p className="mt-1 text-xs text-sand-500">{L("cashflowHint")}</p>
-            <ul className="mt-3 flex flex-col divide-y divide-sand-100 text-sm">
-              {months.map((m) => (
-                <li key={m.month} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-2">
-                  <span className="font-medium text-ink">{longMonthYear(`${m.month}-01`, locale)}</span>
-                  <span className="text-xs text-sand-500">
-                    {L("cashflowSplit").replace("{finance}", rands(m.financeCents)).replace("{contracts}", rands(m.contractCents))}
-                  </span>
-                  <span className="w-full text-right font-semibold tabular-nums text-ink sm:w-auto">{rands(m.totalCents)}</span>
-                </li>
-              ))}
-            </ul>
-            <p className="mt-3 flex justify-between border-t border-sand-100 pt-3 text-sm font-semibold text-ink">
-              <span>{L("cashflowTotal")}</span>
-              <span className="tabular-nums">{rands(yearTotal)}</span>
-            </p>
-            <p className="mt-3 text-xs text-sand-500">{L("cashVsCost")}</p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {exportGate.allowed ? (
-                <>
-                  <DownloadLink
-                    href="/api/finance/cashflow.csv"
-                    labels={downloadLabels(locale)}
-                    className={buttonVariants({ variant: "secondary", size: "sm" })}
-                  >
-                    {L("exportCsv")}
-                  </DownloadLink>
-                  <DownloadLink
-                    href="/api/finance/cashflow.xlsx"
-                    labels={downloadLabels(locale)}
-                    className={buttonVariants({ variant: "secondary", size: "sm" })}
-                  >
-                    {L("exportWorkbook")}
-                  </DownloadLink>
-                </>
-              ) : (
-                <UpgradeNotice
-                  feature={FINANCE_EXPORT_FEATURE}
-                  requiredPlan={exportGate.requiredPlan}
-                  currentPlan={exportGate.plan}
-                  locale={locale}
-                  compact
-                  canUpgrade={profile.role === "owner"}
-                />
-              )}
-            </div>
           </Card>
 
           <Card flush>
@@ -325,11 +290,52 @@ export default async function FinancePage({
             )}
           </Card>
 
-          <p className="text-xs text-sand-500">
-            <Link href="/calendar" className={buttonVariants({ variant: "secondary", size: "sm" })}>
-              {L("calendarLink")}
-            </Link>
-          </p>
+          <Card id="cashflow">
+            <CardTitle className="flex items-center gap-1">
+              {L("cashflowTitle")}
+              <InfoTip>{`${L("cashflowHint")} ${L("cashVsCost")}`}</InfoTip>
+            </CardTitle>
+            <ul className="mt-3 flex flex-col divide-y divide-sand-100 text-sm">
+              {months.map((m) => (
+                <li key={m.month} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 py-2 sm:grid-cols-[10rem_minmax(0,1fr)_auto]">
+                  <span className="font-medium text-ink">{longMonthYear(`${m.month}-01`, locale)}</span>
+                  <span className="text-right font-semibold tabular-nums text-ink sm:order-last">{rands(m.totalCents)}</span>
+                  {/* The split, only in a month that has both. */}
+                  <span className="text-xs text-ink-muted max-sm:col-span-2 max-sm:empty:hidden">
+                    {m.financeCents > 0 && m.contractCents > 0
+                      ? L("cashflowSplit").replace("{finance}", rands(m.financeCents)).replace("{contracts}", rands(m.contractCents))
+                      : null}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 flex justify-between border-t border-sand-100 pt-3 text-sm font-semibold text-ink">
+              <span>{L("cashflowTotal")}</span>
+              <span className="tabular-nums">{rands(yearTotal)}</span>
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {exportGate.allowed ? (
+                <DownloadLink
+                    href="/api/finance/cashflow.xlsx"
+                    labels={downloadLabels(locale)}
+                    className={buttonVariants({ variant: "secondary", size: "sm" })}
+                  >
+                    <DownloadIcon aria-hidden /> {L("exportWorkbook")}
+                  </DownloadLink>
+              ) : (
+                <UpgradeNotice
+                  feature={FINANCE_EXPORT_FEATURE}
+                  requiredPlan={exportGate.requiredPlan}
+                  currentPlan={exportGate.plan}
+                  locale={locale}
+                  compact
+                  canUpgrade={profile.role === "owner"}
+                />
+              )}
+            </div>
+          </Card>
+
+          <GoToLinks label={t("goTo.label", locale)} links={[{ href: "/calendar", label: L("calendarLink") }]} />
         </>
       )}
     </PageContainer>

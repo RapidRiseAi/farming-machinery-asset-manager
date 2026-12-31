@@ -44,7 +44,7 @@ export function AiConsentControl({ locale }: { locale: Lang }) {
   if (withdrawn) {
     return (
       <div ref={statusRef} tabIndex={-1}>
-        <Flash tone="success" message={t("assistant.consentWithdrawn", locale)} />
+        <Flash inline tone="success" message={t("assistant.consentWithdrawn", locale)} />
       </div>
     );
   }

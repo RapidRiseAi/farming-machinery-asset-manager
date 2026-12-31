@@ -10,7 +10,7 @@
  *   • Repair-vs-replace, lifetime maintenance/repair spend as a % of purchase price.
  * All money is integer cents, ex-VAT.
  */
-import type { CostBreakdown } from "@/lib/cost";
+import { repairCents, type CostBreakdown } from "@/lib/cost";
 
 /** Trailing window (days) over which the machine-detail page shows utilisation/downtime. */
 export const UTILISATION_WINDOW_DAYS = 90;
@@ -129,8 +129,8 @@ export type RepairReplace = {
 
 /**
  * Repair-vs-replace indicator (FR-10.5). Maintenance/repair cost = the running-repair
- * cost types (parts, labour, other, contractor invoices), NOT purchase, finance or fuel
- * (those are acquisition / running-fuel, not repair). Flag when that lifetime spend
+ * cost types (parts, labour, other, contractor invoices), NOT purchase, finance, insurance and
+ * other contracts, or fuel (those are acquisition / running, not repair). Flag when that lifetime spend
  * crosses `thresholdPct` of the machine's purchase price.
  */
 export function repairVsReplace(
@@ -138,7 +138,7 @@ export function repairVsReplace(
   purchasePriceCents: number | null | undefined,
   thresholdPct = DEFAULT_REPAIR_REPLACE_PCT,
 ): RepairReplace {
-  const maintCents = breakdown.parts + breakdown.labour + breakdown.other + breakdown.invoice;
+  const maintCents = repairCents(breakdown);
   const baseCents = purchasePriceCents ?? 0;
   const ratioPct = baseCents > 0 ? (maintCents / baseCents) * 100 : null;
   const flagged = ratioPct != null && ratioPct >= thresholdPct;

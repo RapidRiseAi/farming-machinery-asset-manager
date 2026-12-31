@@ -217,12 +217,8 @@ export default async function AdminTicketPage({
         back={{ href: "/admin/support", label: t("support.queueTitle", locale) }}
         badge={<StaffStatusBadge status={ticket.status} locale={locale} />}
         meta={`${t(`support.kind.${ticket.kind}`, locale)} · ${dateTime(ticket.opened_at, locale)}`}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {reply}
-            {menu}
-          </div>
-        }
+        actions={reply}
+        menu={menu}
       />
 
       <Flash tone="error" message={errorMessage(sp.error, locale)} />

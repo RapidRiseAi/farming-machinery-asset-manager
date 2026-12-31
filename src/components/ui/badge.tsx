@@ -20,9 +20,8 @@ export type BadgeTone = "neutral" | "brand" | "ok" | "warning" | "danger" | "inf
 
 // Tint bg + dark text, every pairing clears WCAG-AA on the tint.
 export const TONES: Record<BadgeTone, string> = {
-  // bg-sand-100 is 26 30 26 in dark - 1.03:1 against the card, so the chip had
-  // no visible ground. --row-hover is a deliberate step in both themes.
-  neutral: "bg-surface-hover text-ink-muted",
+  // Its own ground (31 Dec 2026): on the row-hover step the pill was 1.12:1 on a white card, a word with odd margins.
+  neutral: "bg-pill text-ink-muted",
   brand: "bg-brand-tint text-brand-ink",
   ok: "bg-callout-ok-bg text-callout-ok-ink",
   warning: "bg-callout-warn-bg text-callout-warn-ink",
@@ -248,7 +247,7 @@ export const WORK_LOOK: Record<string, StatusLook> = {
   accepted: { tone: "brand", shape: "check" },
   in_progress: { tone: "warning", shape: "half" },
   completed: { tone: "ok", shape: "check" },
-  invoiced: { tone: "danger", shape: "triangle" },
+  invoiced: { tone: "warning", shape: "triangle" },
   closed: { tone: "neutral", shape: "dash" },
 };
 

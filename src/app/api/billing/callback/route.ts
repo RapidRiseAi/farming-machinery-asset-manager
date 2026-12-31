@@ -24,8 +24,9 @@ import { captureError } from "@/lib/observability";
  * farm THIS person can administer, otherwise the endpoint would be a free oracle for
  * "does this Paystack reference exist and what is it worth", answered on our secret key.
  *
- * The redirect target is fixed (`/billing`) and built from `NEXT_PUBLIC_SITE_URL`. Nothing
- * a caller supplies reaches it, so there is no path here for an open redirect.
+ * The redirect target is fixed (`/billing`, or `/home` for whoever may not open that bill) and
+ * built from `NEXT_PUBLIC_SITE_URL`. Nothing a caller supplies reaches it, so there is no path
+ * here for an open redirect.
  */
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,8 +35,11 @@ export const dynamic = "force-dynamic";
 type CheckoutState = "paid" | "pending" | "failed" | "unknown";
 
 function back(request: Request, state: CheckoutState): NextResponse {
-  const origin = billingSiteUrl() ?? new URL(request.url).origin;
-  return NextResponse.redirect(`${origin}/billing?checkout=${state}`, 303);
+  return to(request, `/billing?checkout=${state}`);
+}
+
+function to(request: Request, path: "/home" | `/billing?checkout=${CheckoutState}`): NextResponse {
+  return NextResponse.redirect(`${billingSiteUrl() ?? new URL(request.url).origin}${path}`, 303);
 }
 
 export async function GET(request: Request) {
@@ -71,6 +75,11 @@ export async function GET(request: Request) {
       if (!farms.some((f) => f.id === attempt.farm_id)) return back(request, "unknown");
     }
     const role = await effectiveFarmRole(attempt.farm_id, profile);
+    // A manager may pay for a business that is stopped and may not open `/billing`, and an owner's `/billing` is their
+    // home business's. They were sent there all the same, and read "you cannot open that page" straight after paying
+    // (31 Dec 2026). Home is right for both: the app when the payment is in, and otherwise the page of the stopped
+    // business, which says that the payment is being checked.
+    if (role === "manager" || (role === "owner" && attempt.farm_id !== profile.farm_id)) return to(request, "/home");
     if (role !== "owner" && role !== "rr_admin") return back(request, "unknown");
 
     // Already settled by the webhook, which is the normal case, Paystack's event usually

@@ -1,7 +1,7 @@
 import { errorMessage } from "@/lib/errors";
 import { notFound } from "next/navigation";
 import QRCode from "qrcode";
-import { requireProfile } from "@/lib/auth";
+import { requireProfile, roleOn } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { must } from "@/lib/supabase/must";
 import { t } from "@/lib/i18n";
@@ -9,7 +9,7 @@ import { PrintButton } from "@/components/print-button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Disclosure } from "@/components/ui/disclosure";
 import { Flash } from "@/components/ui/flash";
-import { BackLink, PageContainer } from "@/components/ui/page-header";
+import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { reissueQr } from "../qr-actions";
 import { isUuid } from "@/lib/ids";
 
@@ -30,10 +30,10 @@ export default async function MachineQrPage({
   // A failed read is the error screen, not a 404 for a machine that exists.
   const data = must(await supabase
     .from("machines")
-    .select("name, public_token")
+    .select("name, farm_id, public_token")
     .eq("id", id)
     .maybeSingle(), "machine-qr:machine");
-  const machine = data as { name: string; public_token: string } | null;
+  const machine = data as { name: string; farm_id: string; public_token: string } | null;
   if (!machine) notFound();
 
   const site = process.env.NEXT_PUBLIC_SITE_URL ?? "";
@@ -42,20 +42,20 @@ export default async function MachineQrPage({
 
   // Only owner/manager (or a cross-tenant RR admin) may rotate the token; the
   // reissueQr action re-checks this, the UI gate here just hides the control.
-  const canReissue = profile.role === "owner" || profile.role === "manager" || profile.role === "rr_admin";
+  const canReissue = ["owner", "manager", "rr_admin"].includes((await roleOn(machine.farm_id, profile)) ?? "");
 
   return (
     <PageContainer size="narrow">
-      <BackLink href={`/machines/${id}`} label={machine.name} className="-mb-2 -mt-2 print:hidden" />
+      <PageHeader title={t("qr.pageTitle", locale)} meta={machine.name} back={{ href: `/machines/${id}`, label: machine.name }} className="print:hidden" />
 
       {sp.reissued ? (
-        <Flash tone="success" message={t("qr.reissued", locale)} className="w-full print:hidden" />
+        <Flash inline tone="success" message={t("qr.reissued", locale)} className="w-full print:hidden" />
       ) : null}
       {sp.error ? <Flash tone="error" message={errorMessage(sp.error, locale)} className="w-full print:hidden" /> : null}
 
       {/* Print sheet */}
       <div className="w-full rounded-2xl border border-sand-200 bg-surface p-8 text-center shadow-card print:border-2 print:border-sand-900 print:shadow-none">
-        <h1 className="mb-1 text-2xl font-semibold tracking-tight text-ink">{machine.name}</h1>
+        <h2 className="mb-1 text-2xl font-semibold tracking-tight text-ink">{machine.name}</h2>
         <p className="mb-4 text-sm text-sand-500">{t("app.name", locale)}</p>
         <div className="mx-auto w-[260px]" dangerouslySetInnerHTML={{ __html: svg }} />
         <p className="mt-4 text-base font-medium text-sand-800">{t("qr.scanCaption", locale)}</p>

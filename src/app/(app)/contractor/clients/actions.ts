@@ -124,6 +124,9 @@ export async function createClientRecord(formData: FormData) {
 export async function updateClientRecord(formData: FormData) {
   await ownWorkshopId();
   const id = String(formData.get("client_id") ?? "");
+  const limit = s(formData, "credit_limit");
+  const limitCents = parseRandsToCents(limit ?? "");
+  if (limit && (limitCents == null || limitCents < 0)) redirect(`/contractor/clients/${id}?error=need-amount`);
   const supabase = await createClient();
 
   const { error } = await supabase
@@ -141,7 +144,7 @@ export async function updateClientRecord(formData: FormData) {
       reg_number: s(formData, "reg_number"),
       vat_number: s(formData, "vat_number"),
       payment_terms_days: intOrNull(formData, "payment_terms_days", 0, 365),
-      credit_limit_cents: parseRandsToCents(String(formData.get("credit_limit") ?? "")),
+      credit_limit_cents: limitCents,
       notes: s(formData, "notes"),
       updated_at: new Date().toISOString(),
     })

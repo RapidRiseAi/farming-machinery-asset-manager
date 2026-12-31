@@ -13,7 +13,7 @@ export function segmentedBarClass(extra?: string): string {
 export function segmentClass(on: boolean, extra?: string): string {
   return cn(
     "focus-ring inline-flex min-h-[48px] min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm transition-colors sm:min-h-[36px]",
-    on ? "bg-surface font-semibold text-ink shadow-xs ring-1 ring-sand-200 dark:bg-sand-200" : "font-medium text-ink-muted hover:text-ink",
+    on ? "bg-surface font-semibold text-ink shadow-xs ring-1 ring-sand-200 dark:bg-edge-mid" : "font-medium text-ink-muted hover:text-ink",
     extra,
   );
 }

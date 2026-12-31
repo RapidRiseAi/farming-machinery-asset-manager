@@ -11,15 +11,20 @@ import { clampLookahead } from "@/lib/reorder";
 import { todayLocal } from "@/lib/format";
 import { runOnce } from "@/lib/request-claim";
 import { errorCode, type DbFailure } from "@/lib/action-errors";
+import { typedQty } from "@/lib/typed-number";
+import { backToList } from "@/lib/back-to-list";
 
 /**
  * Send the person a translated slug. A refusal our SQL raises on purpose keeps its words;
  * anything else is reported (a console line from a server action is read by nobody) and
  * said as "try again".
  */
-function failed(where: string, error: DbFailure): never {
-  redirect(`/parts?error=${errorCode(error, `parts:${where}`)}`);
+function failed(where: string, error: DbFailure, back: Back): never {
+  redirect(back(`?error=${errorCode(error, `parts:${where}`)}`));
 }
+
+/** The parts page as it was being worked through: its tab and its search. */
+type Back = (result: string) => string;
 
 /**
  * The store (§6 inventory, 0450).
@@ -33,12 +38,7 @@ function failed(where: string, error: DbFailure): never {
  * same filter at the same moment safe.
  */
 
-function num(fd: FormData, k: string): number | null {
-  const raw = String(fd.get(k) ?? "").trim().replace(",", ".");
-  if (raw === "") return null;
-  const n = Number(raw);
-  return Number.isFinite(n) ? n : null;
-}
+const num = (fd: FormData, k: string): number | null => typedQty(fd.get(k));
 
 function s(fd: FormData, k: string): string | null {
   const v = String(fd.get(k) ?? "").trim();
@@ -48,9 +48,10 @@ function s(fd: FormData, k: string): string | null {
 /** Start counting a catalogue part. The row IS the decision to hold it in the store. */
 export async function trackPart(formData: FormData) {
   const { profile, farmId } = await requireFarmPermission("manage_stock", "/parts?error=Not+allowed");
+  const back = await backToList("/parts");
 
   const partId = String(formData.get("part_catalogue_id") ?? "");
-  if (!partId) redirect("/parts?error=not-found");
+  if (!partId) redirect(back("?error=not-found"));
 
   const supabase = await createClient();
   const { error } = await supabase.from("stock_items").insert({
@@ -64,16 +65,17 @@ export async function trackPart(formData: FormData) {
 
   // The unique index is the guard against tracking the same part twice, a second attempt
   // is somebody pressing again, not an error worth a red screen.
-  if (error && !/duplicate key/i.test(error.message)) failed("trackPart", error);
+  if (error && !/duplicate key/i.test(error.message)) failed("trackPart", error, back);
   revalidatePath("/parts");
-  redirect("/parts?saved=1#store");
+  redirect(back("?saved=1"));
 }
 
 /** Change where it lives or when to reorder. Never the quantity. */
 export async function updateStockItem(formData: FormData) {
   const { farmId } = await requireFarmPermission("manage_stock", "/parts?error=Not+allowed");
+  const back = await backToList("/parts");
   const id = String(formData.get("stock_item_id") ?? "");
-  if (!id) redirect("/parts?error=not-found");
+  if (!id) redirect(back("?error=not-found"));
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -89,10 +91,10 @@ export async function updateStockItem(formData: FormData) {
     .select("id")
     .maybeSingle();
 
-  if (error) failed("updateStockItem", error);
-  if (!data) redirect("/parts?error=not-found");
+  if (error) failed("updateStockItem", error, back);
+  if (!data) redirect(back("?error=not-found"));
   revalidatePath("/parts");
-  redirect("/parts?saved=1#store");
+  redirect(back("?saved=1"));
 }
 
 /**
@@ -105,9 +107,9 @@ export async function updateStockItem(formData: FormData) {
  * readable one way only.
  */
 /** Where to go after a save: a part's own page when the dialog was opened there (open request 47). */
-function partReturn(formData: FormData, fallback: string): string {
+function partReturn(formData: FormData, back: Back): string {
   const to = String(formData.get("return_to") ?? "");
-  return /^\/parts\/[0-9a-f-]{36}$/i.test(to) ? `${to}?saved=1` : fallback;
+  return /^\/parts\/[0-9a-f-]{36}$/i.test(to) ? `${to}?saved=1` : back("?saved=1");
 }
 
 export async function recordMovement(formData: FormData) {
@@ -116,14 +118,15 @@ export async function recordMovement(formData: FormData) {
     "stock:movement",
     async () => {
       const { profile, farmId } = await requireFarmPermission("manage_stock", "/parts?error=Not+allowed");
+      const back = await backToList("/parts");
 
       const itemId = String(formData.get("stock_item_id") ?? "");
       const rawKind = String(formData.get("kind") ?? "");
       const kind: MoveKind = (MOVE_KINDS as readonly string[]).includes(rawKind) ? (rawKind as MoveKind) : "receipt";
       const qty = num(formData, "qty");
 
-      if (!itemId) redirect("/parts?error=not-found");
-      if (qty == null || qty <= 0) redirect("/parts?error=stock-need-qty");
+      if (!itemId) redirect(back("?error=not-found"));
+      if (qty == null || qty <= 0) redirect(back("?error=stock-need-qty"));
 
       const machineId = s(formData, "machine_id");
       const supabase = await createClient();
@@ -136,8 +139,8 @@ export async function recordMovement(formData: FormData) {
         .is("deleted_at", null)
         .maybeSingle();
       // Before anything is written, so a redirect is safe; a failed read is not "not found".
-      if (itemError) redirect(`/parts?error=${errorCode(itemError, "stock:movement:item")}`);
-      if (!item) redirect("/parts?error=not-found");
+      if (itemError) redirect(back(`?error=${errorCode(itemError, "stock:movement:item")}`));
+      if (!item) redirect(back("?error=not-found"));
 
       const { error } = await supabase.from("stock_movements").insert({
         farm_id: farmId,
@@ -155,12 +158,12 @@ export async function recordMovement(formData: FormData) {
         by_user: profile.id,
       });
 
-      if (error) failed("recordMovement", error);
+      if (error) failed("recordMovement", error, back);
       revalidatePath("/parts");
       revalidatePath("/machines");
-      return partReturn(formData, "/parts?saved=1#store");
+      return partReturn(formData, back);
     },
-    { whileRunning: "/parts?error=still-saving#store" },
+    { whileRunning: "/parts?error=still-saving" },
   );
 }
 
@@ -180,16 +183,17 @@ export async function receiveDelivery(formData: FormData) {
     "stock:delivery",
     async () => {
       const { profile, farmId } = await requireFarmPermission("manage_stock", "/parts?error=Not+allowed");
+      const back = await backToList("/parts");
 
       const ids = [...new Set(formData.getAll("stock_item_id").map(String).filter(Boolean))];
       const lines: { id: string; qty: number; unitCost: number | null }[] = [];
       for (const id of ids) {
         if (String(formData.get(`qty__${id}`) ?? "").trim() === "") continue;
         const qty = num(formData, `qty__${id}`);
-        if (qty == null || qty <= 0) redirect("/parts?error=stock-need-qty");
+        if (qty == null || qty <= 0) redirect(back("?error=stock-need-qty"));
         lines.push({ id, qty, unitCost: parseRandsToCents(String(formData.get(`unit_cost__${id}`) ?? "")) });
       }
-      if (lines.length === 0) redirect("/parts?error=stock-need-qty");
+      if (lines.length === 0) redirect(back("?error=stock-need-qty"));
 
       const supabase = await createClient();
       const { data: items, error: itemsError } = await supabase
@@ -198,9 +202,9 @@ export async function receiveDelivery(formData: FormData) {
         .in("id", lines.map((l) => l.id))
         .eq("farm_id", farmId)
         .is("deleted_at", null);
-      if (itemsError) redirect(`/parts?error=${errorCode(itemsError, "stock:delivery:items")}`);
+      if (itemsError) redirect(back(`?error=${errorCode(itemsError, "stock:delivery:items")}`));
       const known = new Set(((items ?? []) as { id: string }[]).map((i) => i.id));
-      if (lines.some((l) => !known.has(l.id))) redirect("/parts?error=not-found");
+      if (lines.some((l) => !known.has(l.id))) redirect(back("?error=not-found"));
 
       const occurredOn = s(formData, "occurred_on") ?? todayLocal();
       const note = s(formData, "note");
@@ -219,11 +223,11 @@ export async function receiveDelivery(formData: FormData) {
         })),
       );
 
-      if (error) failed("receiveDelivery", error);
+      if (error) failed("receiveDelivery", error, back);
       revalidatePath("/parts");
-      return partReturn(formData, "/parts?saved=1#store");
+      return partReturn(formData, back);
     },
-    { whileRunning: "/parts?error=still-saving#store" },
+    { whileRunning: "/parts?error=still-saving" },
   );
 }
 
@@ -233,6 +237,7 @@ export async function receiveDelivery(formData: FormData) {
  */
 export async function untrackPart(formData: FormData) {
   const { profile, farmId } = await requireFarmPermission("manage_stock", "/parts?error=Not+allowed");
+  const back = await backToList("/parts");
   const id = String(formData.get("stock_item_id") ?? "");
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -242,10 +247,10 @@ export async function untrackPart(formData: FormData) {
     .eq("farm_id", farmId)
     .select("id")
     .maybeSingle();
-  if (error) failed("untrackPart", error);
-  if (!data) redirect("/parts?error=not-found");
+  if (error) failed("untrackPart", error, back);
+  if (!data) redirect(back("?error=not-found"));
   revalidatePath("/parts");
-  redirect("/parts?saved=1#store");
+  redirect(back("?saved=1"));
 }
 
 /**
@@ -261,9 +266,10 @@ export async function untrackPart(formData: FormData) {
  * card states the window in words, and its "Change" dialog is the control that moves it.
  */
 export async function setReorderWindow(formData: FormData) {
+  const back = await backToList("/parts");
   const { farmId, role, profile } = await farmPermissionState();
   if (!farmId || !role || !["owner", "manager"].includes(role)) {
-    redirect("/parts?error=Not+allowed");
+    redirect(back("?error=Not+allowed"));
   }
   // The stop gate (review round 5, finding gate-1): farmPermissionState has none, and this
   // writes farm settings.
@@ -279,9 +285,9 @@ export async function setReorderWindow(formData: FormData) {
     p_settings: { reorder_lookahead_days: days },
   });
 
-  if (error) failed("setReorderWindow", error);
+  if (error) failed("setReorderWindow", error, back);
   revalidatePath("/parts");
-  redirect("/parts?saved=1#next");
+  redirect(back("?saved=1"));
 }
 
 /**
@@ -300,10 +306,10 @@ export async function saveStockCount(formData: FormData) {
       const ids = formData.getAll("stock_item_id").map(String).filter(Boolean);
       const counted = new Map<string, number>();
       for (const id of ids) {
-        const raw = String(formData.get(`count__${id}`) ?? "").trim().replace(",", ".");
+        const raw = String(formData.get(`count__${id}`) ?? "").trim();
         if (raw === "") continue;
-        const n = Number(raw);
-        if (!Number.isFinite(n) || n < 0) redirect("/parts/count?error=stock-count-invalid");
+        const n = typedQty(raw);
+        if (n == null || n < 0) redirect("/parts/count?error=stock-count-invalid");
         counted.set(id, n);
       }
       if (counted.size === 0) redirect("/parts/count?error=stock-count-empty");
@@ -335,7 +341,7 @@ export async function saveStockCount(formData: FormData) {
       });
       if (rows.length) {
         const { error } = await supabase.from("stock_movements").insert(rows);
-        if (error) failed("saveStockCount", error);
+        if (error) redirect(`/parts/count?error=${errorCode(error, "parts:saveStockCount")}`);
       }
       revalidatePath("/parts");
       return `/parts?view=shelf&saved=count&changed=${rows.length}`;

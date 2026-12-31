@@ -5,7 +5,7 @@ change the table in code and regenerate; `src/lib/limits-catalogue.test.ts` fail
 Media sizes are decimal (1 MB = 1,000,000 bytes) unless a limit says MiB. docs/LIMITS.md explains
 the reasoning, the provider facts and how files travel.
 
-84 limits. "Shown" means the limit is stated to customers (help, plan pages, error messages).
+86 limits. "Shown" means the limit is stated to customers (help, plan pages, error messages).
 
 ## Commercial limits (what a plan or decision promises)
 
@@ -61,10 +61,12 @@ the reasoning, the provider facts and how files travel.
 | `whatsappVoiceMinMs` | 300 ms |  | Shorter WhatsApp notes carry no words. |
 | `fuelCardCsvMaxBytes` | 2 MiB (2 097 152 bytes) | yes | Reviewed 2 MiB fuel-card CSV cap, unchanged (BRIEF section 9). |
 | `fuelCardMaxRows` | 2 000 rows | yes | Rows read from one fuel-card statement. |
-| `machineImportMaxRows` | 200 rows | yes | Vehicles in one CSV import; import again for more. |
+| `machineImportMaxRows` | 200 rows | yes | Vehicles in one import; import again for more. |
 | `bankStatementMaxRows` | 2 000 rows | yes | Lines in one bank statement import. |
 | `readingsImportMaxBytes` | 2 MiB (2 097 152 bytes) | yes | A readings sheet for the import review (task B5), the same reviewed cap as fuel-card CSV. |
 | `readingsImportMaxRows` | 2 000 rows | yes | Readings staged from one sheet; public.import_rows_stage refuses more in one call. |
+| `sheetUnpackedMaxBytes` | 40 MiB (41 943 040 bytes) | yes | One part of an Excel file brought into an import, once unpacked: a small file must not unpack to a mountain. |
+| `sheetMaxRows` | 10 100 rows | yes | Rows read from an Excel file, a little over the 10 000 the readings import numbers, so that it is the one to say so. |
 | `partnerLogoMaxBytes` | 2 MB (2 000 000 bytes) | yes | A partner's letterhead logo. |
 | `partnerLogoBucketBytes` | 2 MiB (2 097 152 bytes) |  | partner-branding bucket, a little above the form's cap. |
 | `webhookBodyMaxBytes` | 1 MiB (1 048 576 bytes) |  | Paystack webhook bodies are a few kilobytes. |

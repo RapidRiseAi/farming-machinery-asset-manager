@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { t, type Lang } from "@/lib/i18n";
 import { rands } from "@/lib/money";
 import { todayLocal } from "@/lib/format";
-import { qtyLabel, stockTone, type StockItem } from "@/lib/stock";
+import { leftWords, qtyLabel, stockTone, type StockItem } from "@/lib/stock";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/badge";
 import { Field } from "@/components/ui/field";
@@ -13,7 +13,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { DialogActions, DialogFields, DialogForm, DialogSection } from "@/components/ui/dialog-form";
-import { ChevronRightIcon, TrashIcon } from "@/components/ui/icons";
+import { TrashIcon } from "@/components/ui/icons";
 import Link from "next/link";
 import { RequestIdInput } from "@/components/ui/request-id-input";
 import {
@@ -22,6 +22,7 @@ import {
   updateStockItem,
   untrackPart,
 } from "@/app/(app)/parts/stock-actions";
+import { amountBox } from "@/lib/typed-number";
 
 export type StoreRow = StockItem & {
   part_no: string;
@@ -93,51 +94,48 @@ export function StoreCard({
             </p>
           ) : null}
 
-          <ul className="flex flex-col divide-y divide-sand-100">
+          <ul className="flex flex-col divide-y divide-edge-soft">
             {rows.map((r) => {
               const tone = stockTone(r);
-              const where = [
+              // Its number, where it lies, when to order again and what it costs: only what somebody filled in.
+              const facts = [
+                r.description ? r.part_no : null,
                 r.bin ? `${t("stock.bin", locale)}: ${r.bin}` : null,
-                r.reorder_point != null
-                  ? `${t("stock.reorderAt", locale)} ${qtyLabel(r.reorder_point, r.unit)}`
-                  : t("stock.noReorderPoint", locale),
+                r.reorder_point != null ? `${t("stock.reorderAt", locale)} ${qtyLabel(r.reorder_point, r.unit)}` : null,
                 r.typical_cost_cents ? rands(r.typical_cost_cents) : null,
-              ].filter(Boolean);
+              ].filter(Boolean).join(" · ");
               return (
-                <li key={r.id} className="flex items-start gap-3 py-3">
-                  <div className="min-w-0 flex-1">
-                    <Link href={`/parts/${r.id}`} className="focus-ring -mx-1 inline-flex min-h-[44px] items-center gap-1 rounded-lg px-1 text-left text-sm font-semibold text-ink hover:bg-sand-50">
-                      <span className="break-words">{r.description || r.part_no}</span>
-                      <ChevronRightIcon aria-hidden className="shrink-0 text-base text-ink-subtle" />
-                    </Link>
-                    <p className="mt-0.5 break-words text-xs text-ink-muted">
-                      {r.description ? <span className="font-mono">{r.part_no}</span> : null}
-                      {r.description && where.length ? " · " : null}
-                      {where.join(" · ")}
-                    </p>
-                  </div>
-
-                  <div className="flex shrink-0 flex-col items-end gap-1">
-                    <span
-                      className={
-                        "rounded-full px-2.5 py-1 text-sm font-semibold tabular-nums " +
-                        (tone === "negative"
-                          ? "bg-callout-danger-bg text-status-overdue"
-                          : tone === "low"
-                            ? "bg-callout-warn-bg text-status-due"
-                            : "bg-brand-tint text-brand-ink")
-                      }
-                    >
-                      {qtyLabel(r.on_hand, r.unit)}
+                <li key={r.id} className="flex items-center gap-1 py-1.5">
+                  {/* The whole line opens the part; its "..." is for taking out, booking in and the rest. */}
+                  <Link href={`/parts/${r.id}`} className="focus-ring -mx-2 flex min-h-[56px] min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-1.5 hover:bg-surface-hover">
+                    <span className="min-w-0 flex-1">
+                      <span className="block break-words font-semibold leading-snug text-ink">{r.description || r.part_no}</span>
+                      {facts ? <span className="mt-0.5 block break-words text-xs text-ink-muted">{facts}</span> : null}
                     </span>
-                    {tone === "negative" ? (
-                      <StatusBadge label={t("stock.negative", locale)} tone="danger" shape="square" />
-                    ) : tone === "low" ? (
-                      <StatusBadge label={t("stock.low", locale)} tone="warning" shape="triangle" />
-                    ) : null}
-                  </div>
+                    <span className="flex shrink-0 flex-col items-end gap-1">
+                      <span
+                        className={
+                          "min-w-9 rounded-full px-2.5 py-1 text-center text-sm font-semibold tabular-nums " +
+                          (tone === "negative"
+                            ? "bg-callout-danger-bg text-status-overdue"
+                            : tone === "low"
+                              ? "bg-callout-warn-bg text-status-due"
+                              // None left is not good news in green; it is simply none.
+                              : Number(r.on_hand) === 0 ? "bg-surface-sunken text-ink-muted" : "bg-brand-tint text-brand-ink")
+                        }
+                      >
+                        {leftWords(Number(r.on_hand), r.unit, locale)}
+                      </span>
+                      {tone === "negative" ? (
+                        <StatusBadge label={t("stock.negative", locale)} tone="danger" shape="square" />
+                      ) : tone === "low" ? (
+                        <StatusBadge label={t("stock.low", locale)} tone="warning" shape="triangle" />
+                      ) : null}
+                    </span>
+                  </Link>
 
                   {canManage ? (
+                    <span className="-mr-2 shrink-0">
                     <ActionMenu title={partName(r)} label={t("common.actions", locale)} closeLabel={closeLabel}>
                       {/* Issue, to a machine. The cost goes to that vehicle. */}
                       <DialogForm
@@ -154,7 +152,7 @@ export function StoreCard({
                           <input type="hidden" name="kind" value="issue" />
                           <DialogFields>
                             <Field label={t("revise.qty", locale)} htmlFor={`iq-${r.id}`} required>
-                              <Input id={`iq-${r.id}`} name="qty" inputMode="decimal" required />
+                              <Input id={`iq-${r.id}`} name="qty" inputMode="decimal" step="0.001" required />
                             </Field>
                             <Field label={t("stock.toMachine", locale)} htmlFor={`im-${r.id}`}>
                               <Select id={`im-${r.id}`} name="machine_id">
@@ -171,7 +169,7 @@ export function StoreCard({
                                 id={`ic-${r.id}`}
                                 name="unit_cost"
                                 inputMode="decimal"
-                                defaultValue={r.typical_cost_cents ? (r.typical_cost_cents / 100).toFixed(2) : ""}
+                                defaultValue={r.typical_cost_cents ? amountBox(r.typical_cost_cents) : ""}
                               />
                             </Field>
                           </DialogFields>
@@ -196,7 +194,7 @@ export function StoreCard({
                           <input type="hidden" name="kind" value="receipt" />
                           <DialogFields>
                             <Field label={t("revise.qty", locale)} htmlFor={`rq-${r.id}`} required>
-                              <Input id={`rq-${r.id}`} name="qty" inputMode="decimal" required />
+                              <Input id={`rq-${r.id}`} name="qty" inputMode="decimal" step="0.001" required />
                             </Field>
                             <Field label={t("stock.unitCost", locale)} htmlFor={`rc-${r.id}`}>
                               <Input id={`rc-${r.id}`} name="unit_cost" inputMode="decimal" />
@@ -229,6 +227,7 @@ export function StoreCard({
                                 id={`rp-${r.id}`}
                                 name="reorder_point"
                                 inputMode="decimal"
+                                step="0.001"
                                 defaultValue={r.reorder_point ?? ""}
                               />
                             </Field>
@@ -254,6 +253,7 @@ export function StoreCard({
                         <input type="hidden" name="stock_item_id" value={r.id} />
                       </ConfirmDialog>
                     </ActionMenu>
+                    </span>
                   ) : null}
                 </li>
               );
@@ -317,7 +317,7 @@ export function ReceiveDeliveryDialog({
               <p className="mb-2 text-xs text-sand-500">{onShelf(r)}</p>
               <div className="grid grid-cols-2 gap-3">
                 <Field label={t("revise.qty", locale)} htmlFor={`dq-${r.id}`}>
-                  <Input id={`dq-${r.id}`} name={`qty__${r.id}`} inputMode="decimal" />
+                  <Input id={`dq-${r.id}`} name={`qty__${r.id}`} inputMode="decimal" step="0.001" />
                 </Field>
                 <Field label={t("stock.unitCost", locale)} htmlFor={`dc-${r.id}`}>
                   <Input id={`dc-${r.id}`} name={`unit_cost__${r.id}`} inputMode="decimal" />
@@ -395,7 +395,7 @@ export function TakeOutDialog({
             </Select>
           </Field>
           <Field label={t("revise.qty", locale)} htmlFor="to-qty" required>
-            <Input id="to-qty" name="qty" inputMode="decimal" required />
+            <Input id="to-qty" name="qty" inputMode="decimal" step="0.001" required />
           </Field>
           <Field label={t("stock.toMachine", locale)} htmlFor="to-machine">
             <Select id="to-machine" name="machine_id">

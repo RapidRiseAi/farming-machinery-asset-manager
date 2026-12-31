@@ -1,10 +1,12 @@
 import { t, type Lang } from "@/lib/i18n";
 import { dateTime } from "@/lib/format";
-import { mailtoHref, telHref, waHref } from "@/lib/contact";
 import { isWeekdays } from "@/lib/support/sla";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Card, CardTitle } from "@/components/ui/card";
 import { cn } from "@/components/ui/cn";
+import { fill } from "@/lib/fill";
+import { ContactButtons } from "@/components/contact-buttons";
+import { keepWords } from "@/components/ui/keep-words";
 
 /**
  * Pieces the customer's help pages and Rapid Rise's support desk share. Server components:
@@ -23,9 +25,6 @@ export type SupportContact = {
   working_days: number[] | null;
 };
 
-const fill = (s: string, vars: Record<string, string>) =>
-  Object.entries(vars).reduce((out, [k, v]) => out.replace(`{${k}}`, () => v), s);
-
 /** "Weekdays, 09:00 to 17:00, South African time" from the support settings row. */
 export function hoursLine(c: SupportContact | null, locale: Lang): string {
   const opens = c?.opens_at ?? "09:00";
@@ -41,14 +40,8 @@ export function hoursLine(c: SupportContact | null, locale: Lang): string {
   return fill(t("support.hoursLine", locale), { days: dayWords, opens, closes });
 }
 
-/** The same-day promise, in the desk's own numbers. */
-export function promiseLine(c: SupportContact | null, locale: Lang): string {
-  return fill(t("support.promiseLine", locale), {
-    cutoff: c?.same_day_cutoff ?? "16:00",
-    closes: c?.closes_at ?? "17:00",
-    next: c?.next_day_due ?? "12:00",
-  });
-}
+/** When somebody hears from us. */
+export const promiseLine = (locale: Lang): string => t("support.promiseLine", locale);
 
 /**
  * How to reach a person. Phone and WhatsApp appear only once Rapid Rise has confirmed and
@@ -56,38 +49,17 @@ export function promiseLine(c: SupportContact | null, locale: Lang): string {
  */
 export function ContactCard({ contact, fallbackEmail, locale }: { contact: SupportContact | null; fallbackEmail: string; locale: Lang }) {
   const email = contact?.email || fallbackEmail;
-  const mail = mailtoHref(email);
-  const tel = telHref(contact?.phone);
-  const wa = waHref(contact?.whatsapp);
-  const link = "focus-ring rounded font-medium text-brand-ink underline underline-offset-2 break-all";
   return (
     <Card>
-      <CardTitle>{t("support.contactTitle", locale)}</CardTitle>
-      <div className="mt-2 flex flex-col gap-2 text-sm text-sand-700">
-        <p>{hoursLine(contact, locale)}</p>
-        <p>{t("support.holidaysClosed", locale)}</p>
-        <p>{promiseLine(contact, locale)}</p>
-        <ul className="mt-1 flex flex-col gap-2">
-          <li>{t("support.channelInApp", locale)}</li>
-          {mail ? (
-            <li>
-              {t("support.channelEmail", locale)}{" "}
-              <a href={mail} className={link}>{email}</a>
-            </li>
-          ) : null}
-          {tel ? (
-            <li>
-              {t("support.channelPhone", locale)}{" "}
-              <a href={tel} className={link}>{contact?.phone}</a>
-            </li>
-          ) : null}
-          {wa ? (
-            <li>
-              {t("support.channelWhatsApp", locale)}{" "}
-              <a href={wa} className={link} target="_blank" rel="noopener noreferrer">{contact?.whatsapp}</a>
-            </li>
-          ) : null}
-        </ul>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
+        <div className="min-w-0 text-sm">
+          <CardTitle>{t("support.contactTitle", locale)}</CardTitle>
+          <p className="mt-1 text-ink">{hoursLine(contact, locale)} {t("support.holidaysClosed", locale)}</p>
+          <p className="mt-1 text-ink-muted">{promiseLine(locale)}</p>
+          {/* The address and the number as words too: on a computer without a mail program the button opens nothing. */}
+          <p className="mt-1 break-words text-ink-muted">{keepWords([email, contact?.phone, contact?.whatsapp !== contact?.phone ? contact?.whatsapp : null].filter(Boolean).join(" · "))}</p>
+        </div>
+        <ContactButtons phone={contact?.phone} whatsapp={contact?.whatsapp} email={email} locale={locale} />
       </div>
     </Card>
   );

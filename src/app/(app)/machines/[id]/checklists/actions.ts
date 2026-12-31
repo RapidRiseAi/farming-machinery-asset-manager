@@ -17,6 +17,7 @@ import type { Profile } from "@/lib/auth";
 import { errorCode, type DbFailure } from "@/lib/action-errors";
 import { errorMessage } from "@/lib/errors";
 import { t, type Lang } from "@/lib/i18n";
+import { isUuid } from "@/lib/ids";
 
 // Who may FILL a checklist (pre-use inspection, service sign-off, condition report):
 // the broad operational crew, including operators and linked workshops. Designing
@@ -33,6 +34,8 @@ export type ChecklistValueInput = {
   photo_data_url: string | null;
   /** The photo sent straight to Storage under this inspection (the upload pipeline). */
   upload_intent_id?: string | null;
+  /** The photo a checklist being finished already has. */
+  attachment_id?: string | null;
 };
 
 export type ChecklistInstanceInput = {
@@ -47,6 +50,8 @@ export type ChecklistInstanceInput = {
   request_id?: string | null;
   /** The inspection's id, chosen by the screen so its photos could be uploaded under it first. */
   instance_id?: string | null;
+  /** The unfinished checklist this one carries on with: that record is finished, not a second one made. */
+  draft_id?: string | null;
 };
 
 /**
@@ -85,6 +90,9 @@ function saveFailed(error: DbFailure, where: string, lang: Lang): string {
   return errorMessage(decodeURIComponent(errorCode(error, where, "save-failed")), lang) ?? t("checklists.saveFailed", lang);
 }
 
+type DraftValue = { id: string; template_field_id: string | null; attachment_id: string | null };
+type Unfinished = { id: string; checklist_instance_values: DraftValue[] | null };
+
 async function saveChecklist(
   input: ChecklistInstanceInput,
   profile: Profile,
@@ -106,32 +114,58 @@ async function saveChecklist(
   if (!machine) return { error: "Machine not found." };
   const farmId = machine.farm_id;
 
-  const now = new Date().toISOString();
-  const { data: created, error: insErr } = await supabase
-    .from("checklist_instances")
-    .insert({
-      ...(input.instance_id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(input.instance_id) ? { id: input.instance_id } : {}),
-      farm_id: farmId,
-      machine_id: machineId,
-      template_id: input.template_id,
-      template_name: input.template_name?.trim() || "Checklist",
-      status,
-      meter_reading: input.meter_reading,
-      notes: input.notes?.trim() || null,
-      performed_by: profile.id,
-      completed_at: status === "completed" ? now : null,
-      created_by: profile.id,
-    })
-    .select("id")
-    .single();
-  if (insErr || !created) return { error: saveFailed(insErr, "checklists:create:instance", profile.lang) };
-  const instanceId = (created as { id: string }).id;
+  // The unfinished one being carried on with. "Finish later" kept a checklist nobody could ever finish (until 30 Dec
+  // 2026). Finished by somebody else in the meantime, this one is saved as its own: nobody's answers are thrown away.
+  let draft: Unfinished | null = null;
+  if (input.draft_id && isUuid(input.draft_id)) {
+    const { data: open, error: openError } = await supabase
+      .from("checklist_instances")
+      .select("id, checklist_instance_values!checklist_instance_values_instance_fk(id, template_field_id, attachment_id)")
+      .eq("id", input.draft_id)
+      .eq("machine_id", machineId)
+      .eq("status", "draft")
+      .is("deleted_at", null)
+      .is("checklist_instance_values.deleted_at", null)
+      .maybeSingle();
+    if (openError) return { error: saveFailed(openError, "checklists:create:draft", profile.lang) };
+    draft = open as Unfinished | null;
+  }
 
-  // Build value rows; upload photos first so each row can cite its attachment.
+  const now = new Date().toISOString();
+  const record = {
+    template_id: input.template_id,
+    template_name: input.template_name?.trim() || "Checklist",
+    status,
+    meter_reading: input.meter_reading,
+    notes: input.notes?.trim() || null,
+    performed_by: profile.id,
+    completed_at: status === "completed" ? now : null,
+  };
+  let instanceId = draft?.id ?? "";
+  if (!draft) {
+    const { data: created, error: insErr } = await supabase
+      .from("checklist_instances")
+      .insert({
+        ...(!input.draft_id && input.instance_id && isUuid(input.instance_id) ? { id: input.instance_id } : {}),
+        farm_id: farmId,
+        machine_id: machineId,
+        ...record,
+        created_by: profile.id,
+      })
+      .select("id")
+      .single();
+    if (insErr || !created) return { error: saveFailed(insErr, "checklists:create:instance", profile.lang) };
+    instanceId = (created as { id: string }).id;
+  }
+
+  // Build value rows; upload photos first so each row can cite its attachment. An answer the unfinished one already had
+  // keeps its row.
+  const had = draft?.checklist_instance_values ?? [];
   const rows: Record<string, unknown>[] = [];
   for (const v of input.values) {
     if (!isChecklistFieldType(v.field_type)) continue;
-    let attachmentId: string | null = null;
+    const before = v.template_field_id ? had.find((h) => h.template_field_id === v.template_field_id && !rows.some((r) => r.id === h.id)) : undefined;
+    let attachmentId: string | null = v.attachment_id && had.some((h) => h.attachment_id === v.attachment_id) ? v.attachment_id : null;
     if (v.field_type === "photo" && v.upload_intent_id) {
       // Sent straight to Storage under this inspection: judged and saved now that it exists.
       // A photo that will not save never blocks the inspection; it is reported.
@@ -142,6 +176,7 @@ async function saveChecklist(
       attachmentId = await uploadChecklistPhotoDataUrl(supabase, farmId, instanceId, v.photo_data_url, profile.id);
     }
     rows.push({
+      id: before?.id ?? crypto.randomUUID(),
       farm_id: farmId,
       instance_id: instanceId,
       template_field_id: v.template_field_id,
@@ -153,7 +188,18 @@ async function saveChecklist(
       attachment_id: attachmentId,
     });
   }
-  if (rows.length > 0) {
+  if (draft) {
+    // The answers first and the record last: stopped half way, it is still the unfinished one.
+    const { error: valErr } = await supabase.from("checklist_instance_values").upsert(rows, { onConflict: "id" });
+    if (valErr) return { error: saveFailed(valErr, "checklists:finish:values", profile.lang) };
+    const gone = had.filter((h) => !rows.some((r) => r.id === h.id)).map((h) => h.id);
+    if (gone.length > 0) {
+      const { error: goneError } = await supabase.from("checklist_instance_values").update({ deleted_at: now, deleted_by: profile.id }).in("id", gone);
+      if (goneError) return { error: saveFailed(goneError, "checklists:finish:remove-values", profile.lang) };
+    }
+    const { error: doneError } = await supabase.from("checklist_instances").update(record).eq("id", instanceId);
+    if (doneError) return { error: saveFailed(doneError, "checklists:finish:instance", profile.lang) };
+  } else if (rows.length > 0) {
     const { error: valErr } = await supabase.from("checklist_instance_values").insert(rows);
     if (valErr) {
       // Not saved means not saved: take the empty inspection away again, so the retry

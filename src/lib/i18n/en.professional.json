@@ -73,7 +73,6 @@
   "qr": {
     "quickActions": "Select an action",
     "whatDoYouWant": "Select an action",
-    "noLoginNeeded": "Select an option. No sign-in is required.",
     "thisIsMachine": "{{Asset}} identified",
     "tileProblem": "Report a fault",
     "tileProblemHint": "Defect, leak or abnormal noise",
@@ -85,7 +84,6 @@
     "tileFuelHint": "Litres issued to this {{asset}}",
     "tileService": "Record service performed",
     "tileServiceHint": "Lubrication, oil change or similar maintenance",
-    "workHere": "Staff member? Sign in for full access",
     "newReadingLabel": "Current meter reading",
     "yourNameLabel": "Your name",
     "yourNameHint": "Recorded against this entry",
@@ -297,7 +295,7 @@
     "title": "Send to customer",
     "send": "Send by email",
     "sendAgain": "Resend",
-    "never": "{name} has not yet been sent this document.",
+    "never": "Not yet emailed to {name}.",
     "notConfigured": "Email delivery is not configured. Download the PDF and send it directly.",
     "failed": "Delivery failed. Please retry."
   },

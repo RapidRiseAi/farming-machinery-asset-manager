@@ -5,7 +5,8 @@
 // a person's name, a date as people read it.
 import { t, type Lang } from "@/lib/i18n";
 import { rands, parseRandsToCents } from "@/lib/money";
-import { enumLabel, num, shortDate } from "@/lib/format";
+import { enumLabel, num, shortDate, vatPercent } from "@/lib/format";
+import { typedNumber } from "@/lib/typed-number";
 
 export type ConflictField = { base?: unknown; theirs?: unknown; mine?: unknown };
 export type ConflictRow = {
@@ -88,7 +89,7 @@ export function conflictValue(entity: string, column: string, value: unknown, lo
     case "money":
       return Number.isFinite(Number(value)) ? rands(Number(value)) : String(value);
     case "percent":
-      return Number.isFinite(Number(value)) ? `${num(Number(value) / 100)}%` : String(value);
+      return Number.isFinite(Number(value)) ? vatPercent(Number(value)) : String(value);
     case "number":
       return Number.isFinite(Number(value)) ? num(Number(value)) : String(value);
     case "date":
@@ -122,9 +123,10 @@ export function conflictEntityLabel(entity: string, locale: Lang): string {
   return label === key ? t("conflicts.entity.other", locale) : label;
 }
 
-/** "Vehicle or machine: Hilux" (or just the kind when it has no name). */
+/** "Job card: Oil leak"; a vehicle by its name alone (or just the kind when it has no name). */
 export function conflictTitle(c: Pick<ConflictRow, "entity" | "label">, locale: Lang): string {
   const kind = conflictEntityLabel(c.entity, locale);
+  if (c.entity === "machines" && c.label) return c.label;
   return c.label ? `${kind}: ${c.label}` : kind;
 }
 
@@ -141,8 +143,8 @@ export function typedValue(entity: string, column: string, raw: string): TypedVa
     return cents == null ? { ok: false } : { ok: true, value: cents };
   }
   if (kind === "number") {
-    const n = Number(text.replace(/\s/g, "").replace(",", "."));
-    return Number.isFinite(n) && n >= 0 ? { ok: true, value: n } : { ok: false };
+    const n = typedNumber(text);
+    return n != null && n >= 0 ? { ok: true, value: n } : { ok: false };
   }
   if (kind === "date") {
     return /^\d{4}-\d{2}-\d{2}$/.test(text) && Number.isFinite(Date.parse(text)) ? { ok: true, value: text } : { ok: false };

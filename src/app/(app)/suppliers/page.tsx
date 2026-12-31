@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireProfile, currentWorkshop, checkWorkshopEntitlement } from "@/lib/auth";
 import { UpgradeNotice } from "@/components/entitlement/upgrade-notice";
@@ -8,10 +7,9 @@ import { mustAll } from "@/lib/supabase/must";
 import { t } from "@/lib/i18n";
 import { rands } from "@/lib/money";
 import { supplierPositions, EMPTY_POSITION, type Supplier } from "@/lib/suppliers";
-import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Stat, StatGrid } from "@/components/ui/stat";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
-import { errorMessage } from "@/lib/errors";
 import { num } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Flash } from "@/components/ui/flash";
@@ -19,12 +17,11 @@ import { GetStarted } from "@/components/ui/empty-state";
 import { Field, TextField, TextareaField } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { PlusIcon, TrashIcon } from "@/components/ui/icons";
-import { ActionMenu } from "@/components/ui/action-menu";
+import { PlusIcon } from "@/components/ui/icons";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
-import { createSupplier, updateSupplier, setSupplierActive, deleteSupplier } from "./actions";
-import { buttonVariants } from "@/components/ui/button";
+import { createSupplier } from "./actions";
+import { LinkRow, ListHeading, RowList } from "@/components/ui/link-row";
+import { supplierError, supplierTerms } from "./supplier-menu";
 
 export const dynamic = "force-dynamic";
 
@@ -156,15 +153,7 @@ export default async function SuppliersPage({
 
       <Flash
         tone="error"
-        message={
-          sp.error === "duplicate"
-            ? t("supplier.errDuplicate", locale)
-            : sp.error === "need-name"
-              ? t("supplier.errNeedName", locale)
-              : sp.error === "not-found"
-                ? t("supplier.errNotFound", locale)
-                : errorMessage(sp.error, locale)
-        }
+        message={supplierError(sp.error, locale)}
       />
       <Flash tone="success" message={sp.saved ? t("ui.saved", locale) : undefined} />
       <Flash tone="success" message={sp.deleted ? t("supplier.deletedFlash", locale) : undefined} />
@@ -192,167 +181,36 @@ export default async function SuppliersPage({
         </StatGrid>
       ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("supplier.listTitle", locale)}</CardTitle>
-        </CardHeader>
-
-        {suppliers.length === 0 ? (
+      {suppliers.length === 0 ? (
+        <Card>
           <GetStarted title={t("supplier.emptyTitle", locale)} hint={t("supplier.emptyBody", locale)} />
-        ) : (
-          <ul className="flex flex-col divide-y divide-sand-100">
+        </Card>
+      ) : (
+        <section className="flex flex-col gap-3">
+          <ListHeading count={suppliers.length}>{t("supplier.listTitle", locale)}</ListHeading>
+          <RowList>
             {suppliers.map((row) => {
               const pos = positions.get(row.id) ?? EMPTY_POSITION;
+              const invoices = pos.invoices === 1 ? t("supplier.invoicesOne", locale) : t("supplier.invoicesMany", locale).replace("{n}", num(pos.invoices, 0));
               return (
-                <li key={row.id} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
-                  <div className="flex flex-wrap items-start gap-2">
-                    <div className="min-w-0 flex-1">
-                      <p className="font-medium text-sand-900">
-                        {/* The name opens the account: statement, ageing and the remittance
-                            advice for a payment run (G25). Until this link existed /money
-                            could say "you owe them R80 500" and nothing could open that
-                            line. A plain link, not a wrapper around the whole row, the row
-                            already contains its own forms and a nested interactive element
-                            is the invalid HTML that threw React #418 on the machines list. */}
-                        <Link
-                          href={`/suppliers/${row.id}`}
-                          className="focus-ring rounded underline-offset-2 hover:underline"
-                        >
-                          {row.name}
-                        </Link>{" "}
-                        {row.active ? null : <Badge tone="neutral">{t("supplier.inactive", locale)}</Badge>}
-                      </p>
-                      <p className="text-sm text-sand-600">
-                        {[row.contact_person, row.phone, row.email].filter(Boolean).join(" · ") || "-"}
-                      </p>
-                      <p className="text-xs text-sand-500">
-                        {[
-                          row.payment_terms_days != null
-                            ? `${t("supplier.termsShort", locale)} ${row.payment_terms_days}`
-                            : null,
-                          row.account_number ? `${t("supplier.accountShort", locale)} ${row.account_number}` : null,
-                          row.vat_number ? `${t("supplier.vatShort", locale)} ${row.vat_number}` : null,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ") || t("supplier.noTerms", locale)}
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-sm font-semibold tabular-nums text-sand-900">
-                        {pos.owed_cents > 0 ? rands(pos.owed_cents) : t("supplier.nothingOwed", locale)}
-                      </p>
-                      <p className="text-xs text-sand-500">
-                        {pos.invoices} {t("supplier.invoicesSuffix", locale)} · {rands(pos.spent_cents)}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/*
-                    Edit, deactivate and delete, behind one button.
-
-                    This was a `<details>` per row, which hid the eight-field edit form
-                    visually but still rendered it: every supplier shipped a complete
-                    form to the browser in order to keep it collapsed. A dialog renders
-                    nothing until it is opened.
-                  */}
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    {/* Named in full as well as on the business name above: "open the
-                        account" is the action, and a bare name does not look like one. */}
-                    <Link
-                      href={`/suppliers/${row.id}`}
-                      className={buttonVariants({ variant: "secondary", size: "sm" })}
-                    >
-                      {t("supplier.openAccount", locale)}
-                    </Link>
-                    <ActionMenu
-                      title={row.name}
-                      label={t("common.actions", locale)}
-                      closeLabel={closeLabel}
-                      trigger={t("common.actions", locale)}
-                    >
-                      <DialogForm
-                        triggerLook="menuItem"
-                        trigger={t("supplier.editOpen", locale)}
-                        title={t("supplier.editOpen", locale)}
-                        description={row.name}
-                        closeLabel={closeLabel}
-                      >
-                        <form action={updateSupplier}>
-                          <input type="hidden" name="supplier_id" value={row.id} />
-                          <DialogFields>
-                            <TextField
-                              id={`name_${row.id}`}
-                              name="name"
-                              label={t("supplier.name", locale)}
-                              defaultValue={row.name}
-                              required
-                            />
-                            <TextField
-                              id={`contact_${row.id}`}
-                              name="contact_person"
-                              label={t("supplier.contact", locale)}
-                              defaultValue={row.contact_person ?? ""}
-                            />
-                            <TextField id={`phone_${row.id}`} name="phone" type="tel" label={t("supplier.phone", locale)} defaultValue={row.phone ?? ""} />
-                            <TextField id={`email_${row.id}`} name="email" type="email" label={t("supplier.email", locale)} defaultValue={row.email ?? ""} />
-                            <TextField id={`vat_${row.id}`} name="vat_number" label={t("supplier.vatNumber", locale)} defaultValue={row.vat_number ?? ""} />
-                            <TextField id={`acc_${row.id}`} name="account_number" label={t("supplier.accountNumber", locale)} defaultValue={row.account_number ?? ""} />
-                            <Field label={t("supplier.terms", locale)} htmlFor={`terms_${row.id}`}>
-                              <Input
-                                id={`terms_${row.id}`}
-                                name="payment_terms_days"
-                                inputMode="numeric"
-                                defaultValue={row.payment_terms_days != null ? String(row.payment_terms_days) : ""}
-                              />
-                            </Field>
-                            <TextField id={`addr_${row.id}`} name="address" label={t("supplier.address", locale)} defaultValue={row.address ?? ""} />
-                            <div className="sm:col-span-2">
-                              <TextareaField id={`notes_${row.id}`} name="notes" label={t("supplier.notes", locale)} rows={2} defaultValue={row.notes ?? ""} />
-                            </div>
-                          </DialogFields>
-                          <DialogActions cancelLabel={cancelLabel}>
-                            <SubmitButton variant="primary">{t("common.save", locale)}</SubmitButton>
-                          </DialogActions>
-                        </form>
-                      </DialogForm>
-
-                      {/* Deactivating is reversible and touches no history, so it is a plain
-                          submit; deleting is neither, so it is not. */}
-                      <form action={setSupplierActive}>
-                        <input type="hidden" name="supplier_id" value={row.id} />
-                        <input type="hidden" name="active" value={row.active ? "0" : "1"} />
-                        <SubmitButton look="menuItem">
-                          {row.active ? t("supplier.deactivate", locale) : t("supplier.reactivate", locale)}
-                        </SubmitButton>
-                      </form>
-
-                      <ConfirmDialog
-                        action={deleteSupplier}
-                        triggerLook="menuItem"
-                        triggerLabel={t("common.remove", locale)}
-                        triggerIcon={<TrashIcon />}
-                        title={t("supplier.deleteTitle", locale)}
-                        intro={row.name}
-                        consequencesTitle={t("confirm.whatHappens", locale)}
-                        consequences={[
-                          t("supplier.deleteConsequence1", locale),
-                          t("supplier.deleteConsequence2", locale),
-                        ]}
-                        footnote={t("supplier.deleteFootnote", locale)}
-                        confirmLabel={t("common.remove", locale)}
-                        cancelLabel={t("confirm.keepIt", locale)}
-                        closeLabel={closeLabel}
-                      >
-                        <input type="hidden" name="supplier_id" value={row.id} />
-                      </ConfirmDialog>
-                    </ActionMenu>
-                  </div>
-                </li>
+                <LinkRow
+                  key={row.id}
+                  href={`/suppliers/${row.id}`}
+                  title={row.name}
+                  figure={pos.owed_cents > 0 ? rands(pos.owed_cents) : undefined}
+                  sub={[row.contact_person, row.phone].filter(Boolean).join(" · ") || row.email || undefined}
+                  badges={row.active ? undefined : <Badge tone="neutral">{t("supplier.inactive", locale)}</Badge>}
+                  meta={[
+                    pos.owed_cents > 0 ? null : t("supplier.nothingOwed", locale),
+                    pos.invoices > 0 ? `${invoices}, ${rands(pos.spent_cents)}` : null,
+                    ...supplierTerms(row, locale).slice(0, 1),
+                  ].filter(Boolean).join(" · ")}
+                />
               );
             })}
-          </ul>
-        )}
-      </Card>
+          </RowList>
+        </section>
+      )}
 
       {unfiledCount > 0 ? (
         <p className="text-sm text-sand-600">{t("supplier.unfiledNote", locale)}</p>

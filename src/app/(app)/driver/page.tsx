@@ -10,7 +10,7 @@ import { moduleOn } from "@/lib/modules";
 import { mapsAvailable } from "@/lib/features";
 import { createClient } from "@/lib/supabase/server";
 import { t } from "@/lib/i18n";
-import { meterReading, relativeDate, shortDate, todayLocal } from "@/lib/format";
+import { relativeDate, shortDate, todayLocal, whenText, lastReadingLine, greeting } from "@/lib/format";
 import { signOut } from "../actions";
 import { AssistantSafeSignOutForm } from "@/components/assistant/sign-out-form";
 import { AllClear } from "@/components/ui/empty-state";
@@ -18,14 +18,20 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { buttonVariants } from "@/components/ui/button";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { DateText } from "@/components/ui/date-text";
-import { FaultStatus } from "@/components/ui/status";
 import { ReportFaultDialog } from "@/components/report-fault-dialog";
 import { must, mustAll, soft } from "@/lib/supabase/must";
-import {
-  MachinesIcon, FaultsIcon, FuelIcon, JobCardsIcon, SignOutIcon, ChevronRightIcon, CheckIcon, WorkIcon, ChecklistIcon, HistoryIcon, PinIcon, SquareIcon } from "@/components/ui/icons";
+import { MachinesIcon, FaultsIcon, FuelIcon, SignOutIcon, ChevronRightIcon, WorkIcon, ChecklistIcon, HistoryIcon, PinIcon, GaugeIcon } from "@/components/ui/icons";
+import { LinkRow, RowList, ListHeading } from "@/components/ui/link-row";
+import { MachineTypeIcon } from "@/components/ui/machine-icons";
+import { TickCircle } from "@/components/ui/tick-circle";
+import { LogReadingDialog } from "@/components/machine/log-reading";
+import { DeniedNote } from "@/components/denied-note";
+import { StatusBadge } from "@/components/ui/badge";
+import { chipOf, faultStanding } from "@/lib/fault-standing";
 
 type MachineRow = {
   id: string;
+  farm_id: string;
   name: string;
   type: string | null;
   location: string | null;
@@ -33,6 +39,7 @@ type MachineRow = {
   meter_type: string | null;
   current_reading: number | null;
   current_reading_date: string | null;
+  assigned_operator_id: string | null;
 };
 
 type MyFault = {
@@ -48,7 +55,6 @@ type MyFault = {
 const CARD_LIMIT = 6;
 
 /** "Today" reads wrong mid-sentence ("Fixed Today"); a date starts with a digit and is unchanged. */
-const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
 /**
  * The driver's own home.
@@ -61,7 +67,7 @@ const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
  *
  * Machine first. Every task a driver has needs a machine, so the screen starts with
  * his machines and puts the tasks under each one: "Problem" opens the fault report
- * with that machine already filled in, the reading button goes to its meter form.
+ * with that machine already filled in, the reading button its meter form, both right here.
  * The old first tile said "Scan a machine" and could not scan anything (there is no
  * scanner in the app; it opened the machines list), so it is gone; with more machines
  * than fit, a truthful "Pick a machine" opens that list instead.
@@ -94,7 +100,7 @@ export default async function DriverHomePage({
 
   let machinesQ = supabase
     .from("machines")
-    .select("id, name, type, location, primary_attachment_id, meter_type, current_reading, current_reading_date")
+    .select("id, farm_id, name, type, location, primary_attachment_id, meter_type, current_reading, current_reading_date, assigned_operator_id")
     .is("deleted_at", null)
     .not("status", "in", "(retired,sold)")
     .order("name");
@@ -133,7 +139,13 @@ export default async function DriverHomePage({
     "driver:tasks",
   ) as CalendarTask[] | null) ?? [];
 
-  const machines = (mData as MachineRow[] | null) ?? [];
+  // The vehicle being driven now comes first, then their own; by name after that. The one in use stood sixth of thirteen.
+  const driving = soft(
+    await supabase.from("driving_sessions").select("machine_id").eq("driver_id", profile.id).is("ended_at", null).limit(3),
+    "driver:driving",
+  ) as { machine_id: string }[] | null;
+  const nearness = (m: MachineRow) => (driving?.some((d) => d.machine_id === m.id) ? 0 : m.assigned_operator_id === profile.id ? 1 : 2);
+  const machines = ((mData as MachineRow[] | null) ?? []).sort((a, b) => nearness(a) - nearness(b));
   const openMine = (openData as MyFault[] | null) ?? [];
   const fixedMine = (fixedData as MyFault[] | null) ?? [];
   const hasReported = (everCount ?? 0) > 0 || openMine.length > 0 || fixedMine.length > 0;
@@ -193,10 +205,6 @@ export default async function DriverHomePage({
   }
   const hasChecklist = (m: MachineRow) => checklistAnyType || (!!m.type && checklistTypes.has(m.type));
 
-  const sastHour = new Date(Date.now() + 2 * 3_600_000).getUTCHours();
-  const firstName = profile.name.trim().split(/\s+/)[0] || profile.name;
-  const greeting = t(sastHour < 12 ? "driver.greeting" : "driver.greetingPm", locale).replace("{name}", firstName);
-
   // What is not tied to one card. "Pick a machine" and the general fault report only
   // earn a tile when some machines are not on screen as cards.
   const tiles = [
@@ -216,17 +224,10 @@ export default async function DriverHomePage({
 
   return (
     <PageContainer size="narrow">
-      {/* `?error=forbidden` was never rendered as anything a person could read, the
-          screen just changed. */}
-      {sp.denied ? (
-        <p className="rounded-xl border border-sand-200 bg-sand-100 p-3.5 text-sm text-sand-700" role="status">
-          <span className="font-semibold text-sand-900">{t("ui.deniedTitle", locale)}</span>{" "}
-          {t("ui.deniedBody", locale)}
-        </p>
-      ) : null}
+      <DeniedNote denied={sp.denied} role="operator" locale={locale} />
 
       <PageHeader
-        title={greeting}
+        title={greeting(profile.name, new Date(), locale)}
         meta={<DateText value={new Date()} locale={locale} format="day" />}
         infoKey="driver"
         locale={locale}
@@ -248,9 +249,48 @@ export default async function DriverHomePage({
           )}
         </>
       ) : null}
+      {/* What there is to do comes before everything else you could do (28 Dec 2026, open request 48). */}
+      {myTasks.length > 0 ? (
+        <section aria-labelledby="driver-tasks">
+          <div className="flex items-center justify-between gap-2">
+            <ListHeading id="driver-tasks">{t("driver.tasksTitle", locale)}</ListHeading>
+            <Link href="/calendar" className={buttonVariants({ variant: "secondary", size: "sm" })}>
+              {t("nav.calendar", locale)}
+              <ChevronRightIcon />
+            </Link>
+          </div>
+          <ul className="mt-3 divide-y divide-edge-soft overflow-hidden rounded-2xl border border-sand-200 bg-surface shadow-card">
+            {myTasks.map((task) => {
+              const late = task.due_date < today;
+              return (
+                <li key={task.id} className="flex min-h-[60px] items-center gap-1 py-1.5 pl-1.5 pr-4">
+                  <form action={toggleTaskDone}>
+                    <input type="hidden" name="id" value={task.id} />
+                    <input type="hidden" name="done" value="1" />
+                    <input type="hidden" name="return_to" value="/driver" />
+                    <SubmitButton look="plain" spinner={false} pendingText={<TickCircle on />} aria-label={t("calendar.taskTick", locale).replace("{task}", () => task.title)}
+                      className="group/tick focus-ring grid size-12 shrink-0 place-items-center rounded-full hover:bg-surface-hover">
+                      <TickCircle on={false} />
+                    </SubmitButton>
+                  </form>
+                  <Link href={`/calendar?d=${task.due_date}#task-${task.id}`} className="focus-ring min-w-0 flex-1 rounded py-1.5">
+                    <span className="line-clamp-2 break-words font-medium leading-snug text-ink">{task.title}</span>
+                    <span className={late ? "block text-sm font-medium text-status-overdue" : "block text-sm text-ink-muted"}>
+                      {task.due_date === today ? t("calendar.today", locale) : shortDate(task.due_date, locale)}
+                      {task.due_time ? ` · ${shortTime(task.due_time)}` : ""}
+                      {late ? ` · ${t("calendar.stateOverdue", locale)}` : ""}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
+
       {machines.length > 0 ? (
         <section id="assigned-machines" aria-labelledby="driver-machines" className="scroll-mt-24">
-          <h2 id="driver-machines" className="section-mark text-lg font-bold tracking-tight text-ink">{t("driver.whichMachine", locale)}</h2>
+          <ListHeading id="driver-machines">{t("driver.whichMachine", locale)}</ListHeading>
           <p className="mt-0.5 text-sm text-sand-500">{t("driver.machinesHint", locale)}</p>
           <ul className="mt-3 flex flex-col gap-3">
             {shown.map((m) => {
@@ -270,7 +310,7 @@ export default async function DriverHomePage({
                       alt=""
                       size="card"
                       className="block aspect-[16/9] w-full"
-                      placeholder={<MachinesIcon className="text-3xl" />}
+                      placeholder={<MachineTypeIcon type={m.type} className="text-3xl" />}
                     />
                   ) : null}
                   <div className="flex items-center gap-3 p-3">
@@ -280,17 +320,15 @@ export default async function DriverHomePage({
                         alt=""
                         size="thumb"
                         className="h-16 w-20 shrink-0 rounded-xl"
-                        placeholder={<MachinesIcon className="text-2xl" />}
+                        placeholder={<MachineTypeIcon type={m.type} className="text-2xl" />}
                       />
                     ) : null}
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-lg font-semibold leading-snug text-sand-900">{m.name}</p>
+                      <p className="line-clamp-2 break-words text-lg font-semibold leading-snug text-ink">{m.name}</p>
                       {m.location ? <p className="truncate text-sm text-sand-500">{m.location}</p> : null}
                       {metered && m.current_reading != null ? (
                         <p className="tnum text-sm text-sand-500">
-                          {t("driver.lastReading", locale)
-                            .replace("{reading}", meterReading(m.current_reading, m.meter_type, locale))
-                            .replace("{when}", lowerFirst(relativeDate(m.current_reading_date, locale)))}
+                          {lastReadingLine(m.current_reading, m.meter_type, m.current_reading_date, locale)}
                         </p>
                       ) : null}
                     </div>
@@ -306,13 +344,15 @@ export default async function DriverHomePage({
                       triggerIcon={<FaultsIcon />}
                     />
                     {metered ? (
-                      <Link
-                        href={`/machines/${m.id}?tab=history#meter-reading`}
-                        className={buttonVariants({ variant: "secondary", fullWidth: true, className: "gap-2" })}
-                      >
-                        <JobCardsIcon aria-hidden />
-                        {m.meter_type === "km" ? t("driver.actKm", locale) : t("driver.actHours", locale)}
-                      </Link>
+                      <LogReadingDialog
+                        machine={m}
+                        locale={locale}
+                        id={`driver-${m.id}`}
+                        returnTo="/driver"
+                        fullWidth
+                        trigger={m.meter_type === "km" ? t("driver.actKm", locale) : t("driver.actHours", locale)}
+                        triggerIcon={<GaugeIcon />}
+                      />
                     ) : null}
                     {checklist ? (
                       <Link
@@ -344,91 +384,46 @@ export default async function DriverHomePage({
 
       {tiles.length > 0 ? (
         <section aria-labelledby="driver-other">
-          <h2 id="driver-other" className="section-mark text-lg font-bold tracking-tight text-ink">{t("driver.otherThings", locale)}</h2>
-          <ul className="mt-3 flex flex-col gap-2.5">
+          <ListHeading id="driver-other">{t("driver.otherThings", locale)}</ListHeading>
+          <RowList className="mt-3">
             {tiles.map((tile) => (
-              <li key={tile.href}>
-                <Link
-                  href={tile.href}
-                  className="focus-ring flex w-full items-center gap-4 rounded-2xl border border-sand-200 bg-surface px-4 py-4 transition-colors hover:bg-sand-50"
-                >
-                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-brand-tint text-2xl text-brand-ink" aria-hidden>
+              <LinkRow
+                key={tile.href}
+                href={tile.href}
+                lead={
+                  <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-brand-tint text-xl text-brand-ink" aria-hidden>
                     {tile.icon}
                   </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-lg font-semibold leading-snug text-sand-900">{tile.title}</span>
-                    <span className="mt-0.5 block text-sm leading-snug text-sand-500">{tile.hint}</span>
-                  </span>
-                  <ChevronRightIcon className="shrink-0 text-xl text-sand-400" />
-                </Link>
-              </li>
+                }
+                title={tile.title}
+                sub={tile.hint}
+              />
             ))}
-          </ul>
+          </RowList>
         </section>
       ) : null}
 
-      {myTasks.length > 0 ? (
-        <section aria-labelledby="driver-tasks" className="rounded-2xl border border-sand-200 bg-surface p-4">
-          <div className="flex items-center justify-between gap-2">
-            <h2 id="driver-tasks" className="font-semibold text-sand-900">{t("driver.tasksTitle", locale)}</h2>
-            <Link href="/calendar" className={buttonVariants({ variant: "secondary", size: "sm" })}>
-              {t("nav.calendar", locale)}
-              <ChevronRightIcon />
-            </Link>
-          </div>
-          <ul className="mt-2 flex flex-col divide-y divide-sand-100">
-            {myTasks.map((task) => {
-              const late = task.due_date < today;
-              return (
-                <li key={task.id} className="flex min-h-[56px] items-center gap-2 py-1.5">
-                  <form action={toggleTaskDone}>
-                    <input type="hidden" name="id" value={task.id} />
-                    <input type="hidden" name="done" value="1" />
-                    <input type="hidden" name="return_to" value="/driver" />
-                    <SubmitButton look="plain" aria-label={t("calendar.taskTick", locale).replace("{task}", task.title)}
-                      className="focus-ring grid size-11 shrink-0 place-items-center rounded-full hover:bg-sand-100">
-                      <SquareIcon className="text-2xl text-sand-400" />
-                    </SubmitButton>
-                  </form>
-                  <Link href={`/calendar?m=${task.due_date.slice(0, 7)}#task-${task.id}`} className="focus-ring min-w-0 flex-1 rounded py-1">
-                    <span className="block truncate font-medium text-sand-900">{task.title}</span>
-                    <span className={late ? "block text-sm font-medium text-status-overdue" : "block text-sm text-sand-500"}>
-                      {task.due_date === today ? t("calendar.today", locale) : shortDate(task.due_date, locale)}
-                      {task.due_time ? ` · ${shortTime(task.due_time)}` : ""}
-                      {late ? ` · ${t("calendar.stateOverdue", locale)}` : ""}
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ) : null}
 
       {/* Closing the loop. */}
       {openMine.length > 0 ? (
-        <section aria-labelledby="driver-waiting" className="rounded-2xl border border-sand-200 bg-surface p-4">
-          <h2 id="driver-waiting" className="font-semibold text-sand-900">
+        <section aria-labelledby="driver-waiting">
+          <ListHeading id="driver-waiting">
             {openMine.length === 1
               ? t("driver.oneWaitingTitle", locale)
               : t("driver.waitingTitle", locale).replace("{n}", String(openMine.length))}
-          </h2>
-          <ul className="mt-2 flex flex-col divide-y divide-sand-100">
+          </ListHeading>
+          <RowList className="mt-3">
             {openMine.slice(0, 4).map((f) => (
-              <li key={f.id}>
-                <Link href={`/faults/${f.id}`} className="focus-ring flex min-h-[48px] items-center gap-3 rounded py-2.5">
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium text-sand-900">{nameById.get(f.machine_id) ?? "-"}</span>
-                    <span className="block truncate text-sm text-sand-500">
-                      {f.description ? `${f.description} · ` : ""}{relativeDate(f.created_at, locale)}
-                    </span>
-                  </span>
-                  <FaultStatus value={f.status} locale={locale} />
-                  <ChevronRightIcon className="shrink-0 text-sand-400" />
-                </Link>
-              </li>
+              <LinkRow
+                key={f.id}
+                href={`/faults/${f.id}`}
+                title={nameById.get(f.machine_id) ?? "-"}
+                sub={f.description ?? undefined}
+                badges={<StatusBadge {...chipOf(faultStanding(f, locale))} />}
+                meta={relativeDate(f.created_at, locale)}
+              />
             ))}
-          </ul>
+          </RowList>
         </section>
       ) : hasReported ? (
         <AllClear title={t("driver.seenTitle", locale)} hint={t("driver.seenHint", locale)} />
@@ -437,22 +432,20 @@ export default async function DriverHomePage({
       )}
 
       {fixedMine.length > 0 ? (
-        <section aria-labelledby="driver-fixed" className="rounded-2xl border border-sand-200 bg-surface p-4">
-          <h2 id="driver-fixed" className="font-semibold text-sand-900">{t("driver.fixedTitle", locale)}</h2>
-          <ul className="mt-2 flex flex-col divide-y divide-sand-100">
+        <section aria-labelledby="driver-fixed">
+          <ListHeading id="driver-fixed">{t("driver.fixedTitle", locale)}</ListHeading>
+          <RowList className="mt-3">
             {fixedMine.map((f) => (
-              <li key={f.id} className="flex items-start gap-3 py-2.5">
-                <CheckIcon className="mt-1 shrink-0 text-status-ok" aria-hidden />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium text-sand-900">{nameById.get(f.machine_id) ?? "-"}</span>
-                  <span className="block truncate text-sm text-sand-500">
-                    {t("driver.fixedWhen", locale).replace("{when}", lowerFirst(relativeDate(f.resolved_at ?? f.created_at, locale)))}
-                    {f.description ? ` · ${f.description}` : ""}
-                  </span>
-                </span>
-              </li>
+              <LinkRow
+                key={f.id}
+                href={`/faults/${f.id}`}
+                title={nameById.get(f.machine_id) ?? "-"}
+                sub={f.description ?? undefined}
+                badges={<StatusBadge {...chipOf(faultStanding(f, locale))} />}
+                meta={t("driver.fixedWhen", locale).replace("{when}", whenText(f.resolved_at ?? f.created_at, locale))}
+              />
             ))}
-          </ul>
+          </RowList>
         </section>
       ) : null}
 

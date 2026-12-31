@@ -11,6 +11,7 @@ import { createPortal } from "react-dom";
 import { cn } from "./cn";
 import { CloseIcon } from "./icons";
 import { useScrollMemory } from "./use-scroll-memory";
+import { useBackCloses } from "./back-closes";
 
 // `input:not([type="hidden"])` matters more than it looks. Almost every ConfirmDialog
 // passes its payload as `<input type="hidden">` children, so without that clause the
@@ -72,11 +73,17 @@ export function Overlay({
   align,
   wide = false,
   rememberKey,
+  kept = false,
   children,
   panelClassName,
 }: {
   open: boolean;
   onClose: () => void;
+  /**
+   * Closed, but still there: what is inside stays as it was, out of sight, for the next time it opens (`DialogForm`
+   * after a tap beside a form that was being filled in).
+   */
+  kept?: boolean;
   labelledBy?: string;
   describedBy?: string;
   /** "responsive" = bottom sheet within thumb reach on a phone, centred modal from `sm` up. */
@@ -106,6 +113,8 @@ export function Overlay({
 
   useEffect(() => setMounted(true), []);
 
+  useBackCloses(open, onClose);
+
   // Keyed on `open` so the restore runs on each open, and on nothing while closed
   // (the panel is not in the DOM then, and a closed sheet has no offset to keep).
   useScrollMemory(panelRef, open && mounted ? rememberKey : undefined);
@@ -114,6 +123,9 @@ export function Overlay({
     (e: React.KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
+        // Dealt with here: left alone, the browser would hand the same Esc to `useBackCloses`, which by then is
+        // the thing underneath, and one press closed two.
+        e.preventDefault();
         onClose();
         return;
       }
@@ -173,7 +185,7 @@ export function Overlay({
     };
   }, [open, rememberKey]);
 
-  if (!mounted || !open) return null;
+  if (!mounted || (!open && !kept)) return null;
 
   return createPortal(
     <div
@@ -182,7 +194,9 @@ export function Overlay({
       // The top padding keeps a tall panel below the status bar in the Android app
       // (globals.css, --safe-top); the dimmed backdrop still covers the whole screen.
       className={cn(
-        "fixed inset-0 z-50 flex animate-fade-in print:hidden",
+        "fixed inset-0 z-50 print:hidden",
+        // One or the other: `hidden` as an attribute loses to `flex` as a class.
+        open ? "flex animate-fade-in" : "hidden",
         align === "center" && "items-center justify-center p-4 pt-[calc(var(--safe-top)+1rem)]",
         align === "bottom" && "items-end justify-center pt-safe",
         align === "responsive" &&
@@ -191,7 +205,7 @@ export function Overlay({
       onKeyDown={handleKeyDown}
     >
       <div
-        className="absolute inset-0 bg-sand-950/35 backdrop-blur-[2px]"
+        className="absolute inset-0 bg-scrim backdrop-blur-[2px]"
         onClick={onClose}
         aria-hidden
       />
@@ -235,7 +249,7 @@ function DialogHeader({
 }) {
   return (
     <div className="flex items-center justify-between gap-3 border-b border-sand-100 px-5 py-3.5">
-      <h2 id={titleId} className="text-lg font-semibold tracking-tight text-ink">
+      <h2 id={titleId} className="min-w-0 break-words text-lg font-semibold leading-snug tracking-tight text-ink">
         {title}
       </h2>
       <button
@@ -261,6 +275,8 @@ export type ModalProps = {
   /** Footer actions rendered in a bottom bar. */
   footer?: ReactNode;
   className?: string;
+  /** "responsive": a sheet at the bottom of a phone, as the forms are. A question to answer yes or no stays in the middle. */
+  align?: "center" | "responsive";
 };
 
 /** Centered modal dialog. Client component (focus trap, Esc, scroll lock). */
@@ -272,13 +288,14 @@ export function Modal({
   children,
   footer,
   className,
+  align = "center",
 }: ModalProps) {
   const titleId = "modal-title";
   return (
     <Overlay
       open={open}
       onClose={onClose}
-      align="center"
+      align={align}
       labelledBy={title ? titleId : undefined}
       panelClassName={className}
     >

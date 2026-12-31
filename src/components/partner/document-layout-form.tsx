@@ -76,13 +76,6 @@ export function DocumentLayoutForm({
   const [l, setL] = useState<ResolvedLayout>(() => resolveLayout(current));
   const set = <K extends keyof ResolvedLayout>(key: K, value: ResolvedLayout[K]) =>
     setL((prev) => ({ ...prev, [key]: value }));
-  // Open the names section when the partner already has names of their own, so an edit
-  // never hides the values they came to change. Read once, from what is saved.
-  const [hasCustomNames] = useState(() => {
-    const saved = resolveLayout(current);
-    return NAME_KEYS.some((key) => Boolean(saved[key]));
-  });
-
   // Plain render helpers, not components: a component declared inside this one would be
   // a new type on every keystroke, remount its input and drop focus mid-word.
   const switchRow = (name: (typeof LAYOUT_SWITCHES)[number], label: string, hint?: string) => (
@@ -133,7 +126,7 @@ export function DocumentLayoutForm({
 
       {/* == The choices =========================================== */}
       <div className="grid gap-1">
-        <DialogSection title={t("layout.namesTitle", locale)} defaultOpen={hasCustomNames}>
+        <DialogSection title={t("layout.namesTitle", locale)}>
           <p className="text-sm text-sand-600 sm:col-span-2">{t("layout.namesBody", locale)}</p>
           {nameField("quote_title", t("layout.quoteTitle", locale))}
           {nameField(

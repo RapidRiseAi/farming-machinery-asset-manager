@@ -120,7 +120,7 @@ export function SetupForm({ next, locale }: { next: string; locale: Lang }) {
         <li>{t("mfa.step3", locale)}</li>
       </ol>
       {/* White behind the code in either theme: a scanner reads dark on light. */}
-      <Photo src={enrolment.qr} alt={t("mfa.qrAlt", locale)} size="card" priority className="mx-auto h-48 w-48 rounded-lg bg-white p-2" imgClassName="object-contain" />
+      <Photo src={enrolment.qr} alt={t("mfa.qrAlt", locale)} size="card" priority className="mx-auto h-48 w-48 rounded-lg bg-white p-2" fit="contain" />
       <p className="text-sm text-sand-700">
         {t("mfa.keyLabel", locale)}:{" "}
         <code className="break-all rounded bg-sand-100 px-1.5 py-0.5 font-mono text-sand-900">{enrolment.secret}</code>

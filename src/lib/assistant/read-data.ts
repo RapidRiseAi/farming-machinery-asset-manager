@@ -3,6 +3,8 @@ import type { Role } from "@/lib/auth";
 import { matchMachine } from "./normalize";
 import type { AssistantDocumentStatus, AssistantMachine } from "./types";
 import { ID_CHUNK } from "@/lib/supabase/read-all";
+import { groupNotes, readInvoiceNotes } from "@/lib/invoice-notes-read";
+import { invoiceOwedCents, type DocKind, type DocStatus } from "@/lib/partner-docs";
 
 export type AssistantReadScope = {
   supabase: SupabaseClient;
@@ -270,7 +272,7 @@ export async function listDocuments(
   const names = machineNameById(scope.machines);
   let query = scope.supabase
     .from("partner_documents")
-    .select("machine_id, kind, status, number, subject, issue_date, due_date, currency, total_cents, amount_paid_cents")
+    .select("id, machine_id, kind, status, number, subject, issue_date, due_date, currency, total_cents, amount_paid_cents")
     .eq("farm_id", scope.farmId)
     .is("deleted_at", null)
     .order("issue_date", { ascending: false })
@@ -284,9 +286,14 @@ export async function listDocuments(
   }
   const { data, error } = await query;
   if (error) throw error;
+  const rows = (data as Array<Record<string, unknown>> | null) ?? [];
+  // Credit and debit notes count, as they do on the invoice's own page.
+  const noteRows = await readInvoiceNotes(scope.supabase, rows.filter((row) => row.kind === "invoice").map((row) => String(row.id)));
+  if (noteRows.error) throw noteRows.error;
+  const notes = groupNotes(noteRows.data);
   return {
     match: resolved ?? undefined,
-    documents: ((data as Array<Record<string, unknown>> | null) ?? []).map((row) => {
+    documents: rows.map((row) => {
       const total = cents(row.total_cents);
       const paid = cents(row.amount_paid_cents);
       return {
@@ -299,7 +306,9 @@ export async function listDocuments(
         dueDate: row.due_date,
         currency: row.currency,
         totalCents: total,
-        outstandingCents: total != null && paid != null ? Math.max(0, total - paid) : null,
+        outstandingCents: total != null && paid != null
+          ? invoiceOwedCents({ kind: row.kind as DocKind, status: row.status as DocStatus, total_cents: total, amount_paid_cents: paid }, notes.get(String(row.id)))
+          : null,
       };
     }),
   };

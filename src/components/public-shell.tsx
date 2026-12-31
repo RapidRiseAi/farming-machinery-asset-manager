@@ -112,8 +112,8 @@ export function PublicShell({
         {children}
       </main>
 
-      <footer className="bg-black pb-6 pt-14 text-white">
-        <div className={cn(SITE_GUTTER, "grid gap-10 md:grid-cols-[1.5fr_1fr_1fr]")}>
+      <footer className="bg-black pb-6 pt-10 text-white sm:pt-14">
+        <div className={cn(SITE_GUTTER, "grid gap-8 md:grid-cols-[1.5fr_1fr_1fr] md:gap-10")}>
           <div>
             <Link href="/" className="focus-ring inline-flex min-h-[48px] items-center gap-2.5 rounded-lg" aria-label={APP_NAME}>
               <BrandMark size="site" />
@@ -132,8 +132,9 @@ export function PublicShell({
               <ArrowUpRightIcon className="text-base" />
             </a>
           </div>
-          <nav aria-label={t("publicNav.goodToKnow", locale)} className="flex flex-col items-start">
-            <h2 className="mb-3 text-sm font-semibold text-white">{t("publicNav.goodToKnow", locale)}</h2>
+          {/* Two abreast on a phone, where one under the other they filled a screen. */}
+          <nav aria-label={t("publicNav.goodToKnow", locale)} className="grid grid-cols-2 gap-x-4 md:flex md:flex-col md:items-start">
+            <h2 className="col-span-2 mb-1 text-sm font-semibold text-white md:mb-3">{t("publicNav.goodToKnow", locale)}</h2>
             <Link href="/login" className={footerLink}>{t("publicNav.signIn", locale)}</Link>
             <Link href="/signup" className={footerLink}>{t("auth.startTrial", locale)}</Link>
             <Link href="/become-a-partner" className={footerLink}>{t("publicNav.becomePartner", locale)}</Link>
@@ -155,8 +156,10 @@ export function PublicShell({
               <br />
               {COMPANY.address}
             </p>
-            <Link href="/terms" className={cn(footerLink, "mt-2")}>{t("publicNav.terms", locale)}</Link>
-            <Link href="/privacy" className={footerLink}>{t("publicNav.privacy", locale)}</Link>
+            <div className="mt-2 grid w-full grid-cols-2 gap-x-4 md:flex md:flex-col md:items-start">
+              <Link href="/terms" className={footerLink}>{t("publicNav.terms", locale)}</Link>
+              <Link href="/privacy" className={footerLink}>{t("publicNav.privacy", locale)}</Link>
+            </div>
           </div>
         </div>
         <div className={cn(SITE_GUTTER, "mt-10")}>
@@ -190,7 +193,7 @@ export function SplitLayout({
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] lg:min-h-[calc(100dvh-5rem)] lg:grid-cols-[minmax(380px,0.82fr)_minmax(0,1.18fr)]">
       {aside}
-      <div className="px-6 pb-16 pt-10 sm:px-[4vw] lg:px-16 lg:py-20">
+      <div className="px-6 pb-12 pt-8 sm:px-[4vw] sm:pb-16 sm:pt-10 lg:px-16 lg:py-20">
         <div className={cn("w-full", formWidth === "xl" ? "max-w-3xl" : "max-w-lg")}>{children}</div>
       </div>
     </div>
@@ -199,9 +202,10 @@ export function SplitLayout({
 
 /**
  * The green panel: a gold eyebrow in capitals, the headline with its second line in gold,
- * a lead and points with gold square tiles, as the website's contact page. The headline is
- * the page's `h1`; the form beside it carries an `h2`, as the website does. On a phone only
- * the eyebrow and headline show, so the form is a short scroll away.
+ * a lead and points with gold tiles, as the website's contact page. The headline is the
+ * page's `h1`; the form beside it carries an `h2` (`PublicHeading`), as the website does. On a
+ * phone only the eyebrow and headline show, small enough that signing in needs no scrolling
+ * (31 Dec 2026: the green took 290 of a small phone's 640 pixels).
  */
 export function HeroAside({
   eyebrow,
@@ -217,11 +221,11 @@ export function HeroAside({
   points?: { icon: ReactNode; title: string; body?: string }[];
 }) {
   return (
-    <section className="bg-brand-800 px-6 py-10 text-white sm:px-[4vw] lg:py-20 lg:pl-[calc(max(0px,(100vw_-_1440px)/2)_+_4vw)] lg:pr-12">
+    <section className="bg-brand-800 px-6 py-6 text-white sm:px-[4vw] sm:py-10 lg:py-20 lg:pl-[calc(max(0px,(100vw_-_1440px)/2)_+_4vw)] lg:pr-12">
       {/* Sticky beside a long form (sign up), so the steps stay in view, not a green void. */}
       <div className="lg:sticky lg:top-28 lg:max-w-xl">
         <p className="text-xs font-bold uppercase tracking-[0.14em] text-accent">{eyebrow}</p>
-        <h1 className="mt-4 text-4xl font-bold leading-[1.04] tracking-[-0.04em] text-white lg:text-5xl 2xl:text-6xl">
+        <h1 className="mt-2 text-2xl font-bold leading-[1.1] tracking-[-0.03em] text-white sm:mt-4 sm:text-4xl sm:leading-[1.04] sm:tracking-[-0.04em] lg:text-5xl 2xl:text-6xl">
           {title}
           <span className="block text-accent">{accent}</span>
         </h1>
@@ -230,7 +234,7 @@ export function HeroAside({
           <ul className="mt-10 hidden gap-4 lg:grid">
             {points.map((p) => (
               <li key={p.title} className="grid grid-cols-[2.5rem_1fr] items-start gap-3.5">
-                <span aria-hidden="true" className="grid size-10 place-items-center bg-gold-500 text-lg font-bold text-accent-on-fill">
+                <span aria-hidden="true" className="grid size-10 place-items-center rounded-lg bg-gold-500 text-lg font-bold text-accent-on-fill">
                   {p.icon}
                 </span>
                 <span>
@@ -243,6 +247,16 @@ export function HeroAside({
         ) : null}
       </div>
     </section>
+  );
+}
+
+/** What the form beside the green panel is for: one size on every page before signing in, below the panel's own headline on a phone. */
+export function PublicHeading({ title, children }: { title: ReactNode; children?: ReactNode }) {
+  return (
+    <>
+      <h2 className="break-words text-2xl font-bold tracking-tight text-ink sm:text-4xl">{title}</h2>
+      {children ? <p className="mt-2 break-words text-ink-muted sm:text-lg">{children}</p> : null}
+    </>
   );
 }
 

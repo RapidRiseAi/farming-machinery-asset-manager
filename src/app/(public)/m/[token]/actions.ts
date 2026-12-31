@@ -8,6 +8,7 @@ import { parseRandsToCents } from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
 import { rememberName, sentHref } from "./remembered-name";
 import { readRequestId, REQUEST_FIELD } from "@/lib/request-id";
+import { typedNumber } from "@/lib/typed-number";
 
 type QrCaptureError =
   | "invalid_reading"
@@ -78,14 +79,12 @@ async function runCapture(
 /** Member QR reading, resolved and committed atomically in Postgres. */
 export async function submitReading(formData: FormData) {
   const token = String(formData.get("token") ?? "").trim();
-  const readingRaw = String(formData.get("reading") ?? "").trim();
-  const reading = Number(readingRaw);
+  const reading = typedNumber(formData.get("reading"));
   const reporter = String(formData.get("name") ?? "").trim() || null;
 
   if (!UUID_PATTERN.test(token)) redirect(qrHref(token, "error", "not_found"));
   if (
-    !readingRaw ||
-    !Number.isFinite(reading) ||
+    reading == null ||
     reading < 0 ||
     reading > 99_999_999_999.9 ||
     (reporter?.length ?? 0) > 200
@@ -110,10 +109,9 @@ export async function submitReading(formData: FormData) {
 /** Member QR fuel draw, including tank resolution and usage attribution. */
 export async function submitFuel(formData: FormData) {
   const token = String(formData.get("token") ?? "").trim();
-  const litresRaw = String(formData.get("litres") ?? "").trim();
-  const litres = Number(litresRaw);
+  const litres = typedNumber(formData.get("litres"));
   const meterRaw = String(formData.get("reading") ?? "").trim();
-  const meter = meterRaw === "" ? null : Number(meterRaw);
+  const meter = typedNumber(meterRaw);
   const driver = String(formData.get("name") ?? "").trim() || null;
   const activityRaw = String(formData.get("activity") ?? "").trim();
   const activity = activityRaw || null;
@@ -122,11 +120,10 @@ export async function submitFuel(formData: FormData) {
 
   if (!UUID_PATTERN.test(token)) redirect(qrHref(token, "error", "not_found"));
   if (
-    !litresRaw ||
-    !Number.isFinite(litres) ||
+    litres == null ||
     litres <= 0 ||
     litres > 99_999_999_999.9 ||
-    (meter != null && (!Number.isFinite(meter) || meter < 0 || meter > 99_999_999_999.9)) ||
+    (meterRaw !== "" && (meter == null || meter < 0 || meter > 99_999_999_999.9)) ||
     (driver?.length ?? 0) > 200 ||
     (activity != null && !(FUEL_ACTIVITIES as readonly string[]).includes(activity)) ||
     (costRaw !== "" && (inclCents == null || inclCents < 0 || !Number.isSafeInteger(inclCents)))

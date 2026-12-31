@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { machineTypesFor, METER_TYPES, defaultMeterFor, isEquipmentEligible } from "@/lib/machine-options";
 import { meterUnit } from "@/lib/format";
 import { t, type Lang } from "@/lib/i18n";
@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { DialogFields, DialogSection } from "@/components/ui/dialog-form";
+import { amountBox } from "@/lib/typed-number";
 
 /** The machine values the form can start from. Only these cross to the client. */
 export type MachineFieldDefaults = {
@@ -36,9 +37,6 @@ export type MachineFieldDefaults = {
 
 export type MachineFieldOperator = { id: string; name: string };
 
-const has = (...values: unknown[]) => values.some((v) => v != null && v !== "");
-const randsInput = (cents: number | null | undefined) => (cents != null ? (cents / 100).toFixed(2) : "");
-
 /**
  * The machine form's fields, for the add page and the Edit dialog.
  *
@@ -47,8 +45,9 @@ const randsInput = (cents: number | null | undefined) => (cents != null ? (cents
  * runs off the meter). Everything else sits in a named, collapsed `DialogSection`, so
  * the add page is four fields and a photo instead of twenty-five, and nothing is
  * removed: the sections are native `<details>`, their fields stay mounted and submit
- * whether or not they are open. When EDITING, a section that already holds a value
- * opens by itself, so an update never hides what the person came to change.
+ * whether or not they are open. When EDITING, a closed section says on its row what it
+ * holds (DialogSection, 29 Dec 2026), so an update never hides what the person came to
+ * change; opening them all by themselves made this form five phone screens long.
  *
  * == The type drives the meter, on create only ===============================
  * A bakkie starts on km, an implement on no meter, the rest on hours, until the person
@@ -63,6 +62,7 @@ export function MachineFieldsForm({
   departments = [],
   locations = [],
   equipment = false,
+  afterName,
 }: {
   machine?: MachineFieldDefaults;
   operators?: MachineFieldOperator[];
@@ -75,13 +75,17 @@ export function MachineFieldsForm({
    * model asked up front (where known), no fuel tank. The database refuses any other type.
    */
   equipment?: boolean;
+  /** A field the caller adds right under the name. */
+  afterName?: ReactNode;
 }) {
   const isNew = !machine;
   const m = machine ?? {};
-  const firstType = equipment ? "pump_generator" : "tractor";
+  // The first type on the list this kind of business gets, with that type's own meter. It was always a
+  // tractor on hours, so a delivery business saw "Van" chosen with an hour meter (30 Dec 2026).
+  const typeOptions = machineTypesFor(locale, m.type).filter((ty) => !equipment || isEquipmentEligible(ty));
+  const firstType = equipment && typeOptions.includes("pump_generator") ? "pump_generator" : typeOptions[0] ?? "tractor";
   const [type, setType] = useState<string>(m.type ?? firstType);
   const [meter, setMeter] = useState<string>(m.meter_type ?? defaultMeterFor(m.type ?? firstType));
-  const typeOptions = machineTypesFor(locale, m.type).filter((ty) => !equipment || isEquipmentEligible(ty));
   const [meterChosen, setMeterChosen] = useState(!isNew);
 
   const onType = (next: string) => {
@@ -100,10 +104,11 @@ export function MachineFieldsForm({
     <div className="flex flex-col gap-4">
       <DialogFields>
         <div className="sm:col-span-2">
-          <Field label={t("machines.name", locale)} htmlFor="name" required>
+          <Field label={t("machines.name", locale)} htmlFor="name" required hint={isNew ? t("machines.nameHint", locale) : undefined}>
             <Input id="name" name="name" required maxLength={120} autoComplete="off" defaultValue={m.name ?? ""} />
           </Field>
         </div>
+        {afterName}
         <Field label={t("machines.type", locale)} htmlFor="type">
           <Select id="type" name="type" value={type} onChange={(e) => onType(e.target.value)}>
             {typeOptions.map((ty) => (
@@ -130,11 +135,6 @@ export function MachineFieldsForm({
             ))}
           </Select>
         </Field>
-        {equipment ? null : (
-          <Field label={t("machines.tankLitres", locale)} htmlFor="fuel_tank_litres" hint={t("machines.tankLitresHint", locale)}>
-            <Input id="fuel_tank_litres" name="fuel_tank_litres" type="number" inputMode="decimal" min={0} defaultValue={m.fuel_tank_litres ?? ""} />
-          </Field>
-        )}
         {/* The reading is only asked for when the machine is added: after that it moves
             through Log reading, and the Edit dialog's old box saved nothing at all. */}
         {isNew && meter !== "none" ? (
@@ -153,7 +153,7 @@ export function MachineFieldsForm({
 
         <DialogSection
           title={t("machines.sections.details", locale)}
-          defaultOpen={equipment || (!isNew && has(m.make, m.model, m.year, m.reg_no, m.serial_no))}
+          defaultOpen={equipment && isNew}
         >
           <Field label={t("machines.make", locale)} htmlFor="make" hint={equipment ? t("assets.makeModelHint", locale) : undefined}>
             <Input id="make" name="make" defaultValue={m.make ?? ""} />
@@ -168,17 +168,19 @@ export function MachineFieldsForm({
           <Field label={t("machines.regNo", locale)} htmlFor="reg_no">
             <Input id="reg_no" name="reg_no" autoCapitalize="characters" defaultValue={m.reg_no ?? ""} />
           </Field>
-          <div className="sm:col-span-2">
+          <div className={equipment ? "sm:col-span-2" : undefined}>
             <Field label={t("machines.serialNo", locale)} htmlFor="serial_no">
               <Input id="serial_no" name="serial_no" autoCapitalize="characters" defaultValue={m.serial_no ?? ""} />
             </Field>
           </div>
+          {equipment ? null : (
+            <Field label={t("machines.tankLitres", locale)} htmlFor="fuel_tank_litres" hint={t("machines.tankLitresHint", locale)}>
+              <Input id="fuel_tank_litres" name="fuel_tank_litres" type="number" inputMode="decimal" step="0.1" min={0} defaultValue={m.fuel_tank_litres ?? ""} />
+            </Field>
+          )}
         </DialogSection>
 
-        <DialogSection
-          title={t("machines.sections.placement", locale)}
-          defaultOpen={!isNew && has(m.location, m.cost_centre, m.department, m.assigned_operator_id)}
-        >
+        <DialogSection title={t("machines.sections.placement", locale)}>
           <Field label={t("machines.location", locale)} htmlFor="location">
             <Input id="location" name="location" list="machine-locations" defaultValue={m.location ?? ""} />
           </Field>
@@ -204,18 +206,12 @@ export function MachineFieldsForm({
           </Field>
         </DialogSection>
 
-        <DialogSection
-          title={t("machines.sections.purchase", locale)}
-          defaultOpen={
-            !isNew &&
-            has(m.purchase_date, m.purchase_price_cents, m.supplier, m.warranty_expiry_date, m.warranty_expiry_hours)
-          }
-        >
+        <DialogSection title={t("machines.sections.purchase", locale)}>
           <Field label={t("machines.purchaseDate", locale)} htmlFor="purchase_date">
             <Input id="purchase_date" name="purchase_date" type="date" defaultValue={m.purchase_date ?? ""} />
           </Field>
           <Field label={t("machines.purchasePrice", locale)} htmlFor="purchase_price">
-            <Input id="purchase_price" name="purchase_price" type="number" inputMode="decimal" step="0.01" min={0} defaultValue={randsInput(m.purchase_price_cents)} />
+            <Input id="purchase_price" name="purchase_price" type="number" inputMode="decimal" step="0.01" min={0} defaultValue={amountBox(m.purchase_price_cents)} />
           </Field>
           <Field label={t("machines.supplier", locale)} htmlFor="supplier">
             <Input id="supplier" name="supplier" defaultValue={m.supplier ?? ""} />
@@ -234,7 +230,7 @@ export function MachineFieldsForm({
             leases and contracts live in the Finance section of its Costs tab, with a real
             schedule, payments and reminders (20261028110000 onwards). */}
 
-        <DialogSection title={t("machines.sections.notes", locale)} defaultOpen={!isNew && has(m.notes)}>
+        <DialogSection title={t("machines.sections.notes", locale)}>
           <div className="sm:col-span-2">
             <Field label={t("machines.notes", locale)} htmlFor="notes">
               <Textarea id="notes" name="notes" rows={3} defaultValue={m.notes ?? ""} />

@@ -1,3 +1,5 @@
+import { todayLocal } from "./format";
+
 /**
  * Standing invoices (G8, migration 0433).
  *
@@ -64,17 +66,22 @@ export function advanceByCadence(from: string, cadence: Cadence): string {
   return target.toISOString().slice(0, 10);
 }
 
-/** Ex-VAT total of a schedule's lines, what each generated invoice will come to. */
-export function scheduleNetCents(lines: readonly ScheduleLine[]): number {
-  return lines.reduce(
+/**
+ * What each invoice comes to before VAT: the lines, less the discount on the whole invoice, never below nothing. The
+ * generator copies that discount onto every invoice it raises and the cash flow forecast takes it off too; the screens
+ * left it out until 30 Dec 2026 and promised R2 760,00 for an invoice that went out at R2 645,00.
+ */
+export function scheduleNetCents(lines: readonly ScheduleLine[], discountCents = 0): number {
+  const sub = lines.reduce(
     (sum, l) => sum + Math.max(0, Math.round(l.qty * l.unit_price_cents) - (l.discount_cents || 0)),
     0,
   );
+  return Math.max(0, sub - Math.max(0, discountCents));
 }
 
 /** VAT-inclusive total: the number the customer will actually be asked for. */
-export function scheduleTotalCents(lines: readonly ScheduleLine[], vatRateBps: number): number {
-  const net = scheduleNetCents(lines);
+export function scheduleTotalCents(lines: readonly ScheduleLine[], vatRateBps: number, discountCents = 0): number {
+  const net = scheduleNetCents(lines, discountCents);
   return net + Math.round((net * vatRateBps) / 10000);
 }
 
@@ -84,7 +91,12 @@ export function isLive(s: Pick<Schedule, "active" | "ends_on" | "next_issue_date
   return !s.ends_on || s.ends_on >= s.next_issue_date;
 }
 
-/** Due now, the generator would raise it on tonight's run. */
-export function isDue(s: Pick<Schedule, "active" | "ends_on" | "next_issue_date">, today = new Date()): boolean {
-  return isLive(s) && s.next_issue_date <= today.toISOString().slice(0, 10);
+/** Due now, the generator would raise it on tonight's run. Both go by the South African day. */
+export function isDue(s: Pick<Schedule, "active" | "ends_on" | "next_issue_date">, today: string = todayLocal()): boolean {
+  return isLive(s) && s.next_issue_date <= today;
+}
+
+/** How many times a year it comes round. */
+export function timesAYear(cadence: Cadence): number {
+  return cadence === "weekly" ? 52 : cadence === "monthly" ? 12 : cadence === "quarterly" ? 4 : 1;
 }

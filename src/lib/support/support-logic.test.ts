@@ -34,6 +34,13 @@ test("a client's standing comes from the subscription, not the plan on the farm"
   assert.equal(clientState(farm, { status: "trialing" }), "awaiting_payment");
   assert.equal(clientState(farm, { status: "downgraded" }), "suspended");
   assert.equal(clientState(farm, { status: "cancelled" }), "suspended");
+  // Paused for an unpaid bill, whether or not Rapid Rise keeps it open for now.
+  assert.equal(clientState(farm, { status: "suspended" }), "suspended");
+  // Somebody who is not charged is no paying customer, and a site another site pays for lacks nothing.
+  assert.equal(clientState({ ...farm, billing_exempt: true }, { status: "active" }), "not_charged");
+  assert.equal(clientState({ ...farm, billing_exempt: true }, null), "not_charged");
+  assert.equal(clientState({ ...farm, billed_through: "main" }, null), "billed_through");
+  assert.equal(clientState({ ...farm, billed_through: "main", status: "suspended" }, null), "suspended");
   // Rapid Rise suspending the farm wins over a healthy-looking subscription.
   assert.equal(clientState({ status: "suspended" }, { status: "active" }), "suspended");
 });
@@ -57,6 +64,8 @@ test("the counts use each farm's latest subscription and leave test farms out", 
     suspended: 0,
     awaiting_payment: 0,
     no_subscription: 1,
+    not_charged: 0,
+    billed_through: 0,
   });
   assert.equal(countClientStates(farms, subs, true).paying, 2);
 });

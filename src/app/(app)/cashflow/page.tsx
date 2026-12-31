@@ -6,7 +6,6 @@ import { createClient } from "@/lib/supabase/server";
 import { mustAll } from "@/lib/supabase/must";
 import { t } from "@/lib/i18n";
 import { rands } from "@/lib/money";
-import { shortDate } from "@/lib/format";
 import {
   horizonDays, parseOpening, cashflowTotals, runsOutAt,
   CASH_HORIZONS, SUPPLIER_TERMS_DAYS, EMPTY_BUCKETS,
@@ -24,6 +23,8 @@ import { PeriodChips } from "@/components/books/period-chips";
 import { RememberView } from "@/components/books/remember-view";
 import { ForecastTable } from "@/components/cashflow/forecast-table";
 import { MovementList } from "@/components/cashflow/movement-list";
+import { ListHeading } from "@/components/ui/link-row";
+import { cn } from "@/components/ui/cn";
 
 export const dynamic = "force-dynamic";
 
@@ -99,6 +100,8 @@ export default async function CashflowPage({
   const totals = cashflowTotals(rows);
   const runsOut = runsOutAt(rows, opening);
   const closing = (opening ?? 0) + (rows[rows.length - 1]?.running_cents ?? 0);
+  // Nothing in or out in this window: one card says so, instead of five weeks of zeros.
+  const quiet = items.length === 0;
 
   // The window and the bank balance are remembered on this device, the balance because it
   // is typed every Monday by the same person. A visit that names neither reopens the last
@@ -112,7 +115,7 @@ export default async function CashflowPage({
 
   return (
     <PageContainer>
-      <PageHeader title={t("cash.title", locale)} lead={t("cash.lead", locale)} />
+      <PageHeader title={t("cash.title", locale)} lead={`${t("cash.lead", locale)} ${t("cash.grossNote", locale)}`} />
       <RememberView storageKey="cashflow-view" value={urlChose ? keep.toString() : null} restore="/cashflow" />
 
       {/* What you are looking at: the window as chips (links, so it is a shareable URL and
@@ -128,14 +131,14 @@ export default async function CashflowPage({
             active: d === horizon,
           }))}
         />
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <p className="min-w-0 text-sm text-sand-600">
-            {t("cash.openingLabel", locale)}:{" "}
+        {/* What the screen still needs from its reader, or what they told it, with the one button beside it. */}
+        {quiet && opening == null ? null : <div className={cn("flex flex-wrap items-center justify-between gap-x-4 gap-y-3", opening == null && "rounded-2xl border border-sand-200 bg-surface p-4 shadow-card")}>
+          <p className="min-w-0 flex-1 basis-64 text-sm text-ink">
             {opening != null ? (
-              <span className="font-semibold tabular-nums text-sand-900">{rands(opening)}</span>
-            ) : (
-              <span className="text-sand-500">{t("cash.openingNone", locale)}</span>
-            )}
+              <>
+                {t("cash.openingLabel", locale)}: <span className="font-semibold tabular-nums">{rands(opening)}</span>
+              </>
+            ) : t("cash.noOpening", locale)}
           </p>
           <DialogForm
             trigger={opening != null ? t("cash.changeOpening", locale) : t("cash.setOpening", locale)}
@@ -150,7 +153,7 @@ export default async function CashflowPage({
               <DialogFields>
                 <TextField
                   label={t("cash.openingLabel", locale)}
-                  name="open"
+                  name="open" signed
                   inputMode="decimal"
                   defaultValue={openingRaw ?? ""}
                   hint={t("cash.openingHint", locale)}
@@ -162,8 +165,7 @@ export default async function CashflowPage({
               </DialogActions>
             </form>
           </DialogForm>
-        </div>
-        <p className="text-sm text-sand-500">{t("cash.grossNote", locale)}</p>
+        </div>}
       </section>
 
       {/* The verdict. Stated in a sentence before any table, because the reader came here
@@ -182,10 +184,9 @@ export default async function CashflowPage({
           clearParams={false}
           message={t("cash.staysPositive", locale).replace("{amount}", rands(closing))}
         />
-      ) : (
-        <Flash tone="info" clearParams={false} message={t("cash.noOpening", locale)} />
-      )}
+      ) : null}
 
+      {quiet ? <Card><AllClear title={t("cash.noneTitle", locale)} hint={t("cash.noneBody", locale)} /></Card> : <>
       <StatGrid columns={3}>
         <Stat size="md" label={t("cash.totalIn", locale)} value={rands(totals.in_cents)} />
         <Stat size="md" label={t("cash.totalOut", locale)} value={rands(totals.out_cents)} />
@@ -207,21 +208,11 @@ export default async function CashflowPage({
         <p className="mt-1 text-xs text-sand-500">{t("cash.undatedNote", locale)}</p>
       </Card>
 
-      <Card>
-        <CardHeader><CardTitle>{t("cash.movementsTitle", locale)}</CardTitle></CardHeader>
-        {items.length === 0 ? (
-          <AllClear title={t("cash.noneTitle", locale)} hint={t("cash.noneBody", locale)} />
-        ) : (
-          <>
-            <p className="mb-3 text-sm text-sand-600">
-              {t(items.length === 1 ? "cash.movementLeadOne" : "cash.movementsLead", locale)
-                .replace("{count}", String(items.length))
-                .replace("{date}", shortDate(new Date(), locale))}
-            </p>
-            <MovementList items={items} locale={locale} />
-          </>
-        )}
-      </Card>
+      <section aria-labelledby="cash-movements" className="flex flex-col gap-3">
+        <ListHeading id="cash-movements" count={items.length}>{t("cash.movementsTitle", locale)}</ListHeading>
+        <MovementList items={items} locale={locale} />
+      </section>
+      </>}
     </PageContainer>
   );
 }

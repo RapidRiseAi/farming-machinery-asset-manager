@@ -12,57 +12,7 @@
 
 import { parseRandsToCents } from "@/lib/money";
 import { BANK_STATEMENT_MAX_ROWS } from "@/lib/limits";
-
-// == CSV ======================================================================
-//
-// Written out again rather than imported from the machines importer. That parser lives
-// under `src/app/(app)/machines/import/`, which is a route folder: importing app-route
-// code into `src/lib` inverts the dependency direction the rest of the codebase uses, and
-// this file is imported by both a server action and a client component. Sixty lines of a
-// well-understood grammar is the cheaper of the two prices.
-
-/** Parse CSV text into rows of string cells. Handles quotes, escaped quotes, commas and
- *  newlines inside quotes, CRLF, and a leading BOM. */
-function parseCsv(text: string): string[][] {
-  const s = text.replace(/^﻿/, "");
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let cell = "";
-  let inQuotes = false;
-  for (let i = 0; i < s.length; i++) {
-    const c = s[i];
-    if (inQuotes) {
-      if (c === '"') {
-        if (s[i + 1] === '"') {
-          cell += '"';
-          i++;
-        } else {
-          inQuotes = false;
-        }
-      } else {
-        cell += c;
-      }
-    } else if (c === '"') {
-      inQuotes = true;
-    } else if (c === ",") {
-      row.push(cell);
-      cell = "";
-    } else if (c === "\n" || c === "\r") {
-      if (c === "\r" && s[i + 1] === "\n") i++;
-      row.push(cell);
-      rows.push(row);
-      row = [];
-      cell = "";
-    } else {
-      cell += c;
-    }
-  }
-  if (cell !== "" || row.length > 0) {
-    row.push(cell);
-    rows.push(row);
-  }
-  return rows.filter((r) => r.some((c) => c.trim() !== ""));
-}
+import { isBlankRow, parseCsv } from "@/lib/csv";
 
 const esc = (v: string) => (/[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
 
@@ -153,16 +103,18 @@ export function guessBankMapping(headers: string[]): string[] {
  * which is what lets the mapping happen in the BROWSER and the server receive one shape.
  */
 export function applyBankMapping(text: string, mapping: string[]): string {
-  const grid = parseCsv(text);
-  if (grid.length === 0) return "";
+  // Blank lines stay, so a line keeps the number it has in the sheet.
+  const grid = parseCsv(text, { keepBlank: true });
+  const top = grid.findIndex((r) => !isBlankRow(r));
+  if (top < 0) return "";
 
   const sourceFor = new Map<string, number>();
   mapping.forEach((col, i) => {
     if (col && !sourceFor.has(col)) sourceFor.set(col, i);
   });
 
-  const out: string[] = [BANK_COLUMNS.join(",")];
-  for (let r = 1; r < grid.length; r++) {
+  const out: string[] = [...grid.slice(0, top).map(() => ""), BANK_COLUMNS.join(",")];
+  for (let r = top + 1; r < grid.length; r++) {
     const row = grid[r];
     out.push(
       BANK_COLUMNS.map((col) => {
@@ -349,7 +301,7 @@ type BankLineInsert = {
 };
 
 type BankRowResult = {
-  /** 1-based data row (excludes the header), what the person sees next to the problem. */
+  /** Its row in the sheet, as Excel numbers it, so somebody can go and find it. */
   line: number;
   cells: Record<BankColumn, string>;
   errors: string[];
@@ -390,15 +342,16 @@ function fingerprint(description: string | null, reference: string | null): stri
  * fee twice in one day) takes the next number and is kept.
  */
 export function parseStatement(canonicalCsv: string): StatementParse {
-  const grid = parseCsv(canonicalCsv);
+  const grid = parseCsv(canonicalCsv, { keepBlank: true });
+  const top = grid.findIndex((r) => !isBlankRow(r));
   const empty: StatementParse = {
     headerError: "empty", headerFound: [], rows: [], validCount: 0, invalidCount: 0,
     inCents: 0, outCents: 0, firstDate: null, lastDate: null,
   };
-  if (grid.length === 0) return empty;
+  if (top < 0) return empty;
 
-  const header = grid[0].map((h) => h.trim().toLowerCase().replace(/\s+/g, "_"));
-  const headerFound = grid[0].map((h) => h.trim()).filter((h) => h !== "");
+  const header = grid[top].map((h) => h.trim().toLowerCase().replace(/\s+/g, "_"));
+  const headerFound = grid[top].map((h) => h.trim()).filter((h) => h !== "");
   const idx = (c: BankColumn) => header.indexOf(c);
 
   if (idx("date") < 0) return { ...empty, headerError: "missing_date", headerFound };
@@ -412,8 +365,9 @@ export function parseStatement(canonicalCsv: string): StatementParse {
   let outCents = 0;
   const dates: string[] = [];
 
-  for (let r = 1; r < grid.length; r++) {
+  for (let r = top + 1; r < grid.length; r++) {
     const raw = grid[r];
+    if (isBlankRow(raw)) continue;
     const get = (c: BankColumn) => {
       const i = idx(c);
       return i >= 0 && i < raw.length ? raw[i].trim() : "";
@@ -464,7 +418,7 @@ export function parseStatement(canonicalCsv: string): StatementParse {
       dates.push(txn_date);
     }
 
-    rows.push({ line: r, cells, errors, valid, row });
+    rows.push({ line: r + 1, cells, errors, valid, row });
   }
 
   dates.sort();
@@ -506,6 +460,8 @@ export type InvoiceCandidate = {
   due_date: string | null;
   total_cents: number;
   amount_paid_cents: number;
+  /** What the customer still owes on it now (`invoiceOwedCents`: payments, credit notes and debit notes). */
+  owed_cents: number;
 };
 
 export type ExpenseCandidate = {
@@ -584,13 +540,48 @@ function textScore(haystack: string, ref: string | null, name: string | null): {
   return { score, reasons };
 }
 
+const words = (text: string | null | undefined) => (text ?? "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
+/**
+ * Who a payment out most likely went to: the supplier whose name the bank line holds most of. Its FIRST word has to be
+ * there, because that is the business and the rest is often its town: "Midas Moorreesburg" is not every line from
+ * Moorreesburg. It fills in a form that somebody reads before saving; nothing is booked on it.
+ */
+export function likelySupplier<T extends { name: string }>(line: Pick<BankLineLike, "description" | "reference">, known: readonly T[]): T | null {
+  const said = words(`${line.description ?? ""} ${line.reference ?? ""}`);
+  const run = said.join("");
+  // Banks run words together and cut them short, so a word long enough to mean something may stand anywhere.
+  const holds = (word: string) => said.includes(word) || (word.length >= 4 && run.includes(word));
+  let best: T | null = null;
+  let most = 0;
+  for (const supplier of known) {
+    const name = words(supplier.name).filter((w) => w !== "the" && w !== "die");
+    if (!name[0] || !holds(name[0])) continue;
+    const score = name.filter(holds).length;
+    if (score > most) [best, most] = [supplier, score];
+  }
+  return best;
+}
+
+/** A bank line's words as a name to start from: without card and terminal numbers, and not in capitals. */
+export function payeeName(description: string | null): string {
+  const all = (description ?? "").trim();
+  const text = all.split(/\s+/).filter((w) => !/\d{3}|\*/.test(w)).join(" ") || all;
+  return text === text.toUpperCase() ? text.toLowerCase().replace(/(^|[\s/&(-])\p{L}/gu, (c) => c.toUpperCase()) : text;
+}
+
+/** The bank's own charges, in the words the South African banks print. */
+export function isBankFee(description: string | null): boolean {
+  return /\b(bank(ing)? charges?|(service|monthly|admin\w*|transaction|card|cash \w+) fees?|bankkoste|(bank|diens|maand|transaksie)\s?(koste|fooi(e)?))\b/i.test(description ?? "");
+}
+
 /**
  * Money IN, against invoices that are still owed.
  *
- * Outstanding is `total − paid`, which is what the customer's remittance advice will say
- * and what the ageing report already uses. It is deliberately not adjusted for credit notes
- * here: those move the document's own totals through the 0419 path, so reading the
- * document is reading the corrected figure.
+ * Compared with what is owed after payments, credit notes and debit notes: what the customer
+ * was asked for and what the ageing report says. A credit note does not change the invoice's
+ * own total (a comment here said it did, until 29 Dec 2026), so a customer who paid exactly
+ * what was left after one was shown as having paid a part.
  */
 export function suggestInvoiceMatches(line: BankLineLike, candidates: InvoiceCandidate[]): Suggestion[] {
   if (line.amount_cents <= 0) return [];
@@ -599,7 +590,7 @@ export function suggestInvoiceMatches(line: BankLineLike, candidates: InvoiceCan
 
   const out: Suggestion[] = [];
   for (const c of candidates) {
-    const outstanding = Math.max(0, c.total_cents - c.amount_paid_cents);
+    const outstanding = c.owed_cents;
     if (outstanding <= 0) continue;
 
     const age = days(c.issue_date, line.txn_date);

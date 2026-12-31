@@ -8,7 +8,7 @@ import { Field, TextField, SelectField } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/errors";
-import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
+import { DialogActions, DialogFields, DialogForm, DialogPair } from "@/components/ui/dialog-form";
 import { reportClientError } from "@/lib/client-report";
 import { asError } from "@/lib/single-flight";
 import { ReportPending } from "@/components/ui/pending-guard";
@@ -140,8 +140,10 @@ export function UploadDocument({
           <TextField name="number" label={t("doc.supplierNumber", locale)} hint={t("doc.supplierNumberHint", locale)} maxLength={120} required />
           <TextField name="subject" label={t("doc.newSubject", locale)} fieldClassName="sm:col-span-2" />
 
-          <TextField name="issue_date" type="date" label={t("doc.issued", locale)} defaultValue={todayLocal()} />
-          <TextField name="due_date" type="date" label={t("doc.dueBy", locale)} />
+          <DialogPair>
+            <TextField name="issue_date" type="date" label={t("doc.issued", locale)} defaultValue={todayLocal()} />
+            <TextField name="due_date" type="date" label={t("doc.dueBy", locale)} />
+          </DialogPair>
 
           <Field
             label={t("doc.uploadFile", locale)}

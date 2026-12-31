@@ -82,7 +82,7 @@ export function InfoTip({
         role="note"
         hidden={!open}
         className={cn(
-          "absolute top-full z-50 mt-2 w-[min(18rem,calc(100vw-2rem))] whitespace-normal rounded-xl border border-edge-soft bg-surface p-3 text-left text-sm font-normal normal-case leading-relaxed tracking-normal text-ink shadow-pop",
+          "absolute top-full z-50 mt-2 w-[min(18rem,calc(100vw-2rem))] whitespace-normal text-wrap rounded-xl border border-edge-soft bg-surface p-3 text-left text-sm font-normal normal-case leading-relaxed tracking-normal text-ink shadow-pop",
           alignEnd ? "right-0" : "left-0",
         )}
       >

@@ -6,21 +6,10 @@ import { usePathname, useRouter } from "next/navigation";
 import { t, type Lang } from "@/lib/i18n";
 import { dequeue, enqueue, listMutations, subscribe } from "@/lib/offline/queue";
 import { queueMutation, storedActorId } from "@/lib/offline/capture";
+import type { EditableField } from "@/lib/offline/form-summary";
 import type { QueuedMutation } from "@/lib/offline/types";
 import { entryPairs, entryReason, entryTitle } from "@/lib/offline/waiting-text";
-import {
-  addedTo,
-  fieldOf,
-  keptLines,
-  withLines,
-  type KeptLine,
-  localListPath,
-  localRecordAt,
-  sentRecordId,
-  withChangedFields,
-  withEverythingAdded,
-  type LocalKind,
-} from "@/lib/offline/local-records";
+import { addedTo, fieldOf, keptLines, withLines, type KeptLine, localListPath, localRecordAt, sentRecordId, withChangedFields, withEverythingAdded, type LocalKind, keptPricesInclVat } from "@/lib/offline/local-records";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -34,6 +23,11 @@ import { DialogActions, DialogFields, DialogForm, useDialogForm } from "@/compon
 import { RequestIdInput } from "@/components/ui/request-id-input";
 import { addClientVehicle } from "@/app/(app)/contractor/clients/actions";
 import { buttonVariants } from "@/components/ui/button";
+import { blankLine, LineCards, type LineRow } from "@/components/documents/line-cards";
+import { parseRandsToCents, rands } from "@/lib/money";
+import { figureText, figureSent } from "@/lib/typed-number";
+import { dateTag } from "@/lib/days";
+import { keepWords } from "@/components/ui/keep-words";
 
 const RECORD_PATH = /^\/(machines|jobcards|work|documents|faults|contractor\/clients)\/([0-9a-f-]{36})$/i;
 const RELOAD_KEY = "fw:on-phone-reload:";
@@ -124,7 +118,7 @@ export function LocalRecord({ locale }: { locale: Lang }) {
   // The back link names the list it returns to ("Clients"), as on every other screen.
   const list = t(`offline.localList.${kind}`, locale);
   const listName = list.charAt(0).toUpperCase() + list.slice(1);
-  const when = new Date(entry.queued_at).toLocaleString(locale.startsWith("af") ? "af-ZA" : "en-ZA", {
+  const when = new Date(entry.queued_at).toLocaleString(dateTag(locale), {
     timeZone: "Africa/Johannesburg", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
   });
 
@@ -235,6 +229,12 @@ function ChangeDialog({ entry, locale }: { entry: QueuedMutation; locale: Lang }
   );
 }
 
+/** What the box opens with: a figure is kept with a dot and shown as the app writes it. */
+function keptText(entry: QueuedMutation, field: EditableField): string {
+  const kept = fieldOf(entry, field.name) ?? "";
+  return field.type === "number" ? (figureText(kept, field.places ?? 3) ?? kept) : kept;
+}
+
 function ChangeForm({ entry, locale }: { entry: QueuedMutation; locale: Lang }) {
   const { close } = useDialogForm();
   const fields = entry.form_fields ?? [];
@@ -262,7 +262,8 @@ function ChangeForm({ entry, locale }: { entry: QueuedMutation; locale: Lang }) 
                 name={`field_${f.name}`}
                 type={f.type === "date" ? "date" : "text"}
                 inputMode={f.type === "number" ? "decimal" : undefined}
-                defaultValue={fieldOf(entry, f.name) ?? ""}
+                step={f.type === "number" ? 10 ** -(f.places ?? 3) : undefined}
+                defaultValue={keptText(entry, f)}
               />
             )}
           </Field>
@@ -430,12 +431,14 @@ function DocumentLines({ entry, locale }: { entry: QueuedMutation; locale: Lang 
         <CardTitle>{t("offline.localLines", locale).replace("{count}", String(lines.length))}</CardTitle>
       </CardHeader>
       {lines.length ? (
-        <ul className="flex flex-col gap-2">
+        <ul className="divide-y divide-edge-soft">
           {lines.map((l, i) => (
-            <li key={`${i}-${l.description}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sand-200 px-3 py-2 text-sm">
+            <li key={`${i}-${l.description}`} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
               <span className="min-w-0 break-words">
-                <span className="font-medium text-ink">{l.description || t(`lineKind.${l.kind}`, locale)}</span>
-                <span className="text-ink-muted"> · {t(`lineKind.${l.kind}`, locale)} · {l.qty || "1"} × R{l.unitPrice || "0"}</span>
+                <span className="font-semibold text-ink">{l.description || t(`lineKind.${l.kind}`, locale)}</span>
+                <span className="block text-sm tabular-nums text-ink-muted">
+                  {keepWords([t(`lineKind.${l.kind}`, locale), l.partNo || null, `${figureText(l.qty || "1", 3) ?? l.qty} × ${rands(parseRandsToCents(l.unitPrice) ?? 0)}`].filter(Boolean).join(" · "))}
+                </span>
               </span>
               <ActionLine onAct={() => takeOut(i)} label={t("offline.localLineRemove", locale)} />
             </li>
@@ -470,41 +473,29 @@ function ActionLine({ onAct, label }: { onAct: () => Promise<void>; label: strin
 
 function DocumentLineForm({ entry, lines, locale }: { entry: QueuedMutation; lines: KeptLine[]; locale: Lang }) {
   const { close } = useDialogForm();
+  const [rows, setRows] = useState<LineRow[]>([blankLine(0)]);
+  // The document has one tick for all its prices, set when it was made: said here, not asked again.
+  const inclVat = keptPricesInclVat(entry);
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const line: KeptLine = {
-      description: String(data.get("description") ?? "").trim(),
-      kind: String(data.get("kind") ?? "part"),
-      qty: String(data.get("qty") ?? "").trim() || "1",
-      unitPrice: String(data.get("unit_price") ?? "").trim(),
-    };
-    if (!line.description) return;
-    await enqueue(withLines(entry, [...lines, line]));
+    const typed: KeptLine[] = rows
+      .map((r) => ({ description: r.description.trim(), kind: r.kind, qty: figureSent(r.qty.trim() || "1", 3), unitPrice: figureSent(r.price.trim(), 2), partNo: r.partNo.trim() }))
+      .filter((l) => l.description !== "");
+    if (typed.length === 0) return;
+    await enqueue(withLines(entry, [...lines, ...typed]));
     close();
   };
   return (
-    <form onSubmit={(e) => void onSubmit(e)}>
-      <DialogFields columns={1}>
-        <Field label={t("conflicts.col.description", locale)} htmlFor="local-doc-desc" required>
-          <Input id="local-doc-desc" name="description" required maxLength={500} />
-        </Field>
-        <Field label={t("offline.localLineKind", locale)} htmlFor="local-doc-kind">
-          <Select id="local-doc-kind" name="kind" defaultValue="part">
-            <option value="part">{t("lineKind.part", locale)}</option>
-            <option value="labour">{t("lineKind.labour", locale)}</option>
-            <option value="other">{t("lineKind.other", locale)}</option>
-          </Select>
-        </Field>
-        <Field label={t("conflicts.col.qty", locale)} htmlFor="local-doc-qty">
-          <Input id="local-doc-qty" name="qty" inputMode="decimal" defaultValue="1" />
-        </Field>
-        <Field label={t("offline.localLineCost", locale)} htmlFor="local-doc-price">
-          <Input id="local-doc-price" name="unit_price" inputMode="decimal" />
-        </Field>
-      </DialogFields>
+    <form onSubmit={(e) => void onSubmit(e)} className="flex flex-col gap-3">
+      <LineCards
+        rows={rows} onChange={setRows} inclusive={inclVat} onInclusive={() => {}} vatRateBps={0}
+        locale={locale} priceName="line_unit_price" inclusiveName="lines_incl_vat" idPrefix="local-doc"
+      />
+      <p className="text-sm text-ink-muted">{t(inclVat ? "offline.localPricesIncl" : "offline.localPricesEx", locale)}</p>
       <DialogActions cancelLabel={t("common.cancel", locale)}>
-        <SubmitButton variant="primary">{t("offline.localAddLineSave", locale)}</SubmitButton>
+        <SubmitButton variant="primary">
+          {rows.length > 1 ? t("doc.saveLines", locale).replace("{n}", String(rows.length)) : t("doc.saveLine", locale)}
+        </SubmitButton>
       </DialogActions>
     </form>
   );

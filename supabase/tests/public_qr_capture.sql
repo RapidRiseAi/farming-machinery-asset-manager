@@ -128,8 +128,8 @@ begin
   if v_current is distinct from 125.5 then raise exception 'PUBLIC QR READING FAIL: rejection changed machine'; end if;
 end $$;
 
--- A fuel capture creates/resolves the tank, stores ex-VAT cost and writes usage as one
--- unit. R115.00 inclusive at 15% is R100.00 ex VAT.
+-- A fuel capture creates/resolves the tank, stores what was paid and writes usage as one unit.
+-- Diesel carries no VAT, so R115.00 typed is R115.00 (20261230100000).
 do $$
 declare v_result jsonb; v_issue uuid; r record; v_count integer;
 begin
@@ -149,8 +149,8 @@ begin
     raise exception 'PUBLIC QR FUEL FAIL: issue row missing';
   end if;
   if r.litres is distinct from 5 or r.meter_reading is distinct from 130
-     or r.cost_cents is distinct from 10000 or r.price_per_l_cents is distinct from 2000
-     or r.vat_rate_bps is distinct from 1500 or r.activity is distinct from 'ploughing'
+     or r.cost_cents is distinct from 11500 or r.price_per_l_cents is distinct from 2300
+     or r.vat_rate_bps is distinct from 0 or r.activity is distinct from 'ploughing'
      or r.driver_name is distinct from 'Fuel tester' then
     raise exception 'PUBLIC QR FUEL FAIL: stored issue is %', row_to_json(r);
   end if;

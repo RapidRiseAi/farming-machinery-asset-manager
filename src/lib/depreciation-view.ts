@@ -9,6 +9,7 @@
  */
 
 import type { BookValueRow } from "./depreciation";
+import { qtyText } from "@/lib/num";
 
 /** What the whole register is worth, and what has been written off, in cents. */
 export function registerTotals(rows: readonly BookValueRow[]): {
@@ -44,7 +45,7 @@ export function policyLabel(row: Pick<BookValueRow, "method" | "rate_bps" | "lif
   if (row.method === "reducing_balance") {
     return {
       key: "depreciation.policyReducing",
-      vars: { rate: String((row.rate_bps ?? 0) / 100) },
+      vars: { rate: qtyText((row.rate_bps ?? 0) / 100) },
     };
   }
   if (row.method === "straight_line") {

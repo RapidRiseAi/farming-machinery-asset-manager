@@ -6,24 +6,27 @@ import { must, soft } from "@/lib/supabase/must";
 import { signedUrlsByPath } from "@/lib/signed-urls";
 import { t } from "@/lib/i18n";
 import { errorMessage } from "@/lib/errors";
-import { relativeDate, shortDate } from "@/lib/format";
+import { whenText } from "@/lib/format";
 import { isUuid } from "@/lib/ids";
+import { fill } from "@/lib/fill";
+import { chipOf, faultActions, faultStanding } from "@/lib/fault-standing";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Flash } from "@/components/ui/flash";
 import { Photo } from "@/components/ui/photo";
-import { Fact, FactList } from "@/components/ui/facts";
 import { GoToLinks } from "@/components/ui/action-bar";
+import { NextSteps } from "@/components/ui/next-steps";
+import { StatusBadge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { ActionMenu } from "@/components/ui/action-menu";
-import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
-import { Field } from "@/components/ui/field";
-import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { UrgencyStatus, FaultStatus, JobStatus } from "@/components/ui/status";
+import { CameraIcon, PinIcon } from "@/components/ui/icons";
+import { UrgencyStatus } from "@/components/ui/status";
+import { FaultMenu, FaultSorted } from "@/components/faults/fault-actions";
+import { UploadDialog } from "@/components/upload/upload-dialog";
 import { NewJobCard } from "@/app/(app)/jobcards/new-job-card";
-import { AddFaultPhoto } from "@/components/faults/add-fault-photo";
-import { resolveFault, reopenFault, acknowledgeFault, startFault, assignFault } from "../actions";
+import { reopenFault } from "../actions";
+import { addPeopleOnRecord } from "@/lib/people";
+import { teamOf } from "@/lib/team";
 
 const SAVED: Record<string, string> = {
   resolved: "faults.savedResolved",
@@ -35,7 +38,7 @@ const SAVED: Record<string, string> = {
 
 type Fault = {
   id: string; machine_id: string; farm_id: string; description: string | null;
-  category: string | null; urgency: string | null; status: string;
+  urgency: string | null; status: string;
   created_at: string; reporter_name: string | null; job_card_id: string | null;
   assigned_to: string | null; lat: number | null; lng: number | null;
   resolved_at: string | null; checklist_instance_id: string | null;
@@ -45,10 +48,10 @@ type Fault = {
  * One fault, read in full before anyone opens a job card for it (founder, 16 Dec 2026: "we
  * want to be able to see the details before opening a job card").
  *
- * The photo comes first and large: it is usually the fastest way to judge how bad it is. Then
- * what is wrong in the reporter's words, who reported it and when, and the one next step: open a
- * job card, or go to the one already open. Everything else (seen, started, assign, sorted) sits
- * in More, as on the list. Alerts, the dashboard and WhatsApp link here.
+ * What is wrong comes first, in the reporter's words, with the one next step under it: start a job card, or go to the one
+ * already open. How bad it is and where it stands are the two chips under the name, once (31 Dec 2026). Then the photos,
+ * large, and the voice note. Everything else (who looks at it, seen, started) is in the menu, as on the list. Alerts, the
+ * dashboard and WhatsApp link here.
  */
 export default async function FaultDetail({ params, searchParams }: {
   params: Promise<{ id: string }>;
@@ -62,13 +65,14 @@ export default async function FaultDetail({ params, searchParams }: {
   const supabase = await createClient();
 
   const { data, error } = await supabase.from("faults")
-    .select("id, machine_id, farm_id, description, category, urgency, status, created_at, reporter_name, job_card_id, assigned_to, lat, lng, resolved_at, checklist_instance_id")
+    .select("id, machine_id, farm_id, description, urgency, status, created_at, reporter_name, job_card_id, assigned_to, lat, lng, resolved_at, checklist_instance_id")
     .eq("id", id).is("deleted_at", null).maybeSingle();
   if (error) throw error;
   const fault = data as Fault | null;
   if (!fault) notFound();
 
-  const role = profile.role === "workshop" ? "workshop" : await effectiveFarmRole(fault.farm_id, profile);
+  const isContractor = profile.role === "workshop";
+  const role = isContractor ? "workshop" : await effectiveFarmRole(fault.farm_id, profile);
   const canJob = ["rr_admin", "owner", "manager", "mechanic", "workshop"].includes(role ?? "");
   const canResolve = ["rr_admin", "owner", "manager", "mechanic"].includes(role ?? "");
   const resolved = fault.status === "resolved";
@@ -80,22 +84,24 @@ export default async function FaultDetail({ params, searchParams }: {
     fault.job_card_id
       ? supabase.from("job_cards_visible").select("id, status").eq("id", fault.job_card_id).is("deleted_at", null).maybeSingle()
       : Promise.resolve({ data: null, error: null }),
-    supabase.from("work_requests").select("id").eq("created_from_fault_id", id).is("deleted_at", null).limit(1).maybeSingle(),
-    canResolve ? supabase.from("users").select("id, name").eq("active", true).is("deleted_at", null).order("name") : Promise.resolve({ data: [], error: null }),
+    supabase.from("work_requests").select("id, status, workshop_id").eq("created_from_fault_id", id).is("deleted_at", null).limit(1).maybeSingle(),
+    canResolve ? teamOf(supabase, fault.farm_id) : Promise.resolve({ data: [], error: null }),
     canJob ? supabase.from("workshop_links").select("workshop_id, farm_id").eq("status", "active").eq("farm_id", fault.farm_id).is("deleted_at", null) : Promise.resolve({ data: [], error: null }),
     canJob ? supabase.from("workshops").select("id, name").is("deleted_at", null) : Promise.resolve({ data: [], error: null }),
   ]);
-  const machineName = (must(machineRes, "fault:machine") as { name: string } | null)?.name ?? "-";
+  const machineName = (must(machineRes, "fault:machine") as { name: string } | null)?.name ?? t("fines.unknownVehicle", locale);
   // Soft: a fault without its photo is still worth reading; a failed read is reported.
   const mediaRows = (soft(mediaRes, "fault:media") as { id: string; kind: string; storage_path: string | null }[] | null) ?? [];
   const job = soft(jobRes, "fault:job-card") as { id: string; status: string } | null;
-  const requestId = (soft(requestRes, "fault:work-request") as { id: string } | null)?.id ?? null;
-  const users = (soft(usersRes, "fault:users") as { id: string; name: string }[] | null) ?? [];
+  const request = soft(requestRes, "fault:work-request") as { id: string; status: string; workshop_id: string | null } | null;
+  const users = soft(usersRes, "fault:users") ?? [];
   const providers = new Map(((soft(providerRes, "fault:workshops") as { id: string; name: string }[] | null) ?? []).map((p) => [p.id, p.name]));
   const contractors = ((soft(linkRes, "fault:links") as { workshop_id: string; farm_id: string }[] | null) ?? [])
     .filter((l) => providers.has(l.workshop_id))
     .map((l) => ({ id: l.workshop_id, farm_id: l.farm_id, name: providers.get(l.workshop_id)! }));
-  const assignee = fault.assigned_to ? users.find((u) => u.id === fault.assigned_to)?.name ?? null : null;
+  // The driver who reported it may know who is looking at it; a contractor is not told the business's people.
+  const userName = await addPeopleOnRecord(supabase, new Map(users.map((u) => [u.id, u.name])), isContractor ? [] : [fault.assigned_to]);
+  const assignee = fault.assigned_to ? userName.get(fault.assigned_to) : undefined;
 
   const bucketOf = (kind: string) => (kind === "voice" ? "fault-voice" : "fault-photos");
   const [voiceUrls, photoUrls] = await Promise.all((["fault-voice", "fault-photos"] as const).map(async (bucket) => {
@@ -109,170 +115,115 @@ export default async function FaultDetail({ params, searchParams }: {
     .map((a) => ({ id: a.id, url: voiceUrls.get(a.storage_path!)! }));
   const missingMedia = mediaRows.length - photos.length - voices.length;
 
+  const standing = faultStanding({
+    status: fault.status, job: job?.status,
+    request: request ? { status: request.status, contractor: !isContractor && request.workshop_id ? providers.get(request.workshop_id) ?? null : null } : null,
+    person: assignee ? { name: assignee, you: fault.assigned_to === profile.id } : null,
+  }, locale);
   const reported = fault.reporter_name
-    ? t("faults.reportedByWhen", locale).replace("{name}", fault.reporter_name).replace("{when}", relativeDate(fault.created_at, locale))
-    : relativeDate(fault.created_at, locale);
-  const closeLabel = t("ui.close", locale);
+    ? fill(t("faults.reportedByWhen", locale), { name: fault.reporter_name, when: whenText(fault.created_at, locale) })
+    : whenText(fault.created_at, locale);
 
-  const next = resolved
-    ? null
-    : job
-      ? <Link href={`/jobcards/${job.id}`} className={buttonVariants({ variant: "primary" })}>{t("work.openJobCard", locale)}</Link>
-      : requestId
-        ? <Link href={`/work/${requestId}`} className={buttonVariants({ variant: "primary" })}>{t("jobcards.workflow.openRequest", locale)}</Link>
-        : canJob
-          ? (
-            <NewJobCard
-              triggerVariant="primary"
-              actorId={profile.id}
-              machines={[{ id: fault.machine_id, farm_id: fault.farm_id, name: machineName, allowExternal: ["owner", "manager", "rr_admin"].includes(role ?? "") }]}
-              contractors={contractors} isContractor={profile.role === "workshop"} locale={locale} sourceFault={fault}
-            />
-          )
-          : null;
-
-  const menu = canJob || canResolve ? (
-    <ActionMenu title={machineName} label={t("common.actions", locale)} closeLabel={closeLabel} trigger={t("nav.more", locale)}>
-      {canJob && fault.status === "open" ? (
-        <form action={acknowledgeFault}>
-          <input type="hidden" name="id" value={fault.id} />
-          <input type="hidden" name="from" value="detail" />
-          <SubmitButton look="menuItem">{t("faults.acknowledge", locale)}</SubmitButton>
-        </form>
-      ) : null}
-      {canJob && (fault.status === "open" || fault.status === "acknowledged") ? (
-        <form action={startFault}>
-          <input type="hidden" name="id" value={fault.id} />
-          <input type="hidden" name="from" value="detail" />
-          <SubmitButton look="menuItem">{t("faults.startWork", locale)}</SubmitButton>
-        </form>
-      ) : null}
-      {canResolve && users.length > 0 && !resolved ? (
-        <DialogForm triggerLook="menuItem" trigger={t("faults.assign", locale)} title={t("faults.assignTo", locale)} description={machineName} closeLabel={closeLabel} size="md">
-          <form action={assignFault}>
-            <input type="hidden" name="id" value={fault.id} />
-            <input type="hidden" name="from" value="detail" />
-            <DialogFields columns={1}>
-              <Field label={t("faults.assignTo", locale)} htmlFor="fault-assignee">
-                <Select id="fault-assignee" name="assigned_to" defaultValue={fault.assigned_to ?? ""}>
-                  <option value="">{t("faults.unassigned", locale)}</option>
-                  {users.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-                </Select>
-              </Field>
-            </DialogFields>
-            <DialogActions cancelLabel={t("common.cancel", locale)}>
-              <SubmitButton variant="primary">{t("faults.assign", locale)}</SubmitButton>
-            </DialogActions>
-          </form>
-        </DialogForm>
-      ) : null}
-      {canResolve && !resolved ? (
-        <DialogForm triggerLook="menuItem" trigger={t("faults.itsSorted", locale)} title={t("faults.itsSorted", locale)} description={machineName} closeLabel={closeLabel} size="md">
-          <form action={resolveFault}>
-            <input type="hidden" name="id" value={fault.id} />
-            <input type="hidden" name="from" value="detail" />
-            <p className="text-sm text-sand-700">{t("faults.sortedConfirm", locale)}</p>
-            <DialogActions cancelLabel={t("common.cancel", locale)}>
-              <SubmitButton variant="primary">{t("faults.itsSorted", locale)}</SubmitButton>
-            </DialogActions>
-          </form>
-        </DialogForm>
-      ) : null}
-      {canResolve && resolved ? (
-        <form action={reopenFault}>
-          <input type="hidden" name="id" value={fault.id} />
-          <input type="hidden" name="from" value="detail" />
-          <SubmitButton look="menuItem">{t("faults.reopen", locale)}</SubmitButton>
-        </form>
-      ) : null}
-    </ActionMenu>
-  ) : null;
+  const actions = faultActions({ status: fault.status, canJob, canResolve, job: job?.status ?? null, onCard: !!fault.job_card_id, asked: !!request });
+  const shown = { fault: { id: fault.id, assignedTo: fault.assigned_to }, title: machineName };
+  const openJob = job ? <Link href={`/jobcards/${job.id}`} className={buttonVariants({ variant: resolved ? "secondary" : "primary" })}>{t("work.openJobCard", locale)}</Link> : null;
+  const next = openJob ?? (resolved ? null
+    : request ? <Link href={`/work/${request.id}`} className={buttonVariants({ variant: "primary" })}>{t("jobcards.workflow.openRequest", locale)}</Link>
+      : canJob && !fault.job_card_id ? (
+        <NewJobCard
+          triggerVariant="primary"
+          actorId={profile.id}
+          machines={[{ id: fault.machine_id, farm_id: fault.farm_id, name: machineName, allowExternal: ["owner", "manager", "rr_admin"].includes(role ?? "") }]}
+          contractors={contractors} isContractor={isContractor} locale={locale} sourceFault={{ id: fault.id, description: fault.description }}
+        />
+      ) : null);
+  const canAddPhoto = !resolved && !isContractor;
 
   return (
     <PageContainer>
       <PageHeader
         back={{ href: "/faults", label: t("faultView.back", locale) }}
         title={machineName}
-        meta={reported}
-        badge={!resolved && fault.urgency ? <UrgencyStatus value={fault.urgency} locale={locale} /> : <FaultStatus value={fault.status} locale={locale} />}
-        menu={menu}
+        meta={[reported, standing.who, resolved && fault.resolved_at ? fill(t("faults.sortedWhen", locale), { when: whenText(fault.resolved_at, locale) }) : null].filter(Boolean).join(" · ")}
+        badge={
+          <span className="flex flex-wrap items-center gap-2">
+            {!resolved && fault.urgency ? <UrgencyStatus value={fault.urgency} locale={locale} size="md" /> : null}
+            <StatusBadge {...chipOf(standing)} size="md" />
+          </span>
+        }
+        menu={<FaultMenu {...shown} actions={actions.filter((a) => a !== "sorted" && a !== "reopen")} team={users} names={userName} here locale={locale} />}
       />
-      {profile.role !== "workshop" ? (
-        <GoToLinks className="mb-4" label={t("goTo.label", locale)} links={[
-          { href: `/machines/${fault.machine_id}`, label: t("faultView.vehicle", locale) },
-          { href: "/faults", label: t("faultView.allFaults", locale) },
-        ]} />
-      ) : null}
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
       <Flash tone="success" message={sp.saved ? t(SAVED[sp.saved] ?? "ui.saved", locale) : undefined} />
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
-        {/* What it looks like: the photo first and large. */}
-        <Card className="flex flex-col gap-3">
-          <CardHeader><CardTitle>{t("faultView.photos", locale)}</CardTitle></CardHeader>
-          {photos.length > 0 ? (
-            <div className={photos.length === 1 ? "grid grid-cols-1" : "grid grid-cols-2 gap-2"}>
-              {photos.map((p, i) => (
-                <a key={p.id} href={p.url} target="_blank" rel="noopener noreferrer" className="focus-ring block overflow-hidden rounded-xl ring-1 ring-sand-200">
-                  <Photo src={p.url} alt={t("faultView.photoAlt", locale).replace("{machine}", machineName)} size="detail" priority={i === 0} className="aspect-[4/3] w-full" />
-                </a>
-              ))}
-            </div>
-          ) : (
-            <p className="text-sm text-sand-500">{missingMedia > 0 ? t("faultView.photoUnavailable", locale) : t("faultView.noPhoto", locale)}</p>
-          )}
-          {/* A photo can follow the report (one the phone could not send, or a better one). */}
-          {!resolved && profile.role !== "workshop" ? (
-            <DialogForm
-              trigger={t("faultView.addPhoto", locale)}
-              triggerVariant="secondary"
-              triggerSize="sm"
-              title={t("faultView.addPhoto", locale)}
-              description={t("faultView.addPhotoHint", locale)}
-              closeLabel={t("ui.close", locale)}
-              size="md"
-            >
-              <AddFaultPhoto locale={locale} faultId={fault.id} farmId={fault.farm_id} />
-            </DialogForm>
+      {/* What is wrong, in the words of whoever found it, and the next step. */}
+      <Card>
+        <CardHeader><CardTitle>{t("faultView.whatsWrong", locale)}</CardTitle></CardHeader>
+        <p className="whitespace-pre-wrap break-words text-lg leading-relaxed text-ink">
+          {fault.description?.trim() || <span className="text-base text-ink-muted">{t("faultView.noDescription", locale)}</span>}
+        </p>
+        <NextSteps className="mt-4 sm:justify-start">
+          {next}
+          {actions.includes("sorted") ? <FaultSorted id={fault.id} title={machineName} here locale={locale} /> : null}
+          {actions.includes("reopen") ? (
+            <form action={reopenFault}>
+              <input type="hidden" name="id" value={fault.id} />
+              <input type="hidden" name="from" value="detail" />
+              <SubmitButton variant="secondary">{t("faults.reopen", locale)}</SubmitButton>
+            </form>
           ) : null}
-          {voices.map((v) => (
-            <figure key={v.id} className="rounded-xl border border-sand-200 bg-sand-50 p-2.5">
-              <figcaption className="mb-1.5 text-xs font-medium text-sand-600">
-                {fault.reporter_name ? t("faults.voiceNote", locale).replace("{name}", fault.reporter_name) : t("faults.voiceNoteAnon", locale)}
-              </figcaption>
-              <audio controls preload="none" src={v.url} className="h-10 w-full max-w-[360px]" aria-label={t("faults.playVoiceNote", locale)} />
-            </figure>
-          ))}
-        </Card>
-
-        {/* What is wrong, and the next step. */}
-        <Card className="flex flex-col gap-3">
-          <CardHeader><CardTitle>{t("faultView.whatsWrong", locale)}</CardTitle></CardHeader>
-          <p className="whitespace-pre-wrap break-words text-base text-sand-900">
-            {fault.description?.trim() || <span className="text-sand-500">{t("faultView.noDescription", locale)}</span>}
-          </p>
-          <FactList>
-            <Fact label={t("faultView.status", locale)} value={<FaultStatus value={fault.status} locale={locale} />} />
-            <Fact label={t("faultView.reported", locale)} value={`${fault.reporter_name ? `${fault.reporter_name}, ` : ""}${shortDate(fault.created_at, locale)}`} />
-            {fault.urgency ? <Fact label={t("faultView.urgency", locale)} value={t(`urgency.${fault.urgency}`, locale)} /> : null}
-            {!job ? <Fact label={t("faults.assignTo", locale)} value={assignee ?? t("faults.unassigned", locale)} muted={!assignee} /> : null}
-            {job ? <Fact label={t("work.jobCard", locale)} value={<JobStatus value={job.status} locale={locale} />} /> : null}
-            {resolved && fault.resolved_at ? <Fact label={t("faultView.sorted", locale)} value={shortDate(fault.resolved_at, locale)} /> : null}
-            {fault.checklist_instance_id ? <Fact label={t("faultView.source", locale)} value={t("faultView.fromChecklist", locale)} /> : null}
-          </FactList>
           {fault.lat != null && fault.lng != null ? (
-            <a href={`https://www.google.com/maps?q=${fault.lat},${fault.lng}`} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "secondary", size: "sm" })}>
-              {t("faults.viewLocation", locale)}
+            <a href={`https://www.google.com/maps?q=${fault.lat},${fault.lng}`} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "secondary" })}>
+              <PinIcon aria-hidden /> {t("faults.viewLocation", locale)}
             </a>
           ) : null}
-          {next ? (
-            <div className="flex flex-col gap-2 border-t border-sand-100 pt-3">
-              {!job && !requestId && canJob ? <p className="text-sm text-sand-600">{t("faultView.nextHint", locale)}</p> : null}
-              <div className="flex flex-wrap items-center gap-2">{next}</div>
-            </div>
-          ) : null}
-        </Card>
-      </div>
+        </NextSteps>
+      </Card>
+
+      {/* What it looks and sounds like. A photo can follow the report: one the phone could not send, or a better one. */}
+      <Card>
+        <CardHeader
+          action={canAddPhoto ? (
+            <UploadDialog
+              trigger={t("faultView.addPhoto", locale)}
+              triggerIcon={<CameraIcon />}
+              description={t("faultView.addPhotoHint", locale)}
+              closeLabel={t("ui.close", locale)}
+              field={{
+                locale, accept: "photo", capture: true, uploadLabel: "photo", attachmentKind: "photo",
+                scope: `fault-photo:${fault.id}`, target: { kind: "fault", id: fault.id, farmId: fault.farm_id },
+              }}
+            />
+          ) : undefined}
+        >
+          <CardTitle>{t("faultView.photos", locale)}</CardTitle>
+        </CardHeader>
+        {photos.length > 0 ? (
+          <div className={photos.length === 1 ? "grid grid-cols-1" : "grid grid-cols-2 gap-2"}>
+            {photos.map((p, i) => (
+              <a key={p.id} href={p.url} target="_blank" rel="noopener noreferrer" className="focus-ring block overflow-hidden rounded-xl ring-1 ring-edge-soft">
+                <Photo src={p.url} alt={t("faultView.photoAlt", locale).replace("{machine}", () => machineName)} size="detail" priority={i === 0} className="aspect-[4/3] w-full" />
+              </a>
+            ))}
+          </div>
+        ) : missingMedia > 0 || voices.length === 0 ? (
+          <p className="text-sm text-ink-muted">{t(missingMedia > 0 ? "faultView.photoUnavailable" : "faultView.noPhoto", locale)}</p>
+        ) : null}
+        {voices.map((v, i) => (
+          <figure key={v.id} className={i > 0 || photos.length > 0 || missingMedia > 0 ? "mt-4 border-t border-edge-soft pt-3" : undefined}>
+            <figcaption className="mb-1.5 text-sm font-medium text-ink-muted">
+              {fault.reporter_name ? t("faults.voiceNote", locale).replace("{name}", () => fault.reporter_name!) : t("faults.voiceNoteAnon", locale)}
+            </figcaption>
+            <audio controls preload="none" src={v.url} className="h-10 w-full max-w-[360px]" aria-label={t("faults.playVoiceNote", locale)} />
+          </figure>
+        ))}
+      </Card>
+      {!isContractor ? (
+        <GoToLinks label={t("goTo.label", locale)} links={[
+          { href: `/machines/${fault.machine_id}`, label: t("faultView.vehicle", locale) },
+          ...(fault.checklist_instance_id ? [{ href: `/machines/${fault.machine_id}/checklists/${fault.checklist_instance_id}`, label: t("faultView.openChecklist", locale) }] : []),
+        ]} />
+      ) : null}
     </PageContainer>
   );
 }

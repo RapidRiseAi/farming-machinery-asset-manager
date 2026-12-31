@@ -2,13 +2,15 @@ import { t, type Lang } from "@/lib/i18n";
 import { Table, Thead, Tbody, Tr, Th, Td } from "@/components/ui/table";
 import { rands } from "@/lib/money";
 import { shortDate } from "@/lib/format";
-import { balanceAfter, type CashflowBucket } from "@/lib/cashflow";
+import { balanceAfter, type CashflowBucket, laterFrom } from "@/lib/cashflow";
 
 /**
  * The forecast itself: five buckets, in and out, and a closing balance per bucket.
  *
  * The closing balance is the column people actually read, it is the one that turns four
- * amounts into a decision, so it is last, bold, and coloured the moment it goes under.
+ * amounts into a decision, so it is last, bold, and coloured the moment it goes under. On a
+ * phone what the week itself does stands beside its name, and the balance after it under its own
+ * name: an amount beside "Next week" reads as that week's.
  * The bucket a reader first goes negative in is marked in words as well as in red,
  * because "the red one" is not a signal on a cracked phone in sunlight, which is the
  * screen this product is used on.
@@ -47,14 +49,16 @@ export function ForecastTable({
         </Thead>
         <Tbody>
           {rows.map((r, i) => {
+            // Near the end of a month next week has already taken what was left of it: a row with no days says nothing.
+            if (r.bucket !== "overdue" && r.from_date && r.to_date && r.from_date > r.to_date) return null;
             const shown = openingCents == null ? r.running_cents : closing[i];
             const under = openingCents != null && shown < 0;
             return (
               <Tr key={r.bucket}>
-                <Th scope="row" className="block px-4 pt-3 text-left font-medium text-sand-900 lg:table-cell lg:pt-2.5">
+                <Th scope="row">
                   {t(`cash.bucket.${r.bucket}`, locale)}
                   <span className="block text-xs font-normal text-sand-500">
-                    <BucketWindow row={r} locale={locale} />
+                    <BucketWindow row={r.bucket === "later" ? { ...r, from_date: laterFrom(rows) } : r} locale={locale} />
                   </span>
                   {i === firstNegative ? (
                     <span className="mt-1 block text-xs font-medium text-status-overdue">
@@ -62,13 +66,14 @@ export function ForecastTable({
                     </span>
                   ) : null}
                 </Th>
-                <Td label={t("cash.colIn", locale)} className="text-right tabular-nums text-sand-700">
+                {/* Only money in, or only money out: on a phone the week's own figure already says it. */}
+                <Td laptop={!r.in_cents || !r.out_cents} label={t("cash.colIn", locale)} className="text-right tabular-nums text-sand-700">
                   {r.in_cents ? rands(r.in_cents) : "-"}
                 </Td>
-                <Td label={t("cash.colOut", locale)} className="text-right tabular-nums text-sand-700">
+                <Td laptop={!r.in_cents || !r.out_cents} label={t("cash.colOut", locale)} className="text-right tabular-nums text-sand-700">
                   {r.out_cents ? `−${rands(r.out_cents)}` : "-"}
                 </Td>
-                <Td label={t("cash.colNet", locale)} className={`py-2.5 pr-3 text-right tabular-nums ${ r.net_cents < 0 ? "text-status-warn" : "text-sand-700" }`}>
+                <Td figure label={t("cash.colNet", locale)} className={`py-2.5 pr-3 text-right tabular-nums ${ r.net_cents < 0 ? "text-status-warn" : "text-sand-700" }`}>
                   {rands(r.net_cents)}
                 </Td>
                 <Td label={balanceLabel} className={`py-2.5 text-right font-semibold tabular-nums ${ under ? "text-status-overdue" : "text-sand-900" }`}>
@@ -85,10 +90,7 @@ export function ForecastTable({
 /**
  * The dates a bucket actually covers, in words.
  *
- * `overdue` has no start and `later` has no end, so neither gets a range. Near the end of
- * a month "this month" can close BEFORE it opens, next week has already swallowed what
- * was left of it, which is correct and means the window is empty; saying so is better
- * than printing a range that reads backwards.
+ * `overdue` has no start and `later` has no end, so neither gets a range.
  */
 function BucketWindow({ row, locale }: { row: CashflowBucket; locale: Lang }) {
   if (row.bucket === "overdue") return <>{t("cash.windowNow", locale)}</>;
@@ -98,7 +100,6 @@ function BucketWindow({ row, locale }: { row: CashflowBucket; locale: Lang }) {
     ) : null;
   }
   if (!row.from_date || !row.to_date) return null;
-  if (row.from_date > row.to_date) return <>{t("cash.windowEmpty", locale)}</>;
   return (
     <>
       {shortDate(row.from_date, locale)} - {shortDate(row.to_date, locale)}

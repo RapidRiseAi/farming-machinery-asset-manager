@@ -43,6 +43,8 @@ export function menuItemClass(
   return cn(
     "focus-ring inline-flex min-h-[48px] w-full items-center justify-start gap-2.5 rounded-lg",
     "border px-3.5 text-left text-sm font-medium transition-colors",
+    // The icon stands at the end of the row: some rows have one and some do not, and the words must still line up.
+    "[&>svg]:order-last [&>svg]:ml-auto",
     // `callout-danger-ink` and not `danger-600`: the callout triple is the one pair
     // verified to clear 4.5:1 on its own tint in BOTH themes, and this row is tinted
     // on hover. A fixed shade from the scale fails that in dark mode.

@@ -8,7 +8,7 @@ import {
   type PriceList,
 } from "@/lib/dfy-quotes/prices";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Input, type InputProps } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
 import { Disclosure } from "@/components/ui/disclosure";
@@ -41,6 +41,24 @@ import {
   updateCount,
   type Question,
 } from "@/lib/dfy-quotes/call";
+import { figureBox, typedNumber } from "@/lib/typed-number";
+import { ArrowRightIcon } from "@/components/ui/icons";
+import { keepWords } from "@/components/ui/keep-words";
+
+/** A count of the call: the box holds what is typed ("45," on the way to "45,5"), the quote the number it makes. */
+function CountBox({ value, onCount, ...box }: Omit<InputProps, "value" | "onChange"> & { value: number; onCount: (n: number) => void }) {
+  const [text, setText] = useState("");
+  return (
+    <Input
+      {...box}
+      value={(typedNumber(text) ?? 0) === value && text ? text : value ? figureBox(value) : ""}
+      onChange={(e) => {
+        setText(e.target.value);
+        onCount(typedNumber(e.target.value) ?? 0);
+      }}
+    />
+  );
+}
 
 const options = {
   fleet: 0,
@@ -255,7 +273,7 @@ export function CallGuide({
                     className="flex min-w-0 flex-col justify-between gap-1 text-sm text-ink-muted"
                   >
                     {tr("counts." + field)}
-                    <Input
+                    <CountBox
                       name={field}
                       type="number"
                       inputMode={field === "monthlyKm" ? "decimal" : "numeric"}
@@ -263,11 +281,9 @@ export function CallGuide({
                       min={0}
                       max={field === "visit" ? 1440 : 100000}
                       placeholder="0"
-                      value={count(q, field) || ""}
+                      value={count(q, field)}
                       onFocus={(e) => e.currentTarget.select()}
-                      onChange={(e) =>
-                        update(updateCount(q, field, Number(e.target.value)))
-                      }
+                      onCount={(n) => update(updateCount(q, field, n))}
                     />
                   </label>
                 ))}
@@ -291,7 +307,7 @@ export function CallGuide({
             )}
             {rows.length > 0 && (
               <p className="mt-3 text-sm text-brand-ink">
-                {rows.map((l) => l.title).join(" · ")}
+                {keepWords(rows.map((l) => l.title).join(" · "))}
               </p>
             )}
           </div>
@@ -505,8 +521,8 @@ export function CallGuide({
         <span />
       )}
       {step < 3 && (
-        <Button onClick={() => go(step + 1)}>
-          {tr(step === 2 ? "review" : "next")} →
+        <Button onClick={() => go(step + 1)} rightIcon={<ArrowRightIcon />}>
+          {tr(step === 2 ? "review" : "next")}
         </Button>
       )}
     </div>
@@ -645,8 +661,8 @@ export function CallGuide({
                 )}
               </>
             ) : (
-              <Button fullWidth onClick={() => go(3)}>
-                {tr("review")} →
+              <Button fullWidth onClick={() => go(3)} rightIcon={<ArrowRightIcon />}>
+                {tr("review")}
               </Button>
             )}
             {step !== 3 && (

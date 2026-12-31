@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { customerMoney, dueAfterIssueChange, invoiceInCreditCents, invoiceOwedCents, isUnnumbered, shownNumber, type DocKind, type DocStatus } from "./partner-docs";
+import { customerMoney, defaultDueDate, dueAfterIssueChange, invoiceInCreditCents, invoiceOwedCents, isUnnumbered, shownNumber, type DocKind, type DocStatus } from "./partner-docs";
 
 const doc = (kind: DocKind, status: DocStatus, total: number, paid = 0) => ({
   kind, status, total_cents: total, amount_paid_cents: paid,
@@ -111,13 +111,16 @@ test("a new document's own form takes its lines, so a whole quote is one save (o
   };
   row("Brake pads", "part", "2", "450,00");
   row("", "part", "1", "");
-  row("Fitting", "labour", "0", "R1 150");
-  row("Odd", "nonsense", "x", "abc");
+  row("Fitting", "labour", "", "R1 150");
+  row("Bleeding the brakes", "labour", "2,5", "650");
+  row("Odd", "nonsense", "1", "");
   assert.deepEqual(newDocumentLines(fd, 1500, parseRandsToCents, exVatCents), {
     lines: [
-      { kind: "part", description: "Brake pads", qty: 2, unit_price_cents: 45000 },
-      { kind: "labour", description: "Fitting", qty: 1, unit_price_cents: 115000 },
-      { kind: "part", description: "Odd", qty: 1, unit_price_cents: 0 },
+      { kind: "part", part_no: null, description: "Brake pads", qty: 2, unit_price_cents: 45000 },
+      { kind: "labour", part_no: null, description: "Fitting", qty: 1, unit_price_cents: 115000 },
+      // Typed with a comma, as it is without signal and on most phones here: it was read as 2 (29 Dec 2026).
+      { kind: "labour", part_no: null, description: "Bleeding the brakes", qty: 2.5, unit_price_cents: 65000 },
+      { kind: "part", part_no: null, description: "Odd", qty: 1, unit_price_cents: 0 },
     ],
   });
   fd.append("lines_incl_vat", "on");
@@ -129,7 +132,53 @@ test("a new document's own form takes its lines, so a whole quote is one save (o
   bad.append("line_description", " "); bad.append("line_unit_price", "10");
   assert.deepEqual(newDocumentLines(bad, 1500, parseRandsToCents, exVatCents), { error: "need-description" });
   assert.deepEqual(newDocumentLines(new FormData(), 1500, parseRandsToCents, exVatCents), { lines: [] });
+  // What was typed and cannot be read is said. A price became R0,00 and a quantity one, without a word (31 Dec 2026).
+  const typed = (qty: string, price: string) => {
+    const one = new FormData();
+    one.append("line_description", "Belt"); one.append("line_qty", qty); one.append("line_unit_price", price);
+    return newDocumentLines(one, 1500, parseRandsToCents, exVatCents);
+  };
+  for (const price of ["1,2345", "abc", "-50"]) assert.deepEqual(typed("1", price), { error: "line-price" }, price);
+  for (const qty of ["x", "0", "-1"]) assert.deepEqual(typed(qty, "10"), { error: "stock-need-qty" }, qty);
   const many = new FormData();
   for (let i = 0; i <= NEW_DOC_MAX_LINES; i++) { many.append("line_description", `L${i}`); many.append("line_unit_price", "1"); }
   assert.deepEqual(newDocumentLines(many, 1500, parseRandsToCents, exVatCents), { error: "too-many-lines" });
+});
+
+test("defaultDueDate counts from the day it is in South Africa, not on the server", () => {
+  // 00:30 on 29 December in South Africa is still 28 December in London, where the server keeps its time.
+  const justAfterMidnight = new Date("2026-12-28T22:30:00Z");
+  assert.equal(defaultDueDate("quote", justAfterMidnight, 14, 30), "2027-01-12");
+  assert.equal(defaultDueDate("invoice", justAfterMidnight, 14, 30), "2027-01-28");
+  assert.equal(defaultDueDate("quote", new Date("2026-12-29T10:00:00Z"), 0, 30), "2026-12-29");
+});
+
+test("a save kept from before several lines could be typed still brings its one line", async () => {
+  const { newDocumentLines, typedLinesOf } = await import("./partner-docs");
+  const { parseRandsToCents, exVatCents } = await import("./money");
+  const old = new FormData();
+  for (const [name, value] of [["description", "Fitting"], ["kind", "labour"], ["qty", "2,5"], ["unit_price", "R1 150"], ["incl_vat", "on"]]) old.append(name, value);
+  assert.deepEqual(newDocumentLines(typedLinesOf(old), 1500, parseRandsToCents, exVatCents), {
+    lines: [{ kind: "labour", part_no: null, description: "Fitting", qty: 2.5, unit_price_cents: 100000 }],
+  });
+  const now = new FormData();
+  now.append("line_description", "Fitting");
+  assert.equal(typedLinesOf(now), now);
+});
+
+test("changing a line that stands there refuses what cannot be read, instead of making it 1 or R0", async () => {
+  const { changedLine } = await import("./partner-docs");
+  const { parseRandsToCents, exVatCents } = await import("./money");
+  const change = (values: Record<string, string>) => {
+    const fd = new FormData();
+    for (const [name, value] of Object.entries({ description: "Fitting", kind: "labour", qty: "1", unit_price: "100", ...values })) fd.append(name, value);
+    return changedLine(fd, 1500, parseRandsToCents, exVatCents);
+  };
+  assert.deepEqual(change({ qty: "2,5", part_no: " F-1 " }), { line: { kind: "labour", part_no: "F-1", description: "Fitting", qty: 2.5, unit_price_cents: 10000 } });
+  assert.deepEqual(change({ unit_price: "115", incl_vat: "on" }), { line: { kind: "labour", part_no: null, description: "Fitting", qty: 1, unit_price_cents: 10000 } });
+  // Free is a price; nothing typed is not.
+  assert.deepEqual(change({ unit_price: "0" }), { line: { kind: "labour", part_no: null, description: "Fitting", qty: 1, unit_price_cents: 0 } });
+  assert.deepEqual(change({ description: " " }), { error: "need-description" });
+  for (const qty of ["", "0", "x"]) assert.deepEqual(change({ qty }), { error: "stock-need-qty" }, qty);
+  for (const unit_price of ["", "abc", "-5"]) assert.deepEqual(change({ unit_price }), { error: "line-price" }, unit_price);
 });

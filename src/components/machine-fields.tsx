@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Lang } from "@/lib/i18n";
 import {
   MachineFieldsForm,
@@ -27,6 +28,7 @@ export function MachineFields({
   locations,
   financialsLoaded = false,
   equipment = false,
+  afterName,
 }: {
   machine?: MachineFieldDefaults;
   operators?: OperatorOption[];
@@ -42,6 +44,8 @@ export function MachineFields({
   financialsLoaded?: boolean;
   /** Support equipment: its own type list and fields (machine-fields-form.tsx). */
   equipment?: boolean;
+  /** A field the caller adds right under the name. */
+  afterName?: ReactNode;
 }) {
   const picked: MachineFieldDefaults | undefined = machine
     ? {
@@ -81,6 +85,7 @@ export function MachineFields({
       departments={departments}
       locations={locations}
       equipment={equipment}
+      afterName={afterName}
     />
     </>
   );

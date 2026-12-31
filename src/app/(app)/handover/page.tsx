@@ -1,4 +1,5 @@
-import { requireProfile } from "@/lib/auth";
+import Link from "next/link";
+import { requireProfile, homePathFor } from "@/lib/auth";
 import { errorMessage } from "@/lib/errors";
 import { shortDate } from "@/lib/format";
 import { t } from "@/lib/i18n";
@@ -10,6 +11,7 @@ import { Flash } from "@/components/ui/flash";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { acceptOwnership, declineOwnership } from "./actions";
+import { buttonVariants } from "@/components/ui/button";
 
 /** Where the person offered a business says yes or no. It is theirs alone to answer. */
 export const dynamic = "force-dynamic";
@@ -37,7 +39,7 @@ export default async function HandoverPage({ searchParams }: { searchParams: Pro
     <PageContainer>
       <PageHeader title={t("handover.title", locale)} />
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
-      {offers.length === 0 ? <EmptyState title={t("handover.none", locale)} /> : null}
+      {offers.length === 0 ? <EmptyState title={t("handover.none", locale)} hint={t("handover.noneHint", locale)} action={<Link href={homePathFor(profile.role)} className={buttonVariants({ variant: "secondary" })}>{t("offline.backHome", locale)}</Link>} /> : null}
       {offers.map((offer) => (
         <Card key={offer.id}>
           <CardHeader>

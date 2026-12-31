@@ -11,6 +11,9 @@
  * float here.
  */
 
+import { centsOrNothing } from "@/lib/money";
+import { typedQty } from "@/lib/typed-number";
+
 const DOC_KINDS = ["quote", "invoice", "credit_note", "debit_note"] as const;
 export type DocKind = (typeof DOC_KINDS)[number];
 
@@ -144,7 +147,7 @@ export function documentTotals(
   return { subtotalCents, discountCents, netCents, vatCents, totalCents: netCents + vatCents };
 }
 
-/** What is still owed on an invoice, VAT-inclusive. Never negative. */
+/** An invoice's total less its payments, before its credit and debit notes. What is OWED is `invoiceOwedCents`. */
 export function balanceDueCents(doc: Pick<PartnerDocument, "total_cents" | "amount_paid_cents">): number {
   return Math.max(0, doc.total_cents - (doc.amount_paid_cents || 0));
 }
@@ -264,6 +267,12 @@ function noteCounts(note: InvoiceNote): boolean {
   return note.status !== "draft" && note.status !== "void" && note.status !== "cancelled";
 }
 
+/** What the notes against one invoice add up to, each way. Only the ones that count. */
+export function noteTotals(notes: readonly InvoiceNote[]): { creditedCents: number; debitedCents: number } {
+  const sum = (kind: DocKind) => notes.filter((n) => n.kind === kind && noteCounts(n)).reduce((s, n) => s + n.total_cents, 0);
+  return { creditedCents: sum("credit_note"), debitedCents: sum("debit_note") };
+}
+
 /**
  * What the customer still owes on ONE invoice: its total, plus its debit notes, less what was
  * paid and its credit notes. The same sum the database ages (app.partner_ageing) and the
@@ -278,10 +287,8 @@ export function invoiceOwedCents(
 ): number {
   if (doc.kind !== "invoice") return balanceDueCents(doc);
   if (doc.status === "written_off") return 0;
-  const counted = notes.filter(noteCounts);
-  const debited = counted.filter((n) => n.kind === "debit_note").reduce((s, n) => s + n.total_cents, 0);
-  const credited = counted.filter((n) => n.kind === "credit_note").reduce((s, n) => s + n.total_cents, 0);
-  return Math.max(0, doc.total_cents + debited - (doc.amount_paid_cents || 0) - credited);
+  const { creditedCents, debitedCents } = noteTotals(notes);
+  return Math.max(0, doc.total_cents + debitedCents - (doc.amount_paid_cents || 0) - creditedCents);
 }
 
 /** Paid beyond what the invoice now asks, usually a credit note issued after payment: money
@@ -291,10 +298,8 @@ export function invoiceInCreditCents(
   notes: InvoiceNote[] = [],
 ): number {
   if (doc.kind !== "invoice") return 0;
-  const counted = notes.filter(noteCounts);
-  const debited = counted.filter((n) => n.kind === "debit_note").reduce((s, n) => s + n.total_cents, 0);
-  const credited = counted.filter((n) => n.kind === "credit_note").reduce((s, n) => s + n.total_cents, 0);
-  return Math.max(0, (doc.amount_paid_cents || 0) + credited - doc.total_cents - debited);
+  const { creditedCents, debitedCents } = noteTotals(notes);
+  return Math.max(0, (doc.amount_paid_cents || 0) + creditedCents - doc.total_cents - debitedCents);
 }
 
 /** What is still owed once payments AND credit notes are taken off. Never negative. */
@@ -327,8 +332,10 @@ export function dueAfterIssueChange(
 /** Default due date: today + the partner's terms (invoice) or validity (quote) window. */
 export function defaultDueDate(kind: DocKind, from: Date, quoteValidityDays: number, invoiceTermsDays: number): string {
   const days = kind === "quote" ? quoteValidityDays : invoiceTermsDays;
-  const d = new Date(from);
-  d.setDate(d.getDate() + Math.max(0, days));
+  // South Africa's day (two hours ahead, all year), not the server's: a quote made at one in the morning ran out a day
+  // early (29 Dec 2026).
+  const d = new Date(new Date(from).getTime() + 2 * 3_600_000);
+  d.setUTCDate(d.getUTCDate() + Math.max(0, days));
   return d.toISOString().slice(0, 10);
 }
 
@@ -346,7 +353,7 @@ export function shownNumber(number: string | null | undefined, unnumbered: strin
 }
 
 /** A line typed on "New quote" / "New invoice", before the document exists (17 Dec 2026). */
-export type NewDocLine = { kind: DocLineKind; description: string; qty: number; unit_price_cents: number };
+export type NewDocLine = { kind: DocLineKind; part_no: string | null; description: string; qty: number; unit_price_cents: number };
 
 /** At most this many lines on a new document's own form; more are added on the document. */
 export const NEW_DOC_MAX_LINES = 50;
@@ -364,10 +371,11 @@ export function newDocumentLines(
   vatRateBps: number,
   parsePrice: (input: string) => number | null,
   exVat: (inclCents: number, rateBps: number) => number,
-): { lines: NewDocLine[] } | { error: "need-description" | "too-many-lines" } {
+): { lines: NewDocLine[] } | { error: "need-description" | "stock-need-qty" | "line-price" | "too-many-lines" } {
   const text = (name: string) => fd.getAll(name).map((v) => (typeof v === "string" ? v : ""));
   const descriptions = text("line_description");
   const kinds = text("line_kind");
+  const partNos = text("line_part_no");
   const qtys = text("line_qty");
   const prices = text("line_unit_price");
   const inclVat = fd.get("lines_incl_vat") != null;
@@ -378,15 +386,61 @@ export function newDocumentLines(
     if (!description && !price) continue;
     if (!description) return { error: "need-description" };
     const kind = (DOC_LINE_KINDS as readonly string[]).includes(kinds[i] ?? "") ? (kinds[i] as DocLineKind) : "part";
-    const qty = Number.parseFloat(qtys[i] ?? "1");
-    const cents = parsePrice(price);
+    // Left empty it is one. What was typed and cannot be used is said, never put down as something else.
+    const qty = (qtys[i] ?? "").trim() ? typedQty(qtys[i]) : 1;
+    if (qty == null || qty <= 0) return { error: "stock-need-qty" };
+    const cents = centsOrNothing(price, parsePrice);
+    if (cents == null) return { error: "line-price" };
     lines.push({
       kind,
+      part_no: (partNos[i] ?? "").trim() || null,
       description,
-      qty: Number.isFinite(qty) && qty > 0 ? qty : 1,
-      unit_price_cents: cents == null || cents < 0 ? 0 : inclVat ? exVat(cents, vatRateBps) : cents,
+      qty,
+      unit_price_cents: inclVat ? exVat(cents, vatRateBps) : cents,
     });
   }
   if (lines.length > NEW_DOC_MAX_LINES) return { error: "too-many-lines" };
   return { lines };
+}
+
+/**
+ * The lines a form carries, under the names the new-document form gives them. A save kept on a phone from before 29 Dec
+ * 2026 holds the one line of the old form, under its own names.
+ */
+export function typedLinesOf(formData: FormData): FormData {
+  if (formData.has("line_description")) return formData;
+  const lines = new FormData();
+  for (const [now, before] of [["line_description", "description"], ["line_kind", "kind"], ["line_part_no", "part_no"],
+    ["line_qty", "qty"], ["line_unit_price", "unit_price"]] as const) lines.append(now, String(formData.get(before) ?? ""));
+  if (formData.get("incl_vat") != null) lines.append("lines_incl_vat", "on");
+  return lines;
+}
+
+/**
+ * One line as its "Change this line" pop-up sends it. Stricter than adding: the line stands there with a quantity and a
+ * price already, so one that cannot be read is said, never turned into 1 or R0.
+ */
+export function changedLine(
+  fd: Pick<FormData, "get">,
+  vatRateBps: number,
+  parsePrice: (input: string) => number | null,
+  exVat: (inclCents: number, rateBps: number) => number,
+): { line: NewDocLine } | { error: "need-description" | "stock-need-qty" | "line-price" } {
+  const text = (name: string) => String(fd.get(name) ?? "").trim();
+  const description = text("description");
+  if (!description) return { error: "need-description" };
+  const qty = typedQty(fd.get("qty"));
+  if (qty == null || qty <= 0) return { error: "stock-need-qty" };
+  const cents = parsePrice(text("unit_price"));
+  if (cents == null || cents < 0) return { error: "line-price" };
+  const kind = text("kind");
+  return {
+    line: {
+      kind: (DOC_LINE_KINDS as readonly string[]).includes(kind) ? (kind as DocLineKind) : "part",
+      part_no: text("part_no") || null,
+      description,
+      qty,
+      unit_price_cents: fd.get("incl_vat") != null ? exVat(cents, vatRateBps) : cents,
+    },
+  };
 }

@@ -32,7 +32,7 @@ import { ChevronRightIcon } from "./icons";
 
 export type StatTone = "default" | "brand" | "ok" | "due" | "overdue";
 
-const VALUE_TONE: Record<StatTone, string> = {
+export const VALUE_TONE: Record<StatTone, string> = {
   default: "text-sand-900",
   brand: "text-brand-ink",
   ok: "text-status-ok",
@@ -53,6 +53,14 @@ const VALUE_SIZE: Record<StatValueKind, Record<StatSize, string>> = {
     lg: "text-lg font-semibold leading-snug",
     md: "text-base font-semibold leading-snug",
   },
+};
+
+/** From ten characters ("R38 073,90") on. */
+const LONG_AMOUNT = {
+  lg: "text-xl sm:text-3xl lg:text-xl xl:text-3xl",
+  md: "text-xl sm:text-2xl lg:text-xl xl:text-2xl",
+  longer: "text-lg sm:text-2xl lg:text-lg xl:text-2xl",
+  longest: "text-base sm:text-2xl lg:text-base xl:text-2xl",
 };
 
 /**
@@ -98,6 +106,9 @@ export function Stat({
   valueClassName,
 }: StatProps) {
   const ownSize = valueClassName && HAS_SIZE.test(valueClassName);
+  // A long amount steps down instead of breaking inside itself: "R148 010,00" at the tile's own size put its last nought
+  // on a line of its own, on a phone and on a narrow laptop where four tiles share a row (28 and 30 Dec 2026).
+  const letters = valueKind === "number" && typeof value === "string" ? value.length : 0;
   const inner = (
     <>
       <div className="flex items-center justify-between gap-2">
@@ -112,7 +123,11 @@ export function Stat({
       <div
         className={cn(
           "mt-1.5 min-w-0 [overflow-wrap:anywhere]",
-          ownSize ? "font-semibold leading-none tracking-tight" : VALUE_SIZE[valueKind][size],
+          ownSize
+            ? "font-semibold leading-none tracking-tight"
+            : letters >= 10
+              ? cn("font-semibold leading-none tracking-tight", LONG_AMOUNT[letters >= 15 ? "longest" : letters >= 12 ? "longer" : size])
+              : VALUE_SIZE[valueKind][size],
           valueKind === "number" && "tabular-nums",
           VALUE_TONE[tone],
           valueClassName,

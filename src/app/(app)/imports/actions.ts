@@ -14,6 +14,8 @@ import { configuredProvider, EXTRACTION_TYPES, runExtraction, type ExtractionRef
 import { DOCUMENT_READER_NAME, gatewayDocumentReader } from "@/lib/extraction/gateway-reader";
 import { holdBudget, settleHold } from "@/lib/ai-usage/ledger";
 import { sniffContainer } from "@/lib/upload/sniff";
+import { typedNumber } from "@/lib/typed-number";
+import { chosenSheet } from "@/lib/sheet-chosen";
 
 const HERE = "/imports";
 
@@ -43,7 +45,9 @@ export async function startReadingsImport(form: FormData) {
     if (!(file instanceof File) || file.size === 0) redirect(`${HERE}?error=import-empty`);
     if (file.size > READINGS_IMPORT_MAX_BYTES) redirect(`${HERE}?error=import-file-too-large`);
     const bytes = Buffer.from(await file.arrayBuffer());
-    const sheet = readingsSheet(bytes.toString("utf8"));
+    const text = await chosenSheet(file);
+    if (text === null) redirect(`${HERE}?error=sheet-unreadable`);
+    const sheet = readingsSheet(text);
     if (!sheet.ok) redirect(`${HERE}?error=${sheet.error}`);
 
     const { data: opened, error } = await supabase.rpc("import_batch_open", {
@@ -137,11 +141,11 @@ export async function decideImportRow(form: FormData) {
   if (!isUuid(row) || !["accept", "skip", "pending"].includes(decision)) redirect(`${back}?error=import-invalid`);
   const machine = text(form, "machine_id");
   const date = text(form, "reading_date");
-  const readingText = text(form, "reading").replace(/\s/g, "").replace(",", ".");
-  const reading = readingText === "" ? null : Number(readingText);
+  const readingText = text(form, "reading");
+  const reading = typedNumber(readingText);
   if (machine && !isUuid(machine)) redirect(`${back}?error=import-invalid`);
   if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) redirect(`${back}?error=import-invalid`);
-  if (reading !== null && !Number.isFinite(reading)) redirect(`${back}?error=import-invalid`);
+  if (readingText !== "" && reading === null) redirect(`${back}?error=import-invalid`);
   const { error } = await supabase.rpc("import_row_decide", {
     p_row: row,
     p_decision: decision,

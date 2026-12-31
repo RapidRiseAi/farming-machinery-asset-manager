@@ -7,6 +7,7 @@ import { requireRole, requireFarmRole } from "@/lib/auth";
 import { workTransitions } from "@/lib/work-lifecycle";
 import { errorCode } from "@/lib/action-errors";
 import { captureError } from "@/lib/observability";
+import { isUuid } from "@/lib/ids";
 
 // The activity inbox is the owner/manager cockpit, only they act on quotes/invoices.
 const OWNERS = ["owner", "manager"] as const;
@@ -82,7 +83,8 @@ export async function openInboxAlert(formData: FormData) {
   const { error: markError } = await supabase
     .from("notifications")
     .update({ read_at: new Date().toISOString() })
-    .eq("id", id)
+    // The same alert said several times is one row in the feed: opening it reads them all, the person's own only.
+    .in("id", [id, ...String(formData.get("also") ?? "").split(",").filter(isUuid).slice(0, 100)])
     .eq("user_id", profile.id)
     .is("read_at", null);
   // Opening the alert is what they asked for; a failed "read" mark must not stop it, but

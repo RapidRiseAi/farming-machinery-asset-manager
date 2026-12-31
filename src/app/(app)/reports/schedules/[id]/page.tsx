@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { errorMessage } from "@/lib/errors";
 import { notFound, redirect } from "next/navigation";
 import {
@@ -27,7 +28,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { TrashIcon, MailIcon, PlusIcon } from "@/components/ui/icons";
 import { Checkbox } from "@/components/ui/checkbox";
-import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
+import { DialogActions, DialogFields, DialogForm, DialogPair, DialogSection } from "@/components/ui/dialog-form";
 import { ActionMenu } from "@/components/ui/action-menu";
 import { Fact, FactList } from "@/components/ui/facts";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
@@ -37,6 +38,11 @@ import {
   addReportRecipient, deleteReportSchedule, removeReportRecipient,
   sendReportScheduleNow, toggleReportSchedule, updateReportSchedule,
 } from "../actions";
+import { EmailText } from "@/components/ui/email-text";
+import { readAll } from "@/lib/supabase/read-all";
+import { LinkRow, RowList } from "@/components/ui/link-row";
+import { teamOf } from "@/lib/team";
+import { reportRunNote } from "@/lib/report-run-note";
 
 export const dynamic = "force-dynamic";
 
@@ -113,19 +119,17 @@ export default async function ReportSchedulePage({
       .is("deleted_at", null)
       .order("period_start", { ascending: false })
       .limit(12),
-    supabase
-      .from("users")
-      .select("id, name, email")
-      .eq("farm_id", farmId ?? "")
-      .eq("active", true)
-      .is("deleted_at", null)
-      .order("name"),
+    teamOf(supabase, farmId),
+    // The same sites the reports page offers: the locations its machines have.
+    readAll(() => supabase.from("machines").select("id, location").eq("farm_id", farmId).is("deleted_at", null)),
   ]);
   mustAll(results, "report-schedules:detail");
-  const [{ data: sData }, { data: rData }, { data: runData }, { data: uData }] = results;
+  const [{ data: sData }, { data: rData }, { data: runData }, { data: uData }, { data: placeData }] = results;
 
   const schedule = sData as ReportSchedule | null;
   if (!schedule) notFound();
+  const sites = [...new Set([...((placeData as { location: string | null }[] | null) ?? []).map((m) => (m.location ?? "").trim()), schedule.site ?? ""])]
+    .filter(Boolean).sort((a, b) => a.localeCompare(b));
 
   const recipients = (rData ?? []) as RecipientRow[];
   const runs = (runData ?? []) as ReportScheduleRun[];
@@ -136,11 +140,12 @@ export default async function ReportSchedulePage({
   const p = nextPeriod(schedule);
   const live = isLive(schedule);
 
-  const recipientLabel = (r: RecipientRow): string => {
-    if (r.email) return r.email;
+  // Somebody on the team by name with their address under it; an address of its own as itself.
+  const recipient = (r: RecipientRow): { name: ReactNode; sub?: ReactNode; said: string } => {
+    if (r.email) return { name: <EmailText value={r.email} />, sub: t("reportSchedules.outsideAddress", locale), said: r.email };
     const u = one(r.users);
-    if (!u) return t("reportSchedules.unknownPerson", locale);
-    return u.email ? `${u.name} (${u.email})` : t("reportSchedules.noAddress", locale) + `, ${u.name}`;
+    if (!u) return { name: t("reportSchedules.unknownPerson", locale), said: t("reportSchedules.unknownPerson", locale) };
+    return { name: u.name, sub: u.email ? <EmailText value={u.email} /> : t("reportSchedules.noAddress", locale), said: u.name };
   };
 
   const runTone = (s: ReportScheduleRun["status"]) =>
@@ -175,27 +180,28 @@ export default async function ReportSchedulePage({
             <option key={k} value={k}>{t(`reportSchedules.family.${k}`, locale)}</option>
           ))}
         </SelectField>
-        <SelectField
-          label={t("reportSchedules.whichFormat", locale)}
-          hint={t("reportSchedules.formatHint", locale)}
-          name="output_format"
-          id={`edit-format-${schedule.id}`}
-          defaultValue={schedule.output_format}
-        >
-          {REPORT_FORMATS.map((f) => (
-            <option key={f} value={f}>{t(`reportSchedules.format.${f}`, locale)}</option>
-          ))}
-        </SelectField>
-        <SelectField
-          label={t("reportSchedules.howOften", locale)}
-          name="cadence"
-          id={`edit-cadence-${schedule.id}`}
-          defaultValue={schedule.cadence}
-        >
-          {REPORT_CADENCES.map((c) => (
-            <option key={c} value={c}>{t(`cadence.${c}`, locale)}</option>
-          ))}
-        </SelectField>
+        <DialogPair>
+          <SelectField
+            label={t("reportSchedules.whichFormat", locale)}
+            name="output_format"
+            id={`edit-format-${schedule.id}`}
+            defaultValue={schedule.output_format}
+          >
+            {REPORT_FORMATS.map((f) => (
+              <option key={f} value={f}>{t(`reportSchedules.format.${f}`, locale)}</option>
+            ))}
+          </SelectField>
+          <SelectField
+            label={t("reportSchedules.howOften", locale)}
+            name="cadence"
+            id={`edit-cadence-${schedule.id}`}
+            defaultValue={schedule.cadence}
+          >
+            {REPORT_CADENCES.map((c) => (
+              <option key={c} value={c}>{t(`cadence.${c}`, locale)}</option>
+            ))}
+          </SelectField>
+        </DialogPair>
         <TextField
           label={t("reportSchedules.nextRun", locale)}
           hint={t("reportSchedules.nextRunHint", locale)}
@@ -204,37 +210,45 @@ export default async function ReportSchedulePage({
           id={`edit-next-${schedule.id}`}
           defaultValue={schedule.next_run_date}
         />
-        <TextField
-          label={t("reportSchedules.endsOn", locale)}
-          hint={t("reportSchedules.endsOnHint", locale)}
-          type="date"
-          name="ends_on"
-          id={`edit-ends-${schedule.id}`}
-          defaultValue={schedule.ends_on ?? ""}
-        />
-        <TextField
-          label={t("reportSchedules.site", locale)}
-          hint={t("reportSchedules.siteHint", locale)}
-          name="site"
-          id={`edit-site-${schedule.id}`}
-          defaultValue={schedule.site ?? ""}
-        />
+        <DialogSection title={t("common.moreDetails", locale)}>
+          <TextField
+            label={t("reportSchedules.endsOn", locale)}
+            hint={t("reportSchedules.endsOnHint", locale)}
+            type="date"
+            name="ends_on"
+            id={`edit-ends-${schedule.id}`}
+            defaultValue={schedule.ends_on ?? ""}
+          />
+          {/* A list, not a box to type in: a name typed a letter off counted nothing. No sites, no question. */}
+          {sites.length > 0 ? (
+            <SelectField
+              label={t("reportSchedules.site", locale)}
+              hint={t("reportSchedules.siteHint", locale)}
+              name="site"
+              id={`edit-site-${schedule.id}`}
+              defaultValue={schedule.site ?? ""}
+            >
+              <option value="">{t("reports.allGroups", locale)}</option>
+              {sites.map((site) => <option key={site} value={site}>{site}</option>)}
+            </SelectField>
+          ) : null}
+          <SelectField
+            label={t("reportSchedules.writtenIn", locale)}
+            hint={t("reportSchedules.writtenInHint", locale)}
+            name="lang"
+            id={`edit-lang-${schedule.id}`}
+            defaultValue={schedule.lang}
+          >
+            <option value="en">English</option>
+            <option value="af">Afrikaans</option>
+          </SelectField>
+          <Checkbox
+            name="include_inactive"
+            defaultChecked={schedule.include_inactive}
+            label={t("reportSchedules.includeInactive", locale)}
+          />
+        </DialogSection>
       </DialogFields>
-      <SelectField
-        label={t("reportSchedules.writtenIn", locale)}
-        hint={t("reportSchedules.writtenInHint", locale)}
-        name="lang"
-        id={`edit-lang-${schedule.id}`}
-        defaultValue={schedule.lang}
-      >
-        <option value="en">English</option>
-        <option value="af">Afrikaans</option>
-      </SelectField>
-      <Checkbox
-        name="include_inactive"
-        defaultChecked={schedule.include_inactive}
-        label={t("reportSchedules.includeInactive", locale)}
-      />
       <DialogActions cancelLabel={t("common.cancel", locale)}>
         <SubmitButton>{t("common.save", locale)}</SubmitButton>
       </DialogActions>
@@ -269,7 +283,6 @@ export default async function ReportSchedulePage({
       title={schedule.name}
       label={t("common.actions", locale)}
       closeLabel={t("ui.close", locale)}
-      trigger={t("common.actions", locale)}
     >
       <DialogForm
         triggerLook="menuItem"
@@ -314,12 +327,8 @@ export default async function ReportSchedulePage({
         meta={`${t(`reportSchedules.family.${schedule.report_key}`, locale)} · ${t(`reportSchedules.format.${schedule.output_format}`, locale)} · ${t(`cadence.${schedule.cadence}`, locale)}`}
         badge={statusBadge}
         back={{ href: "/reports/schedules", label: t("reportSchedules.title", locale) }}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {sendNow}
-            {moreMenu}
-          </div>
-        }
+        actions={sendNow}
+        menu={moreMenu}
       />
 
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
@@ -384,24 +393,24 @@ export default async function ReportSchedulePage({
             {t("reportSchedules.noRecipients", locale)}
           </p>
         ) : (
-          <ul className="mb-4 flex flex-col gap-2">
-            {recipients.map((r) => (
-              <li key={r.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-sand-200 px-3 py-2">
-                <span className="min-w-0 break-words text-sm text-sand-900">{recipientLabel(r)}</span>
-                <Badge tone={r.email ? "info" : "neutral"}>
-                  {r.email ? t("reportSchedules.outsideAddress", locale) : t("reportSchedules.farmPerson", locale)}
-                </Badge>
-                <span className="ml-auto">
+          <ul className="mb-4 divide-y divide-edge-soft border-y border-edge-soft">
+            {recipients.map((r) => {
+              const who = recipient(r);
+              return (
+                <li key={r.id} className="flex items-center gap-3 py-2.5">
+                  <div className="min-w-0 flex-1">
+                    <p className="break-words font-semibold text-ink">{who.name}</p>
+                    {who.sub ? <p className="mt-0.5 text-sm text-ink-muted">{who.sub}</p> : null}
+                  </div>
                   <ConfirmDialog
                     action={removeReportRecipient}
-                    triggerLabel={t("common.remove", locale)}
-                    triggerIcon={<TrashIcon />}
-                    triggerVariant="ghost"
-                    triggerSize="sm"
+                    triggerLabel={<><TrashIcon aria-hidden /><span className="sr-only">{t("reportSchedules.removeWho", locale).replace("{name}", () => who.said)}</span></>}
+                    triggerVariant="icon"
+                    triggerClassName="-mr-2.5"
                     tone="danger"
                     title={t("reportSchedules.removeWhoTitle", locale)}
                     intro={t("reportSchedules.removeWhoBody", locale)}
-                    facts={[{ label: t("reportSchedules.toLabel", locale), value: recipientLabel(r) }]}
+                    facts={[{ label: t("reportSchedules.toLabel", locale), value: who.said }]}
                     confirmLabel={t("common.remove", locale)}
                     cancelLabel={t("common.cancel", locale)}
                     closeLabel={t("ui.close", locale)}
@@ -409,9 +418,9 @@ export default async function ReportSchedulePage({
                     <input type="hidden" name="id" value={schedule.id} />
                     <input type="hidden" name="recipient_id" value={r.id} />
                   </ConfirmDialog>
-                </span>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
         )}
 
@@ -481,9 +490,7 @@ export default async function ReportSchedulePage({
       <Card>
         <CardHeader><CardTitle>{t("reportSchedules.settingsTitle", locale)}</CardTitle></CardHeader>
         <FactList>
-          <Fact label={t("reportSchedules.whichReport", locale)} value={t(`reportSchedules.family.${schedule.report_key}`, locale)} />
-          <Fact label={t("reportSchedules.whichFormat", locale)} value={t(`reportSchedules.format.${schedule.output_format}`, locale)} />
-          <Fact label={t("reportSchedules.howOften", locale)} value={t(`cadence.${schedule.cadence}`, locale)} />
+          {/* Which report, as what, and how often stand under the page's name. */}
           <Fact
             label={t("reportSchedules.endsOn", locale)}
             value={schedule.ends_on ? shortDate(schedule.ends_on, locale) : t("reportSchedules.noEnd", locale)}
@@ -508,29 +515,17 @@ export default async function ReportSchedulePage({
         {runs.length === 0 ? (
           <AllClear title={t("reportSchedules.historyEmpty", locale)} hint={t("reportSchedules.historyEmptyHint", locale)} />
         ) : (
-          <ul className="flex flex-col gap-2">
+          <RowList bleed>
             {runs.map((r) => (
-              <li key={r.id} className="flex flex-col gap-1 rounded-lg border border-sand-200 px-3 py-2">
-                <span className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-medium text-sand-900">
-                    {periodLabel(r.period_start, r.period_end, locale)}
-                  </span>
-                  <Badge tone={runTone(r.status)}>{t(`reportSchedules.runStatus.${r.status}`, locale)}</Badge>
-                  <span className="ml-auto text-sm text-sand-600">
-                    {r.sent_at ? dateTime(r.sent_at, locale) : dateTime(r.created_at, locale)}
-                  </span>
-                </span>
-                <span className="text-sm text-sand-600">
-                  {t("reportSchedules.wentTo", locale)} {r.recipients.join(", ") || "-"}
-                </span>
-                {r.error ? (
-                  <span className="text-sm text-status-overdue">
-                    {t("reportSchedules.runError", locale)} {r.error}
-                  </span>
-                ) : null}
-              </li>
+              <LinkRow
+                key={r.id}
+                title={periodLabel(r.period_start, r.period_end, locale)}
+                sub={r.error ? <span className="text-status-overdue">{reportRunNote(r.error, r.recipients, locale)}</span> : undefined}
+                badges={<Badge tone={runTone(r.status)}>{t(`reportSchedules.runStatus.${r.status}`, locale)}</Badge>}
+                meta={[dateTime(r.sent_at ?? r.created_at, locale), r.recipients.length > 0 ? `${t("reportSchedules.wentTo", locale)} ${r.recipients.join(", ")}` : null].filter(Boolean).join(" · ")}
+              />
             ))}
-          </ul>
+          </RowList>
         )}
       </Card>
     </PageContainer>

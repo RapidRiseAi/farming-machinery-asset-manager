@@ -9,8 +9,10 @@ import { exVatCents } from "@/lib/money";
 import { JOB_TYPES } from "@/lib/job-options";
 import { canViewFarmCosts } from "@/lib/cost-visibility";
 import { todayInSouthAfrica } from "@/lib/assistant/date";
+import { isDay, shiftDayByMonths } from "@/lib/days";
 import { canEditJobWork, canChangeJobStatus, jobCardPatch, needsJobMeter, parseJobLine, type JobWork } from "@/lib/jobcard-workflow";
 import { editIsReviewed } from "@/lib/edit-review";
+import { isUuid } from "@/lib/ids";
 import { errorCode, reportUnlessRefused, type DbFailure } from "@/lib/action-errors";
 
 // Who may work job cards (Scope §2): internal mechanic, manager, owner, external workshop.
@@ -19,7 +21,7 @@ const CREW: Role[] = ["rr_admin", "owner", "manager", "mechanic", "workshop"];
 type JobContextRow = JobWork & {
   farm_id: string; machine_id: string; type: string; updated_at: string;
   meter_reading: number | null; work_performed: string | null; date_in: string | null;
-  date_out: string | null; vat_rate_bps: number;
+  date_out: string | null; vat_rate_bps: number; mechanic_user_id: string | null;
 };
 
 function fail(id: string, code: string): never {
@@ -41,7 +43,7 @@ async function jobCardContext(id: string, roles: readonly Role[] = CREW, edit = 
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("job_cards")
-    .select("farm_id, machine_id, type, status, locked, work_mode, workshop_id, updated_at, meter_reading, work_performed, date_in, date_out, vat_rate_bps")
+    .select("farm_id, machine_id, type, status, locked, work_mode, workshop_id, updated_at, meter_reading, work_performed, date_in, date_out, vat_rate_bps, mechanic_user_id")
     .eq("id", id)
     .is("deleted_at", null)
     .maybeSingle();
@@ -62,6 +64,12 @@ function s(fd: FormData, k: string): string | null {
   const v = String(fd.get(k) ?? "").trim();
   return v === "" ? null : v;
 }
+/** A day within a year either way; anything else is today. */
+function bookedDay(day: string | null): string {
+  const today = todayInSouthAfrica();
+  return isDay(day) && day >= shiftDayByMonths(today, -12) && day <= shiftDayByMonths(today, 12) ? day : today;
+}
+
 export async function createJobCard(formData: FormData) {
   const machineId = String(formData.get("machine_id") ?? "");
   const farmId = String(formData.get("farm_id") ?? "");
@@ -132,7 +140,8 @@ export async function createJobCard(formData: FormData) {
       mechanic_user_id: role === "mechanic" || role === "workshop" ? profile.id : null,
       workshop_id: role === "workshop" ? profile.workshop_id : null,
       vat_rate_bps: vatRateBps,
-      date_in: todayInSouthAfrica(),
+      // The day chosen on the form: today, or a day ahead for a vehicle booked in from the calendar.
+      date_in: bookedDay(s(formData, "date_in")),
     },
   });
   if (error || typeof data !== "string") redirect(`/jobcards?error=${errorCode(error, "app/jobcards/actions:createJobCard", "save-failed")}`);
@@ -204,7 +213,7 @@ export async function addLine(formData: FormData) {
   if (error) failSave(jobCardId, error, "jobcards:addLine");
   refreshJob(jobCardId, machineId);
   const acknowledgement = draftToken && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(draftToken) ? `&line_token=${draftToken}` : "";
-  redirect(`/jobcards/${jobCardId}?saved=line${acknowledgement}`);
+  redirect(`/jobcards/${jobCardId}?saved=line${acknowledgement}${s(formData, "again") ? "&added=1" : ""}`);
 }
 
 /** Correct a line in place while preserving prices hidden from this worker. */
@@ -248,30 +257,50 @@ export async function removeLine(formData: FormData) {
   redirect(`/jobcards/${jobCardId}?saved=line`);
 }
 
+/**
+ * "This job is done", with all that finishing asks for in the one save (30 Dec 2026): what was done, the day it went out,
+ * the reading, what to watch. It used to be three forms and a button that stayed grey until each of them was filled in.
+ * The form of an older build sends only the card: then what was saved on it before is what counts.
+ */
 export async function completeJobCard(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   if (!id) redirect("/jobcards?error=missing-id");
   const { farmId, machineId, supabase, job } = await jobCardContext(id);
-  if (!job.work_performed?.trim()) fail(id, "job-work-required");
-  if (job.status !== "in_progress") fail(id, "job-invalid-transition");
+  let typed: ReturnType<typeof jobCardPatch> = {};
+  if (formData.has("work_performed")) {
+    try { typed = jobCardPatch(formData); }
+    catch (error) { fail(id, error instanceof Error ? error.message : "save-failed"); }
+  }
+  const work = "work_performed" in typed ? typed.work_performed : job.work_performed;
+  const reading = "meter_reading" in typed ? typed.meter_reading as number | null : job.meter_reading;
+  const today = todayInSouthAfrica();
+  const dateOut = String(typed.date_out ?? job.date_out ?? today);
+  // Booked for a day that has not come yet, and done: it came in the day it went out.
+  const dateIn = job.date_in && job.date_in > today ? dateOut : job.date_in;
+  if (!String(work ?? "").trim()) fail(id, "job-work-required");
+  if (!["in_progress", "waiting_parts"].includes(job.status)) fail(id, "job-invalid-transition");
+  if (dateOut > today || (dateIn && dateOut < dateIn)) fail(id, "job-invalid-date");
   const { data: machine, error: machineError } = await supabase.from("machines").select("meter_type,current_reading,current_reading_date").eq("id", machineId).maybeSingle();
   if (machineError) redirect(`/jobcards/${id}?error=${errorCode(machineError, "jobcards:complete:machine")}`);
   if (!machine) fail(id, "not-found");
-  if (needsJobMeter(job.type, machine.meter_type) && job.meter_reading == null) fail(id, "job-meter-required");
-  if (job.meter_reading != null && machine.current_reading != null && machine.current_reading_date
-    && (job.date_out ?? todayInSouthAfrica()) >= machine.current_reading_date
-    && job.meter_reading < machine.current_reading) fail(id, "job-meter-decreased");
-  const { data, error } = await supabase
-    .from("job_cards")
-    .update({
-      status: "completed",
-      date_out: job.date_out ?? todayInSouthAfrica(),
-    })
-    .eq("id", id)
-    .eq("farm_id", farmId)
-    .eq("updated_at", s(formData, "updated_at") ?? job.updated_at)
-    .eq("status", "in_progress")
-    .select("id").maybeSingle();
+  if (needsJobMeter(job.type, machine.meter_type) && reading == null) fail(id, "job-meter-required");
+  if (reading != null && machine.current_reading != null && machine.current_reading_date
+    && dateOut >= machine.current_reading_date && reading < machine.current_reading) fail(id, "job-meter-decreased");
+  let version = s(formData, "updated_at") ?? job.updated_at;
+  if (job.status === "waiting_parts") {
+    // The parts came and it is finished: one tap for the person, two steps on the card.
+    const { data: resumed, error: resumeError } = await supabase.from("job_cards").update({ status: "in_progress" })
+      .eq("id", id).eq("farm_id", farmId).eq("status", "waiting_parts").select("updated_at").maybeSingle();
+    if (resumeError) failSave(id, resumeError, "jobcards:completeJobCard:resume");
+    if (!resumed) fail(id, "job-changed");
+    version = resumed.updated_at as string;
+  }
+  // As saveJobCard: a save that says when its screen was drawn is merged with what others wrote meanwhile. Without it, a
+  // part added and the job finished on a phone without signal clashed with each other once they were sent.
+  let save = supabase.from("job_cards").update({ ...typed, ...(dateIn === job.date_in ? {} : { date_in: dateIn }), status: "completed", date_out: dateOut })
+    .eq("id", id).eq("farm_id", farmId).eq("status", "in_progress");
+  if (!(await editIsReviewed())) save = save.eq("updated_at", version);
+  const { data, error } = await save.select("id").maybeSingle();
   if (error) failSave(id, error, "jobcards:completeJobCard");
   if (!data) fail(id, "job-changed");
   refreshJob(id, machineId);
@@ -306,12 +335,20 @@ export async function approveJobCard(formData: FormData) {
 export async function changeJobCardStatus(formData: FormData) {
   const id = s(formData, "id");
   if (!id) redirect("/jobcards?error=missing-id");
-  const { farmId, machineId, job, supabase } = await jobCardContext(id);
+  const { profile, role, farmId, machineId, job, supabase } = await jobCardContext(id);
   const status = s(formData, "status") ?? "";
+  // Tapped twice, or a kept save sent again after its answer was lost: it is already there.
+  if (job.status === status) redirect(`/jobcards/${id}?saved=1`);
   if (!canChangeJobStatus(job.status, status)) fail(id, "job-invalid-transition");
-  const { data, error } = await supabase.from("job_cards").update({ status })
-    .eq("id", id).eq("farm_id", farmId).eq("status", job.status)
-    .eq("updated_at", s(formData, "updated_at") ?? job.updated_at).select("id").maybeSingle();
+  const starting = status === "in_progress" && ["reported", "open"].includes(job.status);
+  // Whoever starts a job nobody has is the one doing it, and one booked for later that starts now came in today.
+  const taken = starting && role === "mechanic" && job.work_mode === "internal" && !job.mechanic_user_id;
+  const early = starting && job.date_in != null && job.date_in > todayInSouthAfrica();
+  let save = supabase.from("job_cards")
+    .update({ status, ...(taken ? { mechanic_user_id: profile.id } : {}), ...(early ? { date_in: todayInSouthAfrica() } : {}) })
+    .eq("id", id).eq("farm_id", farmId).eq("status", job.status);
+  if (!(await editIsReviewed())) save = save.eq("updated_at", s(formData, "updated_at") ?? job.updated_at);
+  const { data, error } = await save.select("id").maybeSingle();
   if (error) failSave(id, error, "jobcards:changeJobCardStatus");
   if (!data) fail(id, "job-changed");
   refreshJob(id, machineId);
@@ -338,12 +375,57 @@ export async function assignJobWorker(formData: FormData) {
   const id = s(formData, "id") ?? "";
   const { farmId, machineId, job, supabase } = await jobCardContext(id, ["owner", "manager"]);
   if (job.work_mode !== "internal") fail(id, "forbidden");
-  const { data, error } = await supabase.from("job_cards").update({ mechanic_user_id: s(formData, "mechanic_user_id") })
-    .eq("id", id).eq("farm_id", farmId).eq("updated_at", s(formData, "updated_at") ?? job.updated_at).select("id").maybeSingle();
-  if (error) fail(id, "job-assignee-invalid");
+  let save = supabase.from("job_cards").update({ mechanic_user_id: s(formData, "mechanic_user_id") }).eq("id", id).eq("farm_id", farmId);
+  if (!(await editIsReviewed())) save = save.eq("updated_at", s(formData, "updated_at") ?? job.updated_at);
+  const { data, error } = await save.select("id").maybeSingle();
+  if (error) {
+    reportUnlessRefused(error, "jobcards:assignJobWorker");
+    fail(id, "job-assignee-invalid");
+  }
   if (!data) fail(id, "job-changed");
   refreshJob(id, machineId);
   redirect(`/jobcards/${id}?saved=1`);
+}
+
+/** "I will do this one", and off it again: a person's own name on the farm's own work (20261230140000). */
+export async function takeJob(formData: FormData) {
+  const id = s(formData, "id") ?? "";
+  const { profile, farmId, machineId, job, supabase } = await jobCardContext(id);
+  if (job.work_mode !== "internal") fail(id, "forbidden");
+  const on = s(formData, "on") === "1";
+  const mine = job.mechanic_user_id === profile.id;
+  if (mine !== on) {
+    // Somebody was quicker, or gave it to somebody else.
+    if (job.mechanic_user_id && !mine) fail(id, "job-taken");
+    const save = supabase.from("job_cards").update({ mechanic_user_id: on ? profile.id : null }).eq("id", id).eq("farm_id", farmId);
+    const { data, error } = await (on ? save.is("mechanic_user_id", null) : save.eq("mechanic_user_id", profile.id)).select("id").maybeSingle();
+    if (error) failSave(id, error, "jobcards:takeJob");
+    if (!data) fail(id, "job-taken");
+    refreshJob(id, machineId);
+  }
+  redirect(`/jobcards/${id}?saved=${on ? "taken" : "left"}`);
+}
+
+/**
+ * A job card opened by mistake, taken back (public.remove_job_card, 20261230140000): its cost comes off the vehicle, its
+ * parts go back on the shelf and the problem it was for is open again.
+ */
+export async function removeJobCard(formData: FormData) {
+  const id = s(formData, "id") ?? "";
+  if (!isUuid(id)) redirect("/jobcards?error=missing-id");
+  const profile = await requireProfile();
+  const supabase = await createClient();
+  const { data: card, error: readError } = await supabase.from("job_cards").select("farm_id, machine_id").eq("id", id).is("deleted_at", null).maybeSingle();
+  if (readError) failSave(id, readError, "jobcards:removeJobCard:read");
+  // Gone already (tapped twice, or somebody else did): that is what was asked for.
+  if (card) {
+    await requireFarmRole(card.farm_id as string, CREW, `/jobcards/${id}?error=forbidden`, profile);
+    const { error } = await supabase.rpc("remove_job_card", { p_job: id });
+    if (error) fail(id, errorCode(error, "jobcards:removeJobCard"));
+    refreshJob(id, card.machine_id as string);
+    for (const path of ["/faults", "/incidents", "/parts"]) revalidatePath(path);
+  }
+  redirect("/jobcards?deleted=1");
 }
 
 /**

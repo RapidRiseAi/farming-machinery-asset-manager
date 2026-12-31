@@ -14,8 +14,9 @@
 //   "?error=" redirect, a returned { error }, or a failure) is kept for review on /queue.
 //   A form with a request id (runOnce) carries it, so a post that landed twice is applied once.
 //
-// The six field captures (readings, problems, fuel, checklists, job lines, finishing a job) keep
-// their own offline path (capture.ts); their forms never post while offline, so they never get here.
+// The field captures (readings, problems, fuel, checklists, job lines) keep their own offline path
+// (capture.ts); their forms never post while offline, so they never get here. Finishing a job did too, until its form
+// asked for the work, the day and the reading as well (30 Dec 2026): `complete_job` stays for phones that still hold one.
 
 import { storedActorId } from "./capture";
 import { enqueue } from "./queue";

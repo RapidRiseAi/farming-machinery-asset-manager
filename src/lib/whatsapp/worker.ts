@@ -299,18 +299,18 @@ async function answerInput(context: AssistantContext, link: WhatsAppLink, item: 
   const connect = `${origin}/account/whatsapp`;
   if (!item.media_kind || item.media_kind === "audio") {
     if (/^(HELP|HUMAN|SUPPORT)$/i.test(input.trim())) return {
-      text: `For help from a person, open Fleetwise support: ${origin}/help. Type NEW to start another request.`, pending: null,
+      text: `For help from a person, open FLEETWISE support: ${origin}/help. Type NEW to start another request.`, pending: null,
     };
     if (/^NEW$/i.test(input.trim())) {
       const waiting = isPhotoState(current) ? current.mediaId : (current as WithPhoto | null)?.attachMediaId;
       if (waiting) await releasePhoto(waiting, "discarded");
-      return { text: "What would you like to ask or record in Fleetwise?", pending: null };
+      return { text: "What would you like to ask or record in FLEETWISE?", pending: null };
     }
   }
   // A previous proposal may contain costs or machine details the person can no longer
   // read. Live authorization must cover cached conversation content, not just new reads.
   if (link.conversation && link.conversation_authority_tag !== link.authority_tag) return {
-    text: `Your Fleetwise access changed. Please start your request again. ${connect}`, pending: null,
+    text: `Your FLEETWISE access changed. Please start your request again. ${connect}`, pending: null,
   };
   if (item.media_kind === "image") return receivePhoto(context, link, item, current, origin);
   if (isPhotoState(current)) return continuePhoto(context, current, input, origin);
@@ -351,7 +351,7 @@ async function answerInput(context: AssistantContext, link: WhatsAppLink, item: 
   };
   const clarification = pending?.kind === "clarify" ? clarificationAnswer(input, pending) : undefined;
   if (pending?.kind === "clarify" && !clarification) return { text: renderWhatsAppResponse(pending, origin, { lang, page: pending.page }), pending };
-  if (!input.trim()) return { text: "What would you like to ask or record in Fleetwise?", pending: null };
+  if (!input.trim()) return { text: "What would you like to ask or record in FLEETWISE?", pending: null };
   const result = await runTurn(context, input, clarification ?? undefined, item.media_kind === "audio");
   const next = ["confirm", "clarify"].includes(result.kind)
     ? (attachMediaId ? { ...result, attachMediaId } : result) : null;
@@ -413,7 +413,7 @@ export async function processWhatsAppInbox(limit = 1) {
       link = await deliveryTarget(item.link_id);
       if (!link || !replyWindowOpen(item.message_at)) continue;
       if (link.authority_tag !== authorityBefore) {
-        reply = `Your Fleetwise access changed during this request. Please start again. ${origin}/account/whatsapp`;
+        reply = `Your FLEETWISE access changed during this request. Please start again. ${origin}/account/whatsapp`;
         const cleared = await db.from("whatsapp_links").update({ conversation: null, conversation_at: null })
           .eq("id", link.id).eq("lease_id", lease);
         if (cleared.error) throw new Error("whatsapp_access_changed");
@@ -421,7 +421,7 @@ export async function processWhatsAppInbox(limit = 1) {
       // Revalidate role/assignment on replay: a queued answer must not outlive permission.
       // Ready replies are never retried after a process interruption; require a fresh turn.
       if (item.reply) {
-        reply = `Please send your request again so Fleetwise can check your current access. ${origin}/account/whatsapp`;
+        reply = `Please send your request again so FLEETWISE can check your current access. ${origin}/account/whatsapp`;
         const cleared = await db.from("whatsapp_links").update({ conversation: null, conversation_at: null })
           .eq("id", link.id).eq("lease_id", lease);
         if (cleared.error) throw new Error("whatsapp_recovery_failed");

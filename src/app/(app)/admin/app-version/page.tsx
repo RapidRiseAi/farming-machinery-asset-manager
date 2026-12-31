@@ -71,10 +71,10 @@ export default async function AppVersionPage({ searchParams }: { searchParams: P
           <form action={setAppVersions}>
             <DialogFields columns={1}>
               <Field label="Newest version" htmlFor="app-latest" hint="Three numbers, like 1.1.0." required>
-                <Input id="app-latest" name="latest" required defaultValue={release?.latest ?? "1.0.0"} inputMode="decimal" autoComplete="off" pattern="[1-9][0-9]{0,4}\.[0-9]{1,2}\.[0-9]{1,2}" />
+                <Input id="app-latest" name="latest" required defaultValue={release?.latest ?? "1.0.0"} autoComplete="off" pattern="[1-9][0-9]{0,4}\.[0-9]{1,2}\.[0-9]{1,2}" />
               </Field>
               <Field label="Oldest allowed version" htmlFor="app-minimum" hint="Not newer than the newest. 1.0.0 lets every app in." required>
-                <Input id="app-minimum" name="minimum" required defaultValue={release?.minimum ?? "1.0.0"} inputMode="decimal" autoComplete="off" pattern="[1-9][0-9]{0,4}\.[0-9]{1,2}\.[0-9]{1,2}" />
+                <Input id="app-minimum" name="minimum" required defaultValue={release?.minimum ?? "1.0.0"} autoComplete="off" pattern="[1-9][0-9]{0,4}\.[0-9]{1,2}\.[0-9]{1,2}" />
               </Field>
               <Field label="Update link" htmlFor="app-url" hint={`Where "Update now" goes. On Google Play: ${PLAY_STORE_URL}`} required>
                 <Input id="app-url" name="url" type="url" required defaultValue={release?.url ?? PLAY_STORE_URL} maxLength={2000} autoComplete="off" />

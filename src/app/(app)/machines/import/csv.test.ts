@@ -21,7 +21,7 @@ fieldTest("custom field columns survive mapping, the rewrite and validation", ()
 });
 import test from "node:test";
 import {
-  IMPORT_COLUMNS, applyMapping, defaultMeterFor, guessMapping, idKey, machineKey, parseReadingDate, templateCsv, validateCsv,
+  IMPORT_COLUMNS, applyMapping, defaultMeterFor, guessMapping, idKey, machineKey, parseReadingDate, validateCsv,
 } from "./csv";
 
 const TODAY = "2026-11-05";
@@ -31,13 +31,6 @@ const row = (cells: Partial<Record<(typeof IMPORT_COLUMNS)[number], string>>) =>
   IMPORT_COLUMNS.map((c) => cells[c] ?? "").join(",");
 const sheet = (...rows: string[]) => [header, ...rows].join("\n");
 const none = { names: [], serials: [], regs: [] };
-
-test("the template the user downloads imports cleanly, reading dates included", () => {
-  const result = validateCsv(templateCsv(), none, TODAY);
-  assert.equal(result.invalidCount, 0, JSON.stringify(result.rows.map((r) => r.errors)));
-  assert.equal(result.rows[0].machine?.current_reading_date, "2026-10-01");
-  assert.equal(result.rows[1].machine?.current_reading_date, "2026-09-15", "29/07-style day-first dates");
-});
 
 test("a reading date is the sheet's, never invented; a missing one is dated today, visibly", () => {
   const r = validateCsv(sheet(

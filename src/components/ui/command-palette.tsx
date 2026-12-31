@@ -4,9 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { cn } from "./cn";
 import { Overlay } from "./dialog";
-import { Icon, SearchIcon, MachinesIcon, type IconName } from "./icons";
+import { Icon, SearchIcon, type IconName } from "./icons";
 import type { NavGroup } from "./nav";
 import { INSTALL_HREF, useStandalone } from "./use-standalone";
+import { MachineTypeIcon } from "./machine-icons";
 
 /**
  * Ctrl/⌘+K, one place to type where you want to go.
@@ -69,11 +70,14 @@ type Row = {
   icon: IconName;
   /** Right-hand context: the nav group, or a machine's make and registration. */
   meta: string;
+  /** A machine's kind, for its drawing. */
+  type?: string | null;
 };
 
 type MachineHit = {
   id: string;
   name: string;
+  type?: string | null;
   make: string | null;
   model: string | null;
   reg_no: string | null;
@@ -239,6 +243,7 @@ export function CommandPalette({
         href: `/machines/${m.id}`,
         label: m.name,
         icon: "machines" as IconName,
+        type: m.type,
         meta: [m.make, m.model, m.reg_no].filter(Boolean).join(" · "),
       })),
     [machines],
@@ -466,7 +471,8 @@ export function CommandPalette({
                   )}
                 >
                   {r.kind === "machine" ? (
-                    <MachinesIcon
+                    <MachineTypeIcon
+                      type={r.type}
                       className={cn("shrink-0 text-lg", i === active ? "text-accent-ink" : "text-ink-muted")}
                     />
                   ) : (

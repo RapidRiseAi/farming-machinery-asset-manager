@@ -1,7 +1,7 @@
 "use client";
 
 import { useFormStatus } from "react-dom";
-import { useId, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { buttonVariants, type ButtonVariant, type ButtonSize } from "./button";
 import { menuItemClass } from "./menu-item";
 import { Spinner } from "./icons";
@@ -36,6 +36,28 @@ export function isOwnSubmission(
 }
 
 /**
+ * The same question, answered by the form itself: its submit event names the button that sent it.
+ *
+ * The posted name is not enough. React puts the pressed button into the FormData through a stand-in input tied to the
+ * form by `form.id`, and in a form with a field NAMED "id" that property is the field, not the id: the stand-in belongs
+ * to no form and the button is lost. 79 of our forms carry a hidden "id", and not one of their buttons ever showed it
+ * was saving: it went grey and stood still (29 Dec 2026, open request 48). The posted name stays for a tap from before
+ * the page came alive, which React sends on later and this listener was not there to hear.
+ */
+function useSentByMe() {
+  const button = useRef<HTMLButtonElement>(null);
+  const [sent, setSent] = useState(false);
+  useEffect(() => {
+    const form = button.current?.form;
+    if (!form) return;
+    const heard = (event: SubmitEvent) => setSent(event.submitter === button.current);
+    form.addEventListener("submit", heard);
+    return () => form.removeEventListener("submit", heard);
+  }, []);
+  return { button, sent };
+}
+
+/**
  * Any other button attribute (`aria-pressed` on a toggle row, `tabIndex`, `title`) passes
  * through. The ones this component owns are left out, so a caller cannot unlock it.
  */
@@ -48,6 +70,11 @@ export type SubmitButtonProps = PassThrough & {
   children: ReactNode;
   /** Optional label shown while the form is submitting. */
   pendingText?: ReactNode;
+  /**
+   * `false` leaves the spinner out while this button's save is on its way: for a tick that shows its new
+   * state at once (`pendingText`), where a spinner beside it would only say "wait" (28 Dec 2026).
+   */
+  spinner?: boolean;
   variant?: ButtonVariant;
   size?: ButtonSize;
   fullWidth?: boolean;
@@ -111,6 +138,7 @@ export type SubmitButtonProps = PassThrough & {
 export function SubmitButton({
   children,
   pendingText,
+  spinner = true,
   variant = "primary",
   size = "md",
   fullWidth,
@@ -143,9 +171,8 @@ export function SubmitButton({
   // For those, `useFormStatus().action` is the action being submitted, and comparing it
   // against this button's own `formAction` identifies it exactly. Two buttons sharing one
   // formAction would both spin; they would also both be doing the same thing.
-  const isMine = formAction
-    ? status.action === formAction
-    : isOwnSubmission(data, fieldName, fieldValue);
+  const { button, sent } = useSentByMe();
+  const isMine = sent || (formAction ? status.action === formAction : isOwnSubmission(data, fieldName, fieldValue));
   const busy = pending && isMine;
   // Tells the dialog or menu around this form that a save is out (pending-guard.tsx),
   // which then locks its close controls and the other submit buttons in it.
@@ -154,6 +181,7 @@ export function SubmitButton({
   return (
     <button
       {...rest}
+      ref={button}
       type="submit"
       // Still disabled by the FORM's pending state, not only by its own. A second
       // submission while the first is in flight is a double charge waiting to happen, so
@@ -174,7 +202,7 @@ export function SubmitButton({
             : buttonVariants({ variant, size, fullWidth, className })
       }
     >
-      {busy ? <Spinner className="text-[1.1em]" /> : leftIcon}
+      {busy && spinner ? <Spinner className="text-[1.1em]" /> : leftIcon}
       {busy && pendingText ? pendingText : children}
     </button>
   );
