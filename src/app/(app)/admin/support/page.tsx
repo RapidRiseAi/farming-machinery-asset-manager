@@ -8,9 +8,9 @@ import { t } from "@/lib/i18n";
 import { dateTime } from "@/lib/format";
 import { dueState } from "@/lib/support/sla";
 import { supportAlertAddress } from "@/lib/support/emails";
-import { Card } from "@/components/ui/card";
-import { Table, Thead, Tbody, Tr, Th, Td } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
+import { Badge, StatusBadge } from "@/components/ui/badge";
+import { LinkRow, RowList } from "@/components/ui/link-row";
+import { SettingsIcon } from "@/components/ui/icons";
 import { Flash } from "@/components/ui/flash";
 import { AllClear, FilteredEmpty } from "@/components/ui/empty-state";
 import { Disclosure } from "@/components/ui/disclosure";
@@ -136,7 +136,7 @@ export default async function AdminSupportPage({
         locale={locale}
         actions={
           <Link href="/admin/support/settings" className={buttonVariants({ variant: "secondary" })}>
-            {t("support.settingsLink", locale)}
+            <SettingsIcon /> {t("support.settingsLink", locale)}
           </Link>
         }
       />
@@ -163,63 +163,39 @@ export default async function AdminSupportPage({
           <AllClear title={t("support.queueEmptyTitle", locale)} hint={t("support.queueEmptyHint", locale)} />
         </FilteredEmpty>
       ) : (
-        <Card flush>
-          <Table stacked>
-            <Thead>
-              <Tr>
-                <Th>{t("support.colCase", locale)}</Th>
-                <Th>{t("support.colWho", locale)}</Th>
-                <Th>{t("support.colDue", locale)}</Th>
-                <Th>{t("support.colAssignee", locale)}</Th>
-                <Th>{t("support.colStatus", locale)}</Th>
-              </Tr>
-            </Thead>
-            <Tbody>
-              {rows.map((r) => {
-                const due = dueState(r.next_due, now);
-                return (
-                  <Tr key={r.id}>
-                    <Td label={t("support.colCase", locale)}>
-                      <Link href={`/admin/support/${r.id}`} className="focus-ring rounded font-medium text-brand-ink hover:underline">
-                        {r.subject}
-                      </Link>
-                      <span className="mt-1 flex flex-wrap gap-1">
-                        <Badge tone="neutral">{t(`support.kind.${r.kind}`, locale)}</Badge>
-                        {r.channel !== "in_app" && r.channel !== "system" ? (
-                          <Badge tone="info">{t(`support.channel.${r.channel}`, locale)}</Badge>
-                        ) : null}
-                        {r.is_test ? <Badge tone="warning">{t("adminHome.testBadge", locale)}</Badge> : null}
-                      </span>
-                    </Td>
-                    <Td label={t("support.colWho", locale)}>
-                      <span className="block">{r.farm_name ?? r.workshop_name ?? "-"}</span>
-                      {r.asked_by_name ? <span className="block text-xs text-sand-600">{r.asked_by_name}</span> : null}
-                    </Td>
-                    <Td label={t("support.colDue", locale)}>
-                      {due === "none" ? (
-                        <span className="text-sand-600">{t("support.dueNothing", locale)}</span>
-                      ) : (
-                        <span className={due === "overdue" ? "font-medium text-status-overdue" : due === "today" ? "font-medium text-status-due" : ""}>
-                          {t(`support.due.${due}`, locale)}
-                          <span className="block text-xs font-normal text-sand-600">{dateTime(r.next_due, locale)}</span>
-                        </span>
-                      )}
-                    </Td>
-                    <Td label={t("support.colAssignee", locale)}>{r.assigned_name ?? <span className="text-sand-600">{t("support.assigneeNone", locale)}</span>}</Td>
-                    <Td label={t("support.colStatus", locale)}>
-                      <StaffStatusBadge status={r.status} locale={locale} />
-                    </Td>
-                  </Tr>
-                );
-              })}
-            </Tbody>
-          </Table>
-        </Card>
+        <RowList>
+          {rows.map((r) => {
+            const due = dueState(r.next_due, now);
+            return (
+              <LinkRow
+                key={r.id}
+                href={`/admin/support/${r.id}`}
+                title={r.subject}
+                sub={[r.farm_name ?? r.workshop_name, r.asked_by_name].filter(Boolean).join(" · ") || undefined}
+                meta={[
+                  t(`support.kind.${r.kind}`, locale),
+                  r.channel !== "in_app" && r.channel !== "system" ? t(`support.channel.${r.channel}`, locale) : null,
+                  due === "none" ? null : t("support.answerByWhen", locale).replace("{when}", dateTime(r.next_due, locale)),
+                  r.assigned_name ? t("support.whoHasIt", locale).replace("{name}", r.assigned_name) : t("support.nobodyHasIt", locale),
+                ].filter(Boolean).join(" · ")}
+                badges={
+                  <>
+                    {due === "overdue" || due === "today" ? (
+                      <StatusBadge tone={due === "overdue" ? "danger" : "warning"} shape={due === "overdue" ? "square" : "clock"} label={t(`support.due.${due}`, locale)} />
+                    ) : null}
+                    <StaffStatusBadge status={r.status} locale={locale} />
+                    {r.is_test ? <Badge>{t("adminHome.testBadge", locale)}</Badge> : null}
+                  </>
+                }
+              />
+            );
+          })}
+        </RowList>
       )}
 
       {/* The answers disputes and refunds usually get, kept from the read-only page. */}
-      <Disclosure summary={t("adminSupport.policyTitle", locale)}>
-        <ul className="flex list-disc flex-col gap-2 pl-5 text-sm leading-relaxed text-sand-700">
+      <Disclosure summary={t("adminSupport.policyTitle", locale)} variant="card">
+        <ul className="flex list-disc flex-col gap-2 pl-5 text-sm leading-relaxed text-ink-muted">
           <li>{t("adminSupport.policyDowngrade", locale)}</li>
           <li>{t("adminSupport.policyCancel", locale)}</li>
           <li>{t("adminSupport.policyRefund", locale)}</li>

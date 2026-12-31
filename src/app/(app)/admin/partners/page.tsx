@@ -7,30 +7,25 @@ import { readAll } from "@/lib/supabase/read-all";
 import { mustAll } from "@/lib/supabase/must";
 import { t } from "@/lib/i18n";
 import { rands } from "@/lib/money";
-import {
-  WORKSHOP_PLANS,
-  WORKSHOP_PLAN_PRICE_MONTHLY,
-  isWorkshopPlan,
-  workshopPlanNameKey,
-} from "@/lib/contractor-plan";
+import { WORKSHOP_PLANS, isWorkshopPlan, workshopPlanNameKey } from "@/lib/contractor-plan";
 import { num, shortDate } from "@/lib/format";
-import { approveApplication, deleteApplication, reviewApplication, setPartnerApproval, setPartnerPlan } from "./actions";
-import { Card, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, Thead, Tbody, Tr, Th, Td } from "@/components/ui/table";
-import { SelectField } from "@/components/ui/field";
+import { approveApplication, deleteApplication, reviewApplication } from "./actions";
+import { PartnerMenu, productName, productPrice, productPriceLabel } from "./partner-menu";
+import { ContactButtons } from "@/components/contact-buttons";
+import { Field, SelectField } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { Badge } from "@/components/ui/badge";
+import { Badge, StatusBadge, type StatusLook } from "@/components/ui/badge";
 import { Flash } from "@/components/ui/flash";
-import { ActionMenu } from "@/components/ui/action-menu";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { Field } from "@/components/ui/field";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
+import { DialogRow } from "@/components/ui/dialog-row";
 import { Disclosure } from "@/components/ui/disclosure";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Fact, FactList } from "@/components/ui/facts";
+import { LinkRow, ListHeading, RowList } from "@/components/ui/link-row";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
-import { Stat, StatGrid } from "@/components/ui/stat";
-import { EmailText } from "@/components/ui/email-text";
-import { CheckIcon, UndoIcon, SwapIcon, TrashIcon, EyeIcon } from "@/components/ui/icons";
+import { CheckIcon, LinkIcon, PartnersIcon, TrashIcon } from "@/components/ui/icons";
 
 /**
  * Which product each partner is on (F14e). Internal, English-only like the rest of the
@@ -72,150 +67,90 @@ type Application = {
   created_at: string;
 };
 
-const STATUS_LABEL: Record<string, string> = {
-  new: "New",
-  talking: "Talking",
-  approved: "Approved",
-  declined: "Declined",
+const STATUS: Record<string, { word: string; look: StatusLook }> = {
+  new: { word: "New", look: { tone: "info", shape: "ring" } },
+  talking: { word: "Talking", look: { tone: "warning", shape: "half" } },
+  approved: { word: "Approved", look: { tone: "ok", shape: "check" } },
+  declined: { word: "Declined", look: { tone: "neutral", shape: "dash" } },
 };
 
-/** One request. Everything in it was typed by a stranger, so it is shown as plain text. */
-function ApplicationRow({ a, locale }: { a: Application; locale: "en" }) {
+const kindName = (kind: string) => t(`partnerKind.${kind}`, "en");
+
+/** One request: the row says who and where it stands, a tap opens all of it. Typed by a stranger, so shown as plain text. */
+function RequestRow({ a }: { a: Application }) {
   const close = t("ui.close", "en");
   const cancel = t("common.cancel", "en");
   const interest = a.plan_interest && isWorkshopPlan(a.plan_interest) ? t(workshopPlanNameKey(a.plan_interest), "en") : "Not sure yet";
-  const facts: [string, string | null][] = [
-    ["Contact", a.contact_name],
-    ["Email", a.email],
-    ["Phone", a.phone],
-    ["Where they work", a.area],
-    ["Website", a.website],
-    ["What they offer", a.offer],
-    ["Reviews or who can vouch", a.vouch],
-    ["Interested in", interest],
-  ];
+  const status = STATUS[a.status] ?? { word: a.status, look: { tone: "neutral", shape: "ring" } as StatusLook };
+  const open = a.status === "new" || a.status === "talking";
   return (
-    <Tr>
-      <Td label="Business">
-        <span className="font-medium text-sand-900">{a.business_name}</span>
-        <span className="block text-xs text-sand-500">{a.area}</span>
-      </Td>
-      <Td label="Trade">
-        <Badge tone="neutral">{t(`partnerKind.${a.kind}`, "en")}</Badge>
-      </Td>
-      <Td label="Contact" wide>
-        <span className="block">{a.contact_name}</span>
-        <span className="block text-xs text-ink-muted"><EmailText value={a.email} /></span>
-      </Td>
-      <Td label="Asked" className="tnum">{shortDate(a.created_at, locale)}</Td>
-      <Td label="Status">
-        <Badge tone={a.status === "approved" ? "ok" : a.status === "new" ? "brand" : "neutral"}>
-          {STATUS_LABEL[a.status] ?? a.status}
-        </Badge>
-      </Td>
-      <Td corner className="text-right">
-        <ActionMenu title={a.business_name} label={`Actions for ${a.business_name}`} closeLabel={close}>
-          <DialogForm triggerLook="menuItem" triggerIcon={<EyeIcon />} trigger="Review" title={a.business_name} closeLabel={close} size="md">
-            <dl className="flex flex-col gap-2 text-sm">
-              {facts.map(([label, value]) =>
-                value ? (
-                  <div key={label}>
-                    <dt className="font-medium text-sand-900">{label}</dt>
-                    <dd className="whitespace-pre-wrap break-words text-sand-600">{value}</dd>
-                  </div>
-                ) : null,
-              )}
-            </dl>
-            {a.status === "approved" ? null : (
-              <form action={reviewApplication} className="mt-4">
-                <input type="hidden" name="id" value={a.id} />
-                <DialogFields columns={1}>
-                  <SelectField name="status" id={`st-${a.id}`} label="Where it stands" defaultValue={a.status}>
-                    <option value="new">New</option>
-                    <option value="talking">Talking</option>
-                    <option value="declined">Declined</option>
-                  </SelectField>
-                  <Field label="Your notes" htmlFor={`rn-${a.id}`}>
-                    <Textarea id={`rn-${a.id}`} name="review_notes" rows={3} defaultValue={a.review_notes ?? ""} />
-                  </Field>
-                </DialogFields>
-                <DialogActions cancelLabel={cancel}>
-                  <SubmitButton>{t("common.save", "en")}</SubmitButton>
-                </DialogActions>
-              </form>
-            )}
-          </DialogForm>
-
-          {a.status === "approved" ? null : (
-            <DialogForm
-              triggerLook="menuItem" triggerIcon={<CheckIcon />}
-              trigger="Approve"
-              title={`Approve ${a.business_name}`}
-              description="This makes their account and emails them a sign-in link. Agree the terms with them first."
-              closeLabel={close}
-              size="md"
-            >
-              <form action={approveApplication}>
-                <input type="hidden" name="id" value={a.id} />
-                <DialogFields columns={1}>
-                  <SelectField
-                    name="plan"
-                    id={`ap-${a.id}`}
-                    label="Product"
-                    defaultValue={a.plan_interest ?? "portal"}
-                    hint="What you agreed with them. It charges nobody, and you can change it later."
-                  >
-                    {WORKSHOP_PLANS.map((plan) => (
-                      <option key={plan} value={plan}>{t(workshopPlanNameKey(plan), "en")}</option>
-                    ))}
-                  </SelectField>
-                </DialogFields>
-                <DialogActions cancelLabel={cancel}>
-                  <SubmitButton>Approve and email them</SubmitButton>
-                </DialogActions>
-              </form>
-            </DialogForm>
-          )}
-
-          {a.status === "approved" || a.status === "declined" ? (
-            <ConfirmDialog
-              action={deleteApplication}
-              triggerLook="menuItem" triggerIcon={<TrashIcon />}
-              triggerLabel={t("common.delete", "en")}
-              title={`Delete the request from ${a.business_name}`}
-              intro="This removes what they sent, including anyone they named. An approved partner keeps their account."
-              confirmLabel={t("common.delete", "en")}
-              cancelLabel={cancel}
-              closeLabel={close}
-            >
-              <input type="hidden" name="id" value={a.id} />
-            </ConfirmDialog>
-          ) : null}
-        </ActionMenu>
-      </Td>
-    </Tr>
-  );
-}
-
-function ApplicationTable({ rows }: { rows: Application[] }) {
-  return (
-    <Table stacked>
-      <Thead>
-        <Tr>
-          <Th>Business</Th>
-          <Th>Trade</Th>
-          <Th>Contact</Th>
-          <Th>Asked</Th>
-          <Th>Status</Th>
-          <Th><span className="sr-only">{t("common.actions", "en")}</span></Th>
-        </Tr>
-      </Thead>
-      <Tbody>
-        {rows.map((a) => (
-          <ApplicationRow key={a.id} a={a} locale="en" />
-        ))}
-      </Tbody>
-    </Table>
+    <DialogRow
+      title={a.business_name}
+      sub={`${kindName(a.kind)} · ${a.area}`}
+      meta={[`${a.contact_name}, ${shortDate(a.created_at, "en")}`, a.review_notes ? `Your note: ${a.review_notes.split("\n")[0]!.slice(0, 90)}` : null].filter(Boolean).join(" · ")}
+      badges={<StatusBadge {...status.look} label={status.word} />}
+      dialogTitle={a.business_name}
+      description={`${kindName(a.kind)} · asked ${shortDate(a.created_at, "en")}`}
+      closeLabel={close}
+      footer={open ? (
+        <DialogForm
+          trigger="Approve" triggerIcon={<CheckIcon />} triggerVariant="secondary" triggerSize="sm" title={`Approve ${a.business_name}`}
+          description="This makes their account and emails them a sign-in link. Agree the terms with them first." closeLabel={close} size="md"
+        >
+          <form action={approveApplication}>
+            <input type="hidden" name="id" value={a.id} />
+            <DialogFields columns={1}>
+              <SelectField
+                name="plan" id={`ap-${a.id}`} label="Product" defaultValue={a.plan_interest ?? "portal"}
+                hint="What you agreed with them. It charges nobody, and you can change it later."
+              >
+                {WORKSHOP_PLANS.map((plan) => <option key={plan} value={plan}>{t(workshopPlanNameKey(plan), "en")}</option>)}
+              </SelectField>
+            </DialogFields>
+            <DialogActions cancelLabel={cancel}><SubmitButton>Approve and email them</SubmitButton></DialogActions>
+          </form>
+        </DialogForm>
+      ) : (
+        <ConfirmDialog
+          action={deleteApplication} triggerLabel={t("common.delete", "en")} triggerIcon={<TrashIcon />} triggerVariant="secondary" triggerSize="sm"
+          title={`Delete the request from ${a.business_name}`}
+          intro="This removes what they sent, including anyone they named. An approved partner keeps their account."
+          confirmLabel={t("common.delete", "en")} cancelLabel={cancel} closeLabel={close}
+        >
+          <input type="hidden" name="id" value={a.id} />
+        </ConfirmDialog>
+      )}
+    >
+      <div className="flex flex-col gap-4">
+        <ContactButtons name={a.contact_name} phone={a.phone} email={a.email} locale="en" />
+        <FactList>
+          <Fact label="Contact" value={a.contact_name} />
+          <Fact label="Phone" value={a.phone} />
+          <Fact label="Email" value={a.email} />
+          <Fact label="Interested in" value={interest} />
+          {a.website ? <Fact label="Website" value={a.website} wide /> : null}
+          <Fact label="Where they work" value={a.area} wide />
+          <Fact label="What they offer" value={<span className="whitespace-pre-wrap">{a.offer}</span>} wide />
+          {a.vouch ? <Fact label="Reviews, or who can vouch for them" value={<span className="whitespace-pre-wrap">{a.vouch}</span>} wide /> : null}
+        </FactList>
+        {a.status === "approved" ? null : (
+          <form action={reviewApplication}>
+            <input type="hidden" name="id" value={a.id} />
+            <DialogFields columns={1}>
+              <SelectField name="status" id={`st-${a.id}`} label="Where it stands" defaultValue={a.status}>
+                <option value="new">New</option>
+                <option value="talking">Talking</option>
+                <option value="declined">Declined</option>
+              </SelectField>
+              <Field label="Your notes" htmlFor={`rn-${a.id}`} hint="Only Rapid Rise sees them.">
+                <Textarea id={`rn-${a.id}`} name="review_notes" rows={3} defaultValue={a.review_notes ?? ""} />
+              </Field>
+            </DialogFields>
+            <DialogActions cancelLabel={cancel}><SubmitButton>{t("common.save", "en")}</SubmitButton></DialogActions>
+          </form>
+        )}
+      </div>
+    </DialogRow>
   );
 }
 
@@ -230,9 +165,11 @@ export default async function AdminPartnersPage({
   const sp = await searchParams;
   const supabase = await createClient();
 
-  // Links and documents are counted by the database, one row per partner: counting rows
-  // here stopped at the API's thousandth document on the platform (20261013090000).
-  type Activity = { workshop_id: string; active_clients: number; documents: number };
+  // Documents are counted by the database, one row per partner: counting rows here stopped at the
+  // API's thousandth document on the platform (20261013090000). Connections are read, because one past
+  // its last day still says "active": the network page left it out and this list counted it.
+  type Activity = { workshop_id: string; documents: number };
+  type Connection = { id: string; workshop_id: string; access_until: string | null };
   const results = await Promise.all([
     readAll(() => supabase
       .from("workshops")
@@ -244,46 +181,68 @@ export default async function AdminPartnersPage({
       .from("partner_applications")
       .select("id, business_name, kind, contact_name, email, phone, area, website, offer, vouch, plan_interest, status, review_notes, created_at")
       .order("created_at", { ascending: false })),
+    readAll<Connection>(() => supabase.from("workshop_links").select("id, workshop_id, access_until").eq("status", "active").is("deleted_at", null).order("id")),
   ]);
   // A failed read showed "No partners yet", or every partner with no clients or documents.
   mustAll(results, "admin-partners:list");
-  const [{ data: wData }, { data: activityData }, { data: applicationData }] = results;
+  const [{ data: wData }, { data: activityData }, { data: applicationData }, { data: connectionData }] = results;
   const applications = (applicationData as Application[] | null) ?? [];
   const openRequests = applications.filter((a) => a.status === "new" || a.status === "talking");
   const decidedRequests = applications.filter((a) => a.status === "approved" || a.status === "declined");
 
   const partners = (wData as Row[] | null) ?? [];
   const activity = (activityData as Activity[] | null) ?? [];
-  const clientsBy = new Map(activity.map((a) => [a.workshop_id, a.active_clients]));
+  const connectionsBy = new Map<string, number>();
+  for (const c of (connectionData as Connection[] | null) ?? []) {
+    if (c.access_until && Date.parse(c.access_until) <= Date.now()) continue;
+    connectionsBy.set(c.workshop_id, (connectionsBy.get(c.workshop_id) ?? 0) + 1);
+  }
   const docsBy = new Map(activity.map((a) => [a.workshop_id, a.documents]));
 
   // A test partner (the founder's Agri Trek, 9 Dec 2026) is listed with a Test badge and left out
-  // of every total, as /admin/farms does for test farms.
+  // of every total, as /admin/farms does for test businesses.
   const real = partners.filter((p) => !p.is_test);
+  const test = partners.filter((p) => p.is_test);
   const onBooks = real.filter((p) => p.plan === "books").length;
-  // No price is never shown as a zero: "R0,00 a month" reads as a decision somebody made,
-  // and this console is where the product gets quoted from.
-  const priceOf = (plan: string) =>
-    WORKSHOP_PLAN_PRICE_MONTHLY[plan as keyof typeof WORKSHOP_PLAN_PRICE_MONTHLY] ?? null;
-  // "Not priced yet" where a price has not been set, never a zero and never a bare dash:
-  // a dash after a comma read as a broken sentence ("Portal, -").
-  const priceLabel = (plan: string) => {
-    const p = priceOf(plan);
-    return p == null ? "Not priced yet" : `${rands(p * 100)} a month`;
+  const priced = real.filter((p) => productPrice(p.plan) != null);
+  const indicativeMonthly = priced.reduce((sum, p) => sum + (productPrice(p.plan) ?? 0), 0);
+  const meta = [
+    partners.length ? `${num(real.length)} partner${real.length === 1 ? "" : "s"}${onBooks ? `, ${num(onBooks)} on Books` : ""}` : null,
+    test.length ? `plus ${num(test.length)} test` : null,
+    priced.length ? `${rands(indicativeMonthly * 100)} a month at the listed prices` : null,
+  ].filter(Boolean).join(" · ");
+
+  const row = (p: Row) => {
+    const name = p.trading_name || p.name;
+    const links = connectionsBy.get(p.id) ?? 0;
+    const docs = docsBy.get(p.id) ?? 0;
+    return (
+      <LinkRow
+        key={p.id}
+        href={`/admin/partners/${p.id}`}
+        title={name}
+        sub={[kindName(p.kind), p.area].filter(Boolean).join(" · ")}
+        meta={[
+          links ? `Works for ${num(links)} business${links === 1 ? "" : "es"} here` : "Works for no business here yet",
+          docs ? (docs === 1 ? "1 quote or invoice" : `${num(docs)} quotes and invoices`) : null,
+        ].filter(Boolean).join(" · ")}
+        figure={productName(p.plan)}
+        figureNote={productPrice(p.plan) == null ? undefined : productPriceLabel(p.plan)}
+        badges={p.partner_approved_at ? <Badge tone="brand">FLEETWISE partner</Badge> : <Badge>Contractor, 7 days at a time</Badge>}
+        aside={<PartnerMenu id={p.id} name={name} plan={p.plan} approved={p.partner_approved_at != null} />}
+      />
+    );
   };
-  const planName = (plan: string) =>
-    isWorkshopPlan(plan) ? t(workshopPlanNameKey(plan), "en") : plan;
-  const priced = real.filter((p) => priceOf(p.plan) != null);
-  const indicativeMonthly = priced.reduce((sum, p) => sum + (priceOf(p.plan) ?? 0), 0);
 
   return (
     <PageContainer size="wide">
       <PageHeader
-        title="Partners"
-        lead="Which product each partner is on. Changing it records the product; nothing here charges anyone."
+        title={t("nav.adminPartners", locale)}
+        meta={meta || undefined}
+        lead="The workshops and suppliers on FLEETWISE, which product each is on, and who asked to join. Changing a product records it; nothing here charges anyone."
         actions={
           <Link href="/admin/partners/network" className={buttonVariants({ variant: "secondary" })}>
-            {t("adminNetwork.title", locale)}
+            <LinkIcon /> {t("adminNetwork.title", locale)}
           </Link>
         }
       />
@@ -295,157 +254,44 @@ export default async function AdminPartnersPage({
         message={sp.approved === "nomail" ? "Approved, but the email did not go. They can ask for a sign-in link on the sign-in page, using the address they applied with." : undefined}
       />
 
-      <Card>
-        <CardHeader><CardTitle>Partner requests</CardTitle></CardHeader>
-        {openRequests.length === 0 ? (
-          <p className="text-sm text-sand-500">No open requests. Businesses ask at /become-a-partner.</p>
-        ) : (
-          <ApplicationTable rows={openRequests} />
-        )}
-      </Card>
-      {decidedRequests.length > 0 ? (
-        <Disclosure summary={`Decided requests (${num(decidedRequests.length)})`} variant="card">
-          <ApplicationTable rows={decidedRequests} />
-        </Disclosure>
+      {openRequests.length > 0 ? (
+        <section className="flex flex-col gap-3">
+          <ListHeading count={openRequests.length}>Asked to join</ListHeading>
+          <RowList>{openRequests.map((a) => <RequestRow key={a.id} a={a} />)}</RowList>
+        </section>
       ) : null}
 
-      <StatGrid columns={3}>
-        <Stat label="Partners" value={num(real.length)} size="md" />
-        <Stat label="On Books" value={num(onBooks)} size="md" />
-        <Stat
-          label="Indicative a month"
-          value={priced.length === 0 ? "Not priced yet" : rands(indicativeMonthly * 100)}
-          valueKind={priced.length === 0 ? "text" : "number"}
-          delta={priced.length === 0 ? undefined : `${num(priced.length)} priced, VAT incl., display only`}
-          size="md"
-        />
-      </StatGrid>
+      {partners.length === 0 ? (
+        <EmptyState icon={<PartnersIcon />} title="No partners yet" hint="A workshop joins when a business gives it access, or asks at /become-a-partner. It then shows here." />
+      ) : (
+        <>
+          {real.length ? (
+            <section className="flex flex-col gap-3">
+              {openRequests.length ? <ListHeading count={real.length}>On FLEETWISE</ListHeading> : null}
+              <RowList>{real.map(row)}</RowList>
+            </section>
+          ) : null}
+          {test.length ? (
+            <section className="flex flex-col gap-3">
+              <ListHeading count={test.length}>Test partners</ListHeading>
+              <RowList>{test.map(row)}</RowList>
+            </section>
+          ) : null}
+        </>
+      )}
 
-      <Card>
-        <CardHeader><CardTitle>Every partner</CardTitle></CardHeader>
-        <Table stacked>
-          <Thead>
-            <Tr>
-              <Th>Partner</Th>
-              <Th>Trade</Th>
-              <Th>Clients</Th>
-              <Th>Documents</Th>
-              <Th>Product</Th>
-              <Th><span className="sr-only">{t("common.actions", "en")}</span></Th>
-            </Tr>
-          </Thead>
-          <Tbody>
-            {partners.map((p) => {
-              const name = p.trading_name || p.name;
-              return (
-                <Tr key={p.id}>
-                  <Td label="Partner">
-                    <Link href={`/admin/partners/${p.id}`} className="font-medium text-brand-ink hover:underline" title={t("adminPartnerView.view", locale)}>{name}</Link>
-                    {p.is_test ? <Badge className="ml-2" title="A test business: left out of the totals">Test</Badge> : null}
-                    {p.area ? <span className="block text-xs text-sand-500">{p.area}</span> : null}
-                    <span className="mt-0.5 block">
-                      {p.partner_approved_at ? (
-                        <Badge tone="info">FLEETWISE partner</Badge>
-                      ) : (
-                        <span className="text-xs text-sand-500">Contractor by link, 7 days at a time</span>
-                      )}
-                    </span>
-                  </Td>
-                  <Td label="Trade">
-                    <Badge tone="neutral">{t(`partnerKind.${p.kind}`, "en")}</Badge>
-                  </Td>
-                  <Td label="Clients" className="tnum">{num(clientsBy.get(p.id) ?? 0)}</Td>
-                  <Td label="Documents" className="tnum">{num(docsBy.get(p.id) ?? 0)}</Td>
-                  <Td label="Product">
-                    <Badge tone={p.plan === "books" ? "brand" : "neutral"}>{planName(p.plan)}</Badge>
-                    <span className="tnum mt-0.5 block text-xs text-sand-500">{priceLabel(p.plan)}</span>
-                  </Td>
-                  <Td corner className="text-right">
-                    <ActionMenu title={name} label={`Actions for ${name}`} closeLabel={t("ui.close", "en")}>
-                      <DialogForm
-                        triggerLook="menuItem" triggerIcon={<SwapIcon />}
-                        trigger="Change product"
-                        title="Change product"
-                        description={name}
-                        closeLabel={t("ui.close", "en")}
-                        size="md"
-                      >
-                        <form action={setPartnerPlan}>
-                          <input type="hidden" name="workshop_id" value={p.id} />
-                          <DialogFields columns={1}>
-                            <SelectField
-                              name="plan"
-                              id={`plan-${p.id}`}
-                              label="Product"
-                              defaultValue={p.plan}
-                              hint="This records which product they are on. It charges nobody."
-                            >
-                              {WORKSHOP_PLANS.map((plan) => (
-                                <option key={plan} value={plan}>
-                                  {priceOf(plan) == null ? planName(plan) : `${planName(plan)}, ${priceLabel(plan)}`}
-                                </option>
-                              ))}
-                            </SelectField>
-                          </DialogFields>
-                          <DialogActions cancelLabel={t("common.cancel", "en")}>
-                            <SubmitButton>{t("common.save", "en")}</SubmitButton>
-                          </DialogActions>
-                        </form>
-                      </DialogForm>
-                      {p.partner_approved_at ? (
-                        <ConfirmDialog
-                          action={setPartnerApproval}
-                          triggerLook="menuItem" triggerIcon={<UndoIcon />}
-                          triggerLabel="Withdraw partner approval"
-                          title={`Withdraw partner approval for ${name}?`}
-                          intro="They become a contractor by link again."
-                          consequences={["Every farm's access for them ends within 7 days, unless the farm renews it, 7 days at a time."]}
-                          confirmLabel="Withdraw approval"
-                          cancelLabel={t("common.cancel", "en")}
-                          closeLabel={t("ui.close", "en")}
-                        >
-                          <input type="hidden" name="workshop_id" value={p.id} />
-                          <input type="hidden" name="approve" value="0" />
-                        </ConfirmDialog>
-                      ) : (
-                        <ConfirmDialog
-                          action={setPartnerApproval}
-                          triggerLook="menuItem" triggerIcon={<CheckIcon />}
-                          triggerLabel="Approve as FLEETWISE partner"
-                          title={`Approve ${name} as a FLEETWISE partner?`}
-                          intro="Use this when terms have been agreed with them outside the product."
-                          consequences={["Farms can then give them access with no end date, instead of 7 days at a time."]}
-                          confirmLabel="Approve"
-                          cancelLabel={t("common.cancel", "en")}
-                          closeLabel={t("ui.close", "en")}
-                          tone="brand"
-                        >
-                          <input type="hidden" name="workshop_id" value={p.id} />
-                          <input type="hidden" name="approve" value="1" />
-                        </ConfirmDialog>
-                      )}
-                    </ActionMenu>
-                  </Td>
-                </Tr>
-              );
-            })}
-            {partners.length === 0 ? (
-              <Tr>
-                <Td colSpan={6} className="text-sand-500">
-                  No partners yet.
-                </Td>
-              </Tr>
-            ) : null}
-          </Tbody>
-        </Table>
-      </Card>
+      {decidedRequests.length > 0 ? (
+        <Disclosure summary={`Decided requests (${num(decidedRequests.length)})`} variant="card">
+          <RowList bleed>{decidedRequests.map((a) => <RequestRow key={a.id} a={a} />)}</RowList>
+        </Disclosure>
+      ) : null}
 
       <Disclosure summary="What the three products are" variant="card">
         <dl className="flex flex-col gap-4 text-sm">
           <div>
             <dt className="flex flex-wrap items-baseline justify-between gap-x-3 font-medium text-sand-900">
               <span>Portal</span>
-              <span className="tnum text-xs font-normal text-sand-500">{priceLabel("portal")}</span>
+              <span className="tnum text-xs font-normal text-sand-500">{productPriceLabel("portal")}</span>
             </dt>
             <dd className="mt-0.5 text-sand-600">
               Their customers see their fleet with the partner in it: work requests, vehicle history, their own
@@ -456,7 +302,7 @@ export default async function AdminPartnersPage({
           <div>
             <dt className="flex flex-wrap items-baseline justify-between gap-x-3 font-medium text-sand-900">
               <span>Managed</span>
-              <span className="tnum text-xs font-normal text-sand-500">{priceLabel("managed")}</span>
+              <span className="tnum text-xs font-normal text-sand-500">{productPriceLabel("managed")}</span>
             </dt>
             <dd className="mt-0.5 text-sand-600">
               Everything in Portal, plus billing their customers here: quotes and invoices built line by line,
@@ -466,7 +312,7 @@ export default async function AdminPartnersPage({
           <div>
             <dt className="flex flex-wrap items-baseline justify-between gap-x-3 font-medium text-sand-900">
               <span>Books</span>
-              <span className="tnum text-xs font-normal text-sand-500">{priceLabel("books")}</span>
+              <span className="tnum text-xs font-normal text-sand-500">{productPriceLabel("books")}</span>
             </dt>
             <dd className="mt-0.5 text-sand-600">
               Everything in Managed, plus running the business here rather than only billing from it: profit and
@@ -476,10 +322,7 @@ export default async function AdminPartnersPage({
             </dd>
           </div>
         </dl>
-        <p className="mt-3 text-xs text-sand-500">
-          A product without a price says &ldquo;Not priced yet&rdquo; rather than R0,00. Nothing here charges
-          anyone either way: the billing adapter is still the no-op.
-        </p>
+        <p className="mt-3 text-xs text-ink-muted">Nothing here charges anyone.</p>
       </Disclosure>
     </PageContainer>
   );

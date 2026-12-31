@@ -483,6 +483,7 @@ const CODE_KEYS: Record<string, string> = {
   "refer-failed": "errors.referFailed",
   "idea-failed": "errors.ideaFailed",
   "announce-failed": "errors.announceFailed",
+  "announce-link": "errors.announceLink",
   // The support desk (20261028100900 to 20261028101300, lib/support/refusals.ts).
   "support-slow-down": "support.errors.slowDown",
   "support-farm-not-yours": "support.errors.farmNotYours",
@@ -528,6 +529,7 @@ const CODE_KEYS: Record<string, string> = {
   // Until these shipped there was no way for anyone to change their own password or email
   // at all, so there were no codes for it either.
   "name-required": "errors.nameRequired",
+  "template-lines": "errors.templateLines",
   "too-long": "errors.tooLong",
   "password-short": "errors.passwordShort",
   "password-mismatch": "errors.passwordMismatch",

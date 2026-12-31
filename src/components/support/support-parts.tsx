@@ -1,7 +1,7 @@
 import { t, type Lang } from "@/lib/i18n";
 import { dateTime } from "@/lib/format";
 import { isWeekdays } from "@/lib/support/sla";
-import { Badge, type BadgeTone } from "@/components/ui/badge";
+import { Badge, StatusBadge, type StatusLook } from "@/components/ui/badge";
 import { Card, CardTitle } from "@/components/ui/card";
 import { cn } from "@/components/ui/cn";
 import { fill } from "@/lib/fill";
@@ -65,24 +65,23 @@ export function ContactCard({ contact, fallbackEmail, locale }: { contact: Suppo
   );
 }
 
-/** The customer's words for a case's state. */
-const CUSTOMER_STATUS: Record<string, { tone: BadgeTone; key: string }> = {
-  open: { tone: "brand", key: "help.statusOpen" },
-  waiting: { tone: "warning", key: "help.statusWaiting" },
-  resolved: { tone: "ok", key: "help.statusResolved" },
-  closed: { tone: "neutral", key: "help.statusClosed" },
+/** A case's state, the same shape and colour for the customer and for Rapid Rise; the words differ. */
+const CASE_LOOK: Record<string, StatusLook> = {
+  open: { tone: "info", shape: "ring" },
+  waiting: { tone: "warning", shape: "half" },
+  resolved: { tone: "ok", shape: "check" },
+  closed: { tone: "neutral", shape: "dash" },
 };
+const CUSTOMER_WORD: Record<string, string> = { open: "help.statusOpen", waiting: "help.statusWaiting", resolved: "help.statusResolved", closed: "help.statusClosed" };
 
 export function CustomerStatusBadge({ status, locale }: { status: string; locale: Lang }) {
-  const look = CUSTOMER_STATUS[status] ?? CUSTOMER_STATUS.open;
-  return <Badge tone={look.tone}>{t(look.key, locale)}</Badge>;
+  const state = status in CASE_LOOK ? status : "open";
+  return <StatusBadge {...CASE_LOOK[state]} label={t(CUSTOMER_WORD[state], locale)} />;
 }
 
-/** Rapid Rise's words for a case's state. */
-const STAFF_STATUS: Record<string, BadgeTone> = { open: "brand", waiting: "warning", resolved: "ok", closed: "neutral" };
-
 export function StaffStatusBadge({ status, locale }: { status: string; locale: Lang }) {
-  return <Badge tone={STAFF_STATUS[status] ?? "neutral"}>{t(`support.status.${status in STAFF_STATUS ? status : "open"}`, locale)}</Badge>;
+  const state = status in CASE_LOOK ? status : "open";
+  return <StatusBadge {...CASE_LOOK[state]} label={t(`support.status.${state}`, locale)} />;
 }
 
 export type ThreadMessage = {

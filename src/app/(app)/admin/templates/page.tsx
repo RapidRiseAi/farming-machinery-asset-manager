@@ -10,7 +10,6 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Flash } from "@/components/ui/flash";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -41,7 +40,7 @@ const intervalText = (l: Line, unit: string): string => {
   return parts.length === 0 ? "no interval set" : `every ${parts.join(" or ")}`;
 };
 
-const LINES_HINT = "One line per task: Task | hours or km | months. The first number is what the vehicle's own meter counts: km for a bakkie or truck, hours for a tractor. Leave a number blank if it is not used.";
+const LINES_HINT = "One task on each line: Task | hours or km | months. The first number counts what the vehicle's own meter counts: km for a bakkie or truck, hours for a tractor. Leave out a number that does not apply.";
 
 const linesToText = (lines: Line[]) =>
   lines.map((l) => `${l.task} | ${l.interval_hours ?? ""} | ${l.interval_months ?? ""}`).join("\n");
@@ -65,9 +64,9 @@ export default async function TemplatesPage({
   );
   const templates = (data as Template[] | null) ?? [];
 
-  const typeSelect = (name: string, def: string) => (
-    <Select name={name} defaultValue={def}>
-      <option value="">Any type</option>
+  const typeSelect = (id: string, def: string) => (
+    <Select id={id} name="machine_type" defaultValue={def}>
+      <option value="">Any vehicle</option>
       {MACHINE_TYPES.map((ty) => (
         <option key={ty} value={ty}>{TYPE_LABELS[ty]}</option>
       ))}
@@ -79,16 +78,16 @@ export default async function TemplatesPage({
       trigger="New template"
       triggerIcon={<PlusIcon />}
       title="New template"
-      description="A global template every business can apply to a machine."
+      description="Every business can put it on a vehicle."
       closeLabel="Close"
     >
       <form action={createTemplate}>
         <DialogFields>
           <Field label="Name" htmlFor="tpl-name" required><Input id="tpl-name" name="name" required placeholder="Tractor, standard" /></Field>
-          <Field label="Machine type" htmlFor="tpl-type">{typeSelect("machine_type", "")}</Field>
+          <Field label="Kind of vehicle" htmlFor="tpl-type">{typeSelect("tpl-type", "")}</Field>
           <div className="sm:col-span-2">
-            <Field label="Tasks" htmlFor="tpl-lines" hint={LINES_HINT}>
-              <Textarea id="tpl-lines" name="lines" rows={5} placeholder={"Engine oil + filter | 250 | 12\nHydraulic service | 500 | 24"} />
+            <Field label="Tasks" htmlFor="tpl-lines" hint={LINES_HINT} required>
+              <Textarea id="tpl-lines" name="lines" required rows={5} placeholder={"Engine oil + filter | 250 | 12\nHydraulic service | 500 | 24"} />
             </Field>
           </div>
         </DialogFields>
@@ -102,16 +101,17 @@ export default async function TemplatesPage({
   return (
     <PageContainer size="default">
       <PageHeader
-        title="Service template library"
+        title={t("nav.adminTemplates", locale)}
         meta={templates.length > 0 ? `${num(templates.length)} template${templates.length === 1 ? "" : "s"}` : undefined}
-        lead="Global templates any business can apply to a machine, so its service plan starts filled in."
+        lead="Any business can put one of these on a vehicle, so its service plan starts filled in."
+        locale={locale}
         actions={newTemplate}
       />
       <Flash tone="error" message={errorMessage(sp.error, locale)} />
       <Flash tone="success" message={sp.saved ? t("ui.saved", locale) : undefined} />
 
       {templates.length === 0 ? (
-        <EmptyState title="No global templates yet" hint="Add the first one with New template." />
+        <EmptyState title="No templates yet" hint="Add the tasks a service of a kind of vehicle needs, once, for every business." />
       ) : (
         <ul className="flex flex-col gap-3">
           {templates.map((tpl) => (
@@ -121,7 +121,6 @@ export default async function TemplatesPage({
                     product. It was a `<details>` holding a three-field form plus the
                     delete, so each template shipped its editor to keep it hidden. */}
                 <RowHead
-                  badges={<Badge tone="neutral">{tpl.machine_type ? TYPE_LABELS[tpl.machine_type] ?? tpl.machine_type : "Any type"}</Badge>}
                   menu={
                   <ActionMenu
                     title={tpl.name}
@@ -138,11 +137,11 @@ export default async function TemplatesPage({
                       <form action={updateTemplate}>
                         <input type="hidden" name="id" value={tpl.id} />
                         <DialogFields>
-                          <Field label="Name" htmlFor={`n-${tpl.id}`}><Input id={`n-${tpl.id}`} name="name" defaultValue={tpl.name} /></Field>
-                          <Field label="Machine type" htmlFor={`t-${tpl.id}`}>{typeSelect("machine_type", tpl.machine_type ?? "")}</Field>
+                          <Field label="Name" htmlFor={`n-${tpl.id}`} required><Input id={`n-${tpl.id}`} name="name" required defaultValue={tpl.name} /></Field>
+                          <Field label="Kind of vehicle" htmlFor={`t-${tpl.id}`}>{typeSelect(`t-${tpl.id}`, tpl.machine_type ?? "")}</Field>
                           <div className="sm:col-span-2">
-                            <Field label="Tasks" htmlFor={`l-${tpl.id}`} hint={LINES_HINT}>
-                              <Textarea id={`l-${tpl.id}`} name="lines" rows={4} defaultValue={linesToText(tpl.lines ?? [])} />
+                            <Field label="Tasks" htmlFor={`l-${tpl.id}`} hint={LINES_HINT} required>
+                              <Textarea id={`l-${tpl.id}`} name="lines" required rows={6} defaultValue={linesToText(tpl.lines ?? [])} />
                             </Field>
                           </div>
                         </DialogFields>
@@ -158,11 +157,11 @@ export default async function TemplatesPage({
                       triggerIcon={<TrashIcon />}
                       triggerLabel="Delete template"
                       title={`Delete the “${tpl.name}” service template?`}
-                      intro="This is a Rapid Rise template every business can apply."
+                      intro="Every business can use this template."
                       consequencesTitle="What happens when you press it"
                       consequences={[
-                        "No business can apply it to a machine again",
-                        "Machines that already use it keep their service plans",
+                        "No business can put it on a vehicle again",
+                        "Vehicles that already have it keep their service plans",
                       ]}
                       footnote="Nothing is really erased, it stops showing in the library and stays in the history."
                       confirmLabel="Yes, delete the template"
@@ -175,6 +174,7 @@ export default async function TemplatesPage({
                   }
                 >
                   <h2 className="break-words font-semibold text-ink">{tpl.name}</h2>
+                  <p className="mt-0.5 text-sm text-ink-muted">For: {tpl.machine_type ? TYPE_LABELS[tpl.machine_type] ?? tpl.machine_type : "any vehicle"}</p>
                 </RowHead>
                     {(tpl.lines ?? []).length === 0 ? (
                       <p className="mt-1 text-sm text-sand-500">No tasks yet.</p>

@@ -8,6 +8,9 @@ import { isUuid } from "@/lib/ids";
 
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { EmptyState } from "@/components/ui/empty-state";
+import { ComposeIcon, SpeakerIcon } from "@/components/ui/icons";
+import { keepWords } from "@/components/ui/keep-words";
 import { Flash } from "@/components/ui/flash";
 import { SelectField, TextField, TextareaField } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -50,6 +53,7 @@ export default async function AdminAnnouncementsPage({
   const writeDialog = (
     <DialogForm
       trigger={t("adminAnnounce.send", locale)}
+      triggerIcon={<ComposeIcon />}
       title={t("adminAnnounce.send", locale)}
       description={t("adminAnnounce.lead", locale)}
       closeLabel={t("ui.close", locale)}
@@ -81,20 +85,22 @@ export default async function AdminAnnouncementsPage({
       <Flash tone="success" message={justSent ? t("adminAnnounce.sent", locale).replace("{n}", num(justSent.sent_count)) : undefined} />
 
       {items.length === 0 ? (
-        <Card><p className="text-sm text-sand-600">{t("adminAnnounce.empty", locale)}</p></Card>
+        <EmptyState icon={<SpeakerIcon />} title={t("adminAnnounce.empty", locale)} hint={t("adminAnnounce.emptyHint", locale)} />
       ) : (
         <ul className="flex flex-col gap-3">
           {items.map((a) => (
             <li key={a.id}>
               <Card>
-                <div className="flex flex-wrap items-center gap-2">
+                <h2 className="break-words text-base font-semibold leading-snug text-ink">{a.title}</h2>
+                {a.body ? <p className="mt-1 whitespace-pre-line break-words text-sm text-ink-muted">{a.body}</p> : null}
+                <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs text-ink-muted">
                   <Badge tone="brand">{t(`adminAnnounce.audience.${a.audience}`, locale)}</Badge>
-                  <Badge tone="neutral">{t("adminAnnounce.reached", locale).replace("{n}", num(a.sent_count))}</Badge>
-                  <span className="ml-auto text-xs text-sand-500">{dateTime(a.created_at, locale)}</span>
+                  <span>{keepWords([
+                    dateTime(a.created_at, locale),
+                    a.sent_count === 1 ? t("adminAnnounce.reachedOne", locale) : t("adminAnnounce.reached", locale).replace("{n}", num(a.sent_count)),
+                    a.link_path ? t("adminAnnounce.opens", locale).replace("{page}", a.link_path) : null,
+                  ].filter(Boolean).join(" · "))}</span>
                 </div>
-                <p className="mt-2 font-semibold text-sand-900">{a.title}</p>
-                {a.body ? <p className="mt-1 whitespace-pre-line text-sm text-sand-700">{a.body}</p> : null}
-                {a.link_path ? <p className="mt-1 text-xs text-sand-500">{a.link_path}</p> : null}
               </Card>
             </li>
           ))}

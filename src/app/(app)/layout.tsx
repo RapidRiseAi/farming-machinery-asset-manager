@@ -413,7 +413,7 @@ export default async function AppLayout({
   const adminOverview: NavItemData = { href: "/admin", label: t("adminHome.navOverview", locale), icon: "dashboard" };
   const adminSupport: NavItemData = { href: "/admin/support", label: t("adminHome.navSupport", locale), icon: "inbox", badge: supportWaiting || undefined };
   const admin: NavItemData = { href: "/admin/farms", label: t("adminHome.navClients", locale), icon: "admin" };
-  const adminDriverIntegrations: NavItemData = { href: "/admin/driver-integrations", label: t("adminHome.navDriverIntegrations", locale), icon: "pin" };
+  const adminDriverIntegrations: NavItemData = { href: "/admin/driver-integrations", label: t("driving.integrations", locale), icon: "pin" };
   const adminPartners: NavItemData = { href: "/admin/partners", label: t("nav.adminPartners", locale), icon: "partners" };
   const adminSecurity: NavItemData = { href: "/admin/security", label: t("adminSecurity.title", locale), icon: "lock" };
   const adminAnnouncements: NavItemData = { href: "/admin/announcements", label: t("adminAnnounce.title", locale), icon: "send" };

@@ -6,8 +6,10 @@ import { t } from "@/lib/i18n";
 import { rands } from "@/lib/money";
 import { dateTime } from "@/lib/format";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
-import { Card } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PlusIcon } from "@/components/ui/icons";
+import { LinkRow, RowList } from "@/components/ui/link-row";
 import { Pager, PAGE_SIZE, pageNumber } from "@/components/ui/pager";
 
 export const dynamic = "force-dynamic";
@@ -40,53 +42,34 @@ export default async function QuotesPage({
   ) as Saved[] | null;
   const rows = data ?? [],
     more = rows.length > PAGE_SIZE;
+  const make = (
+    <Link className={buttonVariants({ variant: "primary" })} href="/admin/quotes/new">
+      <PlusIcon aria-hidden /> {t("dfy.new", locale)}
+    </Link>
+  );
   return (
     <PageContainer>
-      <PageHeader
-        title={t("dfy.title", locale)}
-        lead={t("dfy.lead", locale)}
-        locale={locale}
-        actions={
-          <Link
-            className={buttonVariants({ variant: "primary" })}
-            href="/admin/quotes/new"
-          >
-            {t("dfy.new", locale)}
-          </Link>
-        }
-      />
-      <Card>
-        <p className="mb-4 text-sm text-sand-600">{t("dfy.newest", locale)}</p>
-        {rows.length === 0 ? (
-          <p>{t("dfy.empty", locale)}</p>
-        ) : (
-          <ul className="divide-y divide-sand-200">
+      <PageHeader title={t("dfy.title", locale)} lead={t("dfy.lead", locale)} locale={locale} actions={rows.length > 0 ? make : undefined} />
+      {rows.length === 0 ? (
+        <EmptyState title={t("dfy.empty", locale)} hint={t("dfy.emptyHint", locale)} action={make} />
+      ) : (
+        <>
+          <RowList>
             {rows.slice(0, PAGE_SIZE).map((row) => (
-              <li key={row.id}>
-                <Link
-                  href={`/admin/quotes/${row.id}`}
-                  className="flex flex-wrap items-center justify-between gap-3 py-4 hover:text-brand-700"
-                >
-                  <div>
-                    <p className="font-semibold">{row.customer_name}</p>
-                    <p className="text-sm text-sand-600">
-                      {dateTime(row.created_at, locale)}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-semibold">
-                      {rands(row.monthly_cents)} / {t("dfy.monthly", locale)}
-                    </p>
-                    <p className="text-sm text-sand-600">
-                      {t("dfy.oneOff", locale)}: {rands(row.setup_cents)}
-                    </p>
-                  </div>
-                </Link>
-              </li>
+              <LinkRow
+                key={row.id}
+                href={`/admin/quotes/${row.id}`}
+                title={row.customer_name}
+                sub={row.setup_cents > 0 ? `${t("dfy.oneOff", locale)}: ${rands(row.setup_cents)}` : undefined}
+                meta={dateTime(row.created_at, locale)}
+                figure={rands(row.monthly_cents)}
+                figureNote={t("dfy.aMonth", locale)}
+              />
             ))}
-          </ul>
-        )}
-      </Card>
+          </RowList>
+          <p className="text-xs leading-5 text-ink-muted">{t("dfy.newest", locale)}</p>
+        </>
+      )}
       <Pager
         page={page}
         hasOlder={more}

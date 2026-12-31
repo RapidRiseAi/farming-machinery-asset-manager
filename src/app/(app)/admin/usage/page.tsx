@@ -1,26 +1,35 @@
+import Link from "next/link";
+
 import { requireRole } from "@/lib/auth";
+import { shiftMonth } from "@/lib/days";
 import { errorMessage } from "@/lib/errors";
-import { num } from "@/lib/format";
+import { monthLabel, num } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { rands } from "@/lib/money";
+import { routingConfig } from "@/lib/routing/providers";
 import { must } from "@/lib/supabase/must";
+import { readAll, readByIds } from "@/lib/supabase/read-all";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
-import { routingConfig } from "@/lib/routing/providers";
+import { amountBox } from "@/lib/typed-number";
 import { monthStart, usageCost, type UsageRates } from "@/lib/usage-billing";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Fact, FactList } from "@/components/ui/facts";
 import { Field } from "@/components/ui/field";
 import { Flash } from "@/components/ui/flash";
+import { ChevronLeftIcon, ChevronRightIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
+import { LinkRow, ListHeading, RowList } from "@/components/ui/link-row";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
+import { Stat, StatGrid } from "@/components/ui/stat";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui/table";
 import { saveUsageRates } from "./actions";
-import { amountBox } from "@/lib/typed-number";
 
 /**
- * WhatsApp messages and storage per business, at what they cost Rapid Rise. Internal,
+ * Messages, storage and route planning per business, at what they cost Rapid Rise. Internal,
  * English-only like the rest of the RR console. Messages are counted for the month chosen;
  * storage is the nightly measure's last day in that month. Nothing is invoiced from here
  * (20261118120100): customers pay for storage through the allowance and R49 blocks and for paid
@@ -29,6 +38,10 @@ import { amountBox } from "@/lib/typed-number";
 export const dynamic = "force-dynamic";
 
 type Usage = { farm_id: string; whatsapp_sent: number; storage_bytes: number };
+type RouteUse = { farm_id: string; routes: number; searches: number };
+
+const stored = (bytes: number) => (bytes >= 1_000_000_000 ? `${num(bytes / 1_000_000_000, 2)} GB` : `${num(bytes / 1_000_000, 0)} MB`);
+const count = (n: number, one: string, many: string) => `${num(n, 0)} ${n === 1 ? one : many}`;
 
 export default async function AdminUsagePage({
   searchParams,
@@ -36,133 +49,154 @@ export default async function AdminUsagePage({
   searchParams: Promise<{ month?: string; error?: string; saved?: string }>;
 }) {
   const profile = await requireRole(["rr_admin"]);
+  const locale = profile.lang;
   const sp = await searchParams;
-  const month = monthStart(sp.month);
+  const thisMonth = monthStart(null).slice(0, 7);
+  const asked = monthStart(sp.month).slice(0, 7);
+  const month = asked > thisMonth ? thisMonth : asked;
+  const next = shiftMonth(month, 1);
   const supabase = await createClient();
-  const rates = must(
-    await supabase.from("usage_rates").select("whatsapp_message_cents, storage_gb_month_cents, markup_bps").maybeSingle(),
-    "admin-usage:rates",
-  ) as UsageRates | null;
   const svc = createServiceClient();
-  const usage = (must(await svc.rpc("usage_for_month", { p_month: month }), "admin-usage:usage") ?? []) as Usage[];
-  const farms = (must(await supabase.from("farms").select("id, name").limit(2000), "admin-usage:farms") ?? []) as { id: string; name: string }[];
-  const nameOf = new Map(farms.map((f) => [f.id, f.name]));
 
   // Route planning (20261111090000): requests per business, and trips planned, this month.
   // The founder's rule: Mapbox until trips pass about a thousand a month, then the own server.
-  const nextMonth = new Date(`${month}T00:00:00Z`);
-  nextMonth.setUTCMonth(nextMonth.getUTCMonth() + 1);
-  const routeUse = (must(
-    await svc.from("routing_usage").select("farm_id, routes, searches").eq("month", month),
-    "admin-usage:routing",
-  ) ?? []) as { farm_id: string; routes: number; searches: number }[];
-  // A head-only count has no rows: must() checks the read, and the count is on the result.
-  const planned = await svc
-    .from("trip_routes")
-    .select("trip_id", { count: "exact", head: true })
-    .gte("planned_at", `${month}T00:00:00+02:00`)
-    .lt("planned_at", `${nextMonth.toISOString().slice(0, 10)}T00:00:00+02:00`);
+  const [ratesRes, usageRes, routeRes, planned] = await Promise.all([
+    supabase.from("usage_rates").select("whatsapp_message_cents, storage_gb_month_cents").maybeSingle(),
+    readAll<Usage>(() => svc.rpc("usage_for_month", { p_month: `${month}-01` }), { key: "farm_id" }),
+    readAll<RouteUse>(() => svc.from("routing_usage").select("farm_id, routes, searches").eq("month", `${month}-01`), { key: "farm_id" }),
+    svc.from("trip_routes").select("trip_id", { count: "exact", head: true })
+      .gte("planned_at", `${month}-01T00:00:00+02:00`).lt("planned_at", `${next}-01T00:00:00+02:00`),
+  ]);
+  const rates = must(ratesRes, "admin-usage:rates") as UsageRates | null;
+  const usage = must(usageRes, "admin-usage:usage") ?? [];
+  const routeUse = must(routeRes, "admin-usage:routing") ?? [];
   must(planned, "admin-usage:planned");
-  const plannedTrips = planned.count;
+  // With neither price filled in a cost of R0 would read as free.
+  const priced = rates != null && (rates.whatsapp_message_cents != null || rates.storage_gb_month_cents != null);
+
+  const routesOf = new Map(routeUse.map((r) => [r.farm_id, r]));
+  const usageOf = new Map(usage.map((u) => [u.farm_id, u]));
+  const lines = [...new Set([...usageOf.keys(), ...routesOf.keys()])]
+    .map((id) => {
+      const u = usageOf.get(id) ?? { farm_id: id, whatsapp_sent: 0, storage_bytes: 0 };
+      const r = routesOf.get(id);
+      return {
+        id, messages: Number(u.whatsapp_sent), bytes: Number(u.storage_bytes), routes: Number(r?.routes ?? 0), searches: Number(r?.searches ?? 0),
+        cents: priced ? usageCost(u, rates).totalCents : 0,
+      };
+    })
+    .filter((l) => l.messages || l.bytes || l.routes || l.searches)
+    .sort((a, b) => b.cents - a.cents || b.bytes - a.bytes || b.messages - a.messages);
+  const farms = must(
+    await readByIds<{ id: string; name: string }>(lines.map((l) => l.id), (ids) => supabase.from("farms").select("id, name").in("id", ids)),
+    "admin-usage:farms",
+  ) ?? [];
+  const nameOf = new Map(farms.map((f) => [f.id, f.name]));
+  const total = (of: (l: (typeof lines)[number]) => number) => lines.reduce((sum, l) => sum + of(l), 0);
+
   const routing = routingConfig();
-  const routeTotal = routeUse.reduce((sum, r) => sum + Number(r.routes), 0);
-  const searchTotal = routeUse.reduce((sum, r) => sum + Number(r.searches), 0);
+  const step = buttonVariants({ variant: "secondary", size: "sm" });
 
   return (
     <PageContainer size="wide">
-      <PageHeader title="Usage" lead="What messages and storage cost Rapid Rise, per business. Customers are billed through storage blocks and the usage ledger, never from this page." />
-      <Flash tone="error" message={errorMessage(sp.error, profile.lang)} />
-      <Flash tone="success" message={sp.saved ? t("ui.saved", profile.lang) : undefined} />
+      <PageHeader
+        title={t("nav.adminUsage", locale)}
+        lead="What messages, storage and route planning use, and what it costs Rapid Rise. No customer is billed from this page: storage is billed in blocks, and paid WhatsApp with the AI use."
+        locale={locale}
+      />
+      <Flash tone="error" message={errorMessage(sp.error, locale)} />
+      <Flash tone="success" message={sp.saved ? t("ui.saved", locale) : undefined} />
 
-      <Card>
-        <CardHeader><CardTitle as="h3">What each costs Rapid Rise</CardTitle></CardHeader>
-        <p className="mb-3 text-sm text-sand-600">
-          Read these from the provider&apos;s own account. They are Rapid Rise&apos;s costs for this view only. WhatsApp prices that customers pay are set per category in the AI prices (model whatsapp/utility and so on).
-        </p>
-        <form action={saveUsageRates} className="grid gap-3 sm:grid-cols-3">
-          <Field label="One WhatsApp message (R)" htmlFor="u_wa">
-            <Input id="u_wa" name="whatsapp_message" inputMode="decimal" defaultValue={amountBox(rates?.whatsapp_message_cents)} />
-          </Field>
-          <Field label="One GB stored for a month (R)" htmlFor="u_gb">
-            <Input id="u_gb" name="storage_gb_month" inputMode="decimal" defaultValue={amountBox(rates?.storage_gb_month_cents)} />
-          </Field>
-          <Field label="Markup (%)" htmlFor="u_markup">
-            <Input id="u_markup" name="markup_percent" inputMode="decimal" max={200} defaultValue={(rates?.markup_bps ?? 3000) / 100} />
-          </Field>
-          <div className="sm:col-span-3"><SubmitButton>Save</SubmitButton></div>
-        </form>
-      </Card>
+      <nav aria-label="Month" className="flex items-center justify-between gap-3">
+        <Link className={step} href={`/admin/usage?month=${shiftMonth(month, -1)}`}><ChevronLeftIcon aria-hidden /> {monthLabel(`${shiftMonth(month, -1)}-01`, locale)}</Link>
+        <ListHeading>{monthLabel(`${month}-01`, locale)}</ListHeading>
+        {month < thisMonth
+          ? <Link className={step} href={`/admin/usage?month=${next}`}>{monthLabel(`${next}-01`, locale)} <ChevronRightIcon aria-hidden /></Link>
+          : <span aria-hidden className="w-28" />}
+      </nav>
 
-      <form className="flex flex-wrap items-end gap-3">
-        <Field label="Month" htmlFor="u_month">
-          <Input id="u_month" name="month" type="month" defaultValue={month.slice(0, 7)} />
-        </Field>
-        <SubmitButton variant="secondary">Show</SubmitButton>
-      </form>
+      <StatGrid columns={3}>
+        <Stat size="md" label="Cost to Rapid Rise" value={priced ? rands(total((l) => l.cents)) : t("customFields.noValue", locale)} valueKind={priced ? "number" : "text"} />
+        <Stat size="md" label="WhatsApp messages sent" value={num(total((l) => l.messages), 0)} />
+        <Stat size="md" label="Files stored" value={stored(total((l) => l.bytes))} />
+      </StatGrid>
 
-      {usage.length === 0 ? (
-        <EmptyState title="No usage this month" />
+      {lines.length === 0 ? (
+        <EmptyState title="Nothing used this month" hint="Messages, stored files and planned routes show here, per business." />
       ) : (
-        <Card flush>
-          <Table stacked>
-            <Thead>
-              <Tr>
-                <Th>Business</Th>
-                <Th>Messages sent</Th>
-                <Th>Stored (measured)</Th>
-                <Th>Cost to Rapid Rise</Th>
-              </Tr>
-            </Thead>
-            <Tbody>
-              {usage.map((u) => {
-                const cost = rates ? usageCost(u, rates) : null;
-                return (
-                  <Tr key={u.farm_id}>
-                    <Td label="Business">{nameOf.get(u.farm_id) ?? u.farm_id}</Td>
-                    <Td label="Messages sent" className="tnum">{num(Number(u.whatsapp_sent))}</Td>
-                    <Td label="Stored (measured)" className="tnum">{cost ? `${num(cost.gigabytes)} GB` : "-"}</Td>
-                    <Td label="Cost to Rapid Rise" className="tnum">{cost ? rands(cost.totalCents) : "-"}</Td>
-                  </Tr>
-                );
-              })}
-            </Tbody>
-          </Table>
-        </Card>
+        <section className="flex flex-col gap-3">
+          <ListHeading count={lines.length}>{t("aiUsage.admin.farmsTitle", locale).replace(/ this month$/, "")}</ListHeading>
+          <RowList>
+            {lines.map((l) => (
+              <LinkRow
+                key={l.id}
+                href={`/admin/farms/${l.id}`}
+                title={nameOf.get(l.id) ?? l.id.slice(0, 8)}
+                sub={[
+                  l.messages ? count(l.messages, "message", "messages") : null,
+                  l.bytes ? `${stored(l.bytes)} stored` : null,
+                ].filter(Boolean).join(", ") || undefined}
+                meta={l.routes || l.searches ? `${count(l.routes, "route request", "route requests")}, ${count(l.searches, "place search", "place searches")}` : undefined}
+                figure={priced ? rands(l.cents) : undefined}
+              />
+            ))}
+          </RowList>
+        </section>
       )}
 
-      <Card>
-        <CardHeader><CardTitle as="h3">Route planning</CardTitle></CardHeader>
-        <p className="text-sm text-sand-700">
-          {routing.config
-            ? `Service: ${routing.config.provider === "mapbox" ? "Mapbox" : "own route server (OSRM)"}.${routing.config.monthlyCap != null ? ` Stops at ${num(routing.config.monthlyCap)} route requests a month.` : ""}`
-            : `Not set up: ${routing.problem}. See docs/ROUTING.md.`}
-        </p>
-        <p className="mt-1 text-sm text-sand-700">
-          {`This month: ${num(plannedTrips ?? 0)} trips planned, ${num(routeTotal)} route requests, ${num(searchTotal)} place searches. Move to the own route server once trips pass about 1,000 a month (docs/ROUTING.md).`}
-        </p>
-        {routeUse.length > 0 ? (
-          <Table stacked>
-            <Thead>
-              <Tr>
-                <Th>Business</Th>
-                <Th>Route requests</Th>
-                <Th>Place searches</Th>
-              </Tr>
-            </Thead>
-            <Tbody>
-              {routeUse
-                .sort((a, b) => b.routes - a.routes)
-                .map((r) => (
-                  <Tr key={r.farm_id}>
-                    <Td label="Business">{nameOf.get(r.farm_id) ?? r.farm_id}</Td>
-                    <Td label="Route requests" className="tnum">{num(r.routes)}</Td>
-                    <Td label="Place searches" className="tnum">{num(r.searches)}</Td>
-                  </Tr>
-                ))}
-            </Tbody>
-          </Table>
-        ) : null}
-      </Card>
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+        <Card>
+          <CardHeader><CardTitle>What it costs us</CardTitle></CardHeader>
+          <FactList>
+            <Fact
+              label="One WhatsApp message" muted={rates?.whatsapp_message_cents == null}
+              value={rates?.whatsapp_message_cents != null ? rands(rates.whatsapp_message_cents) : t("customFields.noValue", locale)}
+            />
+            <Fact
+              label="One GB stored for a month" muted={rates?.storage_gb_month_cents == null}
+              value={rates?.storage_gb_month_cents != null ? rands(rates.storage_gb_month_cents) : t("customFields.noValue", locale)}
+            />
+          </FactList>
+          <p className="mt-3 text-xs leading-5 text-ink-muted">
+            Only for this page. What customers pay for a WhatsApp message is set under {t("nav.adminAi", locale)}.
+          </p>
+          <div className="mt-4">
+            <DialogForm
+              trigger="Change" triggerVariant="secondary" triggerSize="sm" title="What it costs us" closeLabel={t("ui.close", locale)}
+              description="Read these from the provider's own account."
+            >
+              <form action={saveUsageRates}>
+                <DialogFields>
+                  <Field label="One WhatsApp message (R)" htmlFor="u_wa">
+                    <Input id="u_wa" name="whatsapp_message" inputMode="decimal" defaultValue={amountBox(rates?.whatsapp_message_cents)} />
+                  </Field>
+                  <Field label="One GB stored for a month (R)" htmlFor="u_gb">
+                    <Input id="u_gb" name="storage_gb_month" inputMode="decimal" defaultValue={amountBox(rates?.storage_gb_month_cents)} />
+                  </Field>
+                </DialogFields>
+                <DialogActions cancelLabel={t("common.cancel", locale)}><SubmitButton>{t("common.save", locale)}</SubmitButton></DialogActions>
+              </form>
+            </DialogForm>
+          </div>
+        </Card>
+
+        <Card>
+          <CardHeader><CardTitle>Route planning</CardTitle></CardHeader>
+          <FactList>
+            <Fact
+              label="Map service" muted={!routing.config}
+              value={!routing.config ? "Not switched on" : routing.config.provider === "mapbox" ? "Mapbox" : "Our own route server"}
+              hint={routing.config ? undefined : `The server's settings are not complete: ${routing.problem}.`}
+            />
+            <Fact label="Trips planned" value={num(planned.count ?? 0, 0)} hint="Past about 1 000 a month our own route server is cheaper." />
+            <Fact
+              label="Route requests" value={num(total((l) => l.routes), 0)}
+              hint={routing.config?.monthlyCap != null ? `Stops at ${num(routing.config.monthlyCap, 0)} a month` : undefined}
+            />
+            <Fact label="Place searches" value={num(total((l) => l.searches), 0)} />
+          </FactList>
+        </Card>
+      </div>
     </PageContainer>
   );
 }

@@ -6,31 +6,17 @@ import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/auth";
 import { MACHINE_TYPES } from "@/lib/machine-options";
 import { errorCode } from "@/lib/action-errors";
-import { typedNumber } from "@/lib/typed-number";
-
-type TemplateLine = { task: string; interval_hours: number | null; interval_months: number | null };
-
-/** Parse the textarea "lines" format: one per row, `Task | hours | months`. */
-function parseLines(raw: string): TemplateLine[] {
-  return raw
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean)
-    .map((l) => {
-      const [task, h, m] = l.split("|").map((x) => x.trim());
-      return { task: task ?? "", interval_hours: typedNumber(h), interval_months: typedNumber(m) };
-    })
-    .filter((l) => l.task && (l.interval_hours != null || l.interval_months != null));
-}
+import { isUuid } from "@/lib/ids";
+import { parseTemplateLines } from "@/lib/template-lines";
 
 export async function createTemplate(formData: FormData) {
   await requireRole(["rr_admin"]);
   const name = String(formData.get("name") ?? "").trim();
   const machineTypeRaw = String(formData.get("machine_type") ?? "");
   const machine_type = MACHINE_TYPES.includes(machineTypeRaw as (typeof MACHINE_TYPES)[number]) ? machineTypeRaw : null;
-  const lines = parseLines(String(formData.get("lines") ?? ""));
-  if (!name) redirect("/admin/templates?error=Name+is+required");
-  if (lines.length === 0) redirect("/admin/templates?error=Add+at+least+one+valid+line");
+  const lines = parseTemplateLines(String(formData.get("lines") ?? ""));
+  if (!name) redirect("/admin/templates?error=name-required");
+  if (!lines) redirect("/admin/templates?error=template-lines");
 
   const supabase = await createClient();
   // farm_id null = global library template; st_ins policy allows rr_admin.
@@ -46,8 +32,10 @@ export async function updateTemplate(formData: FormData) {
   const name = String(formData.get("name") ?? "").trim();
   const machineTypeRaw = String(formData.get("machine_type") ?? "");
   const machine_type = MACHINE_TYPES.includes(machineTypeRaw as (typeof MACHINE_TYPES)[number]) ? machineTypeRaw : null;
-  const lines = parseLines(String(formData.get("lines") ?? ""));
-  if (!id || !name || lines.length === 0) redirect("/admin/templates?error=Name+and+lines+required");
+  const lines = parseTemplateLines(String(formData.get("lines") ?? ""));
+  if (!isUuid(id)) redirect("/admin/templates?error=missing-id");
+  if (!name) redirect("/admin/templates?error=name-required");
+  if (!lines) redirect("/admin/templates?error=template-lines");
 
   const supabase = await createClient();
   const { error } = await supabase.from("service_templates").update({ name, machine_type, lines }).eq("id", id);
@@ -59,6 +47,7 @@ export async function updateTemplate(formData: FormData) {
 export async function deleteTemplate(formData: FormData) {
   const profile = await requireRole(["rr_admin"]);
   const id = String(formData.get("id") ?? "");
+  if (!isUuid(id)) redirect("/admin/templates?error=missing-id");
   const supabase = await createClient();
   const { error } = await supabase
     .from("service_templates")

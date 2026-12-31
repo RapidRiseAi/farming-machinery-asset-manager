@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { must } from "@/lib/supabase/must";
 import { errorMessage } from "@/lib/errors";
 import { t } from "@/lib/i18n";
-import { shortDate } from "@/lib/format";
+import { shortDate, todayLocal } from "@/lib/format";
 import { COMPANY } from "@/lib/legal";
 
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,7 +15,8 @@ import { Fact, FactList } from "@/components/ui/facts";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
-import { Table, Thead, Tbody, Tr, Th, Td } from "@/components/ui/table";
+import { LinkRow } from "@/components/ui/link-row";
+import { ShowMore } from "@/components/ui/show-more";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { PlusIcon } from "@/components/ui/icons";
 import { hoursLine, promiseLine, type SupportContact } from "@/components/support/support-parts";
@@ -52,7 +53,7 @@ export default async function SupportSettingsPage({
   const holidays = (holidayRows as { day: string; name: string }[] | null) ?? [];
   // Today and later first: a past holiday is history, kept only for old deadlines.
   // Today in South Africa, not on the server's UTC clock (CLAUDE.md, SAST dates).
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Johannesburg" }).format(new Date());
+  const today = todayLocal();
   const coming = holidays.filter((h) => h.day >= today);
 
   const closeLabel = t("ui.close", locale);
@@ -140,9 +141,8 @@ export default async function SupportSettingsPage({
         </FactList>
       </Card>
 
-      <Card flush>
+      <Card>
         <CardHeader
-          className="px-4 pt-4"
           action={
             <DialogForm
               trigger={t("support.holidayAdd", locale)}
@@ -173,40 +173,37 @@ export default async function SupportSettingsPage({
           <CardTitle>{t("support.holidaysTitle", locale)}</CardTitle>
         </CardHeader>
         {coming.length === 0 ? (
-          <p className="px-4 pb-4 text-sm text-sand-600">{t("support.holidaysEmpty", locale)}</p>
+          <p className="text-sm text-ink-muted">{t("support.holidaysEmpty", locale)}</p>
         ) : (
-          <Table stacked>
-            <Thead>
-              <Tr>
-                <Th>{t("support.holidayDay", locale)}</Th>
-                <Th>{t("support.holidayName", locale)}</Th>
-                <Th><span className="sr-only">{t("common.actions", locale)}</span></Th>
-              </Tr>
-            </Thead>
-            <Tbody>
-              {coming.map((h) => (
-                <Tr key={h.day}>
-                  <Td label={t("support.holidayDay", locale)} className="tnum">{shortDate(h.day, locale)}</Td>
-                  <Td label={t("support.holidayName", locale)}>{h.name}</Td>
-                  <Td corner className="text-right">
-                    <ConfirmDialog
-                      action={removeSupportHoliday}
-                      triggerLabel={t("common.remove", locale)}
-                      triggerVariant="ghost"
-                      triggerSize="sm"
-                      title={t("support.holidayRemoveTitle", locale).replace("{name}", h.name)}
-                      intro={t("support.holidayRemoveBody", locale)}
-                      confirmLabel={t("common.remove", locale)}
-                      cancelLabel={cancelLabel}
-                      closeLabel={closeLabel}
-                    >
-                      <input type="hidden" name="day" value={h.day} />
-                    </ConfirmDialog>
-                  </Td>
-                </Tr>
-              ))}
-            </Tbody>
-          </Table>
+          <ShowMore
+            more={coming.length > 5}
+            label={t("support.holidaysAll", locale).replace("{n}", String(coming.length))}
+            region={t("support.holidaysTitle", locale)}
+            className="-mx-4 divide-y divide-edge-soft border-t border-edge-soft sm:-mx-5"
+          >
+            {coming.map((h) => (
+              <LinkRow
+                key={h.day}
+                title={h.name}
+                sub={`${t(`support.day.d${((new Date(`${h.day}T12:00:00Z`).getUTCDay() + 6) % 7) + 1}`, locale)} ${shortDate(h.day, locale)}`}
+                aside={
+                  <ConfirmDialog
+                    action={removeSupportHoliday}
+                    triggerLabel={t("common.remove", locale)}
+                    triggerVariant="ghost"
+                    triggerSize="sm"
+                    title={t("support.holidayRemoveTitle", locale).replace("{name}", h.name)}
+                    intro={t("support.holidayRemoveBody", locale)}
+                    confirmLabel={t("common.remove", locale)}
+                    cancelLabel={cancelLabel}
+                    closeLabel={closeLabel}
+                  >
+                    <input type="hidden" name="day" value={h.day} />
+                  </ConfirmDialog>
+                }
+              />
+            ))}
+          </ShowMore>
         )}
       </Card>
     </PageContainer>

@@ -10,6 +10,13 @@ import { errorCode } from "@/lib/action-errors";
 import { mintSignIn, sendPartnerApproved } from "@/lib/email/partner-access";
 import { isLocale } from "@/lib/locale";
 import { captureError } from "@/lib/observability";
+import { isUuid } from "@/lib/ids";
+
+/** The partner's own page when the menu was opened there, else the list. */
+function backTo(formData: FormData): string {
+  const id = String(formData.get("workshop_id") ?? "");
+  return formData.get("here") === "1" && isUuid(id) ? `/admin/partners/${id}` : "/admin/partners";
+}
 
 /**
  * Setting a partner's product (F14e). RR admin only, both here and in the database: the
@@ -23,14 +30,15 @@ export async function setPartnerPlan(formData: FormData) {
 
   const id = String(formData.get("workshop_id") ?? "");
   const plan = String(formData.get("plan") ?? "");
-  if (!id || !isWorkshopPlan(plan)) redirect("/admin/partners?error=bad-plan");
+  const back = backTo(formData);
+  if (!isUuid(id) || !isWorkshopPlan(plan)) redirect("/admin/partners?error=bad-plan");
 
   const supabase = await createClient();
   const { error } = await supabase.from("workshops").update({ plan }).eq("id", id);
-  if (error) redirect(`/admin/partners?error=${errorCode(error, "app/admin/partners/actions:setPartnerPlan")}`);
+  if (error) redirect(`${back}?error=${errorCode(error, "app/admin/partners/actions:setPartnerPlan")}`);
 
   revalidatePath("/admin/partners");
-  redirect("/admin/partners?saved=1");
+  redirect(`${back}?saved=1`);
 }
 
 // == Partner requests (20261106100000) ========================================
@@ -191,17 +199,18 @@ export async function setPartnerApproval(formData: FormData) {
   await requireRole(["rr_admin"]);
   const id = String(formData.get("workshop_id") ?? "");
   const approve = formData.get("approve") === "1";
-  if (!id) redirect("/admin/partners?error=bad-request");
+  const back = backTo(formData);
+  if (!isUuid(id)) redirect("/admin/partners?error=bad-request");
 
   const supabase = await createClient();
   const { error } = await supabase
     .from("workshops")
     .update({ partner_approved_at: approve ? new Date().toISOString() : null })
     .eq("id", id);
-  if (error) redirect(`/admin/partners?error=${errorCode(error, "app/admin/partners/actions:setPartnerApproval")}`);
+  if (error) redirect(`${back}?error=${errorCode(error, "app/admin/partners/actions:setPartnerApproval")}`);
 
   revalidatePath("/admin/partners");
-  redirect("/admin/partners?saved=1");
+  redirect(`${back}?saved=1`);
 }
 
 /** Remove a decided request. It can name people, so it should not outlive its use. */

@@ -1,20 +1,25 @@
+import Link from "next/link";
+
 import { requireRole } from "@/lib/auth";
 import { errorMessage } from "@/lib/errors";
-import { shortDate } from "@/lib/format";
+import { num, shortDate } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { retentionDeletionArmed } from "@/lib/retention";
 import { must, mustAll } from "@/lib/supabase/must";
 import { createClient } from "@/lib/supabase/server";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge, type StatusLook } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DialogActions, DialogFields, DialogForm } from "@/components/ui/dialog-form";
-import { Disclosure } from "@/components/ui/disclosure";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Fact, FactList } from "@/components/ui/facts";
 import { Field } from "@/components/ui/field";
 import { Flash } from "@/components/ui/flash";
 import { Input } from "@/components/ui/input";
+import { ListHeading } from "@/components/ui/link-row";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
+import { RowHead } from "@/components/ui/row-head";
 import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Textarea } from "@/components/ui/textarea";
@@ -37,6 +42,32 @@ type Schedule = {
 };
 type Hold = { id: string; farm_id: string; kind: string; reason: string; placed_at: string };
 
+const STATUS: Record<string, { look: StatusLook; word: string }> = {
+  scheduled: { look: { tone: "info", shape: "ring" }, word: "Planned" },
+  held: { look: { tone: "warning", shape: "half" }, word: "On hold" },
+  cancelled: { look: { tone: "neutral", shape: "dash" }, word: "Cancelled" },
+  failed: { look: { tone: "danger", shape: "triangle" }, word: "Failed" },
+};
+const HOLD_KIND: Record<string, string> = { legal: "Legal hold", dispute: "Dispute", support: "Support case", other: "Other" };
+/** Why a deletion may not happen today, from `retention_checks`. */
+const WAITS_FOR: Record<string, string> = {
+  "already-closed": "the business is already closed",
+  "deletion-off": "deletion is switched off",
+  "not-closed-for-payment": "it did not stop over a payment",
+  "reading-window-open": "the owner can still download the records",
+  "billing-exempt": "the business is not charged",
+  hold: "there is a hold on it",
+  "payment-in-flight": "a payment is on its way",
+  "not-scheduled": "it is not planned",
+  "schedule-held": "the plan is on hold",
+  "schedule-cancelled": "the plan was cancelled",
+  "schedule-failed": "the last try failed",
+  "not-due": "its day has not come yet",
+  "warning-too-recent": "the first warning was less than 30 days ago",
+};
+const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const count = (n: number, one: string, many: string) => `${num(n, 0)} ${n === 1 ? one : many}`;
+
 export default async function RetentionPage({ searchParams }: { searchParams: Promise<{ error?: string; saved?: string }> }) {
   const profile = await requireRole(["rr_admin"]);
   const locale = profile.lang;
@@ -58,100 +89,131 @@ export default async function RetentionPage({ searchParams }: { searchParams: Pr
 
   return (
     <PageContainer>
-      <PageHeader title="Deletion after the reading window" lead="Businesses whose subscription ended unpaid or cancelled, after the owner's 90 days. A dry run until both switches are on." />
-      {sp.error ? <Flash tone="error" message={errorMessage(sp.error, locale)} /> : null}
-      {sp.saved ? <Flash tone="success" message={t("ui.saved", locale)} /> : null}
+      <PageHeader
+        title={t("nav.adminRetention", locale)}
+        lead="Businesses that stopped because they were not paid or cancelled. Their owner can download the records for 90 days; after that they may be deleted. Nothing is deleted until both switches are on."
+        locale={locale}
+      />
+      <Flash tone="error" message={errorMessage(sp.error, locale)} />
+      <Flash tone="success" message={sp.saved ? t("ui.saved", locale) : undefined} />
+
+      {schedules.length === 0 ? (
+        <EmptyState title="No business is planned for deletion" hint="A business shows here by itself once its owner's 90 days have started." />
+      ) : (
+        <section className="flex flex-col gap-3">
+          <ListHeading count={schedules.length}>Planned deletions</ListHeading>
+          {schedules.map((s) => {
+            const farmHolds = holds.filter((h) => h.farm_id === s.farm_id);
+            const state = STATUS[s.status] ?? { look: { tone: "neutral", shape: "dot" } as StatusLook, word: sentence(s.status) };
+            const waits = s.preview?.checks?.blocked_by ?? [];
+            return (
+              <Card key={s.id}>
+                <RowHead badges={<StatusBadge {...state.look} label={state.word} />}>
+                  <h3 className="break-words font-semibold text-ink">{s.farms?.name ?? s.farm_id.slice(0, 8)}</h3>
+                  <p className="mt-0.5 text-sm text-ink-muted">{s.reason === "unpaid" ? "Stopped: not paid" : "Cancelled by the owner"}</p>
+                </RowHead>
+                <FactList className="mt-3">
+                  <Fact label="Last day to download" value={shortDate(s.retrieval_ends_on, locale)} />
+                  <Fact
+                    label="Deleted from" value={shortDate(s.delete_after, locale)}
+                    hint={s.first_warned_at ? `First warned on ${shortDate(s.first_warned_at, locale)}` : "The owner has not been warned yet"}
+                  />
+                  <Fact
+                    wide label="What would go"
+                    value={[
+                      count(s.preview?.rows_removed ?? 0, "record", "records"),
+                      count(s.preview?.files ?? 0, "file", "files"),
+                      count(s.preview?.logins_removed ?? 0, "person's sign-in", "people's sign-ins"),
+                    ].join(", ")}
+                    hint={(s.preview?.logins_moved ?? 0) > 0 ? `${count(s.preview?.logins_moved ?? 0, "person", "people")} would keep their sign-in through another business` : undefined}
+                  />
+                  <Fact wide label="Why not today" value={waits.length > 0 ? sentence(waits.map((w) => WAITS_FOR[w] ?? w.replace(/-/g, " ")).join("; ")) : "Nothing holds it back"} />
+                  {s.last_error ? <Fact wide label="Last try failed" value={s.last_error} hint={count(s.attempts, "try", "tries")} /> : null}
+                </FactList>
+                {farmHolds.length > 0 ? (
+                  <ul className="mt-3 divide-y divide-edge-soft border-t border-edge-soft">
+                    {farmHolds.map((h) => (
+                      <li key={h.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3">
+                        <div className="min-w-0 flex-1 basis-48">
+                          <p className="font-semibold text-ink">{HOLD_KIND[h.kind] ?? sentence(h.kind)}</p>
+                          <p className="mt-0.5 break-words text-sm text-ink">{h.reason}</p>
+                          <p className="mt-0.5 text-xs text-ink-muted">Since {shortDate(h.placed_at, locale)}</p>
+                        </div>
+                        <form action={releaseHold}>
+                          <input type="hidden" name="hold_id" value={h.id} />
+                          <SubmitButton variant="secondary" size="sm">End the hold</SubmitButton>
+                        </form>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <DialogForm
+                    trigger="Place a hold" title="Place a hold" description={s.farms?.name ?? undefined} closeLabel={t("ui.close", locale)}
+                    triggerVariant="secondary" triggerSize="sm"
+                  >
+                    <form action={placeHold}>
+                      <input type="hidden" name="farm_id" value={s.farm_id} />
+                      <DialogFields columns={1}>
+                        <Field label="Why it must wait" htmlFor={`hold-kind-${s.id}`}>
+                          <Select id={`hold-kind-${s.id}`} name="kind" defaultValue="legal">
+                            {Object.entries(HOLD_KIND).map(([kind, word]) => <option key={kind} value={kind}>{word}</option>)}
+                          </Select>
+                        </Field>
+                        <Field label="In your own words" htmlFor={`hold-reason-${s.id}`} required>
+                          <Textarea id={`hold-reason-${s.id}`} name="reason" rows={2} required maxLength={500} />
+                        </Field>
+                      </DialogFields>
+                      <DialogActions cancelLabel={t("common.cancel", locale)}><SubmitButton>Place the hold</SubmitButton></DialogActions>
+                    </form>
+                  </DialogForm>
+                  <Link href={`/admin/farms/${s.farm_id}`} className={buttonVariants({ variant: "ghost", size: "sm" })}>Open the customer</Link>
+                </div>
+              </Card>
+            );
+          })}
+        </section>
+      )}
 
       <Card>
-        <CardHeader><CardTitle as="h3">The switch</CardTitle></CardHeader>
+        <CardHeader><CardTitle>The switches</CardTitle></CardHeader>
         <FactList>
-          <Fact label="Database setting" value={on ? <Badge tone="danger">On</Badge> : <Badge tone="ok">Off (dry run)</Badge>}
-            hint={settings?.enabled_at ? `Switched on ${shortDate(settings.enabled_at, "en")}` : undefined} />
-          <Fact label="Deployment (RETENTION_DELETION)" value={armed ? "enabled" : "not set"} />
-          <Fact label="Days after the reading window" value={String(settings?.delay_days ?? 30)}
-            hint="And never sooner than 30 days after the owner's first warning." />
+          <Fact
+            label="Deletion" value={on ? <StatusBadge tone="danger" shape="triangle" label="On" /> : <StatusBadge tone="ok" shape="dash" label="Off" />}
+            hint={on && settings?.enabled_at ? `Since ${shortDate(settings.enabled_at, locale)}` : "Nobody is warned and nothing is deleted"}
+          />
+          <Fact
+            label="The server's own switch" value={armed ? <StatusBadge tone="danger" shape="triangle" label="On" /> : <StatusBadge tone="ok" shape="dash" label="Off" />}
+            hint="RETENTION_DELETION at Vercel; only a person with that account can change it"
+          />
+          <Fact label="Extra days after the 90" value={count(settings?.delay_days ?? 30, "day", "days")} hint="And never sooner than 30 days after the owner's first warning" />
         </FactList>
-        <p className="mt-2 text-sm text-sand-600">
-          While off, nobody is warned and nothing is deleted; each night the schedule and a preview are brought up to date.
-          A deletion is the owner&apos;s own permanent closure (billing records kept five years) with reason &quot;retention&quot;.
+        <p className="mt-3 text-sm leading-6 text-ink-muted">
+          Every night the list above is worked out again, also while deletion is off. A deletion is the same as an owner closing the business for good: the bills are kept for five years.
         </p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <form action={runSchedule}><SubmitButton variant="secondary">Run the schedule and preview now</SubmitButton></form>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <form action={runSchedule}><SubmitButton variant="secondary" size="sm">Work it out again now</SubmitButton></form>
           {on ? (
-            <ConfirmDialog action={setDeletion} triggerLabel="Switch deletion off" title="Switch deletion off"
+            <ConfirmDialog action={setDeletion} triggerLabel="Switch deletion off" title="Switch deletion off?" triggerSize="sm"
               intro="No more warnings or deletions until it is switched on again." confirmLabel="Switch off"
-              cancelLabel="Cancel" closeLabel="Close" tone="brand">
+              cancelLabel={t("common.cancel", locale)} closeLabel={t("ui.close", locale)} tone="brand">
               <input type="hidden" name="enabled" value="false" />
             </ConfirmDialog>
           ) : (
-            <DialogForm trigger="Switch deletion on" title="Switch scheduled deletion on" closeLabel="Close" triggerVariant="secondary"
-              description="The founder's decision. Owners start receiving warnings; deletion follows no sooner than 30 days after each first warning. Type DELETE AFTER THE READING WINDOW to confirm.">
+            <DialogForm trigger="Switch deletion on" title="Switch deletion on?" closeLabel={t("ui.close", locale)} triggerVariant="secondary" triggerSize="sm"
+              description="This is the founder's decision. Owners start to get warnings, and a business is deleted no sooner than 30 days after its first warning.">
               <form action={setDeletion}>
                 <input type="hidden" name="enabled" value="true" />
                 <DialogFields columns={1}>
-                  <Field label="Confirmation" htmlFor="ret-phrase" required><Input id="ret-phrase" name="phrase" required autoComplete="off" /></Field>
+                  <Field label="Type this to confirm: DELETE AFTER THE READING WINDOW" htmlFor="ret-phrase" required>
+                    <Input id="ret-phrase" name="phrase" required autoComplete="off" autoCapitalize="characters" />
+                  </Field>
                 </DialogFields>
-                <DialogActions cancelLabel="Cancel"><SubmitButton>Switch on</SubmitButton></DialogActions>
+                <DialogActions cancelLabel={t("common.cancel", locale)}><SubmitButton variant="danger">Switch on</SubmitButton></DialogActions>
               </form>
             </DialogForm>
           )}
         </div>
-      </Card>
-
-      <Card>
-        <CardHeader><CardTitle as="h3">Schedule ({schedules.length})</CardTitle></CardHeader>
-        {schedules.length === 0 ? <p className="text-sm text-sand-600">No business is scheduled.</p> : (
-          <ul className="flex flex-col gap-3 text-sm text-sand-800">
-            {schedules.map((s) => {
-              const farmHolds = holds.filter((h) => h.farm_id === s.farm_id);
-              return (
-                <li key={s.id} className="rounded-xl border border-sand-200 p-3">
-                  <p className="font-semibold text-sand-900">{s.farms?.name ?? s.farm_id}: {s.status}</p>
-                  <FactList>
-                    <Fact label="Ended" value={s.reason} />
-                    <Fact label="Last reading day" value={shortDate(s.retrieval_ends_on, "en")} />
-                    <Fact label="Earliest deletion" value={shortDate(s.delete_after, "en")}
-                      hint={s.first_warned_at ? `First warned ${shortDate(s.first_warned_at, "en")}; stages ${s.warnings_sent.join(", ")}` : "Not warned (deletion off or not yet)"} />
-                    <Fact label="Would remove" value={`${s.preview?.rows_removed ?? 0} records, ${s.preview?.files ?? 0} files, ${s.preview?.logins_removed ?? 0} login(s); ${s.preview?.logins_moved ?? 0} moved to another business`} />
-                    <Fact label="Not yet because" value={(s.preview?.checks?.blocked_by ?? []).join(", ") || "nothing: due"} />
-                    {s.last_error ? <Fact label="Last failure" value={`${s.last_error} (${s.attempts})`} /> : null}
-                  </FactList>
-                  {farmHolds.length > 0 ? (
-                    <Disclosure variant="inline" summary={`Holds (${farmHolds.length})`}>
-                      <ul className="flex flex-col gap-2">
-                        {farmHolds.map((h) => (
-                          <li key={h.id} className="flex flex-wrap items-center justify-between gap-2">
-                            <span>{h.kind}: {h.reason} ({shortDate(h.placed_at, "en")})</span>
-                            <form action={releaseHold}><input type="hidden" name="hold_id" value={h.id} /><SubmitButton variant="secondary" size="sm">Release</SubmitButton></form>
-                          </li>
-                        ))}
-                      </ul>
-                    </Disclosure>
-                  ) : null}
-                  <div className="mt-2">
-                    <DialogForm trigger="Place a hold" title="Place a hold" closeLabel="Close" triggerVariant="secondary" triggerSize="sm">
-                      <form action={placeHold}>
-                        <input type="hidden" name="farm_id" value={s.farm_id} />
-                        <DialogFields columns={1}>
-                          <Field label="Kind" htmlFor={`hold-kind-${s.id}`}>
-                            <Select id={`hold-kind-${s.id}`} name="kind" defaultValue="legal">
-                              <option value="legal">Legal hold</option>
-                              <option value="dispute">Dispute</option>
-                              <option value="support">Support case</option>
-                              <option value="other">Other</option>
-                            </Select>
-                          </Field>
-                          <Field label="Reason" htmlFor={`hold-reason-${s.id}`} required><Textarea id={`hold-reason-${s.id}`} name="reason" rows={2} required maxLength={500} /></Field>
-                        </DialogFields>
-                        <DialogActions cancelLabel="Cancel"><SubmitButton>Place the hold</SubmitButton></DialogActions>
-                      </form>
-                    </DialogForm>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
       </Card>
     </PageContainer>
   );
