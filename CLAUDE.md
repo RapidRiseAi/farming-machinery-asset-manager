@@ -74,6 +74,12 @@ Supabase auth shim, applies every migration in order, then runs the RLS isolatio
 
 ## Current state
 
+**Release update, 2026-12-31:** production is `ed6f0325` (CI green), `20261228130000` to `20261231120000` applied (seventeen):
+every screen gone over in shared pieces (`LinkRow`/`RowList`, `NextSteps`, `Standing`, `DialogForm` folds, `KeepWords`), the
+calendar by day, saves that never blank or spin (the pnpm patch on Next: its RedirectBoundary and its own React), typed text kept
+after a refusal, Excel in and out, and the figures behind them put right (fuel without VAT, commas, tank levels, readings from
+checks). Details: `docs/BUILD_LOG.md`, "28 to 31 December 2026".
+
 **Release update, 2026-12-28 (evening):** production was `1de48af5` (CI green), `20261228090000` to `20261228120000` applied: saves
 that did nothing within 8 s of a ping fixed (`resubmit`), the phone menu a list again, a km due-soon window, Mark done as a
 job card (`record_service_done`), job card parts off the shelf (`job_card_lines.stock_item_id`), a part's page, tasks and

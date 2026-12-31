@@ -8193,3 +8193,57 @@ Job cards stuck on grey placeholders, and "it almost seems like the offline func
 - **Open.** After a save that returns to the same page the screen is blank while the next page streams (about 10 s
   on a throttled phone on the live site, then it shows with its message). Reproduced on the live commit too, so
   not this release; locally the page never comes back (this machine's database link). Not yet understood.
+
+## 28 to 31 December 2026: every screen gone over, and the figures behind them (open request 48)
+
+- **Asked.** The blank screen after a save; a calendar where a tapped day shows its items and takes a new one; every page
+  looked at, matching, easier, less cluttered, until nothing is left that could look or work better; the new phone menu
+  stays. On 31 December: do not lower the standard, release as soon as it is right, go on in stages. This is stage 1.
+- **Released as ed6f0325** (CI 53034027587 green; Vercel 8r4t1txio Ready; error log empty; 28 live pages opened). Seventeen migrations,
+  `20261228130000` to `20261231120000`, on production before the code.
+- **Saves.** Next.js 15 threw away the page a save's answer already carried and drew nothing while the same page was asked
+  for again (1,5 s here, 10 s on a slow phone). Backported from Next.js 16 into the pnpm patch: the old page stays until the
+  new one is there. A form with a field named `id` lost its "saving" state in React (facebook/react 36134), also patched.
+  Short confirmations are a notice above the tab bar; a refused save, or a window closed by accident, keeps what was typed.
+- **Calendar.** Month board on a phone and a laptop: tap a day, see its items, add to that day. Kinds with their own
+  colours, a filter beside the title, services due by the meter on the day they will be due at the usual use, instalments,
+  fines, trips, warranties and papers (`20261228130000`, `20261228140000`).
+- **Every screen in shared pieces.** `LinkRow`/`RowList` for what opens, `RowHead`/`RowFacts` for rows with a menu,
+  `NextSteps` for what to do now (the main button first), `Standing` for where a bill or a document stands, `DialogForm`
+  with folds that say what is filled in, `Fact`, `Pager`, `DownloadLink`, `KeepWords` (numbers, units and dates never
+  break over a line), a drawing for each kind of vehicle. Nineteen of twenty groups are done; the rest of Rapid Rise's own
+  pages are stage 2.
+- **Figures that were wrong, now right.**
+  - Amounts and litres with a comma: "45,5" was saved as 455 and "1,500" rand as R1,50. One reader (`typedNumber`,
+    `typedQty`, `parseRandsToCents`, `centsOrNothing`); what cannot be read is said, never saved as nothing.
+  - Diesel and petrol are zero-rated: 15% was taken off every delivery and draw, so fuel cost read about 13% too low
+    (`20261230100000`, `app.fuel_costs_as_paid()` puts the stored ones right). Fuel use a tank and the dashboard's
+    spending counted too little.
+  - A tank's level goes on from the last measurement (`20261230090000`). Readings from checklists, tyre checks, drives
+    and fuel cards reach the vehicle (`20261229100000`, `20261229130000`, `20261230110000`); a replaced meter keeps the
+    services right; services due by hours or kilometres stand on the calendar and the dashboard.
+  - What a customer owes counts credit and debit notes everywhere, also on statements, reminders and the payment page
+    (`20261229120000`). The next bill is the same figure for the owner, Rapid Rise and the notice (25 cases compared).
+  - "They opened it" no longer counts a WhatsApp or mail preview, nor the contractor's own look (`openedByCustomer`).
+- **What could not be done, now can.** Files from Excel or a South African CSV; downloads as real Excel, the whole
+  business's records too; tyres bought, fitted, checked and swapped as a set (`put_tyres`, `swap_tyres`); a job card taken,
+  finished in one save, or taken back with its cost and parts (`20261230140000`); a problem somebody took
+  (`20261231110000`); a checklist kept for later, by its next person; a purchase from a bank line, a purchase corrected;
+  a quote answered by phone, given a new last day, or copied; a tank renamed; a wrong fuel record taken back; a farm sees
+  "Check the quote" on its own request.
+- **Checked on a local copy of the whole system** (PGlite with every migration, no production data). Every save of every
+  role pressed and answered; a repair, a farm to contractor job, a checklist, trips, fines, documents and imports from
+  start to finish; the whole export compared table by table with the database; 95 owner screens on a phone in dark
+  Afrikaans and on a laptop, and those of the contractor, driver, mechanic, Rapid Rise and three empty businesses: nothing
+  wider than the screen, no text too faint. 161 SQL suites, 1 900 unit tests, types, lint, words, errors, design,
+  security inventory.
+- **Found by pressing, the last evening.** "Carry on filling it in" showed an empty checklist (the form already on the page
+  kept its state; it now has the draft's id as its `key`); a driver starting a vehicle still on another's drive was told to
+  "check it"; a VAT amount above the bill answered "Enter an amount".
+- **Before the updates went on.** The schema of production compared with the repository's (`scripts/schema_fingerprint.sql`, whose
+  extension filter now also checks the catalog): production's own `app.partner_debtors` breaks its lines elsewhere, so the in-place edit
+  in `20261229120000` would have stopped half way; it now finds its text whatever space stands between the words. All seventeen were
+  then rehearsed on production in one transaction that was undone. `ws` and `semver` patched (audit clean).
+- **Stage 2.** The rest of Rapid Rise's pages, a picture for every row of the "⋯" menus, small points (the list is in the
+  request's memory note), unused words, the dictionaries out of the phone's code. Questions for the founder: a R1 card
+  check to store a card, and the terms' "read and download" for 90 days after a business stops.
