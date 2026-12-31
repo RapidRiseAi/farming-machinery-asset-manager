@@ -116,11 +116,13 @@ export default async function WorkRequestDetailPage({
     supabase.from("partner_documents").select("id, kind, status, number, total_cents").eq("work_request_id", id).is("deleted_at", null).neq("status", "void").order("created_at", { ascending: false }),
     !wr.workshop_id && canApprove ? supabase.from("workshop_links").select("workshop_id, workshops(id, name)").eq("farm_id", wr.farm_id).eq("status", "active").is("deleted_at", null) : Promise.resolve({ data: [], error: null }),
     isProvider ? supabase.from("farms").select("name").eq("id", wr.farm_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    wr.workshop_id ? supabase.from("workshop_links").select("id").eq("farm_id", wr.farm_id).eq("workshop_id", wr.workshop_id).eq("status", "active").is("deleted_at", null).limit(1) : Promise.resolve({ data: [], error: null }),
     isProvider ? supabase.from("partner_clients").select("id, contact_name, phone, whatsapp, email").eq("workshop_id", wr.workshop_id!).eq("farm_id", wr.farm_id).is("deleted_at", null).order("created_at").limit(1) : Promise.resolve({ data: [], error: null }),
   ]);
   // A failed read showed no quotes, no history and no contractor to send it to.
   mustAll(results, "work-request");
-  const [machineRes, wsRes, evRes, attRes, docRes, providerRes, farmRes, clientRes] = results;
+  const [machineRes, wsRes, evRes, attRes, docRes, providerRes, farmRes, linkRes, clientRes] = results;
+  const stillConnected = (linkRes.data ?? []).length > 0;
   const machine = machineRes.data as Machine | null;
   const workshop = wsRes.data as Workshop | null;
   const events = (evRes.data as Event[] | null) ?? [];
@@ -178,7 +180,7 @@ export default async function WorkRequestDetailPage({
   const quoteToAnswer = canApprove && !isProvider && wr.status === "quoted"
     ? documents.find((doc) => doc.kind === "quote" && doc.status === "sent") ?? null
     : null;
-  const canFileSupplied = !!wr.workshop_id && (canApprove || isProvider) && ["requested", "viewed", "quoted", "completed", "invoiced"].includes(wr.status);
+  const canFileSupplied = !!wr.workshop_id && stillConnected && (canApprove || isProvider) && ["requested", "viewed", "quoted", "completed", "invoiced"].includes(wr.status);
   const canConvert = !wr.job_card_id && canConvertWorkRequest(wr.status, resourceRole, !!wr.workshop_id);
   const canAssign = !wr.workshop_id && canApprove && wr.status === "requested" && providers.length > 0;
 
@@ -220,7 +222,7 @@ export default async function WorkRequestDetailPage({
     >
       <form action={which === "quote" ? setWorkRequestQuote : setWorkRequestInvoice} className="flex flex-col gap-3">
         <input type="hidden" name="id" value={wr.id} />
-        <Field label={t(which === "quote" ? "work.quoteAmountLabel" : "work.invoiceAmountLabel", locale)} htmlFor={`${which}_amount`} hint={t("work.amountHint", locale)}>
+        <Field label={t(which === "quote" ? "work.quoteAmountLabel" : "work.invoiceAmountLabel", locale)} htmlFor={`${which}_amount`} hint={t("work.amountHint", locale)} required>
           <Input id={`${which}_amount`} name="amount" inputMode="decimal" required />
         </Field>
         <Checkbox name="incl_vat" value="1" label={t("work.inclVat", locale)} />
@@ -287,7 +289,7 @@ export default async function WorkRequestDetailPage({
               <DialogForm trigger={t("work.assignProvider", locale)} triggerLook="menuItem" triggerIcon={<PartnersIcon />} title={t("work.assignProvider", locale)} description={title} closeLabel={closeLabel} size="md">
                 <form action={assignWorkRequestProvider} className="flex flex-col gap-3">
                   <input type="hidden" name="id" value={wr.id} />
-                  <Field label={t("work.contractor", locale)} htmlFor="assign_provider">
+                  <Field label={t("work.contractor", locale)} htmlFor="assign_provider" required>
                     <Select id="assign_provider" name="workshop_id" required>
                       {providers.map((provider) => <option key={provider.id} value={provider.id}>{provider.name}</option>)}
                     </Select>
@@ -300,7 +302,7 @@ export default async function WorkRequestDetailPage({
               <DialogForm trigger={t("work.addNote", locale)} triggerLook="menuItem" triggerIcon={<ComposeIcon />} title={t("work.addNote", locale)} description={title} closeLabel={closeLabel} size="md">
                 <form action={addWorkRequestNote} className="flex flex-col gap-3">
                   <input type="hidden" name="id" value={wr.id} />
-                  <Field label={t("work.addNote", locale)} htmlFor="progress_note">
+                  <Field label={t("work.addNote", locale)} htmlFor="progress_note" required>
                     <Textarea id="progress_note" name="note" rows={3} placeholder={t("work.notePlaceholder", locale)} required />
                   </Field>
                   <DialogActions cancelLabel={cancelLabel}><SubmitButton variant="primary">{t("work.addNote", locale)}</SubmitButton></DialogActions>

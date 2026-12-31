@@ -102,7 +102,7 @@ function NumberField({
 }) {
   const id = useId();
   return (
-    <Field label={label} htmlFor={id}>
+    <Field label={label} htmlFor={id} required>
       <Input
         id={id}
         name={name}

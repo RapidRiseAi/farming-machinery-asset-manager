@@ -245,7 +245,7 @@ export default async function PublicDocumentPage({
 
           <form action={acceptFromLink} className="mt-4 flex flex-col gap-3">
             <input type="hidden" name="token" value={token} />
-            <Field label={t("pubDoc.yourName", locale)} hint={t("pubDoc.yourNameHint", locale)} htmlFor="accepted_by">
+            <Field label={t("pubDoc.yourName", locale)} hint={t("pubDoc.yourNameHint", locale)} htmlFor="accepted_by" required>
               <Input id="accepted_by" name="accepted_by" required minLength={2} autoComplete="name" />
             </Field>
             <SubmitButton className="w-full sm:w-auto sm:self-start">

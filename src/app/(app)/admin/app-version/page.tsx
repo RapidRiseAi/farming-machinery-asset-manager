@@ -42,7 +42,7 @@ export default async function AppVersionPage({ searchParams }: { searchParams: P
       {sp.saved ? <Flash tone="success" message={t("ui.saved", locale)} /> : null}
 
       <Card>
-        <CardHeader><CardTitle as="h3">Now</CardTitle></CardHeader>
+        <CardHeader><CardTitle as="h2">Now</CardTitle></CardHeader>
         {release ? (
           <FactList>
             <Fact label="Newest app (older apps are asked to update)" value={release.latest} />
@@ -60,7 +60,7 @@ export default async function AppVersionPage({ searchParams }: { searchParams: P
       </Card>
 
       <Card>
-        <CardHeader><CardTitle as="h3">Change</CardTitle></CardHeader>
+        <CardHeader><CardTitle as="h2">Change</CardTitle></CardHeader>
         <ol className="mb-3 list-decimal space-y-1 pl-5 text-sm text-sand-600">
           <li>Publish the new app first: on Google Play (and wait until the release is out to everyone), or upload the test build where the link below points.</li>
           <li>Then set the newest version to it. Every phone with an older app is asked to update each time it opens the app, and may tap &quot;Not now&quot;.</li>

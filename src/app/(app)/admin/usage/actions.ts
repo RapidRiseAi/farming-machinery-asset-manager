@@ -24,7 +24,8 @@ export async function saveUsageRates(formData: FormData) {
     const raw = String(formData.get(key) ?? "").trim();
     if (raw === "") return null;
     const read = randsToCents(raw);
-    if (read == null) redirect(`${HERE}?error=usage-bad`);
+    // Above R100 000 for one message or one gigabyte is a slip of the finger, and too big for the column.
+    if (read == null || read > 100_000_00) redirect(`${HERE}?error=usage-bad`);
     return read;
   };
 

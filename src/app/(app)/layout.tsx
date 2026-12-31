@@ -82,6 +82,7 @@ import {
 } from "@/lib/preferences";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { AppVersion } from "@/components/app-version";
+import { CheckoutNotice } from "@/components/billing/checkout-notice";
 import { PageTransition } from "@/components/ui/page-transition";
 import { UiWordsProvider } from "@/components/ui/ui-words";
 import { cn } from "@/components/ui/cn";
@@ -869,7 +870,7 @@ export default async function AppLayout({
       {/* `pt-safe pb-safe`: an Android tablet wide enough for the sidebar draws under its
           status bar and gesture strip too (globals.css, --safe-top). 0px in a browser. */}
       {/* A quiet light column since 5 Dec 2026 (globals.css, --nav): the page leads. */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-sand-200 bg-nav pb-safe pt-safe text-nav-muted lg:flex">
+      <aside aria-label={t("nav.menu", locale)} className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-sand-200 bg-nav pb-safe pt-safe text-nav-muted lg:flex">
         <div className="flex h-16 items-center px-3">
           <Link href={logoHref} className="focus-ring flex min-h-[48px] items-center gap-2.5 rounded-lg px-1">
             {brandMark}
@@ -903,7 +904,7 @@ export default async function AppLayout({
           rememberKey="nav-sidebar"
           revealActive
         >
-          <nav className="space-y-4 py-2">
+          <nav aria-label={t("nav.menu", locale)} className="space-y-4 py-2">
             {/* Each group folds and remembers; the first two stand open on a new device. */}
             <NavGroups
               groups={groups}
@@ -1049,6 +1050,7 @@ export default async function AppLayout({
           {supporting ? null : <PushPrompt locale={locale} userId={profile.id} nativeReady={nativePushConfigured()} />}
           {/* The app's first start on a phone: every permission asked at once (26 Dec 2026). */}
           {supporting ? null : <PermissionsIntro locale={locale} userId={profile.id} nativeReady={nativePushConfigured()} />}
+        <CheckoutNotice words={{ paid: t("billing.checkoutPaid", locale), pending: t("billing.checkoutPending", locale), failed: t("billing.checkoutFailed", locale) }} />
         <PageTransition>{children}</PageTransition>
         </main>
       </div>

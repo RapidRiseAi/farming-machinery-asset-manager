@@ -182,7 +182,7 @@ export default async function AdminAiPage({ searchParams }: { searchParams: Prom
             description={t("aiUsage.admin.marginHelp", locale)} closeLabel={t("ui.close", locale)} triggerVariant="secondary" triggerSize="sm">
             <form action={setAiMargin}>
               <DialogFields>
-                <Field label={t("aiUsage.admin.marginField", locale)} htmlFor="ai-margin">
+                <Field label={t("aiUsage.admin.marginField", locale)} htmlFor="ai-margin" required>
                   <Input id="ai-margin" name="percent" inputMode="decimal" required defaultValue={marginBps / 100} />
                 </Field>
               </DialogFields>
@@ -195,7 +195,7 @@ export default async function AdminAiPage({ searchParams }: { searchParams: Prom
             description={t("aiUsage.admin.fxHelp", locale)} closeLabel={t("ui.close", locale)} triggerVariant="secondary" triggerSize="sm">
             <form action={setManualFxRate}>
               <DialogFields>
-                <Field label={t("aiUsage.admin.fxField", locale)} htmlFor="ai-fx">
+                <Field label={t("aiUsage.admin.fxField", locale)} htmlFor="ai-fx" required>
                   <Input id="ai-fx" name="rate" inputMode="decimal" step="0.0001" required defaultValue={fx === null ? "" : String(fx)} />
                 </Field>
               </DialogFields>
@@ -221,7 +221,7 @@ export default async function AdminAiPage({ searchParams }: { searchParams: Prom
                 <Field label={t("aiUsage.admin.invoicingStartsField", locale)} htmlFor="ai-invoicing-starts">
                   <Input id="ai-invoicing-starts" name="starts" type="date" defaultValue={billingStarts ?? ""} />
                 </Field>
-                <Field label={t("aiUsage.admin.invoicingMinimumField", locale)} htmlFor="ai-invoicing-minimum">
+                <Field label={t("aiUsage.admin.invoicingMinimumField", locale)} htmlFor="ai-invoicing-minimum" required>
                   <Input id="ai-invoicing-minimum" name="minimum" inputMode="decimal" required defaultValue={amountBox(minInvoiceCents)} />
                 </Field>
               </DialogFields>

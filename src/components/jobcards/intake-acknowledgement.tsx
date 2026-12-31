@@ -19,6 +19,10 @@ export function IntakeAcknowledgement({ actorId }: { actorId: string }) {
         } catch { /* One invalid draft must not affect other drafts. */ }
       }
     } catch { /* Device storage is optional. */ }
+    const url = new URL(window.location.href);
+    url.searchParams.delete("intake_token");
+    // `null`, as in `clear-result-params.tsx`: Next's own router then forgets the word too.
+    window.history.replaceState(null, "", url);
   }, [actorId, token]);
   return null;
 }

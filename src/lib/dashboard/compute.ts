@@ -326,7 +326,7 @@ export function computeWidget(type: string, s: WidgetSettings, d: DashData, ctx:
         .map(([k, v]) => ({
           key: k, value: v,
           label: type === "spend_by_type" ? t(`jobType.${k}`, locale) : (name.get(k) ?? "-"),
-          href: type === "spend_by_type" ? "/reports?tab=costs&period=thisYear" : `/machines/${k}?tab=costs`,
+          href: type === "spend_by_type" ? "/reports?tab=costs&period=last12" : `/machines/${k}?tab=costs`,
         }))
         .sort((a, b) => b.value - a.value);
       const cap = type === "top_cost_machines" ? rows : 5;

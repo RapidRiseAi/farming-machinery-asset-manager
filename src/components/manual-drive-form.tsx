@@ -57,7 +57,7 @@ export function ManualDriveForm({context,user,locale,manage,vehicles,drivers,ini
   const kmField=asksKm?<Field label={t("manualDrive.km",locale)} htmlFor={`${key}-km`} hint={lastReadingLine(vehicle?.current_reading,"km",vehicle?.current_reading_date,locale)??t("manualDrive.kmHint",locale)}>
     <Input id={`${key}-km`} inputMode="decimal" step="0.1" value={draft.km} onChange={e=>field("km",e.target.value)} maxLength={12}/>
   </Field>:null;
-  const locationField=<Field label={t("driving.location",locale)} htmlFor={`${key}-location`}><Input id={`${key}-location`} value={draft.location} maxLength={200} required={context.kind==="arrive"} onChange={e=>field("location",e.target.value)}/></Field>;
+  const locationField=<Field label={t("driving.location",locale)} htmlFor={`${key}-location`} required={context.kind==="arrive"}><Input id={`${key}-location`} value={draft.location} maxLength={200} required={context.kind==="arrive"} onChange={e=>field("location",e.target.value)}/></Field>;
   const destinationField=<Field label={t(context.kind==="start"&&!context.session?"road.whereTo":"manualDrive.destination",locale)} htmlFor={`${key}-destination`}><Input id={`${key}-destination`} value={draft.destination} maxLength={200} onChange={e=>field("destination",e.target.value)}/></Field>;
   // Recording the route starts with the drive (open request 45: "start tracking"), on your own drive
   // where the map is on; the route recorder on the driving card picks it up (track-after-start.ts).
@@ -77,7 +77,7 @@ export function ManualDriveForm({context,user,locale,manage,vehicles,drivers,ini
       <DialogFields>
         {context.session?<p className="sm:col-span-2">{drivers.find(p=>p.id===draft.driver)?.name??draft.driver} · {vehicles.find(p=>p.id===draft.machine)?.name??draft.machine}</p>:null}
         {!context.session?<>
-          {fixedVehicle?null:<Field label={t("driving.vehicle",locale)} htmlFor={`${key}-machine`}><Select id={`${key}-machine`} value={draft.machine} required onChange={e=>field("machine",e.target.value)}>
+          {fixedVehicle?null:<Field label={t("driving.vehicle",locale)} htmlFor={`${key}-machine`} required><Select id={`${key}-machine`} value={draft.machine} required onChange={e=>field("machine",e.target.value)}>
             <option value="">{t("driving.choose",locale)}</option>{vehicles.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
           </Select></Field>}
           {manage?<Field label={t("driving.driver",locale)} htmlFor={`${key}-driver`}><Select id={`${key}-driver`} value={draft.driver} onChange={e=>field("driver",e.target.value)}>{drivers.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</Select></Field>:null}

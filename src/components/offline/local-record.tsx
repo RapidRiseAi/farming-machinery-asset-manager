@@ -346,7 +346,7 @@ function JobLineForm({ jobCardId, locale }: { jobCardId: string; locale: Lang })
             <option value="other">{t("lineKind.other", locale)}</option>
           </Select>
         </Field>
-        <Field label={t("conflicts.col.description", locale)} htmlFor="local-line-desc">
+        <Field label={t("conflicts.col.description", locale)} htmlFor="local-line-desc" required={kind !== "part"}>
           <Input id="local-line-desc" name="description" required={kind !== "part"} maxLength={2000} />
         </Field>
         {kind === "part" ? (
@@ -354,14 +354,14 @@ function JobLineForm({ jobCardId, locale }: { jobCardId: string; locale: Lang })
             <Field label={t("conflicts.col.part_no", locale)} htmlFor="local-line-part">
               <Input id="local-line-part" name="part_no" maxLength={200} />
             </Field>
-            <Field label={t("conflicts.col.qty", locale)} htmlFor="local-line-qty">
+            <Field label={t("conflicts.col.qty", locale)} htmlFor="local-line-qty" required>
               <Input id="local-line-qty" name="qty" inputMode="decimal" defaultValue="1" required />
             </Field>
           </>
         ) : null}
         {kind === "labour" ? (
           <>
-            <Field label={t("conflicts.col.hours", locale)} htmlFor="local-line-hours">
+            <Field label={t("conflicts.col.hours", locale)} htmlFor="local-line-hours" required>
               <Input id="local-line-hours" name="hours" inputMode="decimal" required />
             </Field>
             <Field label={t("offline.localLineRate", locale)} htmlFor="local-line-rate">

@@ -1161,7 +1161,7 @@ export default async function MachineDetailPage({
                   <form action={moveMachineToSite}>
                     <input type="hidden" name="id" value={machine.id} />
                     <DialogFields columns={1}>
-                      <Field label={t("machineMove.to", locale)} htmlFor="mv-to">
+                      <Field label={t("machineMove.to", locale)} htmlFor="mv-to" required>
                         <Select id="mv-to" name="to" required defaultValue={otherSites[0]?.id}>
                           {otherSites.map((s) => (
                             <option key={s.id} value={s.id}>{s.name}</option>
@@ -1942,7 +1942,7 @@ export default async function MachineDetailPage({
                             <DialogFields columns={1}>
                               <Field
                                 label={t("machine.correctReadingLabel", locale)}
-                                htmlFor="reading_id"
+                                htmlFor="reading_id" required
                               >
                                 <Select id="reading_id" name="reading_id" required defaultValue="">
                                   <option value="" disabled>
@@ -1983,7 +1983,7 @@ export default async function MachineDetailPage({
                           <DialogFields>
                             <Field
                               label={t("machine.meterReplacedReading", locale)}
-                              htmlFor="new_reading"
+                              htmlFor="new_reading" required
                             >
                               <Input id="new_reading" name="new_reading" type="number" inputMode="decimal" step="0.1" min={0} required />
                             </Field>
@@ -2046,7 +2046,7 @@ export default async function MachineDetailPage({
                               <FactList><Fact label={t("fuel.tank", locale)} value={fuelTanks[0].name} /></FactList>
                             </div>
                           ) : (
-                            <Field label={t("fuel.tank", locale)} htmlFor="f_tank">
+                            <Field label={t("fuel.tank", locale)} htmlFor="f_tank" required>
                               <Select id="f_tank" name="tank_id" required defaultValue={fuelTanks[0]?.id ?? ""}>
                                 {fuelTanks.map((tk) => (
                                   <option key={tk.id} value={tk.id}>{tk.name}</option>
@@ -2289,7 +2289,7 @@ export default async function MachineDetailPage({
                           <input type="hidden" name="farm_id" value={machine.farm_id} />
                           <DialogFields>
                             <div className="sm:col-span-2">
-                              <Field label={t("work.contractor", locale)} htmlFor="wr_workshop">
+                              <Field label={t("work.contractor", locale)} htmlFor="wr_workshop" required>
                                 <Select id="wr_workshop" name="workshop_id" required defaultValue={linkedWorkshops[0]?.id ?? ""}>
                                   {linkedWorkshops.map((w) => (
                                     <option key={w.id} value={w.id}>{w.name}</option>
@@ -2355,7 +2355,7 @@ export default async function MachineDetailPage({
                     <form method="get">
                       <input type="hidden" name="tab" value="history" />
                       <DialogFields columns={1}>
-                        <Field label={t("machine.driverOnDate", locale)} htmlFor="usageDate">
+                        <Field label={t("machine.driverOnDate", locale)} htmlFor="usageDate" required>
                           <Input id="usageDate" name="usageDate" type="date" defaultValue={usageDate ?? todayYmd} max={todayYmd} required />
                         </Field>
                       </DialogFields>

@@ -109,7 +109,7 @@ export default async function AdminUsagePage({
 
       <nav aria-label="Month" className="flex items-center justify-between gap-3">
         <Link className={step} href={`/admin/usage?month=${shiftMonth(month, -1)}`}><ChevronLeftIcon aria-hidden /> {monthLabel(`${shiftMonth(month, -1)}-01`, locale)}</Link>
-        <ListHeading>{monthLabel(`${month}-01`, locale)}</ListHeading>
+        <h2 className="text-base font-bold text-ink sm:text-lg">{monthLabel(`${month}-01`, locale)}</h2>
         {month < thisMonth
           ? <Link className={step} href={`/admin/usage?month=${next}`}>{monthLabel(`${next}-01`, locale)} <ChevronRightIcon aria-hidden /></Link>
           : <span aria-hidden className="w-28" />}

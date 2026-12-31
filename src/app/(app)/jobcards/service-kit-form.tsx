@@ -35,7 +35,7 @@ export function ServiceKitForm({ jobId, farmId, actorId, kits, locale }: {
   return <form action={applyServiceKit} className="flex flex-col gap-3">
     <input type="hidden" name="job_card_id" value={jobId} /><input type="hidden" name="farm_id" value={farmId} />
     <input type="hidden" name="capture_id" value={capture} />
-    <Field label={t("jobcards.applyKit", locale)} htmlFor="apply-kit"><Select id="apply-kit" name="service_kit_id" value={kitId} onChange={(event) => { setKitId(event.target.value); setCapture(crypto.randomUUID()); }} required>
+    <Field label={t("jobcards.applyKit", locale)} htmlFor="apply-kit" required><Select id="apply-kit" name="service_kit_id" value={kitId} onChange={(event) => { setKitId(event.target.value); setCapture(crypto.randomUUID()); }} required>
       <option value="" disabled>{t("jobcards.workflow.chooseKit", locale)}</option>
       {kits.map((kit) => <option key={kit.id} value={kit.id}>{kit.name}</option>)}
     </Select></Field>

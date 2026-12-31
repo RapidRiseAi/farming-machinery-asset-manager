@@ -269,7 +269,7 @@ export default async function ActivityPage({
         </section>
       ) : null}
 
-      <nav className="grid grid-cols-2 gap-2">
+      <nav aria-label={t("ui.pages", locale)} className="grid grid-cols-2 gap-2">
         {page > 0 ? (
           <Link className={buttonVariants({ variant: "secondary", fullWidth: true })} href={`?${new URLSearchParams({ farm, page: String(page - 1), ...(sp.driver ? { driver: sp.driver } : {}), ...(sp.machine ? { machine: sp.machine } : {}) })}`}>
             {t("driving.previous", locale)}

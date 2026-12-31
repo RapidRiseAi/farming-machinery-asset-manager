@@ -76,7 +76,7 @@ export default async function ImportsPage({ searchParams }: { searchParams: Prom
               <form action={startDocumentImport}>
                 <RequestIdInput action="imports:document" />
                 <DialogFields columns={1}>
-                  <Field label={t("imports.documentFile", locale)} hint={t("imports.documentHint", locale)} htmlFor="import_document">
+                  <Field label={t("imports.documentFile", locale)} hint={t("imports.documentHint", locale)} htmlFor="import_document" required>
                     <FileInput id="import_document" name="file" chooseLabel={t("upload.chooseFile", locale)} accept="application/pdf,image/jpeg,image/png,image/webp" required />
                   </Field>
                 </DialogFields>
@@ -91,7 +91,7 @@ export default async function ImportsPage({ searchParams }: { searchParams: Prom
             <form action={startReadingsImport}>
               <RequestIdInput action="imports:start" />
               <DialogFields columns={1}>
-                <Field label={t("imports.file", locale)} hint={t("imports.fileHint", locale)} htmlFor="import_file">
+                <Field label={t("imports.file", locale)} hint={t("imports.fileHint", locale)} htmlFor="import_file" required>
                   <FileInput id="import_file" name="file" chooseLabel={t("upload.chooseFile", locale)} accept={SHEET_ACCEPT} required />
                 </Field>
                 <DownloadLink href="/api/imports/template.xlsx?for=readings" labels={downloadLabels(locale)} className={buttonVariants({ variant: "secondary", size: "sm" })}>

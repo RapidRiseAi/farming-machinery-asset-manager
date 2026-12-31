@@ -52,7 +52,7 @@ export default async function DriverIntegrations({
         <PageHeader title={t("driving.integrations", locale)} lead={t("driving.staffHint", locale)} locale={locale} />
         <form method="get" className="flex flex-wrap items-end gap-3">
           <div className="min-w-0 flex-1 basis-56 sm:max-w-sm">
-            <Field label={t("driving.farm", locale)} htmlFor="integration-farm">
+            <Field label={t("driving.farm", locale)} htmlFor="integration-farm" required>
               <Select id="integration-farm" name="farm" defaultValue="" required>
                 <option value="">{t("driving.chooseFarm", locale)}</option>
                 {farms.map((f) => <option value={f.id} key={f.id}>{f.name}</option>)}

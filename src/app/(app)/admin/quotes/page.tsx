@@ -8,7 +8,7 @@ import { dateTime } from "@/lib/format";
 import { PageContainer, PageHeader } from "@/components/ui/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { PlusIcon } from "@/components/ui/icons";
+import { DocumentsIcon, PlusIcon } from "@/components/ui/icons";
 import { LinkRow, RowList } from "@/components/ui/link-row";
 import { Pager, PAGE_SIZE, pageNumber } from "@/components/ui/pager";
 
@@ -51,7 +51,7 @@ export default async function QuotesPage({
     <PageContainer>
       <PageHeader title={t("dfy.title", locale)} lead={t("dfy.lead", locale)} locale={locale} actions={rows.length > 0 ? make : undefined} />
       {rows.length === 0 ? (
-        <EmptyState title={t("dfy.empty", locale)} hint={t("dfy.emptyHint", locale)} action={make} />
+        <EmptyState icon={<DocumentsIcon aria-hidden />} title={t("dfy.empty", locale)} hint={t("dfy.emptyHint", locale)} action={make} />
       ) : (
         <>
           <RowList>
